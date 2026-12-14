@@ -140,13 +140,14 @@ def test_role_nav_is_known_at_first_paint():
         'teacher exam_reviewer admin superadmin',  # Teaching & Review
         'teacher admin superadmin',   # Quiz Authoring
         'auditor',                    # Oversight
+        'sales',                      # Voucher Sales
         'admin superadmin',           # Admin tools (last section)
         'superadmin',                 # Payment gateways (Plans & Billing)
         'superadmin',                 # Institutions & Orgs (People & accounts)
         'superadmin',                 # Security settings (Security & system)
     ])
     assert re.search(r'\.al-role-gated \{ display: none; \}', BASE_HTML)
-    for role in ('teacher', 'exam_reviewer', 'admin', 'superadmin', 'auditor', 'student', 'parent'):
+    for role in ('teacher', 'exam_reviewer', 'admin', 'superadmin', 'auditor', 'sales', 'student', 'parent'):
         assert f'html[data-role="{role}"] .al-role-gated[data-roles~="{role}"]' in BASE_HTML
 
 

@@ -1669,7 +1669,7 @@ def attempt_pdf(request, attempt_id, fmt='pdf'):
     stem = f'exam-{a.exam_type}-{_slug(a.subject)}-{timezone.localtime(a.submitted_at):%Y%m%d-%H%M}'
     if fmt == 'xlsx':
         return _no_store(xlsx_response(f'{stem}.xlsx', reports.attempt_sheets(a)))
-    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', request.GET.get('inline') == '1')
+    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', False)
 
 
 def _no_store(resp):
@@ -1811,7 +1811,7 @@ def class_reports_export(request):
                                'filters': {k: v for k, v in f.items() if v}}, request=request)
     stamp = f'{timezone.localtime():%Y%m%d-%H%M}'
     if kind == 'pdf':
-        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', False)
+        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
     if kind == 'xlsx':
         from utils.xlsx_export import xlsx_response
         return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs)))
@@ -2007,16 +2007,58 @@ def visitor_practice_paper(request):
 
 @login_required
 def access_codes_admin_page(request):
-    """/admin-tools/exam-access-codes/: PassMark Online Subscription & Exam Access Code Console."""
+    """/admin-tools/exam-access-codes/: PassMark Online Voucher Generator, QR Print & Sales Console."""
+    import json
     from django.core.exceptions import PermissionDenied
+    from apps.billing import services as billing_services
     from apps.billing.models import ExamPlan
-    if not (request.user.is_superuser or getattr(request.user, 'role', '') == 'superadmin'):
+    from .services import exam_admin
+
+    if not exam_admin.can_manage_access_codes(request.user):
         raise PermissionDenied
-    plans = ExamPlan.objects.filter(is_active=True).values('id', 'name', 'code', 'plan_kind', 'currency', 'price')
+    if not ExamPlan.objects.exists():
+        billing_services.seed_default_plans()
+    plans_qs = ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')
+    plans = [
+        {
+            'id': str(p.id),
+            'name': p.name,
+            'code': p.code,
+            'plan_kind': p.plan_kind,
+            'currency': p.currency,
+            'price': f'{p.price:.2f}',
+            'valid_days': p.valid_days,
+            'attempts_count': p.attempts_count,
+            'exam_types': list(p.exam_types or []),
+        }
+        for p in plans_qs
+    ]
     return render(request, 'admin_tools/exam_access_codes.html', {
         'exam_types': list(EXAM_TYPES),
-        'plans': list(plans),
+        'plans': plans,
+        'plans_json': json.dumps(plans),
+        'is_sales_only': exam_admin.is_sales(request.user),
+        'user_role': getattr(request.user, 'role', ''),
+        'min_sle_price': '2.00',
     })
+
+
+def redeem_code_redirect_view(request):
+    """/redeem/?code=...: Clean QR redemption shortlink redirecting to /pricing/?code=XXXXX-XXXXX."""
+    from urllib.parse import quote
+    from django.shortcuts import redirect
+    from .services import access_codes
+    from .services.code_alphabet import JOIN_ALPHABET
+
+    raw = str(request.GET.get('code') or '').strip()
+    if not raw:
+        return redirect('/pricing/')
+    norm = access_codes.normalise(raw)
+    if len(norm) == access_codes.CODE_LENGTH and all(ch in JOIN_ALPHABET for ch in norm):
+        formatted = access_codes.display(norm)
+    else:
+        formatted = raw.upper()
+    return redirect(f'/pricing/?code={quote(formatted)}')
 
 
 @login_required

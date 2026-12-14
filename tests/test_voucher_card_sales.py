@@ -272,3 +272,152 @@ def test_complimentary_card_a4_sheet_pdf_paginates_8_cards_per_page():
     full_text = doc[0].get_text() + '\n' + doc[1].get_text()
     for plain in plains.values():
         assert plain in full_text
+
+
+from django.test import Client
+from rest_framework.test import APIClient
+
+
+def _api_client(user):
+    c = APIClient()
+    c.force_authenticate(user)
+    return c
+
+
+@pytest.mark.django_db
+def test_sales_and_admin_can_generate_single_and_bulk_codes_and_print_single_or_sheet_pdf():
+    sales_a = User.objects.create_user(email='sa@passmark.test', password='x', role='sales', first_name='S', last_name='A')
+    sales_b = User.objects.create_user(email='sb@passmark.test', password='x', role='sales', first_name='S', last_name='B')
+    admin = User.objects.create_user(email='ad@passmark.test', password='x', role='admin', first_name='A', last_name='D')
+
+    # Sales A creates a single SLE 2.00 POS code
+    res = _api_client(sales_a).post('/api/v1/exam-bank/codes/', {
+        'code_category': 'exam',
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'cash',
+        'buyer_name': 'Aminata',
+    }, format='json')
+    assert res.status_code == 201, res.content
+    data = res.json()
+    assert data['sale_status'] == 'sold'
+    assert data['sale_price'] == '2.00'
+    assert data['code'] in data['redeem_url']
+    assert data['qr_data_uri'].startswith('data:image/png;base64,')
+
+    # Sales A cannot create complimentary codes via API
+    bad = _api_client(sales_a).post('/api/v1/exam-bank/codes/', {
+        'sale_status': 'complimentary',
+    }, format='json')
+    assert bad.status_code in (400, 403)
+
+    # Sales A bulk-creates 3 SLE 2.00 codes and prints Single-Card inline PDF + Sheet PDF
+    bulk = _api_client(sales_a).post('/api/v1/exam-bank/codes/bulk-create/', {
+        'count': 3,
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'afrimoney',
+    }, format='json')
+    assert bulk.status_code == 201
+    codes = [c['code'] for c in bulk.json()['codes']]
+    assert len(codes) == 3
+
+    single_pdf = _api_client(sales_a).post('/api/v1/exam-bank/codes/print-new/', {
+        'codes': [codes[0]],
+        'format': 'pdf',
+        'card_layout': 'single',
+        'inline': True,
+    }, format='json')
+    assert single_pdf.status_code == 200
+    assert single_pdf['Content-Type'] == 'application/pdf'
+    assert single_pdf['Content-Disposition'].startswith('inline;')
+    assert single_pdf['X-Frame-Options'] == 'SAMEORIGIN'
+
+    # Cross-agent isolation: Sales B cannot see Sales A's sold codes or print them
+    assert _api_client(sales_b).get('/api/v1/exam-bank/codes/').json()['count'] == 0
+    assert _api_client(sales_b).post('/api/v1/exam-bank/codes/print-new/', {
+        'codes': [codes[0]], 'format': 'pdf',
+    }, format='json').status_code == 404
+    # Sales A analytics reports 4 sold codes = SLE 8.00; Sales B analytics reports 0
+    ana_a = _api_client(sales_a).get('/api/v1/exam-bank/codes/analytics/').json()
+    assert ana_a['sold_codes'] == 4
+    assert any(r['currency'] == 'SLE' and Decimal(str(r['revenue'])) == Decimal('8.00') for r in ana_a['revenue_by_currency'])
+    ana_b = _api_client(sales_b).get('/api/v1/exam-bank/codes/analytics/').json()
+    assert ana_b['sold_codes'] == 0
+
+    # Sales A cannot revoke a code (admin/superadmin only), while Admin can
+    assert _api_client(sales_a).post(f"/api/v1/exam-bank/codes/{data['id']}/revoke/", {'reason': 'x'}, format='json').status_code == 403
+    assert _api_client(admin).post(f"/api/v1/exam-bank/codes/{data['id']}/revoke/", {'reason': 'Admin revoke'}, format='json').status_code == 200
+
+
+@pytest.mark.django_db
+def test_record_sale_endpoint_and_qr_redeem_redirect_and_pricing_prefill():
+    admin = User.objects.create_user(email='ad2@passmark.test', password='x', role='admin', first_name='A', last_name='D')
+    sales = User.objects.create_user(email='sa2@passmark.test', password='x', role='sales', first_name='S', last_name='A')
+
+    stock = _api_client(admin).post('/api/v1/exam-bank/codes/', {
+        'sale_status': 'unsold',
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'label': 'Preprinted Card',
+    }, format='json').json()
+    assert stock['status'] == 'unsold'
+
+    sold_res = _api_client(sales).post(f"/api/v1/exam-bank/codes/{stock['id']}/record-sale/", {
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'orange_money',
+        'buyer_phone': '+23276000222',
+    }, format='json')
+    assert sold_res.status_code == 200
+    assert sold_res.json()['sale_status'] == 'sold'
+    assert sold_res.json()['status'] == 'active'
+
+    # QR /redeem/?code=... normalizes whitespace/lowercase and redirects to /pricing/?code=XXXXX-XXXXX
+    web = Client()
+    raw_unformatted = '  ' + stock['code'].replace('-', '').lower() + ' '
+    redir = web.get(f'/redeem/?code={raw_unformatted}')
+    assert redir.status_code == 302
+    assert redir['Location'] == f"/pricing/?code={stock['code']}"
+
+    pricing_html = web.get(redir['Location']).content.decode('utf-8')
+    assert 'URLSearchParams(window.location.search).get' in pricing_html or "URLSearchParams(location.search).get('code')" in pricing_html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('role,expected_status', [
+    ('sales', 200),
+    ('admin', 200),
+    ('superadmin', 200),
+    ('student', 403),
+    ('teacher', 403),
+    ('exam_reviewer', 403),
+    ('auditor', 403),
+])
+def test_access_codes_console_page_gate_and_complimentary_card_ui(role, expected_status):
+    u = User.objects.create_user(
+        email=f'{role}.ui@passmark.test',
+        password='Password@123',
+        first_name='Role',
+        last_name='Tester',
+        role=role,
+    )
+    c = Client()
+    c.force_login(u)
+    resp = c.get('/admin-tools/exam-access-codes/')
+    assert resp.status_code == expected_status
+    if expected_status == 200:
+        html = resp.content.decode('utf-8')
+        assert '<header class="al-page-head">' in html
+        assert 'al-page-head__title' in html
+        assert 'accessCodeManager' in html
+        assert 'card_layout' in html
+        assert 'shareCode' in html
+        assert 'record-sale' in html
+        assert 'course_scholarship' not in html
+        assert 'afrilumen' not in html.lower()
+
+    if role == 'sales':
+        dash = c.get('/dashboard/')
+        assert dash.status_code == 200
+        assert '/admin-tools/exam-access-codes/' in dash.content.decode('utf-8')

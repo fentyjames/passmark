@@ -100,6 +100,7 @@ urlpatterns = [
     path('teach/quizzes/', quiz_views.teach_quizzes_page, name='teach-quizzes'),
 
     # Subscriptions, Attempt Packs, Code Redemption & Billing
+    path('redeem/', exambank_views.redeem_code_redirect_view, name='redeem-code'),
     path('pricing/', billing_views.pricing_page, name='pricing'),
     path('billing/', billing_views.my_billing_page, name='my-billing'),
     path('billing/return/<str:reference>/', billing_views.checkout_return_page, name='billing-checkout-return'),

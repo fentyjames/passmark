@@ -4,8 +4,9 @@ from django.utils.translation import gettext_lazy as _
 STAFF = ('teacher', 'admin', 'superadmin')
 REVIEWERS = ('exam_reviewer', 'admin', 'superadmin')
 ADMINS = ('admin', 'superadmin')
+VOUCHER_STAFF = ('sales', 'admin', 'superadmin')
 OVERSIGHT = ('admin', 'superadmin', 'auditor')
-EVERYONE = ('student', 'parent', 'guardian', 'teacher', 'exam_reviewer', 'admin', 'superadmin', 'auditor', 'guest')
+EVERYONE = ('student', 'parent', 'guardian', 'teacher', 'exam_reviewer', 'sales', 'admin', 'superadmin', 'auditor', 'guest')
 
 QUICK_LINKS = {
     'teach': [
@@ -33,7 +34,7 @@ QUICK_LINKS = {
     'admin': [
         {'href': '/admin-tools/exam-bank/', 'icon': 'bank', 'label': _('Exam question bank'), 'roles': ADMINS},
         {'href': '/admin-tools/exam-settings/', 'icon': 'settings', 'label': _('Exam settings & mocks'), 'roles': ADMINS},
-        {'href': '/admin-tools/exam-access-codes/', 'icon': 'key', 'label': _('Subscription & voucher codes'), 'roles': ('superadmin',)},
+        {'href': '/admin-tools/exam-access-codes/', 'icon': 'key', 'label': _('Subscription & voucher codes'), 'roles': VOUCHER_STAFF},
         {'href': '/admin-tools/exam-results/', 'icon': 'report', 'label': _('Platform exam results'), 'roles': ADMINS},
         {'href': '/admin-tools/billing/', 'icon': 'wallet', 'label': _('Billing & manual verification'), 'roles': ADMINS},
         {'href': '/admin-tools/billing/gateways/', 'icon': 'shield', 'label': _('Payment gateways'), 'roles': ('superadmin',)},
@@ -58,6 +59,7 @@ QUICK_LINKS = {
         {'href': '/settings/#sessions', 'icon': 'devices', 'label': _('Sign-in sessions'), 'roles': EVERYONE},
         {'href': '/notifications/', 'icon': 'bell', 'label': _('Notifications'), 'roles': EVERYONE},
         {'href': '/teach/quizzes/', 'icon': 'teach', 'label': _('Quiz authoring console'), 'roles': STAFF},
+        {'href': '/admin-tools/exam-access-codes/', 'icon': 'key', 'label': _('Voucher generator & POS sales'), 'roles': VOUCHER_STAFF},
     ],
 }
 

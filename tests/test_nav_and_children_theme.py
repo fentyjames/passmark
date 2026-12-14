@@ -132,11 +132,13 @@ def test_admin_tools_submenus_hold_their_links_with_role_gates(superadmin):
     # (Timetables is also under Records for every role, on purpose.)
     for expect in ADMIN_GROUPS.values():
         for href in set(expect) - {'/schedule/timetables/'}:
-            admin_copies = [i for i in _link(items, href) if _roles(i) != {'auditor'}
+            admin_copies = [i for i in _link(items, href) if _roles(i) not in ({'auditor'}, {'sales'})
                             and 'al-nav-link' in (i['attrs'].get('class') or '')]
             assert len(admin_copies) == 1, href
     auditor_sessions = [i for i in _link(items, '/admin-tools/sessions/') if not _in_group(i)]
     assert len(auditor_sessions) == 1 and _roles(auditor_sessions[0]) == {'auditor'}
+    sales_codes = [i for i in _link(items, '/admin-tools/exam-access-codes/') if not _in_group(i)]
+    assert len(sales_codes) == 1 and _roles(sales_codes[0]) == {'sales'}
 
 
 def test_admin_tools_is_the_last_sidebar_section():

@@ -33,7 +33,7 @@ def is_sales(user) -> bool:
 def can_manage_access_codes(user) -> bool:
     if not user or not getattr(user, 'is_authenticated', False) or not user.is_active:
         return False
-    if getattr(user, 'is_locked', False) or getattr(user, 'status', 'active') != 'active':
+    if getattr(user, 'is_locked', False):
         return False
     if getattr(user, 'is_superuser', False) or getattr(user, 'role', '') == 'superadmin':
         return True

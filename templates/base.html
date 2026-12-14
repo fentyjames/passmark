@@ -319,8 +319,8 @@
        beat the snapshot's base rules (.flex-col, .grid-cols-1, .hidden) instead of
        losing the cascade tie to them. Everything in the <style> below must still
        come after it (theme remaps, utility neutralisers). -->
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=34" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=34" /></noscript>
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=35" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=35" /></noscript>
   <style>
 
     /* Verbatim copy of static/css/mobile.css's :root fluid-type block (lines
@@ -1499,6 +1499,7 @@
     html[data-role="guardian"] .al-role-gated[data-roles~="guardian"],
     html[data-role="guest"] .al-role-gated[data-roles~="guest"],
     html[data-role="exam_reviewer"] .al-role-gated[data-roles~="exam_reviewer"],
+    html[data-role="sales"] .al-role-gated[data-roles~="sales"],
     html[data-role="student"] .al-role-gated[data-roles~="student"] { display: block; }
     /* Sprite icons (al_icon tag, static/icons/al-icons.svg) and shortcut tiles
        (partials/quick_links.html). Width/height are set on the <svg> too, so no
@@ -1959,13 +1960,14 @@ generic capitalized fallback. {% endcomment %}
 {% trans "Guest" as t_en_guest %}{% trans "Student" as t_en_student %}{% trans "Teacher" as t_en_teacher %}{% trans "Parent" as t_en_parent %}
 {% trans "Auditor" as t_en_auditor %}{% trans "Admin" as t_en_admin %}{% trans "Super admin" as t_en_superadmin %}
 {% trans "Exam Reviewer" as t_en_exam_reviewer %}
+{% trans "Sales" as t_en_sales %}
 {% trans "Instructor" as t_en_instructor %}
 {% trans "Read" as t_en_read %}{% trans "Create" as t_en_create %}{% trans "Update" as t_en_update %}
 {% trans "Delete" as t_en_delete %}{% trans "Other" as t_en_other %}
 {% trans "Revoke" as t_en_action_revoke %}{% trans "Publish" as t_en_action_publish %}{% trans "Archive" as t_en_action_archive %}
 {% trans "English" as t_en_lang_en %}{% trans "Krio" as t_en_lang_kri %}{% trans "French" as t_en_lang_fr %}{% trans "Arabic" as t_en_lang_ar %}
 {% trans "Beginner" as t_en_beginner %}{% trans "Intermediate" as t_en_intermediate %}{% trans "Advanced" as t_en_advanced %}
-{% i18n_script "al-enums" status_draft=t_en_draft status_published=t_en_published status_archived=t_en_archived status_active=t_en_active status_pending=t_en_pending status_completed=t_en_completed status_suspended=t_en_suspended status_dropped=t_en_dropped status_enrolled=t_en_enrolled status_in_progress=t_en_in_progress status_approved=t_en_approved status_rejected=t_en_rejected status_accepted=t_en_accepted status_cancelled=t_en_cancelled status_expired=t_en_expired status_valid=t_en_valid status_revoked=t_en_revoked status_present=t_en_present status_late=t_en_late status_absent=t_en_absent status_excused=t_en_excused status_processing=t_en_processing status_indexed=t_en_indexed status_failed=t_en_failed kind_quiz=t_en_quiz kind_assignment=t_en_assignment role_guest=t_en_guest role_student=t_en_student role_teacher=t_en_teacher role_instructor=t_en_instructor role_parent=t_en_parent role_auditor=t_en_auditor role_admin=t_en_admin role_superadmin=t_en_superadmin role_exam_reviewer=t_en_exam_reviewer action_read=t_en_read action_create=t_en_create action_update=t_en_update action_delete=t_en_delete action_other=t_en_other action_revoke=t_en_action_revoke action_publish=t_en_action_publish action_archive=t_en_action_archive language_en=t_en_lang_en language_kri=t_en_lang_kri language_fr=t_en_lang_fr language_ar=t_en_lang_ar level_beginner=t_en_beginner level_intermediate=t_en_intermediate level_advanced=t_en_advanced %}
+{% i18n_script "al-enums" status_draft=t_en_draft status_published=t_en_published status_archived=t_en_archived status_active=t_en_active status_pending=t_en_pending status_completed=t_en_completed status_suspended=t_en_suspended status_dropped=t_en_dropped status_enrolled=t_en_enrolled status_in_progress=t_en_in_progress status_approved=t_en_approved status_rejected=t_en_rejected status_accepted=t_en_accepted status_cancelled=t_en_cancelled status_expired=t_en_expired status_valid=t_en_valid status_revoked=t_en_revoked status_present=t_en_present status_late=t_en_late status_absent=t_en_absent status_excused=t_en_excused status_processing=t_en_processing status_indexed=t_en_indexed status_failed=t_en_failed kind_quiz=t_en_quiz kind_assignment=t_en_assignment role_guest=t_en_guest role_student=t_en_student role_teacher=t_en_teacher role_instructor=t_en_instructor role_parent=t_en_parent role_auditor=t_en_auditor role_sales=t_en_sales role_admin=t_en_admin role_superadmin=t_en_superadmin role_exam_reviewer=t_en_exam_reviewer action_read=t_en_read action_create=t_en_create action_update=t_en_update action_delete=t_en_delete action_other=t_en_other action_revoke=t_en_action_revoke action_publish=t_en_action_publish action_archive=t_en_action_archive language_en=t_en_lang_en language_kri=t_en_lang_kri language_fr=t_en_lang_fr language_ar=t_en_lang_ar level_beginner=t_en_beginner level_intermediate=t_en_intermediate level_advanced=t_en_advanced %}
 <script>
   window.AL_ENUMS = (function () {
     try { return JSON.parse(document.getElementById('al-enums').textContent); }
@@ -2367,6 +2369,18 @@ generic capitalized fallback. {% endcomment %}
       </div>
     </div>
 
+    <!-- Voucher Sales (sales) -->
+    <div class="al-role-gated" data-roles="sales">
+      <div>
+        <div class="al-section-label">{% trans "Voucher Sales" %}</div>
+        <a href="/admin-tools/exam-access-codes/" data-tip="{% trans 'Generate & sell voucher cards' %}"
+           class="al-nav-link {% if request.path == '/admin-tools/exam-access-codes/' %}nav-active{% endif %}">
+          <svg class="al-nav-icon w-4 h-4 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+          <span class="al-nav-text">{% trans "Voucher Codes & Sales" %}</span>
+        </a>
+      </div>
+    </div>
+
     <!-- Admin tools -->
     <div class="al-role-gated" data-roles="admin superadmin">
       <div>
@@ -2393,13 +2407,11 @@ generic capitalized fallback. {% endcomment %}
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               <span class="al-nav-text">{% trans "Exam settings & mocks" %}</span>
             </a>
-            {% if user.is_superuser or user.role == 'superadmin' %}
             <a href="/admin-tools/exam-access-codes/" data-tip="{% trans 'Subscription & voucher codes' %}"
                class="al-nav-link {% block nav_admin_exam_access_codes %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
               <span class="al-nav-text">{% trans "Subscription & voucher codes" %}</span>
             </a>
-            {% endif %}
             <a href="/admin-tools/exam-results/" data-tip="{% trans 'Platform exam results' %}"
                class="al-nav-link {% block nav_admin_exam_results %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
