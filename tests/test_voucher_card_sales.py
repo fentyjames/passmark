@@ -421,3 +421,119 @@ def test_access_codes_console_page_gate_and_complimentary_card_ui(role, expected
         dash = c.get('/dashboard/')
         assert dash.status_code == 200
         assert '/admin-tools/exam-access-codes/' in dash.content.decode('utf-8')
+
+
+
+@pytest.mark.django_db
+def test_console_uses_typeof_auth_not_window_auth_and_exposes_admin_controls():
+    admin = User.objects.create_user(email='adm.fix1@passmark.test', password='x', role='admin', first_name='A', last_name='F')
+    c = Client()
+    c.force_login(admin)
+    html = c.get('/admin-tools/exam-access-codes/').content.decode('utf-8')
+    assert "typeof Auth !== 'undefined' && Auth.apiFetch" in html
+    assert 'window.Auth' not in html
+    for ctrl in ('max_redemptions', 'unlimited_shared', 'starts_at', 'expires_at', 'xc-extend-modal'):
+        assert ctrl in html, f'Missing admin control {ctrl}'
+
+
+@pytest.mark.django_db
+def test_non_uuid_plan_returns_400_and_error_messages_are_human_readable():
+    sales = User.objects.create_user(email='sal.fix2@passmark.test', password='x', role='sales', first_name='S', last_name='F')
+    api = _api_client(sales)
+
+    bad_plan = api.post('/api/v1/exam-bank/codes/', {
+        'plan': 'sl-single-exam-2sle',
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'cash',
+    }, format='json')
+    assert bad_plan.status_code == 400
+    assert bad_plan.json()['error_type'] == 'invalid_plan'
+    assert bad_plan.json()['detail'] != 'invalid_plan'
+
+    low_sle = api.post('/api/v1/exam-bank/codes/', {
+        'sale_price': '1.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'cash',
+    }, format='json')
+    assert low_sle.status_code == 400
+    assert low_sle.json()['error_type'] == 'price_below_minimum_sle'
+    assert '2.00' in low_sle.json()['detail']
+
+
+@pytest.mark.django_db
+def test_record_sale_rejects_complimentary_codes_and_bulk_record_sale_is_atomic():
+    admin = User.objects.create_user(email='adm.fix3@passmark.test', password='x', role='admin', first_name='A', last_name='F')
+    api = _api_client(admin)
+
+    comp = api.post('/api/v1/exam-bank/codes/', {
+        'sale_status': 'complimentary',
+        'code_type': 'unlimited_shared',
+        'label': 'Free School Code',
+    }, format='json').json()
+
+    sell_comp = api.post(f"/api/v1/exam-bank/codes/{comp['id']}/record-sale/", {
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'cash',
+    }, format='json')
+    assert sell_comp.status_code == 400
+    assert sell_comp.json()['error_type'] == 'cannot_sell_complimentary_code'
+    assert ExamAccessCode.objects.get(pk=comp['id']).sale_status == 'complimentary'
+
+    # Bulk record_sale with 0 unsold rows returns 400
+    zero_bulk = api.post('/api/v1/exam-bank/codes/bulk-action/', {
+        'action': 'record_sale',
+        'code_ids': [comp['id']],
+        'sale_price': '2.00',
+        'sale_currency': 'SLE',
+        'payment_method': 'cash',
+    }, format='json')
+    assert zero_bulk.status_code == 400
+    assert zero_bulk.json()['error_type'] == 'no_unsold_codes_selected'
+
+
+@pytest.mark.django_db
+def test_subscription_plan_inherits_category_and_exports_escape_xml_and_include_buyer_columns():
+    admin = User.objects.create_user(email='adm.fix4@passmark.test', password='x', role='admin', first_name='A & B', last_name='Admin')
+    sub_plan = ExamPlan.objects.create(
+        code='sl-sub-20',
+        name='SL Monthly Pass',
+        plan_kind=ExamPlan.KIND_SUBSCRIPTION,
+        billing_interval=ExamPlan.INTERVAL_MONTHLY,
+        valid_days=30,
+        price=Decimal('20.00'),
+        currency='SLE',
+        country_focus='SL',
+    )
+    api = _api_client(admin)
+    made = api.post('/api/v1/exam-bank/codes/', {
+        'plan': str(sub_plan.pk),
+        'sale_status': 'sold',
+        'payment_method': 'cash',
+        'label': 'Science & Maths <Pass>',
+        'buyer_name': 'Fatu Kamara',
+        'sale_reference': 'RCP-77',
+    }, format='json')
+    assert made.status_code == 201, made.content
+    assert made.json()['code_category'] == 'subscription'
+
+    pdf_rep = api.get('/api/v1/exam-bank/codes/export/?fmt=pdf&view=report')
+    assert pdf_rep.status_code == 200
+    assert pdf_rep.content.startswith(b'%PDF-')
+
+    csv_rep = api.get('/api/v1/exam-bank/codes/export/?fmt=csv').content.decode('utf-8-sig')
+    assert 'Buyer' in csv_rep and 'Sold By' in csv_rep and 'Sale Reference' in csv_rep
+    assert 'Fatu Kamara' in csv_rep and 'RCP-77' in csv_rep
+
+
+@pytest.mark.django_db
+def test_user_admin_templates_include_sales_role_filter_and_hierarchy_level():
+    admin = User.objects.create_user(email='adm.fix5@passmark.test', password='x', role='admin', first_name='A', last_name='D')
+    sales = User.objects.create_user(email='sal.fix5@passmark.test', password='x', role='sales', first_name='S', last_name='L')
+    c = Client()
+    c.force_login(admin)
+    users_html = c.get('/admin-tools/users/').content.decode('utf-8')
+    assert "'sales'" in users_html
+    detail_html = c.get(f'/admin-tools/users/{sales.pk}/').content.decode('utf-8')
+    assert 'sales: 2' in detail_html

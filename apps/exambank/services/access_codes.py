@@ -13,10 +13,12 @@ One redemption per holder (unique grant per code + holder); the code row is
 locked while it is redeemed. Plain codes are never logged or audited.
 """
 import secrets
+import uuid
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
@@ -201,7 +203,11 @@ def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1
         if isinstance(plan, ExamPlan):
             resolved_plan = plan
         else:
-            resolved_plan = ExamPlan.objects.filter(pk=plan).first()
+            try:
+                plan_uuid = uuid.UUID(str(plan).strip())
+                resolved_plan = ExamPlan.objects.filter(pk=plan_uuid, is_active=True).first()
+            except (DjangoValidationError, ValueError, TypeError, AttributeError):
+                resolved_plan = None
             if resolved_plan is None:
                 raise CodeError('invalid_plan', field='plan')
         if not exam_types and resolved_plan.exam_types:
@@ -595,6 +601,8 @@ def record_sale(
             raise CodeError('code_expired', 400)
         if row.sale_status == ExamAccessCode.SALE_SOLD:
             raise CodeError('already_sold', 409)
+        if row.sale_status != ExamAccessCode.SALE_UNSOLD:
+            raise CodeError('cannot_sell_complimentary_code', 400, field='sale_status')
 
         eff_currency = sale_currency if sale_currency not in (None, '') else (
             row.sale_currency or (row.plan.currency if row.plan_id else 'SLE')
@@ -619,15 +627,18 @@ def record_sale(
             'sale_price': str(row.sale_price) if row.sale_price is not None else None,
             'sale_currency': row.sale_currency,
         }
-        for k, v in sale_fields.items():
-            setattr(row, k, v)
-        if row.max_redemptions is None:
-            row.max_redemptions = 1
-        row.save(update_fields=[
-            'sale_status', 'sale_price', 'sale_currency', 'payment_method',
-            'buyer_name', 'buyer_phone', 'sale_reference', 'sold_by', 'sold_at',
-            'max_redemptions', 'updated_at',
-        ])
+        new_max_red = row.max_redemptions if row.max_redemptions is not None else 1
+        updated = ExamAccessCode.objects.filter(
+            pk=row.pk,
+            sale_status=ExamAccessCode.SALE_UNSOLD,
+        ).update(
+            max_redemptions=new_max_red,
+            updated_at=now,
+            **sale_fields,
+        )
+        if not updated:
+            raise CodeError('already_sold', 409)
+        row.refresh_from_db()
     record_admin_action(
         actor,
         'EXAM_CODE_SALE_RECORDED',

@@ -712,7 +712,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 label=d.get('label', ''),
                 request=request,
                 plan=d.get('plan') or d.get('plan_id'),
-                code_category=d.get('code_category', 'exam'),
+                code_category=d.get('code_category'),
                 code_type=d.get('code_type', 'limited'),
                 exam_types=exam_types,
                 subjects=subjects,
@@ -775,7 +775,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 label=d.get('label', ''),
                 request=request,
                 plan=d.get('plan') or d.get('plan_id'),
-                code_category=d.get('code_category', 'exam'),
+                code_category=d.get('code_category'),
                 code_type=d.get('code_type', 'limited'),
                 exam_types=exam_types,
                 subjects=subjects,
@@ -843,58 +843,63 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         if action_name != 'record_sale' and not IsAdminOrAbove().has_permission(request, self):
             return _err('permission_denied', 403)
 
+        from django.db import transaction
+
         codes = list(self.get_queryset().filter(pk__in=code_ids))
         updated = 0
         now = timezone.now()
 
-        if action_name == 'record_sale':
-            d = request.data
-            try:
-                for c in codes:
-                    if c.sale_status == ExamAccessCode.SALE_UNSOLD and not c.revoked_at and c.is_active:
-                        access_codes.record_sale(
-                            request.user,
-                            c,
-                            sale_price=d.get('sale_price'),
-                            sale_currency=d.get('sale_currency'),
-                            payment_method=d.get('payment_method', ''),
-                            buyer_name=d.get('buyer_name', ''),
-                            buyer_phone=d.get('buyer_phone', ''),
-                            sale_reference=d.get('sale_reference', ''),
-                            request=request,
-                        )
+        try:
+            with transaction.atomic():
+                if action_name == 'record_sale':
+                    d = request.data
+                    for c in codes:
+                        if c.sale_status == ExamAccessCode.SALE_UNSOLD and not c.revoked_at and c.is_active:
+                            access_codes.record_sale(
+                                request.user,
+                                c,
+                                sale_price=d.get('sale_price'),
+                                sale_currency=d.get('sale_currency'),
+                                payment_method=d.get('payment_method', ''),
+                                buyer_name=d.get('buyer_name', ''),
+                                buyer_phone=d.get('buyer_phone', ''),
+                                sale_reference=d.get('sale_reference', ''),
+                                request=request,
+                            )
+                            updated += 1
+                    if updated == 0:
+                        raise access_codes.CodeError('no_unsold_codes_selected', 400)
+                elif action_name == 'deactivate':
+                    for c in codes:
+                        if c.is_active and not c.revoked_at:
+                            access_codes.deactivate(request.user, c, reason=reason, request=request)
+                            updated += 1
+                elif action_name == 'activate':
+                    for c in codes:
+                        if (
+                            not c.is_active
+                            and not c.revoked_at
+                            and (c.max_redemptions is None or c.redemptions < c.max_redemptions)
+                            and (c.expires_at is None or c.expires_at > now)
+                        ):
+                            access_codes.reactivate(request.user, c, request=request)
+                            updated += 1
+                elif action_name == 'extend':
+                    new_exp = _parse_when(request.data.get('expires_at'))
+                    if not new_exp:
+                        return _err('invalid_expires_at', 400)
+                    for c in codes:
+                        access_codes.extend_expiration(request.user, c, new_exp, request=request)
                         updated += 1
-            except access_codes.CodeError as exc:
-                return _err(exc.code, exc.http, field=exc.field)
-        elif action_name == 'deactivate':
-            for c in codes:
-                if c.is_active and not c.revoked_at:
-                    access_codes.deactivate(request.user, c, reason=reason, request=request)
-                    updated += 1
-        elif action_name == 'activate':
-            for c in codes:
-                if (
-                    not c.is_active
-                    and not c.revoked_at
-                    and (c.max_redemptions is None or c.redemptions < c.max_redemptions)
-                    and (c.expires_at is None or c.expires_at > now)
-                ):
-                    access_codes.reactivate(request.user, c, request=request)
-                    updated += 1
-        elif action_name == 'extend':
-            new_exp = _parse_when(request.data.get('expires_at'))
-            if not new_exp:
-                return _err('invalid_expires_at', 400)
-            for c in codes:
-                access_codes.extend_expiration(request.user, c, new_exp, request=request)
-                updated += 1
-        elif action_name == 'revoke':
-            for c in codes:
-                if not c.revoked_at:
-                    access_codes.revoke(request.user, c, reason=reason or 'Bulk revocation', request=request)
-                    updated += 1
-        else:
-            return _err('invalid_action', 400)
+                elif action_name == 'revoke':
+                    for c in codes:
+                        if not c.revoked_at:
+                            access_codes.revoke(request.user, c, reason=reason or 'Bulk revocation', request=request)
+                            updated += 1
+                else:
+                    return _err('invalid_action', 400)
+        except access_codes.CodeError as exc:
+            return _err(exc.code, exc.http, field=exc.field)
 
         return Response({'success': True, 'updated_count': updated})
 

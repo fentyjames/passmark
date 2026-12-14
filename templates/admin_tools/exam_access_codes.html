@@ -197,7 +197,7 @@
           <template x-for="c in codes" :key="c.id">
             <tr :class="{'is-selected is-active bg-surf2/40': selectedIds.includes(c.id)}">
               <td data-label="{% trans 'Select' %}"><input type="checkbox" :value="c.id" x-model="selectedIds"></td>
-              <td data-label="{% trans 'Code' %}">
+              <td data-label="{% trans 'Access Code' %}">
                 <div class="flex items-center gap-1.5">
                   <span class="xc-code-box" x-text="revealedCodes[c.id] ? revealedCodes[c.id].code : ('•••••-••' + c.code_hint)"></span>
                   <button type="button" class="text-muted hover:text-text p-1" x-show="revealedCodes[c.id]" @click="copyCode(revealedCodes[c.id].code)" title="{% trans 'Copy code' %}" aria-label="{% trans 'Copy code' %}">
@@ -277,6 +277,9 @@
                       <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </button>
                   </template>
+                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openExtend(c)" title="{% trans 'Extend validity' %}">
+                    <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                  </button>
                   <template x-if="c.status !== 'revoked'">
                     <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openRevoke(c)" title="{% trans 'Revoke code' %}">
                       <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -435,6 +438,37 @@
             {% endfor %}
           </div>
         </div>
+
+        {% if not is_sales_only %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="al-field" style="margin:0">
+            <label class="al-field__label" for="xg-subj">{% trans "Subject Restrictions (comma-separated, optional)" %}</label>
+            <input id="xg-subj" class="al-field__control" placeholder="Mathematics, English Language" x-model="draft.subjects">
+          </div>
+          <div class="al-field" style="margin:0" x-show="draft.sale_status === 'complimentary'">
+            <label class="al-field__label" for="xg-type">{% trans "Scholarship Usage Model" %}</label>
+            <select id="xg-type" class="al-field__control" x-model="draft.code_type">
+              <option value="limited">{% trans "Limited Use (set max people)" %}</option>
+              <option value="unlimited_single">{% trans "Unlimited Single-User" %}</option>
+              <option value="unlimited_shared">{% trans "Unlimited Shared-Use (cohort)" %}</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="al-field" style="margin:0" x-show="draft.sale_status === 'complimentary' && draft.code_type === 'limited'">
+            <label class="al-field__label" for="xg-maxred">{% trans "Max Redemptions" %}</label>
+            <input id="xg-maxred" type="number" min="1" class="al-field__control" x-model.number="draft.max_redemptions">
+          </div>
+          <div class="al-field" style="margin:0">
+            <label class="al-field__label" for="xg-starts">{% trans "Activation Date (optional)" %}</label>
+            <input id="xg-starts" type="datetime-local" class="al-field__control" x-model="draft.starts_at">
+          </div>
+          <div class="al-field" style="margin:0">
+            <label class="al-field__label" for="xg-exp">{% trans "Expiration Date (optional)" %}</label>
+            <input id="xg-exp" type="datetime-local" class="al-field__control" x-model="draft.expires_at">
+          </div>
+        </div>
+        {% endif %}
 
         <p x-show="createError" x-cloak class="text-xs font-semibold text-error" x-text="createError" role="alert"></p>
       </div>
@@ -671,6 +705,21 @@
     </div>
   </div>
 
+  <!-- Extend Expiration Modal -->
+  <dialog id="xc-extend-modal" class="xc-dlg">
+    <h3 class="text-lg font-bold mb-3">{% trans "Extend Code Validity" %}</h3>
+    <form @submit.prevent="submitExtend()">
+      <div class="al-field mb-4">
+        <label class="al-field__label" for="xe-date">{% trans "New Expiration Date" %}</label>
+        <input id="xe-date" type="datetime-local" class="al-field__control" x-model="extendDate" required>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closeModal('xc-extend-modal')">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Save Extension" %}</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Export Report Modal -->
   <dialog id="xc-export-modal" class="xc-dlg">
     <h3 class="text-lg font-bold mb-2">{% trans "Export Sales & Access Code Report" %}</h3>
@@ -738,10 +787,17 @@ function accessCodeManager() {
       code_category: 'exam',
       code_type: 'limited',
       label: '',
+      max_redemptions: 1,
       attempts_per_redemption: 1,
       valid_days: 30,
       exam_types: [],
+      subjects: '',
+      starts_at: '',
+      expires_at: '',
     },
+
+    extendCodeId: null,
+    extendDate: '',
 
     saleTargetId: null,
     saleSaving: false,
@@ -766,7 +822,7 @@ function accessCodeManager() {
     },
 
     async api(url, opts = {}) {
-      if (window.Auth && Auth.apiFetch) {
+      if (typeof Auth !== 'undefined' && Auth.apiFetch) {
         return Auth.apiFetch(url, opts);
       }
       const csrf = (document.cookie.split('; ').find(r => r.startsWith('csrftoken=')) || '').split('=')[1] || '';
@@ -890,16 +946,26 @@ function accessCodeManager() {
         code_category: starter && starter.plan_kind === 'subscription' ? 'subscription' : 'exam',
         code_type: starter && starter.plan_kind === 'subscription' ? 'unlimited_single' : 'limited',
         label: starter ? starter.name : 'Sierra Leone Single-Exam Quick Pass',
+        max_redemptions: 1,
         attempts_per_redemption: starter && starter.attempts_count ? starter.attempts_count : 1,
         valid_days: starter && starter.valid_days ? starter.valid_days : 30,
         exam_types: starter && starter.exam_types ? [...starter.exam_types] : ['WASSCE', 'BECE', 'NPSE'],
+        subjects: '',
+        starts_at: '',
+        expires_at: '',
       };
       document.getElementById('xc-gen-modal').showModal();
     },
 
     onSaleModeChange() {
-      if (this.draft.sale_status !== 'complimentary' && (!this.draft.sale_price || parseFloat(this.draft.sale_price) <= 0)) {
-        this.draft.sale_price = '2.00';
+      if (this.draft.sale_status !== 'complimentary') {
+        if (!this.draft.sale_price || parseFloat(this.draft.sale_price) <= 0) {
+          this.draft.sale_price = '2.00';
+        }
+        if (this.draft.code_type === 'unlimited_shared') {
+          this.draft.code_type = 'limited';
+        }
+        this.draft.max_redemptions = 1;
       }
     },
 
@@ -931,23 +997,32 @@ function accessCodeManager() {
       this.createError = '';
       try {
         const count = Math.max(1, Math.min(500, parseInt(this.draft.count || 1, 10) || 1));
+        const effSaleStatus = this.isSalesOnly ? 'sold' : this.draft.sale_status;
+        const effCodeType = effSaleStatus === 'complimentary'
+          ? this.draft.code_type
+          : (this.draft.code_category === 'subscription' ? 'unlimited_single' : 'limited');
         const payload = {
           count: count,
           plan: this.draft.plan || null,
-          sale_status: this.isSalesOnly ? 'sold' : this.draft.sale_status,
+          sale_status: effSaleStatus,
           sale_currency: this.draft.sale_currency,
-          sale_price: this.draft.sale_status === 'complimentary' ? null : this.draft.sale_price,
-          payment_method: this.draft.sale_status === 'sold' ? this.draft.payment_method : '',
+          sale_price: effSaleStatus === 'complimentary' ? null : this.draft.sale_price,
+          payment_method: effSaleStatus === 'sold' ? this.draft.payment_method : '',
           buyer_name: this.draft.buyer_name,
           buyer_phone: this.draft.buyer_phone,
           sale_reference: this.draft.sale_reference,
           code_category: this.draft.code_category,
-          code_type: this.draft.code_category === 'subscription' ? 'unlimited_single' : 'limited',
+          code_type: effCodeType,
           label: this.draft.label,
-          max_redemptions: 1,
+          max_redemptions: effSaleStatus === 'complimentary'
+            ? (effCodeType === 'unlimited_shared' ? null : (this.draft.max_redemptions || 1))
+            : 1,
           attempts_per_redemption: this.draft.code_category === 'subscription' ? null : (this.draft.attempts_per_redemption || 1),
           valid_days: this.draft.valid_days || 30,
           exam_types: this.draft.exam_types,
+          subjects: this.draft.subjects ? this.draft.subjects.split(',').map(s => s.trim()).filter(Boolean) : [],
+          starts_at: this.draft.starts_at || null,
+          expires_at: this.draft.expires_at || null,
         };
 
         const endpoint = count > 1 ? '/api/v1/exam-bank/codes/bulk-create/' : '/api/v1/exam-bank/codes/';
@@ -1156,6 +1231,25 @@ function accessCodeManager() {
         body: JSON.stringify({ reason }),
       });
       if (res && res.ok) {
+        await this.loadCodes(this.page);
+        await this.loadAnalytics();
+      }
+    },
+
+    openExtend(c) {
+      this.extendCodeId = c.id;
+      this.extendDate = '';
+      document.getElementById('xc-extend-modal').showModal();
+    },
+
+    async submitExtend() {
+      if (!this.extendDate || !this.extendCodeId) return;
+      const res = await this.api(`/api/v1/exam-bank/codes/${this.extendCodeId}/extend/`, {
+        method: 'POST',
+        body: JSON.stringify({ expires_at: this.extendDate }),
+      });
+      if (res && res.ok) {
+        this.closeModal('xc-extend-modal');
         await this.loadCodes(this.page);
         await this.loadAnalytics();
       }
