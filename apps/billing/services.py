@@ -544,6 +544,21 @@ def seed_default_plans():
     """Create starter West Africa plans across Sierra Leone (SLE), Nigeria (NGN), Ghana (GHS), and USD if empty."""
     defaults = [
         dict(
+            code='sl-single-exam-2sle',
+            name='Sierra Leone Single-Exam Quick Pass',
+            description='1 official-duration timed CBT mock exam sitting (WASSCE, BECE, or NPSE), valid for 30 days.',
+            plan_kind=ExamPlan.KIND_PACK,
+            billing_interval=ExamPlan.INTERVAL_ONE_TIME,
+            valid_days=30,
+            attempts_count=1,
+            price=Decimal('2.00'),
+            currency='SLE',
+            country_focus='SL',
+            exam_types=['WASSCE', 'BECE', 'NPSE'],
+            is_featured=True,
+            sort_order=0,
+        ),
+        dict(
             code='sl-monthly-unlimited',
             name='Sierra Leone Monthly Unlimited Pass',
             description='Unlimited WASSCE, BECE & NPSE timed mock exams, practice sets, quizzes, and PDF reports for 30 days.',

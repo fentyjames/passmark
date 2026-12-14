@@ -68,6 +68,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     ROLE_STUDENT = 'student'
     ROLE_PARENT = 'parent'
     ROLE_AUDITOR = 'auditor'
+    ROLE_SALES = 'sales'
     ROLE_TEACHER = 'teacher'
     ROLE_EXAM_REVIEWER = 'exam_reviewer'
     ROLE_ADMIN = 'admin'
@@ -78,6 +79,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         (ROLE_STUDENT, _('Student')),
         (ROLE_PARENT, _('Parent')),
         (ROLE_AUDITOR, _('Auditor')),
+        (ROLE_SALES, _('Sales')),
         (ROLE_TEACHER, _('Teacher')),
         (ROLE_EXAM_REVIEWER, _('Exam Reviewer')),
         (ROLE_ADMIN, _('Admin')),
@@ -295,6 +297,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.ROLE_STUDENT: 1,
             self.ROLE_PARENT: 2,
             self.ROLE_AUDITOR: 2,
+            self.ROLE_SALES: 2,
             self.ROLE_TEACHER: 3,
             self.ROLE_EXAM_REVIEWER: 3,
             self.ROLE_ADMIN: 4,
@@ -308,6 +311,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.ROLE_STUDENT: 1,
             self.ROLE_PARENT: 2,
             self.ROLE_AUDITOR: 2,
+            self.ROLE_SALES: 2,
             self.ROLE_TEACHER: 3,
             self.ROLE_EXAM_REVIEWER: 3,
             self.ROLE_ADMIN: 4,
