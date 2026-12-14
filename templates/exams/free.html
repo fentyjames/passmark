@@ -1,0 +1,305 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+{# Free exam for people without an account. Standalone like the other signed-out pages (it does not extend base.html, which sends signed-out visitors to the sign-in page). #}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% trans "Free exam" %} — PassMark Online</title>
+  <meta name="description" content="{% trans 'Sit one free standard exam without an account. Confirm your phone number or email with a one-time code.' %}" />
+  {% include "partials/public_head.html" %}
+  {% include "partials/public_exam_css.html" %}
+  <link rel="stylesheet" href="/static/css/al-dialog.css?v=2" />
+  <script defer src="{% url 'javascript-catalog' %}?l={{ LANGUAGE_CODE }}"></script>
+</head>
+<body>
+{% include "partials/public_header.html" %}
+<main id="al-main" tabindex="-1" class="xf-main">
+{{ hall_config|json_script:"xh-config" }}
+{% include "exams/_exam_styles.html" %}
+<style>
+  .xf-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 16px 0 0; padding: 0; }
+  .xf-steps li { font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--t-border2);
+                 color: var(--t-muted2); background: var(--t-surface); }
+  .xf-steps li[aria-current="step"] { background: var(--t-primary); color: #fff; border-color: var(--t-primary); }
+  .xf-steps li.is-done { color: var(--t-success); border-color: var(--t-success); }
+  .xf-narrow { max-width: 40rem; }
+  .xf-privacy { border: 1px solid var(--t-border); border-radius: 8px; padding: 12px 14px; background: var(--t-surf2); font-size: .8125rem; color: var(--t-muted2); }
+  .xf-privacy h3 { font-size: .875rem; font-weight: 800; color: var(--t-text); margin: 0 0 4px; }
+  .xf-privacy ul { margin: 4px 0 10px; padding-inline-start: 18px; }
+  .xf-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: .875rem; }
+  .xf-check input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  .xf-code { font-size: 1.5rem; letter-spacing: .4em; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .xf-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  @media (max-width: 480px) { .xf-actions .al-btn { flex: 1 1 100%; } }
+</style>
+
+<div class="container xh" x-data="examFree()" x-init="AlMath.watch($el)">
+  <p class="sr-only" role="status" aria-live="polite" x-text="announce"></p>
+
+  <div x-show="view === 'choose'">
+    <header class="xh-head">
+      <span class="xh-mode xh-mode--exam">{% trans "Free standard exam" %}</span>
+      <h1 class="mt-2">{% trans "Sit a free exam" %}</h1>
+      <p class="xh-sub">{% trans "No account needed. Choose a paper, confirm your phone number or email with a one-time code, and sit one standard exam with a server-timed countdown. Each person gets one free exam." %}</p>
+      <p class="xh-sub">
+        <a href="/login/?next=/exams/practice/" class="underline font-semibold">{% trans "Already have an account? Sign in" %}</a>
+        · <a href="/exams/practice/" class="underline font-semibold">{% trans "Try practice questions first" %}</a>
+      </p>
+    </header>
+
+    <ol class="xf-steps" aria-label="{% trans 'Steps' %}" data-testid="xf-steps">
+      <template x-for="(label, i) in stepLabels" :key="i">
+        <li :aria-current="stepNo === i + 1 ? 'step' : null" :class="stepNo > i + 1 ? 'is-done' : ''" x-text="(i + 1) + '. ' + label"></li>
+      </template>
+    </ol>
+
+    <section x-show="active.length" x-cloak class="xh-card mt-4" aria-labelledby="xf-resume-h" style="border-color:var(--t-primary)">
+      <h2 id="xf-resume-h" class="text-base font-bold">{% trans "You have an exam in progress" %}</h2>
+      <ul style="list-style:none;padding:0;margin:8px 0 0">
+        <template x-for="s in active" :key="s.id">
+          <li class="xh-row" style="align-items:center;justify-content:space-between;padding:6px 0">
+            <span class="text-sm"><span class="font-semibold" x-text="s.title || (s.exam_type + ' · ' + s.subject)"></span>
+              <span class="xh-muted ms-1" x-text="T.progress(s.answered, s.total)"></span></span>
+            <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="resume(s.id)">{% trans "Resume" %}</button>
+          </li>
+        </template>
+      </ul>
+    </section>
+
+    <noscript><p class="xh-note xh-note--warn mt-4">{% trans "This page needs JavaScript to choose and sit an exam." %}</p></noscript>
+    <div x-show="catErr" x-cloak class="xh-note xh-note--err mt-4" role="alert">
+      <span x-text="catErr"></span>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm ms-2" @click="loadCatalog()">{% trans "Try again" %}</button>
+    </div>
+    <p x-show="loadingCat" class="xh-sub mt-4">{% trans "Loading exams…" %}</p>
+
+    <!-- Step 1: choose -->
+    <section class="xh-card mt-4 xf-narrow" x-show="step === 'choose'" aria-labelledby="xf-choose-h">
+      <h2 id="xf-choose-h" class="text-base font-bold mb-3">{% trans "1. Choose your paper" %}</h2>
+      <div class="al-field mb-3" x-show="mocks.length" x-cloak data-testid="xf-mocks">
+        <label class="al-field__label" for="xf-mock">{% trans "Mock exam" %}</label>
+        <select id="xf-mock" class="al-field__control" x-model="sel.mock_id" @change="refreshSide()">
+          <option value="">{% trans "No mock — choose a paper below" %}</option>
+          <template x-for="m in mocks" :key="m.id">
+            <option :value="m.id" :selected="m.id === sel.mock_id" x-text="mockLabel(m)"></option>
+          </template>
+        </select>
+      </div>
+      <div class="xh-row" x-show="!sel.mock_id">
+        <div class="al-field">
+          <label class="al-field__label" for="xf-tier">{% trans "Exam" %}</label>
+          <select id="xf-tier" class="al-field__control" x-model="sel.exam_type" @change="onTier()">
+            <template x-for="e in catalog" :key="e.exam_type">
+              <option :value="e.exam_type" :selected="e.exam_type === sel.exam_type" x-text="e.exam_type"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="xf-subject">{% trans "Subject" %}</label>
+          <select id="xf-subject" class="al-field__control" x-model="sel.subject" @change="onSubject()">
+            <template x-for="s in subjects" :key="s.subject">
+              <option :value="s.subject" :selected="s.subject === sel.subject" x-text="s.subject"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field" x-show="years.length" x-cloak>
+          <label class="al-field__label" for="xf-year">{% trans "Year" %}</label>
+          <select id="xf-year" class="al-field__control" x-model="sel.year" @change="onYear()">
+            <option value="">{% trans "Mixed questions (a practice set)" %}</option>
+            <template x-for="y in years" :key="y.year">
+              <option :value="String(y.year)" :selected="String(y.year) === String(sel.year)" x-text="yearLabel(y)"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field" x-show="sel.year && papers.length > 1" x-cloak>
+          <label class="al-field__label" for="xf-paper">{% trans "Paper / section" %}</label>
+          <select id="xf-paper" class="al-field__control" x-model="sel.paper_label" @change="onPaper()">
+            <template x-for="p in papers" :key="p.paper_label">
+              <option :value="p.paper_label" :selected="p.paper_label === sel.paper_label" x-text="paperLabel(p)"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field" x-show="!sel.year" x-cloak>
+          <label class="al-field__label" for="xf-count">{% trans "Questions" %}</label>
+          <select id="xf-count" class="al-field__control" x-model.number="sel.ecount" @change="refreshSide()">
+            <template x-for="c in cfg.counts" :key="c"><option :value="c" :selected="c === sel.ecount" x-text="c"></option></template>
+          </select>
+        </div>
+      </div>
+      <p class="xh-sub" x-show="!loadingCat && !catErr && !subjects.length" x-cloak>{% trans "No exams are available for this choice yet." %}</p>
+      <div class="xf-actions">
+        <button type="button" class="al-btn al-btn-primary" :disabled="!sel.subject && !sel.mock_id" @click="goStep('intro')">{% trans "Continue" %}</button>
+      </div>
+    </section>
+
+    <!-- Step 2: instructions -->
+    <section class="xh-card mt-4 xf-narrow" x-show="step === 'intro'" x-cloak aria-labelledby="xf-intro-h">
+      <h2 id="xf-intro-h" tabindex="-1" class="text-base font-bold">{% trans "2. Read the instructions" %}</h2>
+      <p class="mt-2 font-semibold" x-text="selectionLine"></p>
+      <p class="mt-2" aria-live="polite">
+        <span class="xh-badge xh-badge--ok" x-show="preview && preview.is_complete_paper" x-cloak>{% trans "Complete past paper" %}</span>
+        <span class="xh-badge" x-show="!(preview && preview.is_complete_paper)"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
+      </p>
+      <div class="xh-note mt-3" aria-live="polite" data-testid="xh-duration">
+        <template x-if="preview">
+          <div>
+            <p><b x-text="T.minutes(preview.minutes)"></b>
+              <span class="xh-basis" :class="'xh-basis--' + preview.basis" x-text="basisBadge(preview.basis)"></span></p>
+            <p class="mt-1" x-text="preview.duration_label"></p>
+            <p class="mt-1" x-show="preview.question_count" x-text="T.questions(preview.question_count)"></p>
+          </div>
+        </template>
+        <template x-if="!preview"><span>{% trans "The time limit is shown with the countdown. The clock starts when you press Start exam." %}</span></template>
+      </div>
+      <ul class="xh-list">
+        <li>{% trans "The countdown runs on the server clock. It keeps running if you close the page." %}</li>
+        <li>{% trans "Answer keys and explanations appear only after you submit." %}</li>
+        <li>{% trans "Your answers are saved automatically. If you reload this page you can resume." %}</li>
+        <li>{% trans "At zero the exam is submitted for you. You need at least 20% of the questions answered to submit early." %}</li>
+        <li>{% trans "You get one free exam. Use it when you are ready." %}</li>
+      </ul>
+      <div class="xf-actions">
+        <button type="button" class="al-btn al-btn-secondary" @click="goStep('choose')">{% trans "Back" %}</button>
+        <button type="button" class="al-btn al-btn-primary" @click="afterIntro()">{% trans "Continue" %}</button>
+      </div>
+    </section>
+
+    <!-- Step 3: details -->
+    <section class="xh-card mt-4 xf-narrow" x-show="step === 'details'" x-cloak aria-labelledby="xf-details-h">
+      <h2 id="xf-details-h" tabindex="-1" class="text-base font-bold">{% trans "3. Your details" %}</h2>
+      <p class="xh-sub">{% trans "We send a 6-digit code to confirm it is you. We do not ask for a national ID." %}</p>
+      <form @submit.prevent="sendCode(false, $refs.sendBtn)" novalidate class="mt-3">
+        <div class="al-field">
+          <label class="al-field__label" for="xf-name">{% trans "Full name" %} <span aria-hidden="true">*</span></label>
+          <input id="xf-name" class="al-field__control" type="text" x-model="form.name" autocomplete="name" required aria-required="true" maxlength="150">
+        </div>
+        <div class="al-field mt-3">
+          <span class="al-field__label" id="xf-kind-l">{% trans "Send the code to my" %}</span>
+          <div class="al-seg al-seg--sm" role="radiogroup" aria-labelledby="xf-kind-l">
+            <input type="radio" class="al-seg__radio" name="xf-kind" id="xf-kind-phone" value="phone" x-model="form.kind"><label for="xf-kind-phone">{% trans "Phone number" %}</label>
+            <input type="radio" class="al-seg__radio" name="xf-kind" id="xf-kind-email" value="email" x-model="form.kind"><label for="xf-kind-email">{% trans "Email" %}</label>
+          </div>
+        </div>
+        <div class="al-field mt-3">
+          <label class="al-field__label" for="xf-contact"><span x-text="form.kind === 'email' ? T.emailLabel : T.phoneLabel"></span> <span aria-hidden="true">*</span></label>
+          <input id="xf-contact" class="al-field__control" x-model="form.contact" required aria-required="true" aria-describedby="xf-contact-hint"
+                 :type="form.kind === 'email' ? 'email' : 'tel'" :inputmode="form.kind === 'email' ? 'email' : 'tel'"
+                 :autocomplete="form.kind === 'email' ? 'email' : 'tel'" :placeholder="form.kind === 'email' ? 'name@example.com' : '+232 76 123456'">
+          <p id="xf-contact-hint" class="al-field__hint" x-text="form.kind === 'email' ? T.emailHint : T.phoneHint"></p>
+        </div>
+
+        <div class="xf-privacy mt-4" role="note" aria-labelledby="xf-privacy-h" data-testid="xf-privacy">
+          <h3 id="xf-privacy-h">{% trans "Privacy notice" %}</h3>
+          <p><b>{% trans "Why we ask." %}</b> {% trans "To send you a one-time code, and to make sure each person gets one free exam." %}</p>
+          <p class="mt-2"><b>{% trans "What we keep:" %}</b></p>
+          <ul>
+            <li>{% trans "Your name." %}</li>
+            <li>{% trans "A scrambled fingerprint of your phone number or email, so we can recognise it again without storing it in readable form." %}</li>
+            <li>{% trans "A masked version of your contact, such as ***123 or a***@example.com." %}</li>
+            <li>{% trans "Your exam answers and result." %}</li>
+          </ul>
+          <p><b>{% trans "What we do not keep:" %}</b> {% trans "no national ID, and your exam record does not hold your full phone number or email address in readable form." %}</p>
+          <p class="mt-2">{% trans "If we send your code by text message, your phone number stays in our outgoing text-message log as a delivery record (the message itself is encrypted and wiped once it is delivered or fails). It is not part of your exam record." %}</p>
+          <p class="mt-2"><b>{% trans "How long." %}</b> {% trans "The code works for 10 minutes. Signing in on this browser lasts 30 days, after which you confirm a new code. We keep your record so that the one-free-exam rule keeps working. Ask the exam team if you want it deleted." %}</p>
+        </div>
+        <label class="xf-check">
+          <input type="checkbox" x-model="form.consent" required aria-required="true">
+          <span>{% trans "I have read the privacy notice and agree that PassMark Online may use my details as described to send me a code and to give me one free exam." %}</span>
+        </label>
+
+        <p class="xh-note xh-note--err mt-3" role="alert" x-show="form.err" x-cloak>
+          <span x-text="form.err"></span>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm ms-2" x-show="form.suggest" x-cloak @click="useOtherKind()" x-text="form.suggest === 'email' ? T.useEmail : T.usePhone"></button>
+        </p>
+        <div class="xf-actions">
+          <button type="button" class="al-btn al-btn-secondary" @click="goStep('intro')">{% trans "Back" %}</button>
+          <button type="submit" x-ref="sendBtn" class="al-btn al-btn-primary" :disabled="form.busy">{% trans "Send me a code" %}</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Step 4: code -->
+    <section class="xh-card mt-4 xf-narrow" x-show="step === 'code'" x-cloak aria-labelledby="xf-code-h">
+      <h2 id="xf-code-h" tabindex="-1" class="text-base font-bold">{% trans "4. Enter your code" %}</h2>
+      <p class="xh-sub" x-text="codeStep.sent"></p>
+      <div x-show="devCode" x-cloak class="mt-3 mb-2 p-3 rounded" style="background:rgba(37,99,235,0.12);border:1px solid rgba(37,99,235,0.4);border-radius:8px;">
+        <p class="text-xs font-bold uppercase tracking-wider" style="color:var(--t-primary,#2563eb);margin-bottom:4px;">{% trans "Your 6-Digit Code (Local Dev Server):" %}</p>
+        <span class="text-2xl font-extrabold font-mono tracking-widest" style="color:var(--t-primary,#2563eb);letter-spacing:0.25em;" x-text="devCode"></span>
+      </div>
+      <form @submit.prevent="verifyCode($refs.verifyBtn)" novalidate class="mt-3">
+        <div class="al-field">
+          <label class="al-field__label" for="xf-code">{% trans "6-digit code" %}</label>
+          <input id="xf-code" class="al-field__control xf-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*"
+                 maxlength="6" x-model="codeStep.code" aria-describedby="xf-code-err" :aria-invalid="codeStep.err ? 'true' : 'false'">
+          <p id="xf-code-err" class="al-field__error" role="alert" x-show="codeStep.err" x-text="codeStep.err" x-cloak></p>
+        </div>
+        <div class="xf-actions">
+          <button type="submit" x-ref="verifyBtn" class="al-btn al-btn-primary" :disabled="codeStep.busy || codeStep.code.replace(/\D/g, '').length < 6">{% trans "Confirm code" %}</button>
+          <button type="button" class="al-btn al-btn-secondary" :disabled="form.busy || codeStep.resendIn > 0" @click="sendCode(true, $event.currentTarget)"
+                  x-text="codeStep.resendIn > 0 ? T.resendIn(codeStep.resendIn) : T.resend"></button>
+          <button type="button" class="al-btn al-btn-ghost" @click="goStep('details')">{% trans "Change my details" %}</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Confirmed: start or unlock -->
+    <section class="xh-card mt-4 xf-narrow" x-show="step === 'ready'" x-cloak aria-labelledby="xf-ready-h">
+      <h2 id="xf-ready-h" tabindex="-1" class="text-base font-bold">{% trans "4. You are confirmed" %}</h2>
+      <p class="xh-sub" x-show="visitor"><span x-text="visitor ? T.confirmedAs(visitor.name, visitor.contact_masked) : ''"></span>
+        <button type="button" class="underline font-semibold ms-1" @click="signOutVisitor()">{% trans "Not you? Use other details" %}</button></p>
+      <p class="xh-sub mt-2" x-text="selectionLine"></p>
+      <div class="xh-note mt-3" x-show="preview" x-cloak>
+        <b x-text="preview ? T.minutes(preview.minutes) : ''"></b>
+        <span class="xh-basis" :class="preview ? 'xh-basis--' + preview.basis : ''" x-text="preview ? basisBadge(preview.basis) : ''"></span>
+      </div>
+      <p class="xh-note mt-3" x-show="access === null && !checking" x-cloak>{% trans "We could not check your exam access. Check your connection and try again." %}</p>
+      <p class="xh-sub mt-3" x-show="access && access.allowed" x-cloak>{% trans "The clock starts when you press Start exam." %}</p>
+      <div class="xf-actions" x-show="access && access.allowed" x-cloak>
+        <button type="button" class="al-btn al-btn-primary" :disabled="busy" @click="start('exam', $event.currentTarget)">{% trans "Start exam" %}</button>
+      </div>
+      <div class="mt-3">{% include "exams/_exam_unlock.html" %}</div>
+      <div class="xf-actions">
+        <button type="button" class="al-btn al-btn-ghost" @click="goStep('choose')">{% trans "Choose a different paper" %}</button>
+      </div>
+    </section>
+  </div>
+
+  {% include "exams/_exam_runner.html" %}
+</div>
+
+{% include "exams/_exam_scripts.html" %}
+<script>
+Object.assign(window.EXAM_T, {
+  emailLabel: "{% filter escapejs %}{{ _("Email address")|escapejs }}{% endfilter %}",
+  phoneLabel: "{% filter escapejs %}{{ _("Phone number")|escapejs }}{% endfilter %}",
+  emailHint: "{% filter escapejs %}{{ _("We send the code to this address.")|escapejs }}{% endfilter %}",
+  phoneHint: "{% filter escapejs %}{{ _("Include your country code, for example +232 for Sierra Leone. We send the code by text message.")|escapejs }}{% endfilter %}",
+  useEmail: "{% filter escapejs %}{{ _("Use email instead")|escapejs }}{% endfilter %}",
+  usePhone: "{% filter escapejs %}{{ _("Use phone number instead")|escapejs }}{% endfilter %}",
+  nameShort: "{% filter escapejs %}{{ _("Enter your full name.")|escapejs }}{% endfilter %}",
+  contactNeeded: "{% filter escapejs %}{{ _("Enter your phone number or email address.")|escapejs }}{% endfilter %}",
+  consentNeeded: "{% filter escapejs %}{{ _("Tick the box to agree to the privacy notice.")|escapejs }}{% endfilter %}",
+  codeShort: "{% filter escapejs %}{{ _("Enter all 6 digits.")|escapejs }}{% endfilter %}",
+  resend: "{% filter escapejs %}{{ _("Send a new code")|escapejs }}{% endfilter %}",
+  cantSend: "{% filter escapejs %}{{ _("We cannot send codes right now. Please try again later, or try the other way of receiving a code.")|escapejs }}{% endfilter %}",
+  fSent: "{% filter escapejs %}{{ _("We sent a code to %s. It works for 10 minutes.")|escapejs }}{% endfilter %}",
+  fConfirmed: "{% filter escapejs %}{{ _("Confirmed as %s (%s).")|escapejs }}{% endfilter %}",
+  stepChoose: "{% filter escapejs %}{{ _("Choose paper")|escapejs }}{% endfilter %}",
+  stepRead: "{% filter escapejs %}{{ _("Instructions")|escapejs }}{% endfilter %}",
+  stepDetails: "{% filter escapejs %}{{ _("Your details")|escapejs }}{% endfilter %}",
+  stepConfirm: "{% filter escapejs %}{{ _("Confirm code")|escapejs }}{% endfilter %}",
+  stepExam: "{% filter escapejs %}{{ _("Exam")|escapejs }}{% endfilter %}",
+  stepResult: "{% filter escapejs %}{{ _("Result")|escapejs }}{% endfilter %}",
+  mockTag: "{% filter escapejs %}{{ _("Mock exam")|escapejs }}{% endfilter %}",
+});
+</script>
+<script src="/static/js/exams/exam-free.js?v=4"></script>
+</main>
+{% include "partials/public_footer.html" %}
+<script defer src="/static/js/al-dialog.js?v=7"></script>
+<script defer src="/static/vendor/alpinejs-3.17.5.min.js"></script>
+</body>
+</html>

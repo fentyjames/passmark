@@ -1,0 +1,2 @@
+# Never commit private keys. The public cert (.crt) is distributed to devices.
+*.key

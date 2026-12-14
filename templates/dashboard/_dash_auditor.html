@@ -1,0 +1,249 @@
+{% comment %}
+Auditor (read-only oversight) dashboard body. Root Alpine component: auditorDash().
+`full_log` (passed only from dashboard/audit.html) switches the Activity log
+card from a compact dashboard-widget preview (small page, a "view full audit
+log" link, no export) into the full paginated + exportable table used on the
+standalone /audit/ page.
+{% endcomment %}
+{% load i18n al_i18n al_icons %}
+{% trans "anonymous" as t_anonymous %}
+{% trans "Export CSV" as t_export %}
+{% trans "Export failed" as t_export_failed %}
+{% trans "Page {page} of {pages}" as t_page_of %}
+{% trans "Previous" as t_prev %}
+{% trans "Next" as t_next %}
+{% trans "View full audit log" as t_view_full %}
+<div x-data="auditorDash({{ full_log|yesno:'true,false' }})" x-init="i18n = JSON.parse((document.getElementById('dash-auditor-i18n') || {}).textContent || '{}')">
+{% i18n_script "dash-auditor-i18n" anonymous=t_anonymous export=t_export exportFailed=t_export_failed pageOf=t_page_of %}
+
+  <!-- KPI tiles -->
+  <div class="al-kpis grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 anim-stagger">
+    <div class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-mono text-muted uppercase tracking-widest">{% trans "Events 24h" %}</span>
+        <div class="w-8 h-8 rounded-lg bg-sky/10 flex items-center justify-center">
+          <svg class="w-4 h-4 text-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+      </div>
+      <p class="font-display font-bold text-3xl text-text" x-text="events.total_24h ?? '—'">—</p>
+      <p class="text-xs text-muted mt-0.5"><span x-text="events.total_7d ?? 0"></span> {% trans "in 7d" %}</p>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-mono text-muted uppercase tracking-widest">{% trans "Active users" %}</span>
+        <div class="w-8 h-8 rounded-lg bg-green/10 flex items-center justify-center">
+          <svg class="w-4 h-4 text-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z"/></svg>
+        </div>
+      </div>
+      <p class="font-display font-bold text-3xl text-text" x-text="events.active_users ?? '—'">—</p>
+      <p class="text-xs text-muted mt-0.5">{% trans "last 7 days" %}</p>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-mono text-muted uppercase tracking-widest">{% trans "Data changes" %}</span>
+        <div class="w-8 h-8 rounded-lg bg-amber/10 flex items-center justify-center">
+          <svg class="w-4 h-4 text-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        </div>
+      </div>
+      <p class="font-display font-bold text-3xl text-text" x-text="events.writes ?? '—'">—</p>
+      <p class="text-xs text-muted mt-0.5">{% trans "writes · 7d" %}</p>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-mono text-muted uppercase tracking-widest">{% trans "Error rate" %}</span>
+        <div class="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center">
+          <svg class="w-4 h-4 text-error" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+        </div>
+      </div>
+      <p class="font-display font-bold text-3xl text-text"
+         x-text="anomalies.error_rate != null ? anomalies.error_rate + '%' : '—'">—</p>
+      <p class="text-xs text-muted mt-0.5"><span x-text="anomalies.server_5xx ?? 0"></span> {% trans "server errors" %}</p>
+    </div>
+  </div>
+
+  <div class="al-dash-cols grid lg:grid-cols-3 gap-6">
+
+    <!-- Left (2/3): compliance + activity feed -->
+    <div class="lg:col-span-2 space-y-6">
+
+      <!-- Compliance: events by action + data-change sparkline -->
+      <div class="bg-surface border border-border rounded-2xl p-5">
+        <h2 class="font-display font-bold text-lg mb-4">{% trans "Compliance overview" %}</h2>
+        <div class="grid sm:grid-cols-2 gap-6">
+          <div class="space-y-3">
+            <p class="text-xs uppercase tracking-wider text-muted font-semibold">{% trans "Events by action (7d)" %}</p>
+            <template x-for="r in byActionRows" :key="r.action">
+              <div>
+                <div class="flex items-center justify-between text-sm mb-1">
+                  <span class="text-text" x-text="alEnum('action', r.action)"></span>
+                  <span class="font-mono text-muted" x-text="r.count"></span>
+                </div>
+                <div class="h-1.5 rounded-full bg-border overflow-hidden">
+                  <div class="h-full rounded-full" :class="r.color" :style="'width:' + r.pct + '%'"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-muted font-semibold mb-2">{% trans "Data changes · 14 days" %}</p>
+            <svg viewBox="0 0 300 70" preserveAspectRatio="none" class="w-full h-20" x-show="spark">
+              <polyline :points="spark" fill="none" stroke="currentColor" stroke-width="2"
+                        class="text-amber" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity log feed -->
+      <div class="bg-surface border border-border rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+          <h2 class="font-display font-bold text-lg">{% trans "Activity log" %}</h2>
+          <div class="flex items-center gap-2">
+            <select x-model="filters.action" @change="reload()" aria-label="{% trans 'Filter by action' %}"
+                    class="bg-surf2 border border-border rounded-lg px-2 py-1.5 text-xs text-text cursor-pointer">
+              <option value="">{% trans "All actions" %}</option>
+              <option value="READ">{% trans "Read" %}</option>
+              <option value="CREATE">{% trans "Create" %}</option>
+              <option value="UPDATE">{% trans "Update" %}</option>
+              <option value="DELETE">{% trans "Delete" %}</option>
+            </select>
+            <label class="sr-only" for="daud-q">{% trans "Search activity log" %}</label>
+            <input x-model="filters.q" id="daud-q" @keydown.enter="reload()" placeholder="{% trans 'Search path / user…' %}"
+                   class="bg-surf2 border border-border rounded-lg px-3 py-1.5 text-xs text-text w-44">
+            {% if full_log %}
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="exportCsv()">{{ t_export }}</button>
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="exportPdf()">{% trans "Export PDF" %}</button>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm al-table-cards{% if not full_log %} al-audit-preview{% endif %}">
+            <thead>
+              <tr class="text-start text-xs text-muted uppercase tracking-wider border-b border-border">
+                <th class="py-2 pe-3 font-semibold">{% trans "When" %}</th>
+                <th class="py-2 pe-3 font-semibold">{% trans "User" %}</th>
+                <th class="py-2 pe-3 font-semibold">{% trans "Action" %}</th>
+                <th class="py-2 pe-3 font-semibold al-col-lo">{% trans "Resource" %}</th>
+                <th class="py-2 pe-3 font-semibold text-end">{% trans "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="l in logs" :key="l.id">
+                <tr class="border-b border-border/50 hover:bg-surf2/50">
+                  <td data-label="{% trans 'When' %}" class="py-2 pe-3 text-muted whitespace-nowrap" x-text="formatDate(l.created_at)"></td>
+                  <td data-label="{% trans 'User' %}" class="py-2 pe-3 text-text truncate max-w-[140px]" x-text="l.user_email || i18n.anonymous || 'anonymous'"></td>
+                  <td data-label="{% trans 'Action' %}" class="py-2 pe-3">
+                    <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded" :class="actionClass(l.action)" x-text="alEnum('action', l.action)"></span>
+                  </td>
+                  <td data-label="{% trans 'Resource' %}" class="py-2 pe-3 text-muted2 truncate max-w-[220px] al-col-lo" :title="l.path">
+                    <span class="text-text" x-text="l.resource_type"></span>
+                    <span class="text-muted" x-text="' ' + (l.method || '')"></span>
+                  </td>
+                  <td data-label="{% trans 'Status' %}" class="py-2 pe-3 text-end font-mono"
+                      :class="l.status_code >= 500 ? 'text-error' : l.status_code >= 400 ? 'text-amber' : 'text-green'"
+                      x-text="l.status_code"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <div x-show="loadingLogs" class="py-6 text-center text-sm text-muted">{% trans "Loading…" %}</div>
+          <div x-show="!loadingLogs && logs.length === 0" x-cloak class="py-6 text-center text-sm text-muted">{% trans "No matching events" %}</div>
+        </div>
+        {% if full_log %}
+        <div class="flex items-center justify-between mt-4" x-show="!loadingLogs && logs.length > 0" x-cloak>
+          <p class="text-xs text-muted" x-text="paginationLabel()"></p>
+          <div class="flex items-center gap-2">
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page <= 1"
+                    @click="goPage(pageInfo.page - 1)" aria-label="{{ t_prev }}">{{ t_prev }}</button>
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page >= pageInfo.pages"
+                    @click="goPage(pageInfo.page + 1)" aria-label="{{ t_next }}">{{ t_next }}</button>
+          </div>
+        </div>
+        {% else %}
+        <div class="mt-3 text-center">
+          <a href="/audit/" class="text-sm text-sky hover:text-sky/80 transition-colors">{{ t_view_full }} →</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right: oversight tools + security + anomalies + platform -->
+    <div class="space-y-5">
+      {% if not full_log %}
+      {% trans "Oversight tools" as ql_title %}{% quick_links "admin" as links %}
+      {% include "partials/quick_links.html" with ql_id="dash-auditor-links-h" %}
+      {% endif %}
+
+      <!-- Security & access -->
+      <div class="bg-surface border border-border rounded-2xl p-5">
+        <h2 class="font-display font-bold text-sm mb-4">{% trans "Security & access" %}</h2>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-surf2 border border-border/60 rounded-xl p-3">
+            <p class="font-display font-bold text-xl text-error" x-text="security.failed_logins ?? 0">0</p>
+            <p class="text-xs text-muted mt-0.5">{% trans "Failed logins" %}</p>
+          </div>
+          <div class="bg-surf2 border border-border/60 rounded-xl p-3">
+            <p class="font-display font-bold text-xl text-green" x-text="security.successful_logins ?? 0">0</p>
+            <p class="text-xs text-muted mt-0.5">{% trans "Logins" %}</p>
+          </div>
+          <div class="bg-surf2 border border-border/60 rounded-xl p-3">
+            <p class="font-display font-bold text-xl text-amber" x-text="security.locked_accounts ?? 0">0</p>
+            <p class="text-xs text-muted mt-0.5">{% trans "Locked accounts" %}</p>
+          </div>
+          <div class="bg-surf2 border border-border/60 rounded-xl p-3">
+            <p class="font-display font-bold text-xl text-text" x-text="security.denied_403 ?? 0">0</p>
+            <p class="text-xs text-muted mt-0.5">{% trans "Denied (403)" %}</p>
+          </div>
+        </div>
+        <p class="text-xs uppercase tracking-wider text-muted font-semibold mb-2">{% trans "Recent logins" %}</p>
+        <div class="space-y-1.5">
+          <template x-for="(r, i) in (security.recent_logins || [])" :key="i">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-muted2 font-mono truncate" x-text="r.ip || '—'"></span>
+              <span class="shrink-0" :class="r.status === 200 ? 'text-green' : 'text-error'" x-text="formatDate(r.at)"></span>
+            </div>
+          </template>
+          <div x-show="!(security.recent_logins || []).length" class="text-xs text-muted">{% trans "No login events" %}</div>
+        </div>
+      </div>
+
+      <!-- Anomalies -->
+      <div class="bg-surface border border-border rounded-2xl p-5">
+        <h2 class="font-display font-bold text-sm mb-4">{% trans "Anomalies" %}</h2>
+        <div class="flex items-center justify-between text-sm mb-2">
+          <span class="text-text">{% trans "Client errors (4xx)" %}</span>
+          <span class="font-mono text-amber" x-text="anomalies.client_4xx ?? 0">0</span>
+        </div>
+        <div class="flex items-center justify-between text-sm mb-4">
+          <span class="text-text">{% trans "Server errors (5xx)" %}</span>
+          <span class="font-mono text-error" x-text="anomalies.server_5xx ?? 0">0</span>
+        </div>
+        <p class="text-xs uppercase tracking-wider text-muted font-semibold mb-2">{% trans "Most active" %}</p>
+        <div class="space-y-1.5">
+          <template x-for="(u, i) in (anomalies.top_users || [])" :key="i">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-text truncate" x-text="u.email"></span>
+              <span class="font-mono text-muted shrink-0" x-text="u.count"></span>
+            </div>
+          </template>
+          <div x-show="!(anomalies.top_users || []).length" class="text-xs text-muted">{% trans "No data" %}</div>
+        </div>
+      </div>
+
+      <!-- Platform oversight -->
+      <div class="bg-surface border border-border rounded-2xl p-5">
+        <h2 class="font-display font-bold text-sm mb-4">{% trans "Platform" %}</h2>
+        <div class="space-y-2 text-sm">
+          <div class="flex items-center justify-between"><span class="text-muted">{% trans "Users" %}</span><span class="font-mono text-text" x-text="platform.total_users ?? '—'">—</span></div>
+          <div class="flex items-center justify-between"><span class="text-muted">{% trans "Active users" %}</span><span class="font-mono text-text" x-text="platform.active_users ?? '—'">—</span></div>
+          <div class="flex items-center justify-between"><span class="text-muted">{% trans "Courses" %}</span><span class="font-mono text-text" x-text="platform.total_courses ?? '—'">—</span></div>
+          <div class="flex items-center justify-between"><span class="text-muted">{% trans "Enrollments" %}</span><span class="font-mono text-text" x-text="platform.total_enrollments ?? '—'">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

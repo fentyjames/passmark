@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% load i18n al_print %}
+{% block title %}{% trans "Paper report" %} — PassMark Online{% endblock %}
+{% block nav_exam_progress %}{% if own %}nav-active{% endif %}{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% print_brand %}
+  <nav class="mb-3" aria-label="{% trans 'Breadcrumb' %}">
+    {% if own %}
+    <a href="/exams/progress/" class="al-touch text-xs text-muted2 hover:text-sky font-mono flex items-center gap-1 transition-colors">
+      <svg class="al-mirror w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+      {% trans "My exam progress" %}
+    </a>
+    {% else %}
+    <a href="/exams/reports/?student={{ a.student_id }}" class="al-touch text-xs text-muted2 hover:text-sky font-mono flex items-center gap-1 transition-colors">
+      <svg class="al-mirror w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+      {% blocktrans with name=student_name %}Reports for {{ name }}{% endblocktrans %}
+    </a>
+    {% endif %}
+  </nav>
+
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{{ a.exam_type }} · {{ a.subject }}</h1>
+        <p class="al-page-head__desc">
+          {% if not own %}{{ student_name }} · {% endif %}{{ a.submitted_at|date:"j M Y, H:i" }} ·
+          {% if a.mode == 'practice' %}{% trans "Study" %}{% else %}{% trans "Timed" %}{% endif %}
+          {% if a.timed_out %} · {% trans "submitted when time ran out" %}{% endif %}
+        </p>
+        {% if identity %}<p class="text-xs text-muted mt-1" data-testid="report-identity">{{ identity }}</p>{% endif %}
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/exams/progress/attempts/{{ a.id }}/xlsx/" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download Excel" %}</a>
+        <a href="/exams/progress/attempts/{{ a.id }}/pdf/" class="al-btn al-btn-primary al-btn-sm" download>{% trans "Download PDF" %}</a>
+        {% if can_delete and not a.delete_requested_at %}
+        <button type="button" class="al-btn al-btn-danger al-btn-sm" data-al-del="{{ a.id }}"
+                data-exam="{% if a.mode == 'practice' %}0{% else %}1{% endif %}" data-super="{% if is_superadmin %}1{% else %}0{% endif %}"
+                data-label="{{ student_name }} · {{ a.exam_type }} {{ a.subject }} · {{ a.percentage }}%">{% trans "Delete result" %}</button>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% include "exams/_done_banner.html" %}
+  {% if can_delete and a.delete_requested_at %}
+  <div class="mb-6 rounded-xl border border-amber/30 bg-warning-subtle px-4 py-3 text-sm">
+    <p class="font-semibold text-amber">{% trans "Deletion requested — waiting for a super admin" %}</p>
+    <p class="text-muted2 mt-1">{% blocktrans with who=a.delete_requested_by.email|default:"—" when=a.delete_requested_at|date:"j M Y, H:i" %}Asked by {{ who }} on {{ when }}.{% endblocktrans %} {{ a.delete_reason }}</p>
+    {% if is_superadmin %}
+    {% include "exams/_decide_buttons.html" with attempt=a %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Score" %}</p>
+      <p class="text-2xl font-bold mt-1 {% if a.percentage >= 50 %}text-green{% else %}text-error{% endif %}">{{ a.percentage }}%</p>
+      <p class="text-xs text-muted">{% trans "Grade" %} {{ a.grade }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Answered" %}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ a.answered }}/{{ a.total }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Correct" %}</p>
+      <p class="text-2xl font-bold text-green mt-1">{{ a.correct }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Wrong" %}</p>
+      <p class="text-2xl font-bold text-error mt-1">{{ wrong }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Not answered" %}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ skipped }}</p>
+    </div>
+  </div>
+
+  {% if recommendations %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="ar-rec" data-testid="improvement-recommendations">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <h2 id="ar-rec" class="font-semibold text-base text-text">
+        {% if needs_improvement %}{% trans "Where to Improve & Topics to Read" %}{% else %}{% trans "Recommended Next Topics" %}{% endif %}
+      </h2>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {% if needs_improvement %}bg-warning-subtle text-amber{% else %}bg-success-subtle text-green{% endif %}">
+        {% if needs_improvement %}{% trans "Study Plan" %}{% else %}{% trans "Advance Mastery" %}{% endif %}
+      </span>
+    </div>
+    {% if improvement_summary %}
+    <p class="text-xs text-muted2 mb-4">{{ improvement_summary }}</p>
+    {% endif %}
+    <div class="space-y-3">
+      {% for rec in recommendations %}
+      <div class="rounded-xl border border-border bg-surf2 p-4 flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-sm text-text">{{ rec.topic }}</span>
+            {% if rec.accuracy_pct is not None and rec.total %}
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-error-subtle text-error">{{ rec.correct }}/{{ rec.total }} ({{ rec.accuracy_pct }}%)</span>
+            {% endif %}
+          </div>
+          {% if rec.subtopics_to_read %}
+          <p class="text-xs text-muted2">
+            <span class="font-semibold text-text">{% trans "Topics to read:" %}</span>
+            {{ rec.subtopics_to_read|join:", " }}
+          </p>
+          {% endif %}
+        </div>
+        {% if own %}
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          {% if rec.practice_url %}
+          <a href="{{ rec.practice_url }}" class="al-btn al-btn-primary al-btn-sm">{% trans "Practice Topic" %}</a>
+          {% endif %}
+          {% if rec.quiz_url %}
+          <a href="{{ rec.quiz_url }}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Take Topic Quiz" %}</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if topics %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="ar-top">
+    <h2 id="ar-top" class="font-semibold text-base text-text mb-3">{% trans "By topic" %}</h2>
+    <ul class="space-y-3">
+      {% for t in topics %}
+      <li>
+        <div class="flex items-center justify-between gap-3 text-sm mb-1">
+          <span class="font-semibold text-text truncate">{{ t.topic }}</span>
+          <span class="shrink-0 text-xs font-bold {% if t.pct >= 60 %}text-green{% else %}text-error{% endif %}">{{ t.correct }}/{{ t.total }} ({{ t.pct }}%)</span>
+        </div>
+        <div class="h-2 rounded-full bg-surf2 overflow-hidden" aria-hidden="true">
+          <div class="h-full {% if t.pct >= 60 %}bg-green{% else %}bg-error{% endif %}" style="width: {{ t.pct }}%"></div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="ar-q">
+    <h2 id="ar-q" class="font-semibold text-base text-text mb-3">{% trans "Questions" %}</h2>
+    <ol class="space-y-3">
+      {% for r in items %}
+      <li class="border border-border rounded-xl p-4">
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-sm text-text"><span class="font-bold">{{ r.number }}.</span> {% if r.question %}{{ r.question|linebreaksbr }}{% else %}<span class="text-muted">{% trans "(question text not recorded for this older paper)" %}</span>{% endif %}</p>
+          <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full
+            {% if r.status == 'correct' %}bg-success-subtle text-green{% elif r.status == 'wrong' %}bg-error-subtle text-error{% else %}bg-surf2 text-muted{% endif %}">
+            {% if r.status == 'correct' %}{% trans "Correct" %}{% elif r.status == 'wrong' %}{% trans "Wrong" %}{% else %}{% trans "Not answered" %}{% endif %}
+          </span>
+        </div>
+        {% if r.topic %}<p class="text-xs text-muted mt-1">{{ r.topic }}</p>{% endif %}
+        {% if r.snapshot %}
+        <dl class="grid sm:grid-cols-2 gap-2 mt-3 text-sm">
+          <div><dt class="text-xs text-muted">{% if own %}{% trans "Your answer" %}{% else %}{% trans "Student answer" %}{% endif %}</dt>
+               <dd class="{% if r.status == 'wrong' %}text-error{% elif r.status == 'correct' %}text-green{% else %}text-muted{% endif %} font-semibold">{{ r.chosen|default:"—" }}</dd></div>
+          <div><dt class="text-xs text-muted">{% trans "Correct answer" %}</dt>
+               <dd class="text-text font-semibold">{{ r.correct_answer|default:"—" }}</dd></div>
+        </dl>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% if can_delete %}{% include "exams/_delete_dialog.html" %}{% endif %}
+</div>
+{% endblock %}

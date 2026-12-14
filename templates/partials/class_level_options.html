@@ -1,0 +1,2 @@
+{# <option>s for a class-level <select>, grouped by stage. Needs {% class_level_groups as level_groups %} (al_levels) in the including template. #}
+{% for group, items in level_groups %}<optgroup label="{{ group }}">{% for code, label in items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</optgroup>{% endfor %}

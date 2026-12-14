@@ -1,0 +1,694 @@
+{% extends "base.html" %}
+{% load i18n al_i18n al_icons %}
+{% block title %}{{ org.name|default:_("Institution Dashboard") }} — PassMark Online{% endblock %}
+{% block nav_admin_institution_dashboard %}nav-active{% endblock %}
+
+{% block content %}
+<div x-data="institutionDashboard()" class="al-page pt-2.5 sm:pt-3 pb-8 space-y-6">
+
+  <!-- Top Breadcrumb & Superadmin Institution Switcher Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted2">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <a href="/dashboard/" class="al-touch text-xs text-muted2 hover:text-sky font-mono flex items-center gap-1 transition-colors">
+        <svg class="al-mirror w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+        {% trans "Dashboard" %}
+      </a>
+      <span class="text-muted font-mono" aria-hidden="true">/</span>
+      <span class="text-muted">{% trans "Institutional Admin" %}</span>
+      <span class="text-muted font-mono" aria-hidden="true">/</span>
+      <span class="text-text font-semibold truncate">{{ org.name }}</span>
+    </div>
+
+    {% if is_superadmin and schools_list %}
+    <!-- Superadmin School Switcher Dropdown -->
+    <div class="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-1.5 shadow-2xs">
+      <span class="text-[11px] font-semibold text-muted shrink-0">🏛️ {% trans "Switch Institution" %}:</span>
+      <select @change="onSwitchSchool($event.target.value)"
+              class="bg-transparent border-0 text-xs text-text font-semibold outline-none cursor-pointer pr-2">
+        {% for s in schools_list %}
+        <option value="{{ s.id }}" {% if s.id|stringformat:"s" == org.id|stringformat:"s" %}selected{% endif %}>
+          {{ s.name }} ({{ s.code|default:"—" }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Primary Institution Header Banner -->
+  <section class="bg-surface border border-border rounded-2xl p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div class="flex items-start sm:items-center gap-5 min-w-0">
+      <!-- Institution Crest / Logo -->
+      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-border/80 bg-surf2 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+        {% if org.logo_url %}
+          <img src="{{ org.logo_url }}" alt="{{ org.name }}" class="w-full h-full object-contain p-1.5">
+        {% else %}
+          <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-emerald-500/15 to-emerald-700/25 text-emerald-700 dark:text-emerald-400 font-display font-black text-2xl tracking-wider select-none">
+            {{ org.name|slice:":2"|upper }}
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Main Info & Badges -->
+      <div class="min-w-0 space-y-1.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold text-text truncate tracking-tight">{{ org.name }}</h1>
+          {% if org.is_active %}
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span>{% trans "Active Institution" %}</span>
+            </span>
+          {% else %}
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-800">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+              <span>{% trans "Suspended" %}</span>
+            </span>
+          {% endif %}
+        </div>
+
+        <p class="text-xs text-muted2 flex items-center gap-2 flex-wrap">
+          <span>{% trans "Code" %}: <strong class="font-mono text-text text-[13px]">{{ org.code }}</strong></span>
+          <span class="text-border">·</span>
+          <span class="capitalize">{{ org.institution_type_display }}</span>
+          <span class="text-border">·</span>
+          <span>📍 {{ org.district }}, {{ org.country }}</span>
+          {% if org.created_at %}
+            <span class="text-border">·</span>
+            <span>{% trans "Registered" %}: {{ org.created_at }}</span>
+          {% endif %}
+        </p>
+
+        {% if org.description %}
+          <p class="text-xs text-muted max-w-2xl line-clamp-2 leading-relaxed pt-1">{{ org.description }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Quick Executive Actions -->
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <a href="/institution/profile/{% if is_superadmin %}?org={{ org.id }}{% endif %}"
+         class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5"
+         title="{% trans 'Edit official institution name, address, contact and logo' %}">
+        <svg class="w-4 h-4 text-muted2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+        <span>{% trans "Edit Profile" %}</span>
+      </a>
+
+      <a href="/admin-tools/id-cards/{% if is_superadmin %}?school_id={{ org.id }}{% endif %}"
+         class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5"
+         title="{% trans 'Print Accredited Student & Staff ID Cards' %}">
+        <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.33a6.721 6.721 0 00-3.17-1.365m-3.17 1.365A6.723 6.723 0 019 14.34"/></svg>
+        <span>{% trans "ID Cards" %}</span>
+      </a>
+
+      <a href="/school-fees/{% if is_superadmin %}?school_id={{ org.id }}{% endif %}"
+         class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5"
+         title="{% trans 'School Fee Management & Billing' %}">
+        <svg class="w-4 h-4 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{% trans "Fees & Finance" %}</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Vital Metrics Grid -->
+  <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+    <!-- Students -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Students" %}</span>
+        <span class="text-base">🎓</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.students_total }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">
+          <strong class="text-emerald-600">{{ stats.students_verified }}</strong> {% trans "verified" %}
+          {% if stats.students_pending > 0 %}· <span class="text-amber-600 font-medium">{{ stats.students_pending }} {% trans "pending" %}</span>{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Staff & Faculty -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Staff & Faculty" %}</span>
+        <span class="text-base">👥</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.staff_total }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">
+          {{ stats.teachers_count }} {% trans "teachers" %} · {{ stats.admins_count }} {% trans "admins" %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Class Arms -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Class Arms" %}</span>
+        <span class="text-base">🏫</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.class_arms_count }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">
+          {% if stats.active_year %}{{ stats.active_year.name }}{% else %}{% trans "Active Streams" %}{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Courses -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Courses" %}</span>
+        <span class="text-base">📚</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.courses_count }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">
+          {{ stats.enrollments_count }} {% trans "enrollments" %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Campuses -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Campuses" %}</span>
+        <span class="text-base">📍</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.campuses_count|default:"1" }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">
+          {{ configs.governance.primary_campus_name|default:_("Main Campus") }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Certificates Issued -->
+    <div class="bg-surface border border-border rounded-xl p-4 flex flex-col justify-between shadow-2xs">
+      <div class="flex items-center justify-between text-muted text-xs">
+        <span>{% trans "Certificates" %}</span>
+        <span class="text-base">📜</span>
+      </div>
+      <div class="mt-2">
+        <p class="font-display font-bold text-2xl text-text leading-none">{{ stats.certificates_issued }}</p>
+        <p class="text-[11px] text-muted2 mt-1 truncate">{% trans "Awarded & Verified" %}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quota & Storage Utilization Strip -->
+  <section class="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+    <div class="w-full sm:w-1/2 space-y-1.5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-text">👥 {% trans "User Capacity & Licensing" %}</span>
+        <span class="text-muted2 font-mono">{{ quotas.current_users }} / {{ quotas.max_users }} {% trans "users" %} ({{ quotas.user_usage_pct }}%)</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-surf2 overflow-hidden border border-border">
+        <div class="h-full bg-emerald-600 rounded-full transition-all" style="width: {{ quotas.user_usage_pct }}%;"></div>
+      </div>
+    </div>
+
+    <div class="w-full sm:w-1/2 space-y-1.5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-text">💾 {% trans "Cloud Media Storage" %}</span>
+        <span class="text-muted2 font-mono">{% trans "Allocation" %}: {{ quotas.max_storage_gb }} GB</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-surf2 overflow-hidden border border-border">
+        <div class="h-full bg-sky-600 rounded-full transition-all" style="width: {{ quotas.storage_usage_pct }}%;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Detailed Institutional Configuration Settings Hub -->
+  <div>
+    <div class="flex items-center justify-between mb-3.5">
+      <div>
+        <h2 class="text-lg font-bold text-text">⚙️ {% trans "Institution Configuration Settings" %}</h2>
+        <p class="text-xs text-muted2">{% trans "Active operational rules, identity configurations, and policy settings governing this institution." %}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5">
+
+      <!-- 1. Digital ID Cards Configuration -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-emerald-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-sm font-bold">🪪</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Digital ID Card Settings" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+              {{ configs.id_card.student.theme_preset }}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Student Layout" %}</span>
+              <strong class="text-text font-mono">{{ configs.id_card.student.layout }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "ID Card Prefix" %}</span>
+              <strong class="text-text font-mono">{{ configs.id_card.student.id_prefix }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Public QR Verification" %}</span>
+              <span class="text-emerald-600 font-semibold">{% if configs.id_card.student.qr_enabled %}✓ {% trans "Enabled" %}{% else %}✕ {% trans "Disabled" %}{% endif %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Principal Signatory" %}</span>
+              <span class="text-text truncate">{{ configs.id_card.student.signatory_title }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/id-card-settings/student/{% if is_superadmin %}?scope={{ org.id }}{% endif %}"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Student Config" %}
+          </a>
+          <a href="/admin-tools/id-card-settings/staff/{% if is_superadmin %}?scope={{ org.id }}{% endif %}"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Staff Config" %}
+          </a>
+          <a href="/admin-tools/id-cards/{% if is_superadmin %}?school_id={{ org.id }}{% endif %}"
+             class="al-btn al-btn-primary al-btn-sm text-xs" title="{% trans 'Print ID Cards' %}">
+            {% trans "Print" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 2. Certificate & Credentials Configuration -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-purple-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center text-sm font-bold">📜</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Certificate & Diplomas" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+              {{ configs.certificate.templates_count }} {% trans "templates" %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Default Template" %}</span>
+              <span class="text-text font-medium truncate max-w-[150px]">{{ configs.certificate.default_template_name }}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Official Signatories" %}</span>
+              <strong class="text-text">{{ configs.certificate.signatories_count }} {% trans "configured" %}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Verification Code Format" %}</span>
+              <span class="text-text font-mono text-[11px]">AL-CERT-XXXXXXXX</span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Issued Certificates" %}</span>
+              <strong class="text-purple-600 font-bold">{{ configs.certificate.issued_count }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/certificate-settings/{% if is_superadmin %}?scope={{ org.id }}{% endif %}"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Configure Templates" %}
+          </a>
+          <a href="/admin-tools/certificates/"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Manage" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 3. School Fees & Finance Configuration -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-sky-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 flex items-center justify-center text-sm font-bold">💳</span>
+              <h3 class="font-bold text-sm text-text">{% trans "School Fees & Billing" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {% if configs.finance.enabled %}bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300{% else %}bg-slate-100 dark:bg-slate-800 text-muted2{% endif %}">
+              {% if configs.finance.enabled %}{% trans "Active" %}{% else %}{% trans "Default" %}{% endif %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Operating Currency" %}</span>
+              <strong class="text-text font-mono text-sm">{{ configs.finance.currency }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Tuition Instalments" %}</span>
+              <span class="text-text font-medium">{{ configs.finance.instalment_count }} {% trans "per academic term" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Report Card Hold" %}</span>
+              <span class="{% if configs.finance.hold_report_cards %}text-amber-600 font-semibold{% else %}text-muted{% endif %}">
+                {% if configs.finance.hold_report_cards %}{% trans "Enforced" %}{% else %}{% trans "Disabled" %}{% endif %}
+              </span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Active Fee Schedules" %}</span>
+              <strong class="text-text">{{ configs.finance.schedules_count }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/school-fees/settings/{% if is_superadmin %}?school_id={{ org.id }}{% endif %}"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Fee Settings" %}
+          </a>
+          <a href="/school-fees/structure/{% if is_superadmin %}?school_id={{ org.id }}{% endif %}"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Schedules" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 4. Academic Structure & Timetable -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-amber-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-sm font-bold">📅</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Academics & Timetables" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+              {% if stats.active_year %}{{ stats.active_year.name }}{% else %}{% trans "Setup Needed" %}{% endif %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Academic Year" %}</span>
+              <strong class="text-text">{% if stats.active_year %}{{ stats.active_year.name }}{% else %}—{% endif %}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Term Cycles" %}</span>
+              <span class="text-text font-medium">{{ stats.active_year.terms_count|default:"3" }} {% trans "terms configured" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Class Arms & Rooms" %}</span>
+              <span class="text-text font-semibold">{{ stats.class_arms_count }} {% trans "classes active" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Curriculum Master Schedule" %}</span>
+              <span class="text-emerald-600 font-medium">{% trans "Conflict-Free Engine" %}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/schedule/timetables/"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Master Timetable" %}
+          </a>
+          <a href="/teach/class-arms/"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Class Arms" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 5. Governance, Multi-Campus & Roles (ABAC) -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-blue-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center text-sm font-bold">🏛️</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Governance & ABAC Roles" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+              {{ configs.governance.custom_roles_count }} {% trans "roles" %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Campuses / Sites" %}</span>
+              <strong class="text-text">{{ configs.governance.campuses_count|default:"1" }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Primary Campus" %}</span>
+              <span class="text-text font-medium truncate max-w-[150px]">{{ configs.governance.primary_campus_name }}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Role-Based Delegation" %}</span>
+              <span class="text-text">ABAC Granular</span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Pending Escalations" %}</span>
+              <span class="{% if configs.governance.pending_escalations > 0 %}text-amber-600 font-bold{% else %}text-muted{% endif %}">
+                {{ configs.governance.pending_escalations }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/campuses/"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Campuses" %}
+          </a>
+          <a href="/admin-tools/roles/"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Roles & ABAC" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 6. Admissions & Registration Policies -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-rose-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center text-sm font-bold">📝</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Admissions & Registration" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {% if configs.admissions.pending_registrations > 0 %}bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300{% else %}bg-slate-100 dark:bg-slate-800 text-muted2{% endif %}">
+              {{ configs.admissions.pending_registrations }} {% trans "pending" %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Admission Review Policy" %}</span>
+              <span class="text-text font-medium">{% trans "Admin Verified" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Registration Queue" %}</span>
+              <strong class="{% if configs.admissions.pending_registrations > 0 %}text-amber-600{% else %}text-text{% endif %}">
+                {{ configs.admissions.pending_registrations }} {% trans "open requests" %}
+              </strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Parent / Guardian Links" %}</span>
+              <strong class="{% if configs.admissions.pending_guardians > 0 %}text-amber-600{% else %}text-text{% endif %}">
+                {{ configs.admissions.pending_guardians }} {% trans "to review" %}
+              </strong>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Child PIN Logins" %}</span>
+              <span class="text-emerald-600 font-semibold">✓ {% trans "Allowed" %}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/registrations/"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Review Queue" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 7. Examination, CBT & Mock Assessments -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-indigo-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-sm font-bold">🎯</span>
+              <h3 class="font-bold text-sm text-text">{% trans "CBT Exams & Assessment" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+              {{ configs.exams.mode }}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Policy Status" %}</span>
+              <span class="{% if configs.exams.configured %}text-emerald-600 font-medium{% else %}text-muted{% endif %}">
+                {% if configs.exams.configured %}{% trans "Configured" %}{% else %}{% trans "Default Global" %}{% endif %}
+              </span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Attempts Allowed" %}</span>
+              <strong class="text-text">{{ configs.exams.attempts_per_period }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Exam Papers in Bank" %}</span>
+              <strong class="text-text">{{ configs.exams.papers_count }}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "National Simulator Access" %}</span>
+              <span class="text-emerald-600 font-semibold">✓ {% trans "Enabled" %}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/exam-settings/"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Exam Settings" %}
+          </a>
+          <a href="/admin-tools/exam-bank/"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Bank" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 8. Security & Account Compliance -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-slate-500/40 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-slate-500/10 text-slate-700 dark:text-slate-300 flex items-center justify-center text-sm font-bold">🛡️</span>
+              <h3 class="font-bold text-sm text-text">{% trans "Security & Audit" %}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+              {% trans "Compliant" %}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs text-muted2 mb-4">
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Active User Sessions" %}</span>
+              <strong class="text-text">{{ configs.security.active_sessions }} {% trans "devices" %}</strong>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Two-Factor Auth (MFA)" %}</span>
+              <span class="text-emerald-600 font-medium">{% trans "TOTP Enabled" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1 border-b border-border/50">
+              <span>{% trans "Data Isolation" %}</span>
+              <span class="text-text font-semibold">{% trans "Strict Org Boundary" %}</span>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <span>{% trans "Configuration Audit" %}</span>
+              <span class="text-emerald-600">{% trans "Immutable Log" %}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-border">
+          <a href="/admin-tools/sessions/"
+             class="al-btn al-btn-secondary al-btn-sm flex-1 text-center text-xs">
+            {% trans "Sessions" %}
+          </a>
+          <a href="/audit/"
+             class="al-btn al-btn-secondary al-btn-sm text-xs">
+            {% trans "Audit Log" %}
+          </a>
+        </div>
+      </div>
+
+      <!-- 9. Quick Administration Shortcuts -->
+      <div class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between shadow-2xs">
+        <div>
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-sm font-bold">⚡</span>
+            <h3 class="font-bold text-sm text-text">{% trans "Administrative Navigation" %}</h3>
+          </div>
+          <p class="text-xs text-muted2 mb-4">{% trans "Quick shortcuts for day-to-day institution management." %}</p>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <a href="/admin-tools/users/" class="p-2.5 rounded-xl bg-surf2 hover:bg-surface border border-border flex items-center gap-2 transition-colors">
+              <span>👥</span>
+              <span class="font-medium text-text">{% trans "Users Roster" %}</span>
+            </a>
+            <a href="/attendance/" class="p-2.5 rounded-xl bg-surf2 hover:bg-surface border border-border flex items-center gap-2 transition-colors">
+              <span>📋</span>
+              <span class="font-medium text-text">{% trans "Attendance" %}</span>
+            </a>
+            <a href="/teach/early-warnings/" class="p-2.5 rounded-xl bg-surf2 hover:bg-surface border border-border flex items-center gap-2 transition-colors">
+              <span>⚠️</span>
+              <span class="font-medium text-text">{% trans "Early Warnings" %}</span>
+            </a>
+            <a href="/admin-tools/decision-support/" class="p-2.5 rounded-xl bg-surf2 hover:bg-surface border border-border flex items-center gap-2 transition-colors">
+              <span>📊</span>
+              <span class="font-medium text-text">{% trans "Analytics" %}</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-border text-center">
+          <a href="/institution/profile/{% if is_superadmin %}?org={{ org.id }}{% endif %}"
+             class="text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-semibold">
+            {% trans "Edit Institution Profile & Contact" %} →
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Official Directory & Contact Details -->
+  <section class="bg-surface border border-border rounded-2xl p-5 shadow-2xs">
+    <h3 class="font-bold text-sm text-text mb-3 flex items-center gap-2">
+      <span>📍</span>
+      <span>{% trans "Official Directory & Location Information" %}</span>
+    </h3>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+      <div class="space-y-0.5">
+        <span class="text-muted text-[11px]">{% trans "Official Email" %}</span>
+        <p class="text-text font-medium truncate">
+          {% if org.email %}<a href="mailto:{{ org.email }}" class="text-emerald-700 dark:text-emerald-400 hover:underline">{{ org.email }}</a>{% else %}—{% endif %}
+        </p>
+      </div>
+
+      <div class="space-y-0.5">
+        <span class="text-muted text-[11px]">{% trans "Telephone" %}</span>
+        <p class="text-text font-medium truncate">
+          {% if org.phone %}<a href="tel:{{ org.phone }}" class="hover:underline">{{ org.phone }}</a>{% else %}—{% endif %}
+        </p>
+      </div>
+
+      <div class="space-y-0.5">
+        <span class="text-muted text-[11px]">{% trans "Website" %}</span>
+        <p class="text-text font-medium truncate">
+          {% if org.website %}<a href="{{ org.website }}" target="_blank" rel="noopener noreferrer" class="text-sky-600 hover:underline">{{ org.website }}</a>{% else %}—{% endif %}
+        </p>
+      </div>
+
+      <div class="space-y-0.5">
+        <span class="text-muted text-[11px]">{% trans "Physical Address" %}</span>
+        <p class="text-text font-medium truncate">
+          {{ org.address|default:"—" }}{% if org.city %}, {{ org.city }}{% endif %}
+        </p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+function institutionDashboard() {
+  return {
+    onSwitchSchool(schoolId) {
+      if (!schoolId) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('org', schoolId);
+      window.location.href = url.toString();
+    }
+  };
+}
+</script>
+{% endblock %}

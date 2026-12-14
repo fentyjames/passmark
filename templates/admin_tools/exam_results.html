@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Practice exam results" %} — PassMark Online{% endblock %}
+{% block nav_admin_exam_results %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Practice exam results" as t_title %}
+{% trans "Inspect and filter examination sittings across free practice visitors and enrolled/paid students." as t_desc %}
+
+<div x-data="adminExamResults()" class="al-page pt-2.5 sm:pt-3 pb-8" data-testid="admin-exam-results">
+  <header class="al-page-head mb-3 sm:mb-3.5">
+    <div class="al-page-head__row flex flex-wrap items-center justify-between gap-4">
+      <div class="al-page-head__lead">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            {% trans "Exam Administration" %}
+          </span>
+        </div>
+        <h1 class="al-page-head__title text-2xl sm:text-3xl font-black text-text">{{ t_title }}</h1>
+        <p class="al-page-head__desc text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mt-1">{{ t_desc }}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="/admin-tools/exam-results/export/?file=csv{% if query %}&amp;{{ query }}{% endif %}" class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-1.5 font-semibold">
+          <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          {% trans "Export CSV" %}
+        </a>
+        <a href="/admin-tools/exam-results/export/?file=xlsx{% if query %}&amp;{{ query }}{% endif %}" class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-1.5 font-semibold">
+          <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          {% trans "Export Excel" %}
+        </a>
+        <a href="/admin-tools/exam-settings/#reports" class="al-btn al-btn-ghost al-btn-sm inline-flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          {% trans "Settings & Aggregates" %}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Summary KPI Stat Cards -->
+  <section class="grid grid-cols-2 sm:grid-cols-5 gap-3.5 mb-6" aria-label="{% trans 'Exam Summary Statistics' %}">
+    <div class="p-4 rounded-xl border" style="background:var(--t-surface);border-color:var(--t-border)">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Total Sittings" %}</span>
+      <p class="text-2xl font-black text-text mt-1">{{ total_count }}</p>
+      <span class="text-[11px] text-muted2">{% trans "All time exams" %}</span>
+    </div>
+    <div class="p-4 rounded-xl border" style="background:var(--t-surface);border-color:var(--t-border)">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber">{% trans "Free Practice" %}</span>
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+      </div>
+      <p class="text-2xl font-black text-amber mt-1">{{ free_count }}</p>
+      <span class="text-[11px] text-muted2">{% trans "Visitors & free quotas" %}</span>
+    </div>
+    <div class="p-4 rounded-xl border" style="background:var(--t-surface);border-color:var(--t-border)">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-success">{% trans "Paid / Enrolled" %}</span>
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+      </div>
+      <p class="text-2xl font-black text-success mt-1">{{ paid_count }}</p>
+      <span class="text-[11px] text-muted2">{% trans "Institutions & purchases" %}</span>
+    </div>
+    <div class="p-4 rounded-xl border" style="background:var(--t-surface);border-color:var(--t-border)">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Average Score" %}</span>
+      <p class="text-2xl font-black text-text mt-1">{{ avg_score }}%</p>
+      <span class="text-[11px] text-muted2">{% trans "Submitted papers" %}</span>
+    </div>
+    <div class="p-4 rounded-xl border col-span-2 sm:col-span-1" style="background:var(--t-surface);border-color:var(--t-border)">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Pass Rate (>= 50%)" %}</span>
+      <p class="text-2xl font-black mt-1 {% if pass_rate >= 50 %}text-success{% else %}text-error{% endif %}">{{ pass_rate }}%</p>
+      <span class="text-[11px] text-muted2">{% trans "WAEC standard credit" %}</span>
+    </div>
+  </section>
+
+  <!-- Filter Controls -->
+  <section class="p-4 sm:p-5 rounded-2xl border mb-6 shadow-sm" style="background:var(--t-surface);border-color:var(--t-border)">
+    <form method="get" class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6 items-end" role="search">
+      <!-- Practice Type Filter: Free vs Paid -->
+      <div class="al-field mb-0 sm:col-span-2">
+        <label for="fil-practice-type" class="al-field__label font-bold text-xs uppercase tracking-wider">
+          {% trans "Practice Exam Type" %}
+        </label>
+        <select id="fil-practice-type" name="practice_type" class="al-field__control font-semibold">
+          <option value="" {% if not f.practice_type %}selected{% endif %}>{% trans "All Sittings (Free & Paid)" %}</option>
+          <option value="free" {% if f.practice_type == 'free' %}selected{% endif %}>🟡 {% trans "Free Practice Exams Only (Visitors/Free)" %}</option>
+          <option value="paid" {% if f.practice_type == 'paid' %}selected{% endif %}>🟢 {% trans "Paid / Enrolled Practice Only" %}</option>
+        </select>
+      </div>
+
+      <!-- Exam Tier (WASSCE / BECE / NPSE) -->
+      <div class="al-field mb-0">
+        <label for="fil-exam-type" class="al-field__label font-bold text-xs uppercase tracking-wider">{% trans "Exam Tier" %}</label>
+        <select id="fil-exam-type" name="exam_type" class="al-field__control">
+          <option value="">{% trans "All Tiers" %}</option>
+          {% for et in exam_types %}
+            <option value="{{ et }}" {% if f.exam_type == et %}selected{% endif %}>{{ et }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Sitting Status -->
+      <div class="al-field mb-0">
+        <label for="fil-status" class="al-field__label font-bold text-xs uppercase tracking-wider">{% trans "Status" %}</label>
+        <select id="fil-status" name="status" class="al-field__control">
+          <option value="all" {% if f.status == 'all' %}selected{% endif %}>{% trans "All Statuses" %}</option>
+          <option value="submitted" {% if f.status == 'submitted' or not f.status %}selected{% endif %}>{% trans "Submitted Only" %}</option>
+          <option value="active" {% if f.status == 'active' %}selected{% endif %}>{% trans "In Progress (Active)" %}</option>
+          <option value="expired" {% if f.status == 'expired' %}selected{% endif %}>{% trans "Expired" %}</option>
+          <option value="abandoned" {% if f.status == 'abandoned' %}selected{% endif %}>{% trans "Abandoned" %}</option>
+        </select>
+      </div>
+
+      <!-- Search Input -->
+      <div class="al-field mb-0 sm:col-span-2">
+        <label for="fil-q" class="al-field__label font-bold text-xs uppercase tracking-wider">{% trans "Search Candidate / Subject" %}</label>
+        <input id="fil-q" name="q" type="search" value="{{ f.q }}" class="al-field__control" placeholder="{% trans 'Name, phone, email, or subject…' %}">
+      </div>
+
+      <div class="flex gap-2 sm:col-span-2 lg:col-span-6 justify-between pt-1 border-t" style="border-color:var(--t-border)">
+        <div class="flex items-center gap-2">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm font-semibold">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            {% trans "Apply Filters" %}
+          </button>
+          {% if query %}
+            <a href="/admin-tools/exam-results/" class="al-btn al-btn-ghost al-btn-sm text-muted">{% trans "Reset" %}</a>
+          {% endif %}
+        </div>
+        <p class="text-xs text-muted self-center">
+          {% blocktrans count n=filtered_total %}{{ n }} result found{% plural %}{{ n }} results found{% endblocktrans %}
+        </p>
+      </div>
+    </form>
+  </section>
+
+  <!-- Results Table -->
+  <section class="rounded-2xl border overflow-hidden shadow-sm" style="background:var(--t-surface);border-color:var(--t-border)">
+    {% if page.object_list %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-xs uppercase tracking-wider text-muted border-b" style="border-color:var(--t-border);background:var(--t-surf2)">
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Candidate" %}</th>
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Type" %}</th>
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Exam / Subject" %}</th>
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Score / Grade" %}</th>
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Status / Duration" %}</th>
+            <th scope="col" class="py-3 px-4 text-start font-bold">{% trans "Sitting Date" %}</th>
+            <th scope="col" class="py-3 px-4 text-end font-bold">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y" style="border-color:var(--t-border)">
+          {% for s in page.object_list %}
+          <tr class="hover:bg-surf2/50 transition-colors">
+            <!-- Candidate -->
+            <td class="py-3 px-4" data-label="{% trans 'Candidate' %}">
+              <div class="font-bold text-text">{{ s.display_name }}</div>
+              <div class="text-xs font-mono text-muted mt-0.5">{{ s.display_contact|default:"—" }}</div>
+              <span class="inline-block mt-1 px-2 py-0.2 rounded text-[10px] font-semibold text-muted bg-surf2 border border-border">
+                {{ s.display_user_type }}
+              </span>
+            </td>
+
+            <!-- Practice Type Badge -->
+            <td class="py-3 px-4" data-label="{% trans 'Type' %}">
+              {% if s.is_free_practice %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                      style="background:rgba(245,158,11,0.12);color:var(--t-warning,#d97706);border:1px solid rgba(245,158,11,0.3)">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  {% trans "Free Practice" %}
+                </span>
+                <div class="text-[10px] text-muted mt-1 uppercase tracking-wide">
+                  {{ s.entitlement_source|default:"visitor free" }}
+                </div>
+              {% else %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                      style="background:rgba(16,185,129,0.12);color:var(--t-success,#059669);border:1px solid rgba(16,185,129,0.3)">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  {% trans "Paid / Enrolled" %}
+                </span>
+                <div class="text-[10px] text-muted mt-1 uppercase tracking-wide">
+                  {{ s.entitlement_source|default:"enrolled" }}
+                </div>
+              {% endif %}
+            </td>
+
+            <!-- Exam / Subject -->
+            <td class="py-3 px-4" data-label="{% trans 'Exam / Subject' %}">
+              <div class="font-bold text-text">{{ s.exam_type }} · {{ s.subject }}</div>
+              <div class="text-xs text-muted mt-0.5">
+                {% if s.paper_label %}{{ s.paper_label }}{% elif s.year %}{{ s.year }} Paper{% else %}{% trans "Standard Set" %}{% endif %}
+                <span class="ms-1 px-1.5 py-0.2 rounded text-[10px] bg-surf2 border border-border">
+                  {% if s.mode == 'exam' %}{% trans "Timed" %}{% else %}{% trans "Practice" %}{% endif %}
+                </span>
+              </div>
+            </td>
+
+            <!-- Score / Grade -->
+            <td class="py-3 px-4" data-label="{% trans 'Score / Grade' %}">
+              {% if s.status == 'submitted' %}
+                <div class="font-extrabold text-base {% if s.percentage >= 50 %}text-success{% else %}text-error{% endif %}">
+                  {{ s.percentage }}% · {{ s.grade|default:"—" }}
+                </div>
+                <div class="text-xs text-muted mt-0.5">
+                  {{ s.correct }} / {{ s.total }} {% trans "correct" %}
+                  <span class="text-muted2">({{ s.answered }} {% trans "answered" %})</span>
+                </div>
+              {% else %}
+                <span class="text-muted text-xs">—</span>
+              {% endif %}
+            </td>
+
+            <!-- Status & Duration -->
+            <td class="py-3 px-4" data-label="{% trans 'Status / Duration' %}">
+              <div>
+                {% if s.status == 'submitted' %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                    {% trans "Submitted" %}
+                  </span>
+                {% elif s.status == 'active' %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                    {% trans "In progress" %}
+                  </span>
+                {% elif s.status == 'expired' %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/10 text-red-600 border border-red-500/20">
+                    {% trans "Expired" %}
+                  </span>
+                {% else %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-500/10 text-gray-600 border border-gray-500/20">
+                    {{ s.status|title }}
+                  </span>
+                {% endif %}
+              </div>
+              <div class="text-xs text-muted mt-1">
+                {% if s.duration_seconds %}{{ s.duration_seconds|divisibleby:60|yesno:"m,m" }} {{ s.duration_label|default:"" }}{% endif %}
+              </div>
+            </td>
+
+            <!-- Sitting Date -->
+            <td class="py-3 px-4 text-xs text-muted" data-label="{% trans 'Sitting Date' %}">
+              <div>{{ s.started_at|date:"j M Y, H:i" }}</div>
+              {% if s.submitted_at %}
+                <div class="text-[11px] text-muted2 mt-0.5">{% trans "Finished:" %} {{ s.submitted_at|date:"H:i" }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Actions -->
+            <td class="py-3 px-4 text-end" data-label="{% trans 'Actions' %}">
+              <div class="flex items-center justify-end gap-2">
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs font-semibold"
+                        @click="inspectSession('{{ s.id }}')">
+                  {% trans "Inspect" %}
+                </button>
+                {% if s.attempt_id %}
+                  <a href="/exams/progress/attempts/{{ s.attempt_id }}/" class="al-btn al-btn-ghost al-btn-sm text-xs" title="{% trans 'Full Student Attempt Report' %}">
+                    {% trans "Report" %}
+                  </a>
+                  <a href="/exams/progress/attempts/{{ s.attempt_id }}/pdf/" class="al-btn al-btn-ghost al-btn-sm text-xs text-primary" download title="{% trans 'Download Certified PDF' %}">
+                    PDF
+                  </a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page.has_other_pages %}
+    <nav class="flex items-center justify-between p-4 border-t text-sm" style="border-color:var(--t-border)" aria-label="{% trans 'Pages' %}">
+      {% if page.has_previous %}
+        <a class="al-btn al-btn-secondary al-btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">
+          &larr; {% trans "Previous" %}
+        </a>
+      {% else %}
+        <span></span>
+      {% endif %}
+      <span class="text-muted font-medium">
+        {% blocktrans with p=page.number n=page.paginator.num_pages %}Page {{ p }} of {{ n }}{% endblocktrans %}
+      </span>
+      {% if page.has_next %}
+        <a class="al-btn al-btn-secondary al-btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">
+          {% trans "Next" %} &rarr;
+        </a>
+      {% else %}
+        <span></span>
+      {% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="p-12 text-center text-muted">
+      <svg class="w-12 h-12 mx-auto mb-3 text-muted/50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <p class="text-base font-semibold text-text">{% trans "No practice exam sittings match these filters." %}</p>
+      <p class="text-sm text-muted mt-1">{% trans "Try choosing 'All Sittings' or clearing the search terms." %}</p>
+      <a href="/admin-tools/exam-results/" class="al-btn al-btn-secondary al-btn-sm mt-4">{% trans "Clear all filters" %}</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Inspection Modal for Exam Session -->
+  <div x-show="modal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="mod-title">
+    <div class="max-w-3xl w-full max-h-[85vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden" @click.outside="modal.open = false" style="background:var(--t-surface);border:1px solid var(--t-border2)">
+      <header class="p-4 border-b flex items-center justify-between" style="border-color:var(--t-border)">
+        <div>
+          <h2 id="mod-title" class="text-lg font-bold text-text">{% trans "Exam Sitting Inspection" %}</h2>
+          <p class="text-xs text-muted" x-text="modal.data ? (modal.data.exam_type + ' ' + modal.data.subject + ' · ' + (modal.data.candidate_name || 'Anonymous')) : '{{ _("Loading…")|escapejs }}'"></p>
+        </div>
+        <button type="button" class="text-muted hover:text-text p-1 text-2xl leading-none" @click="modal.open = false" aria-label="{% trans 'Close' %}">&times;</button>
+      </header>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <template x-if="modal.loading">
+          <div class="py-12 text-center text-muted">{% trans "Loading sitting details…" %}</div>
+        </template>
+
+        <template x-if="modal.data && !modal.loading">
+          <div>
+            <!-- Header Meta Badges -->
+            <div class="p-4 rounded-xl mb-4" style="background:var(--t-surf2);border:1px solid var(--t-border)">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-start">
+                <div>
+                  <span class="text-xs uppercase font-bold text-muted">{% trans "Candidate" %}</span>
+                  <p class="text-sm font-bold text-text" x-text="modal.data.candidate_name || '—'"></p>
+                  <p class="text-xs font-mono text-muted" x-text="modal.data.candidate_contact || '—'"></p>
+                </div>
+                <div>
+                  <span class="text-xs uppercase font-bold text-muted">{% trans "Type" %}</span>
+                  <p class="text-sm font-bold" :class="modal.data.is_free ? 'text-amber' : 'text-success'"
+                     x-text="modal.data.is_free ? '{{ _("Free Practice")|escapejs }}' : '{{ _("Paid / Enrolled")|escapejs }}'"></p>
+                  <p class="text-xs uppercase text-muted" x-text="modal.data.entitlement_source || 'free'"></p>
+                </div>
+                <div>
+                  <span class="text-xs uppercase font-bold text-muted">{% trans "Score / Grade" %}</span>
+                  <p class="text-sm font-bold" :class="(modal.data.result && modal.data.result.percentage >= 50) ? 'text-success' : 'text-error'"
+                     x-text="modal.data.result ? (modal.data.result.percentage + '% · ' + modal.data.result.grade) : '—'"></p>
+                  <p class="text-xs text-muted" x-text="modal.data.result ? (modal.data.result.correct + '/' + modal.data.result.total + ' correct') : ''"></p>
+                </div>
+                <div>
+                  <span class="text-xs uppercase font-bold text-muted">{% trans "Status" %}</span>
+                  <p class="text-sm font-bold text-text" x-text="modal.data.status"></p>
+                  <p class="text-xs text-muted" x-text="modal.data.result ? ('Time: ' + Math.round((modal.data.result.time_used_seconds || 0) / 60) + ' min') : ''"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Questions and Answers Breakdown -->
+            <h3 class="font-bold text-sm text-text mb-2">{% trans "Question Responses & Verification" %}</h3>
+            <div class="space-y-3">
+              <template x-for="(item, idx) in (modal.data.items || [])" :key="item.key">
+                <div class="p-3.5 rounded-xl border text-sm"
+                     :style="item.is_correct ? 'border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.03)' : (modal.data.answers[item.key] !== undefined ? 'border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.03)' : 'border-color:var(--t-border);background:var(--t-surface)')">
+                  <div class="flex items-start justify-between gap-2 mb-1.5">
+                    <span class="font-bold text-xs uppercase px-2 py-0.5 rounded bg-surf2 border border-border" x-text="'Q' + (idx + 1)"></span>
+                    <span class="text-xs font-bold"
+                          :class="item.is_correct ? 'text-success' : (modal.data.answers[item.key] !== undefined ? 'text-error' : 'text-muted')"
+                          x-text="item.is_correct ? '{{ _("Correct")|escapejs }}' : (modal.data.answers[item.key] !== undefined ? '{{ _("Incorrect")|escapejs }}' : '{{ _("Skipped")|escapejs }}')">
+                    </span>
+                  </div>
+                  <p class="font-semibold text-text mb-2" x-text="item.question"></p>
+                  <div class="space-y-1.5 text-xs">
+                    <template x-for="(opt, oidx) in (item.options || [])" :key="oidx">
+                      <div class="p-2 rounded-lg flex items-center justify-between border"
+                           :style="oidx === item.correct_index ? 'background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);font-weight:700' : (modal.data.answers[item.key] === oidx ? 'background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.4)' : 'border-color:var(--t-border);background:var(--t-surface)')">
+                        <span x-text="String.fromCharCode(65 + oidx) + '. ' + opt"></span>
+                        <span>
+                          <span x-show="oidx === item.correct_index" class="text-success font-bold">✓ {% trans "Answer" %}</span>
+                          <span x-show="modal.data.answers[item.key] === oidx && oidx !== item.correct_index" class="text-error font-bold">✗ {% trans "Candidate Choice" %}</span>
+                        </span>
+                      </div>
+                    </template>
+                  </div>
+                  <p x-show="item.explanation" class="text-xs text-muted mt-2 italic" x-text="'{{ _("Explanation:")|escapejs }} ' + item.explanation"></p>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <footer class="p-3 border-t flex justify-end" style="border-color:var(--t-border)">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="modal.open = false">{% trans "Close" %}</button>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+function adminExamResults() {
+  return {
+    modal: { open: false, loading: false, data: null },
+    async inspectSession(sid) {
+      this.modal.open = true;
+      this.modal.loading = true;
+      this.modal.data = null;
+      try {
+        var res = await fetch('/admin-tools/exam-results/' + sid + '/', {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (res.ok) {
+          this.modal.data = await res.json();
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        this.modal.loading = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,532 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Campuses & Transfers" %} — PassMark Online{% endblock %}
+{% block nav_admin_campuses %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Campuses & Multi-Site Administration" as t_title %}
+{% trans "Manage branch campuses, multi-site institutional facilities, student assignments, and campus relocation transfer approvals." as t_desc %}
+
+<div x-data="campusAdmin()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <!-- KPI Overview -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Total Campuses" %}</div>
+      <div class="text-2xl font-bold text-text" x-text="campuses.length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Active Branches" %}</div>
+      <div class="text-2xl font-bold text-success" x-text="campuses.filter(c => c.is_active).length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Pending Transfers" %}</div>
+      <div class="text-2xl font-bold text-warning" x-text="transfers.filter(t => t.status === 'requested' || t.status === 'source_reviewed').length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Completed Transfers" %}</div>
+      <div class="text-2xl font-bold text-sky" x-text="transfers.filter(t => t.status === 'completed' || t.status === 'approved').length">0</div>
+    </div>
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div role="tablist" aria-label="{% trans 'Campus management tabs' %}" class="flex items-center gap-1.5 border-b border-border mb-6 overflow-x-auto pb-1 scrollbar-none flex-nowrap sm:flex-wrap">
+    <button type="button" role="tab" @click="tab = 'campuses'"
+            :aria-selected="tab === 'campuses' ? 'true' : 'false'"
+            :tabindex="tab === 'campuses' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'campuses' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Campuses & Facilities" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'campuses' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="campuses.length"></span>
+    </button>
+    <button type="button" role="tab" @click="tab = 'transfers'"
+            :aria-selected="tab === 'transfers' ? 'true' : 'false'"
+            :tabindex="tab === 'transfers' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'transfers' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Campus Transfer Queue" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'transfers' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="transfers.length"></span>
+    </button>
+    <button type="button" role="tab" @click="tab = 'groups'"
+            :aria-selected="tab === 'groups' ? 'true' : 'false'"
+            :tabindex="tab === 'groups' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'groups' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Organization Groups & Federations" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'groups' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="groups.length"></span>
+    </button>
+  </div>
+
+  <!-- TAB 1: Campuses -->
+  <div x-show="tab === 'campuses'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+        <input type="search" x-model="searchCampus" placeholder="{% trans 'Search campus name or code...' %}"
+               class="al-field__control text-sm py-1.5 px-3 rounded-lg border border-border w-64">
+      </div>
+      <button type="button" @click="openCreateCampusModal()" class="al-btn al-btn-primary al-btn-sm inline-flex items-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>{% trans "New Campus" %}</span>
+      </button>
+    </div>
+
+    <div x-show="loading" class="p-8 text-center text-muted">{% trans "Loading campuses..." %}</div>
+
+    <div x-show="!loading && filteredCampuses().length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No campuses found. Click 'New Campus' above to create your institution's first branch." %}
+    </div>
+
+    <div x-show="!loading && filteredCampuses().length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <template x-for="c in filteredCampuses()" :key="c.id">
+        <div class="al-card p-5 flex flex-col justify-between hover:border-sky/40 transition-colors">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 class="font-bold text-text text-base" x-text="c.name"></h3>
+                <span class="inline-block text-xs font-mono px-2 py-0.5 rounded bg-surf2 border border-border text-muted" x-text="c.code"></span>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                    :class="c.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
+                    x-text="c.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Inactive")|escapejs }}'"></span>
+            </div>
+            <p class="text-xs text-muted2 mb-3 line-clamp-2" x-text="c.address || '{{ _("No address recorded.")|escapejs }}'"></p>
+            <div class="text-xs text-muted space-y-1 mb-4">
+              <div class="flex items-center gap-1.5" x-show="c.contact_email">
+                <span>📧</span><span x-text="c.contact_email"></span>
+              </div>
+              <div class="flex items-center gap-1.5" x-show="c.contact_phone">
+                <span>📞</span><span x-text="c.contact_phone"></span>
+              </div>
+              <div class="flex items-center gap-1.5" x-show="c.student_capacity">
+                <span>👥</span><span>{% trans "Capacity:" %} <strong x-text="c.student_capacity"></strong> {% trans "students" %}</span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-border flex items-center justify-between text-xs">
+            <span class="text-muted" x-text="c.is_main ? '⭐ {{ _("Main Campus")|escapejs }}' : '{{ _("Branch Site")|escapejs }}'"></span>
+            <button type="button" @click="editCampus(c)" class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5">
+              {% trans "Edit Details" %}
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- TAB 2: Transfers Queue -->
+  <div x-show="tab === 'transfers'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-sm text-muted">
+        {% trans "Review formal transfer workflows between source and destination campuses." %}
+      </div>
+      <button type="button" @click="showInitiateTransferModal = true" class="al-btn al-btn-primary al-btn-sm">
+        {% trans "Initiate Transfer" %}
+      </button>
+    </div>
+
+    <div x-show="transfers.length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No campus transfer records found." %}
+    </div>
+
+    <div x-show="transfers.length > 0" class="al-card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead class="bg-surf2 border-b border-border text-xs text-muted uppercase font-semibold text-left">
+            <tr>
+              <th class="p-3">{% trans "Student" %}</th>
+              <th class="p-3">{% trans "Source Campus" %}</th>
+              <th class="p-3">{% trans "Destination Campus" %}</th>
+              <th class="p-3">{% trans "Status" %}</th>
+              <th class="p-3">{% trans "Effective Date" %}</th>
+              <th class="p-3 text-right">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <template x-for="t in transfers" :key="t.id">
+              <tr class="hover:bg-surf2/40">
+                <td class="p-3 font-medium text-text" data-label="{% trans 'Student' %}">
+                  <div x-text="t.student_name || t.student"></div>
+                  <div class="text-xs text-muted" x-text="t.reason"></div>
+                </td>
+                <td class="p-3 text-muted2" data-label="{% trans 'Source Campus' %}" x-text="t.source_campus_name || t.source_campus"></td>
+                <td class="p-3 font-medium text-text" data-label="{% trans 'Destination Campus' %}" x-text="t.destination_campus_name || t.destination_campus"></td>
+                <td class="p-3" data-label="{% trans 'Status' %}">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-medium"
+                        :class="{
+                          'bg-warning/10 text-warning': t.status === 'requested' || t.status === 'source_reviewed',
+                          'bg-sky/10 text-sky': t.status === 'destination_reviewed',
+                          'bg-success/10 text-success': t.status === 'approved' || t.status === 'completed',
+                          'bg-error/10 text-error': t.status === 'rejected'
+                        }"
+                        x-text="t.status"></span>
+                </td>
+                <td class="p-3 text-muted text-xs" data-label="{% trans 'Effective Date' %}" x-text="t.effective_date || '—'"></td>
+                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
+                  <div class="inline-flex gap-1.5" x-show="t.status !== 'completed' && t.status !== 'rejected'">
+                    <button type="button" @click="updateTransferStatus(t.id, 'approved')" class="al-btn al-btn-sm bg-success/15 hover:bg-success/25 text-success py-1 px-2 text-xs">
+                      {% trans "Approve" %}
+                    </button>
+                    <button type="button" @click="updateTransferStatus(t.id, 'rejected')" class="al-btn al-btn-sm bg-error/15 hover:bg-error/25 text-error py-1 px-2 text-xs">
+                      {% trans "Reject" %}
+                    </button>
+                  </div>
+                  <span x-show="t.status === 'completed' || t.status === 'rejected'" class="text-xs text-muted">{% trans "Finalized" %}</span>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Organization Groups (Federations) -->
+  <div x-show="tab === 'groups'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-sm text-muted">
+        {% trans "Federations and school boards managing multiple independent member institutions with centralized reporting." %}
+      </div>
+      <button type="button" @click="showGroupModal = true" class="al-btn al-btn-primary al-btn-sm">
+        + {% trans "New Organization Group" %}
+      </button>
+    </div>
+
+    <div x-show="groups.length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No organization groups configured yet. Group management enables centralized oversight across multiple schools or campuses." %}
+    </div>
+
+    <div x-show="groups.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <template x-for="g in groups" :key="g.id">
+        <div class="al-card p-5 flex flex-col justify-between hover:border-sky/40 transition-colors">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 class="font-bold text-text text-base" x-text="g.name"></h3>
+                <span class="inline-block text-xs font-mono px-2 py-0.5 rounded bg-surf2 border border-border text-muted" x-text="g.code"></span>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                    :class="g.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
+                    x-text="g.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Inactive")|escapejs }}'"></span>
+            </div>
+            <p class="text-xs text-muted2 mb-3" x-text="g.description || '{{ _("Parent organization / multi-academy federation.")|escapejs }}'"></p>
+            <div class="text-xs text-muted space-y-1 mb-2">
+              <div class="flex items-center justify-between">
+                <span>{% trans "Federated Member Institutions:" %}</span>
+                <span class="font-bold text-text" x-text="g.member_count || 0"></span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-border flex items-center justify-between text-xs text-muted">
+            <span>🏛️ {% trans "Group Oversight" %}</span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- Modal: Organization Group -->
+  <div x-show="showGroupModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-xl" @click.away="showGroupModal = false">
+      <h2 class="text-lg font-bold text-text mb-4">{% trans "Create Organization Group" %}</h2>
+      <form @submit.prevent="saveGroup()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-groupform-name" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Group Name *" %}</label>
+            <input id="f-groupform-name" type="text" x-model="groupForm.name" required placeholder="e.g. PassMark National Academy Trust" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-groupform-code" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Group Code *" %}</label>
+            <input id="f-groupform-code" type="text" x-model="groupForm.code" required placeholder="e.g. ANAT-GRP" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-groupform-description" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Description" %}</label>
+            <textarea id="f-groupform-description" x-model="groupForm.description" rows="2" class="al-field__control w-full text-sm"></textarea>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showGroupModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Save Group" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Campus Create/Edit -->
+  <div x-show="showCampusModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 shadow-xl" @click.away="showCampusModal = false">
+      <h2 class="text-lg font-bold text-text mb-4" x-text="isEditingCampus ? '{{ _("Edit Campus")|escapejs }}' : '{{ _("Create New Campus")|escapejs }}'"></h2>
+      <form @submit.prevent="saveCampus()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-campusform-name" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Campus Name *" %}</label>
+            <input id="f-campusform-name" type="text" x-model="campusForm.name" required class="al-field__control w-full text-sm">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="f-campusform-code" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Code *" %}</label>
+              <input id="f-campusform-code" type="text" x-model="campusForm.code" required placeholder="e.g. MAIN, NORTH" class="al-field__control w-full text-sm">
+            </div>
+            <div>
+              <label for="f-campusform-student-capacity" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Student Capacity" %}</label>
+              <input id="f-campusform-student-capacity" type="number" x-model="campusForm.student_capacity" class="al-field__control w-full text-sm">
+            </div>
+          </div>
+          <div>
+            <label for="f-campusform-address" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Address / Location" %}</label>
+            <textarea id="f-campusform-address" x-model="campusForm.address" rows="2" class="al-field__control w-full text-sm"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="f-campusform-contact-email" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Contact Email" %}</label>
+              <input id="f-campusform-contact-email" type="email" x-model="campusForm.contact_email" class="al-field__control w-full text-sm">
+            </div>
+            <div>
+              <label for="f-campusform-contact-phone" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Contact Phone" %}</label>
+              <input id="f-campusform-contact-phone" type="text" x-model="campusForm.contact_phone" class="al-field__control w-full text-sm">
+            </div>
+          </div>
+          <div class="flex items-center gap-4 pt-2">
+            <label class="inline-flex items-center gap-2 text-sm text-text cursor-pointer">
+              <input type="checkbox" x-model="campusForm.is_active" class="rounded border-border text-sky">
+              <span>{% trans "Active Campus" %}</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-sm text-text cursor-pointer">
+              <input type="checkbox" x-model="campusForm.is_main" class="rounded border-border text-sky">
+              <span>{% trans "Primary / Main Campus" %}</span>
+            </label>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showCampusModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="savingCampus">{% trans "Save Campus" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Initiate Transfer -->
+  <div x-show="showInitiateTransferModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-xl" @click.away="showInitiateTransferModal = false">
+      <h2 class="text-lg font-bold text-text mb-4">{% trans "Initiate Campus Transfer" %}</h2>
+      <form @submit.prevent="submitTransfer()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-transferform-student" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Student User ID or Email *" %}</label>
+            <input id="f-transferform-student" type="text" x-model="transferForm.student" required placeholder="User UUID or Student Email" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-transferform-source-campus" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Source Campus *" %}</label>
+            <select id="f-transferform-source-campus" x-model="transferForm.source_campus" required class="al-field__control w-full text-sm">
+              <option value="">{% trans "Select source campus..." %}</option>
+              <template x-for="c in campuses" :key="c.id">
+                <option :value="c.id" x-text="c.name + ' (' + c.code + ')'"></option>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label for="f-transferform-destination-campus" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Destination Campus *" %}</label>
+            <select id="f-transferform-destination-campus" x-model="transferForm.destination_campus" required class="al-field__control w-full text-sm">
+              <option value="">{% trans "Select destination campus..." %}</option>
+              <template x-for="c in campuses" :key="c.id">
+                <option :value="c.id" x-text="c.name + ' (' + c.code + ')'"></option>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label for="f-transferform-effective-date" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Effective Date" %}</label>
+            <input id="f-transferform-effective-date" type="date" x-model="transferForm.effective_date" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-transferform-reason" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Transfer Reason *" %}</label>
+            <textarea id="f-transferform-reason" x-model="transferForm.reason" required rows="2" placeholder="e.g. Relocation, special program requirements" class="al-field__control w-full text-sm"></textarea>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showInitiateTransferModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Submit Transfer Request" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function campusAdmin() {
+  return {
+    tab: 'campuses',
+    campuses: [],
+    transfers: [],
+    groups: [],
+    loading: true,
+    searchCampus: '',
+    showCampusModal: false,
+    isEditingCampus: false,
+    savingCampus: false,
+    campusForm: { id: null, name: '', code: '', address: '', contact_email: '', contact_phone: '', student_capacity: null, is_active: true, is_main: false },
+    showInitiateTransferModal: false,
+    transferForm: { student: '', source_campus: '', destination_campus: '', effective_date: '', reason: '' },
+    showGroupModal: false,
+    groupForm: { name: '', code: '', description: '' },
+
+    init() {
+      this.loadCampuses();
+      this.loadTransfers();
+      this.loadGroups();
+    },
+
+    async loadGroups() {
+      try {
+        const res = await fetch('/api/v1/organization-groups/');
+        if (res.ok) {
+          const data = await res.json();
+          this.groups = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load organization groups', err);
+      }
+    },
+
+    async saveGroup() {
+      try {
+        const res = await fetch('/api/v1/organization-groups/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(this.groupForm)
+        });
+        if (res.ok) {
+          this.showGroupModal = false;
+          this.loadGroups();
+          this.groupForm = { name: '', code: '', description: '' };
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Error saving group') });
+        }
+      } catch (err) {
+        AlDialog.error('Network error saving group');
+      }
+    },
+
+    getCsrfToken() {
+      const match = document.cookie.match(/csrftoken=([^;]+)/);
+      return match ? match[1] : '';
+    },
+
+    async loadCampuses() {
+      this.loading = true;
+      try {
+        const res = await fetch('/api/v1/campuses/');
+        if (res.ok) {
+          const data = await res.json();
+          this.campuses = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load campuses', err);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadTransfers() {
+      try {
+        const res = await fetch('/api/v1/campus-transfers/');
+        if (res.ok) {
+          const data = await res.json();
+          this.transfers = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load transfers', err);
+      }
+    },
+
+    filteredCampuses() {
+      if (!this.searchCampus) return this.campuses;
+      const q = this.searchCampus.toLowerCase();
+      return this.campuses.filter(c => (c.name && c.name.toLowerCase().includes(q)) || (c.code && c.code.toLowerCase().includes(q)));
+    },
+
+    openCreateCampusModal() {
+      this.isEditingCampus = false;
+      this.campusForm = { id: null, name: '', code: '', address: '', contact_email: '', contact_phone: '', student_capacity: null, is_active: true, is_main: false };
+      this.showCampusModal = true;
+    },
+
+    editCampus(c) {
+      this.isEditingCampus = true;
+      this.campusForm = { ...c };
+      this.showCampusModal = true;
+    },
+
+    async saveCampus() {
+      this.savingCampus = true;
+      const url = this.isEditingCampus ? `/api/v1/campuses/${this.campusForm.id}/` : '/api/v1/campuses/';
+      const method = this.isEditingCampus ? 'PATCH' : 'POST';
+      try {
+        const res = await fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(this.campusForm)
+        });
+        if (res.ok) {
+          this.showCampusModal = false;
+          this.loadCampuses();
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Error saving campus') });
+        }
+      } catch (err) {
+        AlDialog.error('Network error saving campus');
+      } finally {
+        this.savingCampus = false;
+      }
+    },
+
+    async updateTransferStatus(id, newStatus) {
+      if (!(await AlDialog.confirm({ icon: 'warning', title: `Confirm mark transfer as ${newStatus}?` })).isConfirmed) return;
+      try {
+        const action = { approved: 'approve', rejected: 'reject', completed: 'complete' }[newStatus];
+        const res = await fetch(`/api/v1/campus-transfers/${id}/${action}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: '{}'
+        });
+        if (res.ok) {
+          this.loadTransfers();
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Error updating transfer') });
+        }
+      } catch (err) {
+        AlDialog.error('Failed to update transfer');
+      }
+    },
+
+    async submitTransfer() {
+      try {
+        const res = await fetch('/api/v1/campus-transfers/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(this.transferForm)
+        });
+        if (res.ok) {
+          this.showInitiateTransferModal = false;
+          this.loadTransfers();
+          this.transferForm = { student: '', source_campus: '', destination_campus: '', effective_date: '', reason: '' };
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Failed to initiate transfer') });
+        }
+      } catch (err) {
+        AlDialog.error('Network error submitting transfer request');
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

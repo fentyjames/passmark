@@ -1,0 +1,200 @@
+{% load i18n %}
+{# Signed-in exam hall: chooser (from exam-bank/catalog/), Practice and Standard exam cards, #}
+{# server-timed exam runner, review-before-submit and results. Logic: static/js/exams/exam-hall.js #}
+{{ hall_config|json_script:"xh-config" }}
+{% include "exams/_exam_styles.html" %}
+
+<div class="al-page xh pt-2.5 sm:pt-3 pb-8" x-data="examHall()" x-init="AlMath.watch($el)">
+  {% with exam_tab='practice' %}{% include "exams/_exam_focus_bar.html" %}{% endwith %}
+  <p class="sr-only" role="status" aria-live="polite" x-text="announce"></p>
+
+  <!-- ═════ Header + chooser ═════ -->
+  <div x-show="view === 'choose'">
+    <header class="xh-head">
+      <span class="xh-mode">{% trans "MBSSE &amp; WAEC Official Test Hall" %}</span>
+      <h1 class="mt-2">{% trans "National Exam CBT Practice Simulator" %}</h1>
+      <p class="xh-sub">{% trans "Choose an exam, a subject and a year. Practise with instant feedback, or sit a standard exam with a server-timed countdown." %}</p>
+      {% if level.restricted %}
+      <p class="xh-sub" data-testid="cbt-level-note">
+        {% blocktrans with lvl=level.label %}Showing exams for your class: {{ lvl }}.{% endblocktrans %}
+        {% if level.source == 'age' %}{% trans "Estimated from your age." %}{% endif %}
+        {% if level.source != 'school' %}<a href="/profile/" class="underline">{% trans "Change in your profile" %}</a>{% endif %}
+      </p>
+      {% elif user.role == 'student' %}
+      <p class="xh-sub" data-testid="cbt-level-note">
+        <a href="/profile/" class="underline">{% trans "Add your date of birth or class to see the right exams for you." %}</a>
+      </p>
+      {% endif %}
+      {% if guest_quota.applies %}
+      <p class="xh-note mt-3" data-testid="xh-guest-note">
+        {% blocktrans count n=guest_quota.limit %}Guest accounts can start {{ n }} practice paper or exam a day.{% plural %}Guest accounts can start {{ n }} practice papers or exams a day.{% endblocktrans %}
+        {% trans "When your school approves your account, the limit is lifted." %}
+      </p>
+      {% endif %}
+    </header>
+    {% include "exams/_exam_guest_lock.html" %}
+
+    <!-- Resume -->
+    <section x-show="active.length" x-cloak class="xh-card mt-4" aria-labelledby="xh-resume-h" style="border-color:var(--t-primary)">
+      <h2 id="xh-resume-h" class="text-base font-bold">{% trans "You have a sitting in progress" %}</h2>
+      <ul class="mt-2 divide-y divide-border" style="list-style:none;padding:0;margin:8px 0 0">
+        <template x-for="s in active" :key="s.id">
+          <li class="py-2 xh-row items-center justify-between" style="align-items:center;justify-content:space-between">
+            <span class="text-sm">
+              <span class="xh-mode" :class="s.mode === 'exam' ? 'xh-mode--exam' : ''" x-text="s.mode === 'exam' ? T.modeExam : T.modePractice"></span>
+              <span class="font-semibold ms-2" x-text="s.title || (s.exam_type + ' · ' + s.subject)"></span>
+              <span class="xh-muted ms-1" x-text="T.progress(s.answered, s.total)"></span>
+            </span>
+            <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="resume(s.id)">{% trans "Resume" %}</button>
+          </li>
+        </template>
+      </ul>
+    </section>
+
+    <div x-show="catErr" x-cloak class="xh-note xh-note--err mt-4" role="alert">
+      <span x-text="catErr"></span>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm ms-2" @click="loadCatalog()">{% trans "Try again" %}</button>
+    </div>
+    <p x-show="loadingCat" class="xh-sub mt-4">{% trans "Loading exams…" %}</p>
+
+    <!-- Chooser -->
+    <section class="xh-card mt-4" aria-labelledby="xh-choose-h" x-show="!guestLocked">
+      <h2 id="xh-choose-h" class="text-base font-bold mb-3">{% trans "1. Choose your paper" %}</h2>
+      <div class="xh-row">
+        <div class="al-field">
+          <label class="al-field__label" for="cbt-tier">{% trans "Exam" %}</label>
+          <select id="cbt-tier" class="al-field__control" x-model="sel.exam_type" @change="onTier()">
+            {% if 'WASSCE' in allowed_tiers %}<option value="WASSCE" {% if current_tier == 'WASSCE' %}selected{% endif %}>WASSCE (SSS 3)</option>{% endif %}
+            {% if 'BECE' in allowed_tiers %}<option value="BECE" {% if current_tier == 'BECE' %}selected{% endif %}>BECE (JSS 3)</option>{% endif %}
+            {% if 'NPSE' in allowed_tiers %}<option value="NPSE" {% if current_tier == 'NPSE' %}selected{% endif %}>NPSE (Primary 6)</option>{% endif %}
+            {% if 'JAMB' in allowed_tiers %}<option value="JAMB" {% if current_tier == 'JAMB' %}selected{% endif %}>JAMB / UTME</option>{% endif %}
+            {% if 'NECO' in allowed_tiers %}<option value="NECO" {% if current_tier == 'NECO' %}selected{% endif %}>NECO SSCE</option>{% endif %}
+            {% if 'CUSTOM' in allowed_tiers %}<option value="CUSTOM" {% if current_tier == 'CUSTOM' %}selected{% endif %}>Custom / Mock</option>{% endif %}
+          </select>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="cbt-subject">{% trans "Subject" %}</label>
+          <select id="cbt-subject" class="al-field__control" x-model="sel.subject" @change="onSubject()">
+            <template x-for="s in subjects" :key="s.subject">
+              <option :value="s.subject" :selected="s.subject === sel.subject" x-text="subjectLabel(s)"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field" x-show="years.length" x-cloak>
+          <label class="al-field__label" for="cbt-year">{% trans "Year" %}</label>
+          <select id="cbt-year" class="al-field__control" x-model="sel.year" @change="onYear()">
+            <option value="">{% trans "Any year" %}</option>
+            <template x-for="y in years" :key="y.year">
+              <option :value="String(y.year)" :selected="String(y.year) === String(sel.year)" x-text="yearLabel(y)"></option>
+            </template>
+          </select>
+        </div>
+        <div class="al-field" x-show="papers.length > 1" x-cloak>
+          <label class="al-field__label" for="cbt-paper">{% trans "Paper / section" %}</label>
+          <select id="cbt-paper" class="al-field__control" x-model="sel.paper_label" @change="onPaper()">
+            <option value="">{% trans "All papers" %}</option>
+            <template x-for="p in papers" :key="p.paper_label">
+              <option :value="p.paper_label" :selected="p.paper_label === sel.paper_label" x-text="paperLabel(p)"></option>
+            </template>
+          </select>
+        </div>
+      </div>
+      <p class="xh-sub" x-show="subj" x-cloak x-text="subjectBlurb"></p>
+      <noscript><p class="xh-note xh-note--warn mt-3">{% trans "This page needs JavaScript to choose and sit an exam." %}</p></noscript>
+      <p class="xh-sub" x-show="!loadingCat && !catErr && !subjects.length" x-cloak>{% trans "No subjects are available for this exam yet." %}</p>
+    </section>
+
+    <div class="xh-grid2 mt-4" x-show="subj && !guestLocked" x-cloak>
+      <!-- Practice mode -->
+      <section class="xh-card" aria-labelledby="xh-practice-h" data-testid="xh-card-practice">
+        <span class="xh-mode">{% trans "Practice mode" %}</span>
+        <h2 id="xh-practice-h" class="text-lg font-extrabold mt-2">{% trans "Learn as you go" %}</h2>
+        <ul class="xh-list">
+          <li>{% trans "You choose how many questions." %}</li>
+          <li>{% trans "See the answer and an explanation after each question." %}</li>
+          <li>{% trans "No clock. Leave and come back whenever you like." %}</li>
+          <li>{% trans "Untimed Study Mode" %}</li>
+        </ul>
+        <div class="xh-row mt-3">
+          <div class="al-field">
+            <label class="al-field__label" for="xh-p-count">{% trans "Questions" %}</label>
+            <select id="xh-p-count" class="al-field__control" x-model.number="sel.count">
+              <template x-for="c in cfg.counts" :key="c"><option :value="c" :selected="c === sel.count" x-text="c"></option></template>
+            </select>
+          </div>
+          <div class="al-field" x-show="topics.length" x-cloak>
+            <label class="al-field__label" for="cbt-topic">{% trans "Topic" %}</label>
+            <select id="cbt-topic" class="al-field__control" x-model="sel.topic">
+              <option value="">{% trans "All topics" %}</option>
+              <template x-for="t in topics" :key="t"><option :value="t" :selected="t === sel.topic" x-text="t"></option></template>
+            </select>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="cbt-diff">{% trans "Difficulty" %}</label>
+            <select id="cbt-diff" class="al-field__control" x-model="sel.difficulty">
+              <option value="">{% trans "Any" %}</option>
+              <option value="easy">{% trans "Easy" %}</option>
+              <option value="medium">{% trans "Medium" %}</option>
+              <option value="hard">{% trans "Hard" %}</option>
+            </select>
+          </div>
+          <div class="al-field" x-show="sourceChoices.length > 1" x-cloak>
+            <label class="al-field__label" for="cbt-source">{% trans "Questions from" %}</label>
+            <select id="cbt-source" class="al-field__control" x-model="sel.source">
+              <option value="all">{% trans "All sources" %}</option>
+              <option value="past" x-show="subj && subj.published > 0">{% trans "Past exam papers only" %}</option>
+              <option value="ai" x-show="subj && subj.ai_published > 0">{% trans "AI practice only" %}</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4">
+          <button type="button" class="al-btn al-btn-primary al-btn-block" :disabled="busy" @click="start('practice', $event.currentTarget)">{% trans "Start practice" %}</button>
+        </div>
+      </section>
+
+      <!-- Standard exam -->
+      <section class="xh-card" aria-labelledby="xh-exam-h" data-testid="xh-card-exam">
+        <span class="xh-mode xh-mode--exam">{% trans "Standard exam" %}</span>
+        <h2 id="xh-exam-h" class="text-lg font-extrabold mt-2">{% trans "Sit it like the real thing" %}</h2>
+        <p class="mt-2" aria-live="polite">
+          <span class="xh-badge xh-badge--ok" x-show="preview && preview.is_complete_paper" x-cloak>{% trans "Complete past paper" %}</span>
+          <span class="xh-badge" x-show="!(preview && preview.is_complete_paper)"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
+        </p>
+        <ul class="xh-list">
+          <li>{% trans "The countdown runs on the server clock. It keeps running if you close the page." %}</li>
+          <li>{% trans "Answer keys and explanations appear only after you submit." %}</li>
+          <li>{% trans "Your answers are saved automatically. If you reload, you can resume." %}</li>
+          <li>{% trans "At zero the exam is submitted for you. You need at least 20% of questions answered to submit early." %}</li>
+        </ul>
+        <div class="xh-note mt-3" aria-live="polite" data-testid="xh-duration">
+          <template x-if="preview">
+            <div>
+              <p><b x-text="T.minutes(preview.minutes)"></b>
+                <span class="xh-basis" :class="'xh-basis--' + preview.basis" x-text="basisBadge(preview.basis)"></span></p>
+              <p class="mt-1" x-text="preview.duration_label"></p>
+            </div>
+          </template>
+          <template x-if="!preview"><span>{% trans "The time limit and how it was set are shown with the countdown. The clock starts when you press Start exam." %}</span></template>
+        </div>
+        <div class="xh-row mt-3" x-show="!wholePaper">
+          <div class="al-field">
+            <label class="al-field__label" for="xh-e-count">{% trans "Questions" %}</label>
+            <select id="xh-e-count" class="al-field__control" x-model.number="sel.ecount" @change="refreshSide()">
+              <template x-for="c in cfg.counts" :key="c"><option :value="c" :selected="c === sel.ecount" x-text="c"></option></template>
+            </select>
+          </div>
+        </div>
+        <div class="mt-3">{% include "exams/_exam_unlock.html" %}</div>
+        <div class="mt-4">
+          <button type="button" class="al-btn al-btn-secondary al-btn-block" :disabled="busy || (access && access.allowed === false)" @click="start('exam', $event.currentTarget)">{% trans "Start exam" %}</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% include "exams/_exam_runner.html" %}
+
+  <p x-show="busy && view === 'choose'" x-cloak class="xh-sub mt-3" role="status">{% trans "Please wait…" %}</p>
+</div>
+
+{% include "exams/_exam_scripts.html" %}

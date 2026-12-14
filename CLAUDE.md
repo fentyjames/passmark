@@ -1,0 +1,191 @@
+# CLAUDE.md — PassMark Online Engineering Guide
+
+> **Current Architecture:** Lean 7-App **PassMark Online** core (`apps.core`, `apps.accounts`, `apps.exambank`, `apps.quizzes`, `apps.billing`, `apps.notifications`, `apps.analytics`) on Django 5.2 + DRF + Alpine.js + Tailwind CSS v3 + Celery + ReportLab.
+
+---
+
+## §0. Hard Engineering Invariants (Read Before Touching Code)
+
+1. **File uploads must go through `Auth.apiFetch` or `AlUpload.send`** (`static/js/al-upload.js`, enforced by `tests/test_upload_progress.py`):
+   - Never instantiate `new XMLHttpRequest()` outside `static/js/al-upload.js`.
+   - Never call raw `fetch(url, { body: formData })` for `FormData` bodies (and avoid naming `URLSearchParams` variables `fd` / `form` / `formData`).
+   - `Auth.apiFetch` automatically routes `FormData` carrying a `File`/`Blob` through `AlUpload.send`, providing upload progress, cancel (`status: 499`, `error_type: 'upload_cancelled'`), and automatic 401 JWT refresh. Pass `tray: false` + `onProgress(pct, loaded, total)` to `AlUpload.send` when rendering custom inline progress telemetry.
+2. **Component scripts must load BEFORE Alpine.js** (`templates/base.html`, enforced by `tests/test_security_settings.py` & `tests/test_upload_progress.py`):
+   - Every `<script defer src="/static/js/...">` registering `Alpine.data(...)` or `window.*` factories must appear **above** `<script defer src="/static/vendor/alpinejs-...">` in `templates/base.html`.
+3. **`templates/accounts/auth_base.html` mirrors `templates/base.html` tokens and form/button primitives verbatim** (enforced by `tests/test_ui_primitives.py::test_auth_base_duplicated_blocks_match_base_html`):
+   - `auth_base.html` is standalone and embeds exact copies of two CSS blocks from `base.html`:
+     1. `:root, [data-theme="light"] {` … `--t-sidebar-bg-workspace:#e8e2d6;`
+     2. `/* Button hierarchy — DESIGN_SYSTEM.md §5.` … `.al-field__control[aria-invalid="true"], .al-field__control.field-invalid`
+   - Whenever you edit either block in `base.html`, copy the exact block verbatim into `auth_base.html`.
+4. **Page headers & `<h1>` scale** (`templates/partials/page_header.html`, enforced by `tests/test_shell_chrome.py`):
+   - Standard shell pages use `<header class="al-page-head">` (without utility margin overrides on `<header>`) and `<h1 class="al-page-head__title">` (`font-display font-bold text-2xl`).
+5. **Design tokens only — no raw hex in component CSS** (`DESIGN_SYSTEM.md`, `THEME.md`):
+   - Use `--t-*` CSS custom properties (`--t-bg`, `--t-surface`, `--t-surf2`, `--t-border`, `--t-border2`, `--t-text`, `--t-muted`, `--t-muted2`, `--t-primary`, `--t-success-bg`, `--t-warning-bg`, `--t-error-bg`, `--t-scrim`) and logical RTL properties (`ps-*`, `pe-*`, `ms-*`, `me-*`, `start-*`, `end-*`, `inset-inline-*`).
+6. **Zero return-URL trust in billing** (`apps/billing/`):
+   - Never mint an `ExamAccessGrant` from browser query parameters on `/billing/return/<reference>/`. Paid fulfillment happens **only** via:
+     - Constant-time HMAC-verified provider webhooks (`hmac.compare_digest`) with `(gateway, event_id)` replay protection in `PaymentWebhookEvent`,
+     - Server-to-server `gateway.fetch_state()` verifying `state == 'paid'`, exact `currency == order.currency`, and `amount >= order.amount`,
+     - Atomic voucher redemption (`apps/exambank/services/access_codes.py`), or
+     - Staff verification of manual payment slips (`Orange Money`, `Afrimoney`, `Bank Transfer`).
+7. **Outbound SSRF & secret storage** (`apps/core/outbound.py`, `apps/core/secrets_store.py`):
+   - Admin-configurable outbound URLs (SMS gateways, AI endpoints, payment providers) must pass `apps.core.outbound` validation (HTTPS-only, private/loopback/link-local/CGNAT IPs blocked at save time and send time unless listed in `CONFIG_ALLOWED_PRIVATE_HOSTS`, redirects disabled).
+   - Runtime API keys and gateway secrets are stored Fernet-encrypted (`SystemSecret` / `PaymentGatewaySecret` via `CONFIG_ENCRYPTION_KEY`) and never serialized back to clients or logs.
+8. **Tamper-evident audit chain & Docker service fence**:
+   - Privileged administrative mutations must call `apps.accounts.audit_chain.record_admin_action(...)` (HMAC-SHA256 hash chain under `_SALT = 'passmark.accounts.audit_chain'`; verify with `python manage.py verify_audit_chain`).
+   - Host Docker operations (`apps/core/service_control.py`) run **only** when `SERVICE_CONTROL_ENABLED=true` and never from inside a container.
+9. **Zero `Afrilumen` / `Offline-First` copy leaks** (enforced by `tests/test_passmark_pages.py`):
+   - All public, candidate, teacher, and admin pages must render `PassMark Online` branding with zero `afrilumen` (case-insensitive) or `Offline-First` strings.
+
+---
+
+## §1. Product Scope & Examination Taxonomy
+
+**PassMark Online** (`passmark.online`) is an online-first West African national examination practice, timed CBT simulator, standalone quiz, question-bank, voucher-code, and multi-gateway subscription platform.
+
+- **Supported Examinations (`EXAM_TYPE_CHOICES`):**
+  - `WASSCE` — West African Senior School Certificate Examination
+  - `BECE` — Basic Education Certificate Examination
+  - `NPSE` — National Primary School Examination (Sierra Leone)
+  - `JAMB` — JAMB / UTME (Nigeria, 45s/question default)
+  - `NECO` — NECO SSCE (Nigeria, 60s/question default)
+  - `CUSTOM` — Custom school/coaching-centre mocks & topic drills
+- **Supported Cohorts (`COUNTRY_CHOICES`):**
+  - `SL` (Sierra Leone), `NG` (Nigeria), `GH` (Ghana), `WA` (Regional West Africa), `INTL` (International / Diaspora)
+
+---
+
+## §2. Lean 7-App Architecture
+
+`LOCAL_APPS` in `config/settings/base.py` consists strictly of 7 apps (`tests/test_lean_architecture.py` enforces zero imports or URL wiring to retired LMS/ERP apps):
+
+| App | Responsibility | Core Models / Modules |
+|-----|----------------|-----------------------|
+| `apps.core` | Health checks, homepage/dashboard routing, runtime config (`runtime_config.py`), Fernet `secrets_store.py`, SSRF `outbound.py`, ClamAV upload scanning, PDF/print branding (`pdf_branding.py`, `templatetags/al_print.py`), backup/restore (`backup.py`), optional LAN helpers | `AboutUsConfig`, `ContactBoxConfig`, `HeroCarouselConfig`, `HeroBackgroundImage`, `PartnerOrganization`, `StaffMember` |
+| `apps.accounts` | Custom `User` (`student`, `parent`, `teacher`, `exam_reviewer`, `auditor`, `admin`, `superadmin`), `Organization`, `Campus`, `Group` cohorts, JWT cookie + Bearer session tracking (`LoginSession`), TOTP MFA (`mfa.py`), PIN child sign-in, hash-chained `AuditLog` | `User`, `Organization`, `Campus`, `Group`, `GuardianLink`, `LoginSession`, `UserPreference`, `AuditLog` |
+| `apps.exambank` | Past-paper upload & extraction (PDF/DOCX/CSV/XLSX/JSON/ZIP/images), editorial workflow (`draft` → `verified` → `published`), AI question drafting & answer auditing, CBT practice & timed `ExamSession`, `ExamMock`, guest free trial (`ExamVisitor`), 10-char `ExamAccessCode` & `ExamAccessGrant`, unified exam + quiz reports | `ExamPaper`, `ExamQuestion`, `ExamBankJob`, `ExamDuration`, `ExamMock`, `ExamSession`, `ExamPracticeAttempt`, `ExamVisitor`, `ExamAccessCode`, `ExamAccessGrant`, `InstitutionExamPolicy` |
+| `apps.quizzes` | Course-independent standalone quizzes supporting 7 question types (`multiple_choice`, `true_false`, `short_answer`, `fill_blank`, `matching`, `essay`, `code`), `access_tier` (`free` / `premium`), 1-click import from published `ExamQuestion` rows | `Quiz`, `Question`, `QuestionOption`, `QuestionBank`, `QuestionTag`, `QuizAttempt`, `QuizResponse` |
+| `apps.billing` | Time subscriptions & attempt packs (`ExamPlan`), checkout orders (`ExamOrder`), 8 online & manual payment adapters (`gateways/`), encrypted sandbox/live credentials, idempotent HMAC webhooks (`PaymentWebhookEvent`), QR-verifiable ReportLab PDF receipts (`BillingReceipt`) | `ExamPlan`, `ExamOrder`, `PaymentGatewayConfig`, `PaymentGatewaySecret`, `PaymentWebhookEvent`, `BillingReceipt` |
+| `apps.notifications` | In-app notifications, transactional SMTP email, and queued HTTP SMS delivery | `Notification`, `NotificationPreference`, `SmsMessage` |
+| `apps.analytics` | Platform `SystemConfig` & encrypted `SystemSecret`, daily user/exam/quiz/revenue KPI rollups | `DailyAnalytics`, `SystemConfig`, `SystemSecret` |
+
+---
+
+## §3. Settings Modules & Environment Variables
+
+- `config.settings.development` — Default for `manage.py` and `pytest` (`pytest.ini`). Uses SQLite (`db.sqlite3`), local memory/Redis fallback, console email backend.
+- `config.settings.production` — Cloud production (`PASSMARK_DOMAIN`, `PASSMARK_PUBLIC_BASE_URL`, PostgreSQL via `DATABASE_URL`, Redis cache/Celery, `SECURE_SSL_REDIRECT=True`, HSTS, secure cookies).
+- `config.settings.local_server` — Containerized single-server / LAN deployment (`docker-compose.yml` / `docker-compose.local.yml`).
+
+Key environment variables (see `.env.example`):
+- `SECRET_KEY`, `CONFIG_ENCRYPTION_KEY` (comma-separated Fernet keys supported for zero-downtime key rotation via `manage.py reencrypt_config_secrets`)
+- `PASSMARK_DOMAIN` (default `passmark.online`), `PASSMARK_PUBLIC_BASE_URL` (default `https://passmark.online`)
+- `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`
+- Payment gateway secrets: `PASSMARK_<PROVIDER>_<SANDBOX|LIVE>_<FIELD>` (`MONIME`, `PAYSTACK`, `FLUTTERWAVE`, `STRIPE`, `PAYPAL`)
+
+---
+
+## §4. Entitlements, Vouchers & Payment Gateways
+
+`apps/exambank/services/entitlements.py` (`decide(...)`) governs access to timed CBT exams and `access_tier='premium'` graded quizzes:
+1. **Institution policy (`InstitutionExamPolicy`)** — Active school/organization exam allowance covering the student's cohort.
+2. **Active user grants (`ExamAccessGrant`)** — Minted from paid `ExamOrder` fulfillment (`source='payment'`) or 10-character voucher redemption (`source='code'`):
+   - **Time Subscriptions (`plan_kind='subscription'`):** Unlimited attempts (`attempts_allowed=None`) within `[starts_at, expires_at]`. Renewals stack cleanly from `max(now, active_subscription_end)` without truncating remaining days.
+   - **Attempt Packs (`plan_kind='pack'`):** Fixed `attempts_allowed` consumed atomically when starting a timed sitting.
+3. **Free trial (`ExamVisitor` / free quota)** — Configurable guest & candidate trial allowance.
+
+### Payment Adapters (`apps/billing/gateways/`)
+- **Online Hosted Checkout:** `monime` (`SLE`, `USD` — Orange Money SL, Afrimoney SL, cards), `paystack` (`NGN`, `GHS`, `USD`), `flutterwave` (`NGN`, `GHS`, `SLE`, `USD`), `stripe` (`USD`, `GBP`, `EUR`), `paypal` (`USD`, `GBP`, `EUR`).
+- **Manual Proof Verification:** `orange_money` (`*144#`), `afrimoney` (`*161#`), `bank_transfer` — stores evidence in `BILLING_PRIVATE_ROOT` (outside `MEDIA_ROOT`, magic-byte validated) and queues for admin verification at `/admin-tools/billing/`.
+- **Webhooks:** `POST /api/v1/billing/webhooks/<provider>/<mode>/` (`mode` in `sandbox` | `live`).
+- **Refunds:** Marking an order `refunded` immediately revokes its linked `ExamAccessGrant` (`revoked_at=now`) and records a chained `AuditLog` entry.
+
+---
+
+## §5. Key Web & API Routes (`config/urls.py`)
+
+### Public & Candidate Web Pages
+- `/` — PassMark Online landing page (exam selector, live bank counts, pricing & voucher redemption)
+- `/login/`, `/register/`, `/reset-password/<uidb64>/<token>/` — Auth surfaces (`templates/accounts/auth_base.html`)
+- `/dashboard/` — Role-aware home (Candidate, Parent, Teacher, Exam Reviewer, Institution Admin, Auditor, Superadmin)
+- `/exams/practice/` — CBT Exam & Practice Hall (Study Practice + Timed Exam Mode)
+- `/exams/free/` — OTP-verified guest trial mock exam
+- `/quizzes/`, `/quizzes/<uuid:quiz_id>/` — Standalone quizzes directory & runner
+- `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
+- `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports
+
+### Staff, Reviewer & Admin Consoles
+- `/teach/quizzes/` — Teacher/admin standalone quiz authoring, 1-click ExamBank import (`POST /api/v1/quizzes/<id>/import-from-exambank/`), and manual essay/short-answer grading
+- `/exams/reports/` — Class & institution cohort exam/quiz reports and exports
+- `/admin-tools/exam-bank/` — Past-paper upload workstation, staging preview, OCR/extraction jobs, AI review & publishing
+- `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
+- `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
+- `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, encrypted gateway configuration & live connection tester
+- `/admin-tools/users/`, `/admin-tools/institutions/`, `/admin-tools/campuses/`, `/admin-tools/sessions/`, `/admin-tools/security/`, `/admin-tools/system-config/`, `/admin-tools/sms/`, `/admin-tools/hero-images/`, `/admin-tools/contact-box/`, `/audit/`
+
+### Core REST API Prefixes
+- `/api/v1/auth/` — Login (with TOTP MFA challenge), session refresh, logout
+- `/api/v1/exam-bank/` — Papers, upload-batch, stage-preview, commit-staged, questions, jobs, sessions, practice, access-codes, reports
+- `/api/v1/quizzes/`, `/api/v1/questions/`, `/api/v1/quiz-attempts/`, `/api/v1/question-banks/`
+- `/api/v1/billing/` — Plans, checkout, orders, manual proof upload, admin verification/refund, gateways, webhooks
+- `/api/v1/users/`, `/api/v1/organizations/`, `/api/v1/groups/`, `/api/v1/notifications/`, `/api/v1/analytics/`, `/api/v1/audit-logs/`
+- `/api/docs/` (Swagger UI), `/api/redoc/` (ReDoc), `/api/v1/health/` (Health check)
+
+---
+
+## §6. Frontend Shell, Tailwind Build, i18n & PDF Branding
+
+- **Tailwind CSS (`static/css/tailwind.css`):** Built from `static/css/tailwind.src.css` + `tailwind.config.js` via `npm run build:css` and committed to git (production runs `collectstatic` without Node). Bump `?v=` on `tailwind.css` in `templates/base.html` after rebuilding.
+- **Themes & Accessibility (`THEME.md`, `DESIGN_SYSTEM.md`):** 5 themes (`light`, `dark`, `contrast`, `children`, `elderly`) + 8-step `--al-font-size` scaling (`12px`–`28px`) and `data-width`, `data-readability`, `data-reading-assist`, `data-senior` attributes on `<html>`.
+- **Translations (`locale/`):** No GNU `gettext` binary is required on Windows. Extract strings with `python manage.py al_makemessages` and translate/compile `.mo` catalogs (including `fr`, `kri`, and debug `xx`) with `python manage.py bootstrap_translations`. The JS catalog URL `/jsi18n/?l=<lang>` carries the active language code for cache isolation.
+- **PDF & Print Branding (`docs/pdf_branding.md`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views.
+
+---
+
+## §7. DRF Error Envelope & Pagination
+
+- **Exception Handler (`utils/exceptions.py`):** Every DRF error returns a flat, predictable JSON envelope:
+  ```json
+  {
+    "detail": "Human-readable message",
+    "status_code": 400,
+    "error_type": "validation_error",
+    "errors": {}
+  }
+  ```
+  Client dialogs (`static/js/al-dialog.js` `AlDialog.apiError`) consume `detail` and `error_type`.
+- **Pagination (`utils/pagination.py`):** Every paginated `QuerySet` in a DRF `ViewSet` **must** define deterministic ordering (`.order_by(...)` or `Model.Meta.ordering`) so DRF never emits `UnorderedObjectListWarning`.
+
+---
+
+## §8. Common Commands & Verification Loop
+
+```powershell
+# Activate virtual environment (Windows PowerShell)
+.\venv\Scripts\Activate.ps1
+
+# Django system & migration checks
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate
+
+# Seed deterministic demo accounts (student/parent/teacher/reviewer/auditor/admin/superadmin @passmark.test)
+python seed_role_accounts.py
+
+# Verify tamper-evident audit hash chain
+python manage.py verify_audit_chain
+
+# Backup / restore platform archive (passmark_backup_<UTC>_<engine>.tar.gz)
+python manage.py backup_platform
+python manage.py restore_platform <archive_path> --verify-only
+
+# Prune retired legacy tables when upgrading an older database
+python manage.py passmark_prune_legacy_tables          # dry-run preview
+python manage.py passmark_prune_legacy_tables --confirm # drop retired tables
+
+# Rebuild Tailwind CSS (after template/JS class changes) & collect static files
+npm run build:css
+python manage.py collectstatic --noinput
+
+# Run test suite (1,252 tests)
+pytest -q
+```

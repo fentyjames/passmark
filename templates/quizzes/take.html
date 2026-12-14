@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ quiz.title }} — PassMark Online{% endblock %}
+{% block nav_quizzes %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 max-w-4xl mx-auto space-y-6" x-data="quizRunner('{{ quiz.id }}')">
+  <nav aria-label="{% trans 'Breadcrumb' %}">
+    <a href="/quizzes/" class="text-xs text-muted2 hover:text-sky font-mono">&larr; {% trans "Back to Exam Quizzes" %}</a>
+  </nav>
+
+  <!-- Quiz Header -->
+  <section class="bg-surface border border-border rounded-2xl p-6 space-y-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky/10 text-sky">{{ quiz.exam_type }} · {{ quiz.country }}</span>
+          {% if quiz.subject %}<span class="text-xs font-semibold text-muted2">{{ quiz.subject }}</span>{% endif %}
+          {% if quiz.topic %}<span class="text-xs text-muted">· {{ quiz.topic }}</span>{% endif %}
+        </div>
+        <h1 class="text-xl font-extrabold text-text">{{ quiz.title }}</h1>
+        {% if quiz.description %}<p class="text-sm text-muted2 mt-1">{{ quiz.description }}</p>{% endif %}
+      </div>
+      <template x-if="phase === 'running' && timeLeft !== null">
+        <div class="px-3 py-1.5 rounded-xl border font-mono font-bold text-sm"
+             :class="timeLeft < 60 ? 'bg-error-subtle text-error border-error/30' : 'bg-surf2 text-text border-border'"
+             x-text="fmtClock(timeLeft)"></div>
+      </template>
+    </div>
+
+    <template x-if="phase === 'intro'">
+      <div class="pt-3 border-t border-border space-y-3">
+        <p class="text-xs text-muted2">
+          {% blocktrans with pts=quiz.passing_score %}Passing score: {{ pts }}%.{% endblocktrans %}
+          {% if quiz.time_limit_minutes %} · {% blocktrans with m=quiz.time_limit_minutes %}Time limit: {{ m }} minutes.{% endblocktrans %}{% endif %}
+        </p>
+        <p x-show="err" x-cloak class="text-xs font-semibold text-error" x-text="err" role="alert"></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" :disabled="busy" @click="begin()" class="al-btn al-btn-primary">
+            <span x-text="busy ? '{{ _("Starting…")|escapejs }}' : '{{ _("Begin Quiz")|escapejs }}'"></span>
+          </button>
+          <a x-show="needsSub" x-cloak href="/pricing/" class="al-btn al-btn-secondary">{% trans "View Plans / Redeem Code" %}</a>
+        </div>
+      </div>
+    </template>
+  </section>
+
+  <!-- Active Questions -->
+  <template x-if="phase === 'running'">
+    <form @submit.prevent="submitQuiz()" class="space-y-4">
+      <template x-for="(q, idx) in questions" :key="q.id">
+        <section class="bg-surface border border-border rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs text-muted">
+            <span class="font-bold uppercase" x-text="'Question ' + (idx + 1) + ' of ' + questions.length"></span>
+            <span x-text="q.points + ' pt' + (Number(q.points) === 1 ? '' : 's')"></span>
+          </div>
+          <h2 class="text-base font-bold text-text whitespace-pre-line" x-text="q.question_text"></h2>
+
+          <!-- MCQ / True-False -->
+          <template x-if="q.question_type === 'multiple_choice' || q.question_type === 'true_false'">
+            <div class="space-y-2">
+              <template x-for="(opt, oIdx) in (q.options || [])" :key="oIdx">
+                <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition"
+                       :class="(responses[q.id]?.answer === opt.text) ? 'border-sky bg-surf2' : 'border-border hover:bg-surf2'">
+                  <input type="radio" :name="'q_' + q.id" :value="opt.text"
+                         :checked="responses[q.id]?.answer === opt.text"
+                         @change="setAnswer(q.id, opt.text)" />
+                  <span class="text-sm text-text" x-text="opt.text"></span>
+                </label>
+              </template>
+            </div>
+          </template>
+
+          <!-- Short Answer / Fill Blank -->
+          <template x-if="q.question_type === 'short_answer' || q.question_type === 'fill_blank'">
+            <input type="text" class="al-field__control" aria-label="{% trans 'Your answer' %}" placeholder="{% trans 'Type your answer…' %}"
+                   :value="responses[q.id]?.answer || ''"
+                   @input="setAnswer(q.id, $event.target.value)" />
+          </template>
+
+          <!-- Essay / Code -->
+          <template x-if="q.question_type === 'essay' || q.question_type === 'code'">
+            <textarea rows="5" class="al-field__control" aria-label="{% trans 'Your answer' %}" :class="q.question_type === 'code' ? 'font-mono text-xs' : ''"
+                      :placeholder="q.question_type === 'code' ? '{{ _("Write your code solution…")|escapejs }}' : '{{ _("Write your structured response…")|escapejs }}'"
+                      :value="responses[q.id]?.answer || ''"
+                      @input="setAnswer(q.id, $event.target.value)"></textarea>
+          </template>
+
+          <!-- Matching (JSON or key=value lines) -->
+          <template x-if="q.question_type === 'matching'">
+            <div class="space-y-2">
+              <p class="text-xs text-muted">{% trans "Enter each match on a line as Term = Match:" %}</p>
+              <textarea rows="4" class="al-field__control text-xs font-mono" aria-label="{% trans 'Your matching pairs' %}" placeholder="Mitosis = Cell division"
+                        @input="setMatching(q.id, $event.target.value)"></textarea>
+            </div>
+          </template>
+        </section>
+      </template>
+
+      <div class="flex items-center justify-between gap-3 pt-2">
+        <p x-show="err" x-cloak class="text-xs font-semibold text-error" x-text="err"></p>
+        <button type="submit" :disabled="busy" class="al-btn al-btn-primary ms-auto">
+          <span x-text="busy ? '{{ _("Submitting…")|escapejs }}' : '{{ _("Submit Quiz")|escapejs }}'"></span>
+        </button>
+      </div>
+    </form>
+  </template>
+
+  <!-- Result View -->
+  <template x-if="phase === 'done' && result">
+    <section class="bg-surface border border-border rounded-2xl p-6 space-y-5">
+      <div class="text-center space-y-2">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase"
+              :class="result.is_passed ? 'bg-success-subtle text-green' : 'bg-error-subtle text-error'"
+              x-text="result.is_passed ? '{{ _("Passed")|escapejs }}' : '{{ _("Completed — Keep Practising")|escapejs }}'"></span>
+        <h2 class="text-4xl font-black text-text" x-text="(result.percentage ?? 0) + '%'"></h2>
+        <p class="text-xs text-muted" x-text="'Score: ' + (result.score ?? 0) + ' / ' + (result.max_score ?? 0)"></p>
+        <p x-show="result.needs_manual_grading" x-cloak class="text-xs font-semibold text-amber pt-1">
+          {% trans "Written responses submitted — your teacher has been notified and you will receive an alert once graded." %}
+        </p>
+      </div>
+
+      <template x-if="result.recommendations && result.recommendations.length">
+        <div class="space-y-3 pt-4 border-t border-border" data-testid="quiz-recommendations">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-text">{% trans "Where to Improve & Topics to Read" %}</h3>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky/15 text-sky">{% trans "Study Plan" %}</span>
+          </div>
+          <p x-show="result.improvement_summary" class="text-xs text-muted2" x-text="result.improvement_summary"></p>
+          <template x-for="(rec, rIdx) in result.recommendations" :key="rIdx">
+            <div class="p-3.5 rounded-xl bg-surf2 border border-border flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold text-text" x-text="rec.topic"></span>
+                  <template x-if="rec.accuracy_pct !== null && rec.total > 0">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-error-subtle text-error"
+                          x-text="rec.correct + '/' + rec.total + ' (' + rec.accuracy_pct + '%)'"></span>
+                  </template>
+                </div>
+                <template x-if="rec.subtopics_to_read && rec.subtopics_to_read.length">
+                  <p class="text-xs text-muted2">
+                    <span class="font-semibold text-text">{% trans "Topics to read:" %}</span>
+                    <span x-text="rec.subtopics_to_read.join(', ')"></span>
+                  </p>
+                </template>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <template x-if="rec.practice_url">
+                  <a :href="rec.practice_url" class="al-btn al-btn-primary al-btn-sm">{% trans "Practice Topic" %}</a>
+                </template>
+                <template x-if="rec.quiz_url">
+                  <a :href="rec.quiz_url" class="al-btn al-btn-secondary al-btn-sm">{% trans "Topic Quiz" %}</a>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <template x-if="result.review && result.review.length">
+        <div class="space-y-3 pt-4 border-t border-border">
+          <h3 class="text-sm font-bold text-text">{% trans "Answer Key & Explanations" %}</h3>
+          <template x-for="(rv, i) in result.review" :key="rv.question">
+            <div class="p-3.5 rounded-xl bg-surf2 border border-border text-xs space-y-1">
+              <p class="font-bold text-text" x-text="'Q' + (i + 1) + ': ' + (questionById(rv.question)?.question_text || '')"></p>
+              <p class="text-green font-semibold" x-text="'Correct: ' + ((rv.correct_options || []).join(', ') || 'Teacher-graded rubric')"></p>
+              <p x-show="rv.explanation" class="text-muted2" x-text="rv.explanation"></p>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <div class="flex flex-wrap justify-center gap-2 pt-2">
+        <a href="/reports/" class="al-btn al-btn-primary al-btn-sm">{% trans "View Unified Reports" %}</a>
+        <a href="/quizzes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "More Quizzes" %}</a>
+      </div>
+    </section>
+  </template>
+</div>
+
+<script>
+function quizRunner(quizId) {
+  return {
+    phase: 'intro',
+    busy: false,
+    err: '',
+    needsSub: false,
+    quizData: null,
+    questions: [],
+    responses: {},
+    result: null,
+    timeLeft: null,
+    elapsed: 0,
+    timer: null,
+    async init() {
+      const res = await Auth.apiFetch('/api/v1/quizzes/' + quizId + '/');
+      if (res && res.ok) {
+        this.quizData = await res.json();
+        this.questions = this.quizData.questions || [];
+      }
+    },
+    questionById(id) {
+      return this.questions.find(q => String(q.id) === String(id));
+    },
+    setAnswer(qId, text) {
+      this.responses[qId] = { answer: text };
+    },
+    setMatching(qId, raw) {
+      const pairs = {};
+      raw.split('\n').forEach(line => {
+        const idx = line.indexOf('=');
+        if (idx > 0) {
+          pairs[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+        }
+      });
+      this.responses[qId] = { pairs };
+    },
+    fmtClock(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    },
+    async begin() {
+      this.busy = true;
+      this.err = '';
+      this.needsSub = false;
+      try {
+        const res = await Auth.apiFetch('/api/v1/quizzes/' + quizId + '/start/', {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        const d = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) {
+          this.err = d.detail || 'Could not start quiz.';
+          if (d.error_type === 'subscription_required') this.needsSub = true;
+          return;
+        }
+        if (!this.questions.length) await this.init();
+        this.phase = 'running';
+        if (this.quizData && this.quizData.time_limit_minutes) {
+          this.timeLeft = this.quizData.time_limit_minutes * 60;
+        }
+        this.timer = setInterval(() => {
+          this.elapsed++;
+          if (this.timeLeft !== null) {
+            this.timeLeft = Math.max(0, this.timeLeft - 1);
+            if (this.timeLeft === 0) this.submitQuiz();
+          }
+        }, 1000);
+      } finally {
+        this.busy = false;
+      }
+    },
+    async submitQuiz() {
+      if (this.busy || this.phase !== 'running') return;
+      this.busy = true;
+      if (this.timer) clearInterval(this.timer);
+      try {
+        const res = await Auth.apiFetch('/api/v1/quizzes/' + quizId + '/submit/', {
+          method: 'POST',
+          body: JSON.stringify({ answers: this.responses, time_spent_seconds: this.elapsed }),
+        });
+        const d = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.result = d;
+          this.phase = 'done';
+          window.dispatchEvent(new CustomEvent('al:notif-refresh'));
+        } else {
+          this.err = d.detail || 'Submission failed.';
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

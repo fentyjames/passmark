@@ -1,0 +1,828 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Homepage hero pictures" %} — PassMark Online{% endblock %}
+{% block nav_admin_hero_images %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Homepage hero pictures" as t_title %}
+{% trans "Background pictures that slide behind the homepage hero section. With none shown, the homepage keeps its default background." as t_desc %}
+
+<style>
+  /* Scoped: layout pieces the committed tailwind.css may not carry. */
+  .hx-grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) { .hx-grid2 { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  .hx-preview {
+    position: relative; aspect-ratio: 16 / 7; border-radius: var(--r-card); overflow: hidden;
+    background: linear-gradient(160deg, #0f1f4d 0%, #1e3a8a 55%, #1d4ed8 100%); color: #fff;
+    border: 1px solid var(--t-border);
+  }
+  .hx-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hx-preview__scrim { position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(11,21,48,.78) 0%, rgba(11,21,48,.45) 55%, rgba(11,21,48,.25) 100%); }
+  .hx-preview__text { position: absolute; inset-inline-start: 16px; inset-block-end: 14px; inset-inline-end: 16px; }
+  .hx-preview__title { font-weight: 700; font-size: 1.05rem; line-height: 1.2; text-shadow: 0 1px 10px rgba(0,0,0,.4); }
+  .hx-preview__tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); margin-bottom: 6px; }
+
+  .hx-drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    min-height: 150px; padding: 20px; border: 2px dashed var(--t-border2); border-radius: var(--r-card);
+    background: var(--t-surf2); cursor: pointer; transition: border-color .15s ease, background-color .15s ease;
+  }
+  .hx-drop:hover, .hx-drop.is-over { border-color: var(--t-primary); background: var(--t-info-bg, var(--t-surf2)); }
+  .hx-drop:focus-within { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+  .hx-drop svg { width: 30px; height: 30px; color: var(--t-primary); }
+
+  .hx-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .hx-thumb { width: 96px; aspect-ratio: 16 / 9; border-radius: var(--r-control); overflow: hidden;
+    background: var(--t-surf2); border: 1px solid var(--t-border); flex-shrink: 0; }
+  .hx-thumb img, .hx-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hx-hidden-img { filter: grayscale(1); opacity: .55; }
+
+  .hx-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .hx-card { display: flex; flex-direction: column; border: 1px solid var(--t-border); border-radius: var(--r-card);
+    background: var(--t-surface); overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease; }
+  .hx-card:hover { border-color: var(--t-border2); box-shadow: var(--elev-1-h, var(--elev-1)); }
+  .hx-card.is-drag-over, .hx-row.is-drag-over { outline: 2px dashed var(--t-primary); outline-offset: -2px; }
+  .hx-card.is-dragging, .hx-row.is-dragging { opacity: .45; }
+  .hx-card__media { position: relative; aspect-ratio: 16 / 9; background: var(--t-surf2); }
+  .hx-card__order { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; min-width: 26px; height: 26px;
+    padding: 0 7px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+    font: 700 12px/1 ui-monospace, monospace; background: rgba(11,21,48,.72); color: #fff; }
+  .hx-card__badge { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
+  .hx-card__body { padding: 12px 14px; flex: 1; min-width: 0; }
+  .hx-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px 8px 14px; border-top: 1px solid var(--t-border); }
+  .hx-grip { cursor: grab; color: var(--t-muted); }
+  .hx-grip:active { cursor: grabbing; }
+
+  .hx-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid var(--t-border); background: var(--t-surface); color: var(--t-muted2); }
+  .hx-pill--on { color: var(--t-success); border-color: currentColor; background: var(--t-success-bg, var(--t-surface)); }
+  .hx-pill i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+
+  .hx-icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--r-control); color: var(--t-muted2); background: transparent; border: 1px solid transparent; }
+  .hx-icon-btn:hover:not(:disabled) { background: var(--t-surf2); color: var(--t-text); border-color: var(--t-border); }
+  .hx-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .hx-icon-btn--danger:hover:not(:disabled) { color: var(--t-error, #b91c1c); }
+  .hx-icon-btn svg { width: 17px; height: 17px; }
+
+  .hx-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .hx-table th { text-align: start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--t-muted); padding: 10px 12px; background: var(--t-surf2); border-bottom: 1px solid var(--t-border); }
+  .hx-table td { padding: 10px 12px; border-bottom: 1px solid var(--t-border); vertical-align: middle; }
+  .hx-table tr:last-child td { border-bottom: 0; }
+
+  .hx-preview__caption { display: inline-block; margin-top: 8px; max-width: 100%; padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(11,21,48,.62); border: 1px solid rgba(255,255,255,.22);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hx-caption-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--t-text); font-style: italic; }
+  .hx-caption-line svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--t-primary); }
+  .hx-add-caption { font-size: 12px; font-weight: 600; color: var(--t-primary); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  .hx-add-caption:hover { text-decoration: underline; }
+  .hx-strip-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .hx-strip { width: 96px; height: 28px; border-radius: var(--r-control); border: 1px solid var(--t-border); flex-shrink: 0; }
+  .hx-bg { border-top: 1px solid var(--t-border); padding-top: 16px; }
+  .hx-color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hx-color-row__label { min-width: 44px; }
+  .hx-color { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--t-border2); border-radius: var(--r-control);
+    background: var(--t-surface); cursor: pointer; }
+  .hx-hex { width: 104px !important; min-height: 36px !important; font-family: ui-monospace, monospace; font-size: 13px; text-transform: lowercase; }
+  .hx-contrast { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .hx-contrast.is-ok { color: var(--t-success); }
+  .hx-contrast.is-bad, .hx-color-error { color: var(--t-error, #b91c1c); }
+  .hx-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hx-swatch { width: 32px; height: 32px; border-radius: 999px; border: 2px solid var(--t-surface);
+    box-shadow: 0 0 0 1px var(--t-border2); cursor: pointer; }
+  .hx-swatch--wide { width: 56px; border-radius: var(--r-control); }
+  .hx-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--t-primary); }
+  .hx-preview--animated { background-size: 220% 220% !important; animation: hxDrift 22s ease-in-out infinite alternate; }
+  @keyframes hxDrift { 0% { background-position: 0% 40%; } 50% { background-position: 100% 60%; } 100% { background-position: 30% 100%; } }
+  @media (prefers-reduced-motion: reduce) { .hx-preview--animated { animation: none; } }
+  html[data-motion="reduce"] .hx-preview--animated { animation: none; }
+  dialog.hx-modal { border: 1px solid var(--t-border2); border-radius: var(--r-card); background: var(--t-surface);
+    color: var(--t-text); padding: 0; width: min(520px, calc(100vw - 32px)); box-shadow: var(--elev-4, 0 20px 40px rgba(0,0,0,.25)); }
+  dialog.hx-modal::backdrop { background: rgba(10, 15, 30, .55); }
+  @media (prefers-reduced-motion: reduce) { .hx-card, .hx-drop { transition: none; } }
+</style>
+
+<div class="al-page pt-2.5 sm:pt-3 pb-8" x-data="heroImagesAdmin()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{{ t_title }}</h1>
+        <p class="al-page-head__desc text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">{{ t_desc }}</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <a href="/#hero" target="_blank" rel="noopener" class="al-btn al-btn-secondary">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          {% trans "View homepage" %}
+        </a>
+        <button type="button" class="al-btn al-btn-primary" @click="$refs.file.click()" :disabled="uploading">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          {% trans "Add pictures" %}
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── What visitors see + settings ── -->
+  <div class="hx-grid2 mb-4">
+    <section class="al-card p-4" aria-labelledby="hx-settings-title">
+      <h2 id="hx-settings-title" class="font-semibold text-base mb-3">{% trans "Homepage background" %}</h2>
+
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-sm font-medium" id="hx-enabled-label">{% trans "Show background pictures on the homepage" %}</p>
+          <p class="text-xs text-muted mt-0.5" id="hx-enabled-hint">{% trans "Turn off to show only the background colour. Your pictures are kept." %}</p>
+        </div>
+        <button type="button" class="al-switch" role="switch" aria-labelledby="hx-enabled-label" aria-describedby="hx-enabled-hint"
+                :aria-checked="config.enabled ? 'true' : 'false'" aria-checked="{{ hero_state.config.enabled|yesno:'true,false' }}"
+                :disabled="savingConfig" @click="saveConfig({ enabled: !config.enabled })">
+          <span class="al-switch__track" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <fieldset class="mt-4" :disabled="savingConfig">
+        <legend class="text-sm font-medium mb-1.5">{% trans "Time on each picture" %}</legend>
+        <div class="al-seg al-seg--text" role="group" aria-label="{% trans 'Time on each picture' %}">
+          <template x-for="s in intervals" :key="s">
+            <button type="button" :aria-pressed="config.interval_seconds === s ? 'true' : 'false'"
+                    @click="config.interval_seconds !== s && saveConfig({ interval_seconds: s })"
+                    x-text="secondsLabel(s)"></button>
+          </template>
+        </div>
+      </fieldset>
+
+      <div class="flex items-start justify-between gap-4 mt-4">
+        <div>
+          <p class="text-sm font-medium" id="hx-cap-label">{% trans "Show captions on the homepage" %}</p>
+          <p class="text-xs text-muted mt-0.5" id="hx-cap-hint">{% trans "A short line of text over each picture. Add one with the pencil button on a picture." %}</p>
+        </div>
+        <button type="button" class="al-switch" role="switch" aria-labelledby="hx-cap-label" aria-describedby="hx-cap-hint"
+                :aria-checked="config.show_captions ? 'true' : 'false'" :disabled="savingConfig"
+                @click="saveConfig({ show_captions: !config.show_captions })">
+          <span class="al-switch__track" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Background colour: default (theme gradient) / solid / gradient -->
+      <fieldset class="hx-bg mt-5" :disabled="savingConfig">
+        <legend class="text-sm font-medium">{% trans "Background colour" %}</legend>
+        <p class="text-xs text-muted mt-0.5 mb-2" id="hx-bg-hint">{% trans "Shown when no picture is shown, and behind pictures while they load. Colours must be dark enough for the white homepage text." %}</p>
+        <div class="al-seg al-seg--text" role="group" aria-label="{% trans 'Background colour' %}" aria-describedby="hx-bg-hint">
+          <button type="button" :aria-pressed="config.bg_mode === 'default' ? 'true' : 'false'" @click="setMode('default')">{% trans "Default" %}</button>
+          <button type="button" :aria-pressed="config.bg_mode === 'solid' ? 'true' : 'false'" @click="setMode('solid')">{% trans "Solid colour" %}</button>
+          <button type="button" :aria-pressed="config.bg_mode === 'gradient' ? 'true' : 'false'" @click="setMode('gradient')">{% trans "Gradient" %}</button>
+        </div>
+
+        <p class="text-xs text-muted2 mt-3" x-show="config.bg_mode === 'default'">{% trans "The homepage uses its standard blue gradient, which also follows the dark theme." %}</p>
+
+        <!-- Solid -->
+        <div class="mt-3 space-y-2" x-show="config.bg_mode === 'solid'" x-cloak>
+          <div class="hx-color-row">
+            <label class="text-xs font-medium hx-color-row__label" for="hx-solid">{% trans "Colour" %}</label>
+            <input id="hx-solid" type="color" class="hx-color" x-model="draft.solid_color" @change="saveColor('solid_color')">
+            <input type="text" class="al-field__control hx-hex" maxlength="7" spellcheck="false" aria-label="{% trans 'Colour code' %}"
+                   x-model.lazy="draft.solid_color" @change="saveColor('solid_color')">
+            <span class="hx-contrast" :class="readable(draft.solid_color) ? 'is-ok' : 'is-bad'" x-text="contrastLabel(draft.solid_color)"></span>
+          </div>
+          <div class="hx-swatches" role="group" aria-label="{% trans 'Suggested colours' %}">
+            <template x-for="c in SOLID_PRESETS" :key="c">
+              <button type="button" class="hx-swatch" :style="'background:' + c" :aria-label="c"
+                      :aria-pressed="draft.solid_color === c ? 'true' : 'false'" @click="draft.solid_color = c; saveColor('solid_color')"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Gradient -->
+        <div class="mt-3 space-y-3" x-show="config.bg_mode === 'gradient'" x-cloak>
+          <div class="hx-swatches" role="group" aria-label="{% trans 'Suggested gradients' %}">
+            <template x-for="g in GRADIENT_PRESETS" :key="g[0] + g[1]">
+              <button type="button" class="hx-swatch hx-swatch--wide" :style="'background:linear-gradient(135deg,' + g[0] + ',' + g[1] + ')'"
+                      :aria-label="g[0] + ' → ' + g[1]"
+                      :aria-pressed="draft.gradient_start === g[0] && draft.gradient_end === g[1] ? 'true' : 'false'"
+                      @click="applyGradientPreset(g)"></button>
+            </template>
+          </div>
+          <div class="hx-color-row">
+            <label class="text-xs font-medium hx-color-row__label" for="hx-g-start">{% trans "Start" %}</label>
+            <input id="hx-g-start" type="color" class="hx-color" x-model="draft.gradient_start" @change="saveColor('gradient_start')">
+            <input type="text" class="al-field__control hx-hex" maxlength="7" spellcheck="false" aria-label="{% trans 'Start colour code' %}"
+                   x-model.lazy="draft.gradient_start" @change="saveColor('gradient_start')">
+            <span class="hx-contrast" :class="readable(draft.gradient_start) ? 'is-ok' : 'is-bad'" x-text="contrastLabel(draft.gradient_start)"></span>
+          </div>
+          <div class="hx-color-row">
+            <label class="text-xs font-medium hx-color-row__label" for="hx-g-end">{% trans "End" %}</label>
+            <input id="hx-g-end" type="color" class="hx-color" x-model="draft.gradient_end" @change="saveColor('gradient_end')">
+            <input type="text" class="al-field__control hx-hex" maxlength="7" spellcheck="false" aria-label="{% trans 'End colour code' %}"
+                   x-model.lazy="draft.gradient_end" @change="saveColor('gradient_end')">
+            <span class="hx-contrast" :class="readable(draft.gradient_end) ? 'is-ok' : 'is-bad'" x-text="contrastLabel(draft.gradient_end)"></span>
+          </div>
+          <div>
+            <p class="text-xs font-medium mb-1.5" id="hx-angle-label">{% trans "Direction" %}</p>
+            <div class="al-seg al-seg--text" role="group" aria-labelledby="hx-angle-label">
+              <template x-for="a in angles" :key="a">
+                <button type="button" :aria-pressed="config.gradient_angle === a ? 'true' : 'false'" :aria-label="angleLabel(a)" :title="angleLabel(a)"
+                        @click="config.gradient_angle !== a && saveConfig({ gradient_angle: a })">
+                  <svg class="w-3.5 h-3.5" :style="'transform:rotate(' + (a - 90) + 'deg)'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12h15m-5-5l5 5-5 5"/></svg>
+                </button>
+              </template>
+            </div>
+          </div>
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium" id="hx-anim-label">{% trans "Gentle movement" %}</p>
+              <p class="text-xs text-muted mt-0.5" id="hx-anim-hint">{% trans "The colours drift slowly. Visitors who ask for reduced motion see a still gradient." %}</p>
+            </div>
+            <button type="button" class="al-switch" role="switch" aria-labelledby="hx-anim-label" aria-describedby="hx-anim-hint"
+                    :aria-checked="config.gradient_animate ? 'true' : 'false'" @click="saveConfig({ gradient_animate: !config.gradient_animate })">
+              <span class="al-switch__track" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <p class="text-xs mt-2 hx-color-error" role="alert" x-show="colorError" x-text="colorError" x-cloak></p>
+      </fieldset>
+
+      <p class="text-xs text-muted2 mt-4" role="status" aria-live="polite" x-text="statusLine()"></p>
+    </section>
+
+    <section class="al-card p-4" aria-labelledby="hx-preview-title">
+      <h2 id="hx-preview-title" class="font-semibold text-base mb-3">{% trans "Preview" %}</h2>
+      <div class="hx-preview" :class="{ 'hx-preview--animated': previewAnimated() }" :style="'background:' + previewBg()">
+        <template x-if="previewUrl()"><img :src="previewUrl()" alt=""></template>
+        <div class="hx-preview__scrim" x-show="previewUrl()"></div>
+        <div class="hx-preview__text">
+          <span class="hx-preview__tag" x-text="previewTag()"></span>
+          <div class="hx-preview__title">{% trans "Pass Your National Exams With Real Timed CBT Practice & Instant Analytics." %}</div>
+          <span class="hx-preview__caption" x-show="previewCaption()" x-text="previewCaption()" x-cloak></span>
+        </div>
+      </div>
+      <div class="hx-strip-row" x-show="previewUrl()" x-cloak>
+        <span class="hx-strip" :class="{ 'hx-preview--animated': config.bg_mode === 'gradient' && config.gradient_animate }"
+              :style="'background:' + previewBg()" aria-hidden="true"></span>
+        <span class="text-xs text-muted2">{% trans "Background colour, shown when no picture is shown" %}</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Upload ── -->
+  <section class="al-card p-4 mb-4" aria-labelledby="hx-upload-title">
+    <h2 id="hx-upload-title" class="sr-only">{% trans "Add pictures" %}</h2>
+    <label class="hx-drop" :class="{ 'is-over': dragOverDrop }"
+           @dragover.prevent="dragOverDrop = true" @dragleave.prevent="dragOverDrop = false"
+           @drop.prevent="dragOverDrop = false; upload($event.dataTransfer.files)">
+      <input type="file" x-ref="file" class="sr-only" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+             aria-describedby="hx-upload-hint" @change="upload($event.target.files); $event.target.value = ''" :disabled="uploading">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.91 2.91m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
+      <span class="font-semibold text-sm" x-text="uploading ? T.uploading : T.dropHere"></span>
+      <span id="hx-upload-hint" class="text-xs text-muted">
+        {% blocktrans with mb=hero_state.max_mb w=hero_state.min_width n=hero_state.max_files %}JPEG, PNG or WEBP, up to {{ mb }} MB each and at least {{ w }} px wide. Up to {{ n }} at a time. Wide landscape pictures work best.{% endblocktrans %}
+      </span>
+    </label>
+  </section>
+
+  <!-- ── Pictures: list / cards ── -->
+  <section class="al-card" aria-labelledby="hx-list-title">
+    <div class="p-4 hx-toolbar" style="border-bottom:1px solid var(--t-border)">
+      <div>
+        <h2 id="hx-list-title" class="font-semibold text-base">{% trans "Pictures" %}
+          <span class="text-muted text-sm font-normal" x-text="'(' + images.length + ')'"></span></h2>
+        <p class="text-xs text-muted2" x-text="filter === 'all' ? T.reorderHint : T.reorderFilterHint"></p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs text-muted2" x-show="savingOrder" x-cloak role="status">{% trans "Saving order…" %}</span>
+        <div class="al-seg al-seg--text" role="group" aria-label="{% trans 'Show' %}">
+          <button type="button" :aria-pressed="filter === 'all' ? 'true' : 'false'" @click="filter = 'all'">{% trans "All" %}</button>
+          <button type="button" :aria-pressed="filter === 'on' ? 'true' : 'false'" @click="filter = 'on'">{% trans "Shown" %}</button>
+          <button type="button" :aria-pressed="filter === 'off' ? 'true' : 'false'" @click="filter = 'off'">{% trans "Hidden" %}</button>
+        </div>
+        <div class="al-seg al-seg--text" role="group" aria-label="{% trans 'Layout' %}">
+          <button type="button" :aria-pressed="view === 'list' ? 'true' : 'false'" @click="setView('list')">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+            {% trans "List" %}
+          </button>
+          <button type="button" :aria-pressed="view === 'cards' ? 'true' : 'false'" @click="setView('cards')">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25a2.25 2.25 0 01-2.25 2.25h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25a2.25 2.25 0 01-2.25-2.25v-2.25z"/></svg>
+            {% trans "Cards" %}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty states -->
+    <div class="p-10 text-center" x-show="!images.length" x-cloak>
+      <p class="font-semibold">{% trans "No pictures yet" %}</p>
+      <p class="text-sm text-muted2 mt-1 mb-4 max-w-md mx-auto">{% trans "The homepage is using its default background. Add pictures to show them behind the hero section." %}</p>
+      <button type="button" class="al-btn al-btn-secondary" @click="$refs.file.click()">{% trans "Add pictures" %}</button>
+    </div>
+    <div class="p-8 text-center text-sm text-muted2" x-show="images.length && !visible().length" x-cloak>
+      <span x-text="filter === 'on' ? T.noneShown : T.noneHidden"></span>
+    </div>
+
+    <!-- List view -->
+    <div class="overflow-x-auto" x-show="view === 'list' && visible().length" x-cloak>
+      <table class="hx-table">
+        <thead>
+          <tr>
+            <th scope="col" style="width:56px">#</th>
+            <th scope="col">{% trans "Picture" %}</th>
+            <th scope="col" class="al-col-lo">{% trans "Size" %}</th>
+            <th scope="col">{% trans "On homepage" %}</th>
+            <th scope="col" style="text-align:end">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="img in visible()" :key="img.id">
+            <tr class="hx-row" :draggable="filter === 'all' ? 'true' : 'false'"
+                :class="{ 'is-dragging': dragId === img.id, 'is-drag-over': overId === img.id && dragId !== img.id }"
+                @dragstart="dragStart($event, img)" @dragover.prevent="overId = img.id" @dragleave="overId === img.id && (overId = null)"
+                @drop.prevent="dropOn(img)" @dragend="dragEnd()">
+              <td>
+                <div class="flex items-center gap-1">
+                  <svg x-show="filter === 'all'" class="hx-grip w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>
+                  <span class="font-mono font-bold text-xs text-muted" x-text="position(img)"></span>
+                </div>
+              </td>
+              <td>
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="hx-thumb"><img :src="img.url" alt="" loading="lazy" :class="{ 'hx-hidden-img': !img.is_active }"></div>
+                  <div class="min-w-0">
+                    <div class="font-semibold truncate" style="max-width:320px" x-text="img.title || T.untitled"></div>
+                    <div class="hx-caption-line truncate" style="max-width:320px" x-show="img.caption">
+                      <span class="sr-only">{% trans "Caption:" %}</span><span x-text="'“' + img.caption + '”'"></span>
+                    </div>
+                    <div class="text-xs text-muted2 truncate" style="max-width:320px" x-show="img.description" x-text="img.description"></div>
+                    <div class="text-xs text-muted" x-text="dims(img)"></div>
+                  </div>
+                </div>
+              </td>
+              <td class="al-col-lo text-xs text-muted2" x-text="sizeLine(img)"></td>
+              <td>
+                <div class="flex items-center gap-2">
+                  <button type="button" class="al-switch" role="switch" :aria-checked="img.is_active ? 'true' : 'false'"
+                          :aria-label="T.showOnHome + ': ' + (img.title || T.untitled)" :disabled="!!busy[img.id]" @click="toggle(img)">
+                    <span class="al-switch__track" aria-hidden="true"></span>
+                  </button>
+                  <span class="hx-pill" :class="{ 'hx-pill--on': img.is_active }"><i></i><span x-text="img.is_active ? T.shown : T.hidden"></span></span>
+                </div>
+              </td>
+              <td>
+                <div class="flex items-center justify-end gap-1">
+                  <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)" :aria-label="T.moveUp + ': ' + (img.title || T.untitled)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                  </button>
+                  <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)" :aria-label="T.moveDown + ': ' + (img.title || T.untitled)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                  </button>
+                  <button type="button" class="hx-icon-btn" @click="openEdit(img, $event)" :aria-label="T.edit + ': ' + (img.title || T.untitled)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125"/></svg>
+                  </button>
+                  <button type="button" class="hx-icon-btn hx-icon-btn--danger" @click="remove(img, $event)" :aria-label="T.remove + ': ' + (img.title || T.untitled)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Card view -->
+    <div class="p-4" x-show="view === 'cards' && visible().length" x-cloak>
+      <ul class="hx-cards" role="list">
+        <template x-for="img in visible()" :key="img.id">
+          <li class="hx-card" :draggable="filter === 'all' ? 'true' : 'false'"
+              :class="{ 'is-dragging': dragId === img.id, 'is-drag-over': overId === img.id && dragId !== img.id }"
+              @dragstart="dragStart($event, img)" @dragover.prevent="overId = img.id" @dragleave="overId === img.id && (overId = null)"
+              @drop.prevent="dropOn(img)" @dragend="dragEnd()">
+            <div class="hx-card__media">
+              <img :src="img.url" alt="" loading="lazy" :class="{ 'hx-hidden-img': !img.is_active }">
+              <span class="hx-card__order" x-text="position(img)"></span>
+              <span class="hx-card__badge hx-pill" :class="{ 'hx-pill--on': img.is_active }"><i></i><span x-text="img.is_active ? T.shown : T.hidden"></span></span>
+            </div>
+            <div class="hx-card__body">
+              <div class="font-semibold truncate" x-text="img.title || T.untitled"></div>
+              <p class="hx-caption-line mt-1" x-show="img.caption">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                <span class="sr-only">{% trans "Caption:" %}</span><span x-text="img.caption"></span>
+              </p>
+              <button type="button" class="hx-add-caption mt-1" x-show="!img.caption" @click="openEdit(img, $event, 'caption')">{% trans "+ Add a caption" %}</button>
+              <p class="text-xs text-muted2 mt-0.5" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"
+                 x-show="img.description" x-text="img.description"></p>
+              <p class="text-xs text-muted mt-1.5" x-text="dims(img) + ' · ' + sizeLine(img)"></p>
+            </div>
+            <div class="hx-card__foot">
+              <div class="flex items-center gap-2">
+                <button type="button" class="al-switch" role="switch" :aria-checked="img.is_active ? 'true' : 'false'"
+                        :aria-label="T.showOnHome + ': ' + (img.title || T.untitled)" :disabled="!!busy[img.id]" @click="toggle(img)">
+                  <span class="al-switch__track" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="flex items-center gap-0.5">
+                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)" :aria-label="T.moveEarlier + ': ' + (img.title || T.untitled)">
+                  <svg class="al-mirror" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)" :aria-label="T.moveLater + ': ' + (img.title || T.untitled)">
+                  <svg class="al-mirror" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <button type="button" class="hx-icon-btn" @click="openEdit(img, $event)" :aria-label="T.edit + ': ' + (img.title || T.untitled)">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125"/></svg>
+                </button>
+                <button type="button" class="hx-icon-btn hx-icon-btn--danger" @click="remove(img, $event)" :aria-label="T.remove + ': ' + (img.title || T.untitled)">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                </button>
+              </div>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Edit dialog -->
+  <dialog class="hx-modal" x-ref="editDlg" aria-labelledby="hx-edit-title" @close="editing = null">
+    <form class="p-5" @submit.prevent="saveEdit()" x-show="editing">
+      <h2 id="hx-edit-title" class="font-semibold text-lg mb-4">{% trans "Edit picture" %}</h2>
+      <div class="hx-thumb mb-4" style="width:100%"><img :src="editing && editing.url" alt=""></div>
+      <div class="al-field">
+        <label class="al-field__label" for="hx-edit-title-input">{% trans "Title" %}</label>
+        <input id="hx-edit-title-input" class="al-field__control" type="text" maxlength="150" x-model="form.title" aria-describedby="hx-edit-title-hint">
+        <p class="al-field__hint" id="hx-edit-title-hint">{% trans "Only shown here, to help you find the picture." %}</p>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="hx-edit-caption">{% trans "Caption" %}</label>
+        <input id="hx-edit-caption" x-ref="editCaption" class="al-field__control" type="text" :maxlength="CAPTION_MAX"
+               x-model="form.caption" aria-describedby="hx-edit-caption-hint" placeholder="{% trans 'e.g. WASSCE candidates practising timed CBT exams in Freetown' %}">
+        <p class="al-field__hint" id="hx-edit-caption-hint">
+          {% trans "Shown over this picture on the homepage. Leave empty for no caption." %}
+          <span class="font-mono" x-text="(form.caption || '').length + ' / ' + CAPTION_MAX"></span>
+        </p>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="hx-edit-desc">{% trans "Notes" %}</label>
+        <textarea id="hx-edit-desc" class="al-field__control" rows="2" maxlength="1000" x-model="form.description"></textarea>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="hx-edit-file">{% trans "Replace the picture (optional)" %}</label>
+        <input id="hx-edit-file" x-ref="editFile" class="al-field__control" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" class="al-btn al-btn-secondary" @click="$refs.editDlg.close()">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary" :disabled="savingEdit">{% trans "Save" %}</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+{{ hero_state|json_script:"hero-state" }}
+<script>
+function heroImagesAdmin() {
+  const T = {
+    saved: '{{ _("Saved")|escapejs }}',
+    uploading: '{{ _("Uploading…")|escapejs }}',
+    dropHere: '{{ _("Drop pictures here, or click to choose")|escapejs }}',
+    reorderHint: '{{ _("Drag, or use the arrows, to change the order pictures appear in.")|escapejs }}',
+    reorderFilterHint: '{{ _("Choose All to change the order.")|escapejs }}',
+    untitled: '{{ _("Untitled picture")|escapejs }}',
+    noDescription: '{{ _("No notes")|escapejs }}',
+    shown: '{{ _("Shown")|escapejs }}',
+    hidden: '{{ _("Hidden")|escapejs }}',
+    showOnHome: '{{ _("Show on homepage")|escapejs }}',
+    moveUp: '{{ _("Move up")|escapejs }}',
+    moveDown: '{{ _("Move down")|escapejs }}',
+    moveEarlier: '{{ _("Move earlier")|escapejs }}',
+    moveLater: '{{ _("Move later")|escapejs }}',
+    edit: '{{ _("Edit")|escapejs }}',
+    remove: '{{ _("Remove")|escapejs }}',
+    noneShown: '{{ _("No picture is shown on the homepage. Turn one on to use it.")|escapejs }}',
+    noneHidden: '{{ _("No hidden pictures.")|escapejs }}',
+    previewDefault: '{{ _("Default background")|escapejs }}',
+    previewPictures: '{{ _("Background pictures")|escapejs }}',
+    styleSolid: '{{ _("Solid colour")|escapejs }}',
+    styleGradient: '{{ _("Gradient")|escapejs }}',
+    contrast: '{{ _("Contrast {r}:1")|escapejs }}',
+    tooLight: '{{ _("{c} is too light for the white homepage text. Choose a darker colour.")|escapejs }}',
+    badHex: '{{ _("Enter a colour like #1e3a8a.")|escapejs }}',
+    angle90: '{{ _("Left to right")|escapejs }}',
+    angle135: '{{ _("Diagonal")|escapejs }}',
+    angle160: '{{ _("Gentle diagonal")|escapejs }}',
+    angle180: '{{ _("Top to bottom")|escapejs }}',
+    statusOff: '{{ _("Background pictures are off. Visitors see the background colour.")|escapejs }}',
+    statusNone: '{{ _("No picture is shown, so visitors see the background colour.")|escapejs }}',
+    statusOne: '{{ _("Visitors see 1 picture, without sliding.")|escapejs }}',
+    statusMany: '{{ _("Visitors see {n} pictures, changing every {s} seconds.")|escapejs }}',
+    seconds: '{{ _("{s} s")|escapejs }}',
+    removeTitle: '{{ _("Remove this picture?")|escapejs }}',
+    removeText: '{{ _("It will no longer appear on the homepage.")|escapejs }}',
+    removeConfirm: '{{ _("Remove")|escapejs }}',
+    cancel: '{{ _("Cancel")|escapejs }}',
+    removed: '{{ _("Picture removed")|escapejs }}',
+    added: '{{ _("Pictures added: {n}")|escapejs }}',
+    skippedTitle: '{{ _("Some pictures were not added")|escapejs }}',
+    duplicate: '{{ _("Already in the list")|escapejs }}',
+    uploadFailed: '{{ _("Could not add the pictures")|escapejs }}',
+    saveFailed: '{{ _("Could not save")|escapejs }}',
+    tooMany: '{{ _("Choose at most {n} pictures at a time.")|escapejs }}',
+  };
+  const state = JSON.parse(document.getElementById('hero-state').textContent);
+  const VIEW_KEY = 'al-hero-images-view';
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+
+  return {
+    T,
+    images: state.images,
+    config: state.config,
+    intervals: state.intervals,
+    angles: state.angles,
+    draft: {
+      solid_color: state.config.solid_color,
+      gradient_start: state.config.gradient_start,
+      gradient_end: state.config.gradient_end,
+    },
+    colorError: '',
+    SOLID_PRESETS: ['#0f1f4d', '#1e3a8a', '#134e4a', '#14532d', '#7f1d1d', '#78350f', '#4c1d95', '#111827'],
+    GRADIENT_PRESETS: [['#0f1f4d', '#1d4ed8'], ['#052e16', '#15803d'], ['#042f2e', '#0f766e'],
+                       ['#7c2d12', '#b91c1c'], ['#2e1065', '#6d28d9'], ['#0b1220', '#334155']],
+    view: 'cards',
+    filter: 'all',
+    busy: {},
+    uploading: false,
+    savingConfig: false,
+    savingOrder: false,
+    savingEdit: false,
+    dragOverDrop: false,
+    dragId: null,
+    overId: null,
+    editing: null,
+    editReturn: null,
+    form: { title: '', description: '', caption: '' },
+    CAPTION_MAX: state.caption_max,
+
+    init() {
+      try {
+        const v = localStorage.getItem(Auth.userKey(VIEW_KEY));
+        if (v === 'list' || v === 'cards') this.view = v;
+      } catch (e) {}
+    },
+    setView(v) {
+      this.view = v;
+      try { localStorage.setItem(Auth.userKey(VIEW_KEY), v); } catch (e) {}
+    },
+
+    // ── display helpers ──
+    visible() {
+      if (this.filter === 'on') return this.images.filter(i => i.is_active);
+      if (this.filter === 'off') return this.images.filter(i => !i.is_active);
+      return this.images;
+    },
+    index(img) { return this.images.findIndex(i => i.id === img.id); },
+    position(img) { return this.index(img) + 1; },
+    activeImages() { return this.images.filter(i => i.is_active); },
+    previewUrl() {
+      if (!this.config.enabled) return '';
+      const a = this.activeImages();
+      return a.length ? a[0].url : '';
+    },
+    statusLine() {
+      const n = this.activeImages().length;
+      if (!this.config.enabled) return T.statusOff;
+      if (!n) return T.statusNone;
+      if (n === 1) return T.statusOne;
+      return fill(T.statusMany, { n: n, s: this.config.interval_seconds });
+    },
+    // ── background colour ──
+    normHex(v) {
+      v = String(v || '').trim().toLowerCase();
+      if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join('');
+      return /^#[0-9a-f]{6}$/.test(v) ? v : '';
+    },
+    contrastRatio(hex) {
+      const h = this.normHex(hex);
+      if (!h) return 0;
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const [r, g, b] = [1, 3, 5].map(i => lin(parseInt(h.slice(i, i + 2), 16)));
+      return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+    },
+    readable(hex) { return this.contrastRatio(hex) >= state.min_contrast; },
+    contrastLabel(hex) {
+      const r = this.contrastRatio(hex);
+      return r ? fill(T.contrast, { r: r.toFixed(1) }) : T.badHex;
+    },
+    angleLabel(a) { return T['angle' + a] || (a + '°'); },
+    previewBg() {
+      const d = this.draft;
+      if (this.config.bg_mode === 'solid' && this.normHex(d.solid_color)) return d.solid_color;
+      if (this.config.bg_mode === 'gradient' && this.normHex(d.gradient_start) && this.normHex(d.gradient_end)) {
+        return 'linear-gradient(' + this.config.gradient_angle + 'deg, ' + d.gradient_start + ' 0%, ' + d.gradient_end + ' 100%)';
+      }
+      return 'linear-gradient(160deg, #0f1f4d 0%, #1e3a8a 55%, #1d4ed8 100%)';
+    },
+    previewCaption() {
+      if (!this.config.enabled || !this.config.show_captions) return '';
+      const a = this.activeImages();
+      return a.length ? (a[0].caption || '') : '';
+    },
+    previewAnimated() { return this.config.bg_mode === 'gradient' && this.config.gradient_animate && !this.previewUrl(); },
+    previewTag() {
+      if (this.previewUrl()) return T.previewPictures;
+      return { solid: T.styleSolid, gradient: T.styleGradient }[this.config.bg_mode] || T.previewDefault;
+    },
+    setMode(mode) {
+      if (this.config.bg_mode === mode) return;
+      this.colorError = '';
+      this.saveConfig({ bg_mode: mode });
+    },
+    saveColor(field) {
+      const v = this.normHex(this.draft[field]);
+      if (!v) { this.colorError = T.badHex; this.draft[field] = this.config[field]; return; }
+      this.draft[field] = v;
+      if (!this.readable(v)) { this.colorError = fill(T.tooLight, { c: v }); return; }
+      this.colorError = '';
+      if (v !== this.config[field]) this.saveConfig({ [field]: v });
+    },
+    applyGradientPreset(g) {
+      this.draft.gradient_start = g[0];
+      this.draft.gradient_end = g[1];
+      this.colorError = '';
+      this.saveConfig({ gradient_start: g[0], gradient_end: g[1] });
+    },
+    syncDraft() {
+      ['solid_color', 'gradient_start', 'gradient_end'].forEach(k => { this.draft[k] = this.config[k]; });
+    },
+    secondsLabel(s) { return fill(T.seconds, { s: s }); },
+    dims(img) { return img.width && img.height ? img.width + ' × ' + img.height + ' px' : ''; },
+    fmtSize(b) {
+      if (!b) return '';
+      return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+    },
+    sizeLine(img) {
+      const orig = this.fmtSize(img.file_size), disp = this.fmtSize(img.display_size);
+      return disp && disp !== orig ? orig + ' → ' + disp : orig;
+    },
+    toast(msg, type) { try { Alpine.$data(document.documentElement).showToast(msg, type || 'success'); } catch (e) {} },
+
+    async post(url, fd, extra) {
+      // AlUpload (used for file bodies) doesn't add the CSRF header itself.
+      const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+      if (m) headers['X-CSRFToken'] = decodeURIComponent(m[1]);
+      return Auth.apiFetch(url, Object.assign({ method: 'POST', body: fd, headers: headers }, extra || {}));
+    },
+    async fail(res, title, returnFocus) {
+      let body = null;
+      if (res) { try { body = await res.json(); } catch (e) { body = {}; } }
+      AlDialog.apiError(body, { title: title || T.saveFailed, returnFocus: returnFocus });
+    },
+
+    // ── settings ──
+    async saveConfig(change) {
+      const before = Object.assign({}, this.config);
+      Object.assign(this.config, change);
+      this.savingConfig = true;
+      const fd = new FormData();
+      Object.keys(change).forEach(k => fd.append(k, String(change[k])));
+      try {
+        const res = await this.post('/admin-tools/hero-images/settings/', fd);
+        if (!res.ok) { this.config = before; this.syncDraft(); return this.fail(res); }
+        this.config = (await res.json()).config;
+        this.syncDraft();
+        this.toast(T.saved);
+      } catch (e) { this.config = before; this.syncDraft(); this.fail(null); }
+      finally { this.savingConfig = false; }
+    },
+
+    // ── upload ──
+    async upload(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length || this.uploading) return;
+      if (files.length > state.max_files) { AlDialog.warning(T.uploadFailed, fill(T.tooMany, { n: state.max_files })); return; }
+      const fd = new FormData();
+      files.forEach(f => fd.append('images', f));
+      this.uploading = true;
+      try {
+        const res = await this.post('/admin-tools/hero-images/upload/', fd, { uploadLabel: '{{ _("Homepage pictures")|escapejs }}' });
+        if (res.status === 499) return;  // cancelled in the upload tray
+        let body = {};
+        try { body = await res.json(); } catch (e) {}
+        const created = body.created || [];
+        this.images = this.images.concat(created);
+        const skipped = (body.errors || []).map(e => [e.name, e.detail])
+          .concat((body.duplicates || []).map(n => [n, T.duplicate]));
+        if (created.length) this.toast(fill(T.added, { n: created.length }));
+        if (skipped.length) {
+          AlDialog.fire({ icon: created.length ? 'warning' : 'error', title: created.length ? T.skippedTitle : T.uploadFailed,
+                          text: '', details: skipped.slice(0, 8) });
+        } else if (!res.ok) {
+          AlDialog.apiError(body, { title: T.uploadFailed });
+        }
+      } catch (e) { this.fail(null, T.uploadFailed); }
+      finally { this.uploading = false; }
+    },
+
+    // ── show / hide ──
+    async toggle(img) {
+      const next = !img.is_active;
+      img.is_active = next;
+      this.busy = Object.assign({}, this.busy, { [img.id]: true });
+      const fd = new FormData();
+      fd.append('value', next ? 'true' : 'false');
+      try {
+        const res = await this.post('/admin-tools/hero-images/' + img.id + '/toggle/', fd);
+        if (!res.ok) { img.is_active = !next; return this.fail(res); }
+        Object.assign(img, (await res.json()).image);
+      } catch (e) { img.is_active = !next; this.fail(null); }
+      finally { const b = Object.assign({}, this.busy); delete b[img.id]; this.busy = b; }
+    },
+
+    // ── order ──
+    async saveOrder(previous) {
+      this.savingOrder = true;
+      const fd = new FormData();
+      fd.append('order', this.images.map(i => i.id).join(','));
+      try {
+        const res = await this.post('/admin-tools/hero-images/reorder/', fd);
+        if (!res.ok) { this.images = previous; return this.fail(res); }
+      } catch (e) { this.images = previous; this.fail(null); }
+      finally { this.savingOrder = false; }
+    },
+    move(img, dir) {
+      const i = this.index(img), j = i + dir;
+      if (this.filter !== 'all' || i < 0 || j < 0 || j >= this.images.length) return;
+      const previous = this.images.slice();
+      const list = this.images.slice();
+      [list[i], list[j]] = [list[j], list[i]];
+      this.images = list;
+      this.saveOrder(previous);
+    },
+    dragStart(ev, img) {
+      if (this.filter !== 'all') { ev.preventDefault(); return; }
+      this.dragId = img.id;
+      ev.dataTransfer.effectAllowed = 'move';
+      try { ev.dataTransfer.setData('text/plain', img.id); } catch (e) {}
+    },
+    dropOn(target) {
+      const from = this.images.findIndex(i => i.id === this.dragId), to = this.index(target);
+      this.overId = null;
+      if (from < 0 || to < 0 || from === to) return this.dragEnd();
+      const previous = this.images.slice();
+      const list = this.images.slice();
+      const [moved] = list.splice(from, 1);
+      list.splice(to, 0, moved);
+      this.images = list;
+      this.dragEnd();
+      this.saveOrder(previous);
+    },
+    dragEnd() { this.dragId = null; this.overId = null; },
+
+    // ── edit ──
+    openEdit(img, ev, focusField) {
+      this.editing = img;
+      this.editReturn = ev && ev.currentTarget;
+      this.form = { title: img.title, description: img.description, caption: img.caption || '' };
+      if (this.$refs.editFile) this.$refs.editFile.value = '';
+      this.$refs.editDlg.showModal();
+      if (focusField === 'caption') this.$nextTick(() => this.$refs.editCaption && this.$refs.editCaption.focus());
+    },
+    async saveEdit() {
+      if (!this.editing) return;
+      const img = this.editing;
+      const fd = new FormData();
+      fd.append('title', this.form.title);
+      fd.append('description', this.form.description);
+      fd.append('caption', this.form.caption || '');
+      const f = this.$refs.editFile && this.$refs.editFile.files[0];
+      if (f) fd.append('image', f);
+      this.savingEdit = true;
+      try {
+        const res = await this.post('/admin-tools/hero-images/' + img.id + '/update/', fd);
+        if (res.status === 499) return;
+        if (!res.ok) return this.fail(res);
+        Object.assign(img, (await res.json()).image);
+        this.$refs.editDlg.close();
+        if (this.editReturn) this.editReturn.focus();
+        this.toast(T.saved);
+      } catch (e) { this.fail(null); }
+      finally { this.savingEdit = false; }
+    },
+
+    // ── delete ──
+    async remove(img, ev) {
+      const btn = ev && ev.currentTarget;
+      const r = await AlDialog.confirm({ icon: 'warning', title: T.removeTitle, text: T.removeText,
+                                         confirmText: T.removeConfirm, cancelText: T.cancel, danger: true, returnFocus: btn });
+      if (!r.isConfirmed) return;
+      try {
+        const res = await this.post('/admin-tools/hero-images/' + img.id + '/delete/', new FormData());
+        if (!res.ok) return this.fail(res);
+        this.images = this.images.filter(i => i.id !== img.id);
+        this.toast(T.removed);
+      } catch (e) { this.fail(null); }
+    },
+  };
+}
+</script>
+{% endblock %}

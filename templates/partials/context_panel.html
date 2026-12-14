@@ -1,0 +1,181 @@
+{% load i18n al_i18n %}
+{% comment %}
+PassMark Online Right Context Panel — Alerts & Exam Revision Notes
+{% endcomment %}
+{% trans "just now" as t_cx_just_now %}
+{% i18n_script "al-context-i18n" justNow=t_cx_just_now %}
+
+<aside id="al-context" x-data="contextPanel()"
+       x-init="i18n = JSON.parse(document.getElementById('al-context-i18n').textContent)"
+       @al:context-shown.window="onShown()"
+       aria-label="{% trans 'Context panel' %}">
+
+  <div class="ctx-resize" @pointerdown.prevent="ctxResizeStart($event)" @dblclick="ctxResizeReset()"
+       role="separator" aria-orientation="vertical" aria-label="{% trans 'Resize panel' %}"
+       title="{% trans 'Drag to resize — double-click to reset' %}"></div>
+
+  <div class="flex border-b shrink-0" style="border-color: var(--t-border)">
+    <div class="flex flex-1 min-w-0" role="tablist" aria-label="{% trans 'Context panel sections' %}">
+      <button class="ctx-tab" :class="tab === 'notif' ? 'active' : ''" @click="setTab('notif')"
+              role="tab" :aria-selected="tab === 'notif'">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M15 17H9m6 0a6 6 0 01-6 0m6 0V11a6 6 0 00-12 0v6"/></svg>
+        {% trans "Alerts" %}
+        <span x-show="unreadCount > 0" x-text="unreadCount > 9 ? '9+' : unreadCount"
+              class="min-w-3.5 h-3.5 px-0.5 rounded-full bg-amber text-white text-[9px] font-bold flex items-center justify-center"></span>
+      </button>
+      <button class="ctx-tab" :class="tab === 'notes' ? 'active' : ''" @click="setTab('notes')"
+              role="tab" :aria-selected="tab === 'notes'">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        {% trans "Revision Notes" %}
+      </button>
+    </div>
+    <button @click="toggleContext()" aria-label="{% trans 'Close panel' %}"
+            class="px-2.5 transition-colors shrink-0" style="color: var(--t-muted)">
+      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- Alerts -->
+  <div x-show="tab === 'notif'" class="flex-1 overflow-y-auto p-3 space-y-2" role="tabpanel">
+    <template x-for="n in notifs" :key="n.id">
+      <div class="flex items-start gap-2.5 p-2.5 rounded-xl border transition-colors"
+           style="border-color: var(--t-border); background: var(--t-surf2)">
+        <div class="w-2 h-2 rounded-full mt-1.5 shrink-0" :class="n.is_read ? 'bg-border2' : 'bg-sky'"></div>
+        <div class="min-w-0">
+          <p class="text-xs leading-snug" style="color: var(--t-text)" x-text="n.title"></p>
+          <p class="text-[10px] mt-0.5" style="color: var(--t-muted)" x-text="timeAgo(n.created_at)"></p>
+        </div>
+      </div>
+    </template>
+    <div x-show="!loadingNotifs && notifs.length === 0" class="text-center py-8 text-xs" style="color: var(--t-muted)">
+      {% trans "No notifications" %}
+    </div>
+    <a href="/notifications/" class="block text-center text-xs text-sky hover:underline py-2">{% trans "View all" %} <span class="al-mirror" aria-hidden="true">→</span></a>
+  </div>
+
+  <!-- Revision Notes -->
+  <div x-show="tab === 'notes'" x-cloak class="flex-1 flex flex-col min-h-0" role="tabpanel">
+    <div class="p-3 border-b shrink-0" style="border-color: var(--t-border)">
+      <textarea x-model="noteDraft" rows="4" placeholder="{% trans 'Jot down formulas, syllabus topics, or missed exam takeaways…' %}"
+                aria-label="{% trans 'New revision note' %}"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none border focus:border-sky transition-colors"
+                style="background: var(--t-input-bg); color: var(--t-text); border-color: var(--t-border); min-height: 95px; resize: vertical;"></textarea>
+      <button @click="addNote()" :disabled="!noteDraft.trim()"
+              class="mt-1.5 w-full py-1.5 rounded-xl bg-sky/10 border border-sky/20 text-sky text-xs font-medium hover:bg-sky/20 transition-all disabled:opacity-40">
+        {% trans "Save note" %}
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-3 space-y-2">
+      <template x-for="n in notes" :key="n.id">
+        <div class="p-2.5 rounded-xl border group" style="border-color: var(--t-border); background: var(--t-surf2)">
+          <p class="text-xs leading-relaxed whitespace-pre-wrap" style="color: var(--t-text)" x-text="n.text"></p>
+          <div class="flex items-center justify-between mt-1.5">
+            <a :href="n.page" class="text-[10px] text-sky truncate max-w-44 hover:underline" x-text="n.pageTitle || n.page"></a>
+            <button @click="deleteNote(n.id)" aria-label="{% trans 'Delete note' %}"
+                    class="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" style="color: var(--t-muted)">✕</button>
+          </div>
+        </div>
+      </template>
+      <div x-show="notes.length === 0" class="text-center py-8 text-xs" style="color: var(--t-muted)">
+        {% trans "No revision notes yet" %}
+      </div>
+    </div>
+  </div>
+</aside>
+
+<script>
+  function contextPanel() {
+    return {
+      tab: localStorage.getItem('al-context-tab') === 'notes' ? 'notes' : 'notif',
+      notifs: [], loadingNotifs: false,
+      loaded: { notif: false },
+      notes: [], noteDraft: '',
+      i18n: {},
+
+      init() {
+        const nk = Auth.userKey('al-notes');
+        try { this.notes = nk ? JSON.parse(localStorage.getItem(nk) || '[]') : []; } catch { this.notes = []; }
+        this._ctxRestoreW();
+        if (this.contextOpen) this.loadTab();
+      },
+      _ctxClampW(w) {
+        return Math.min(Math.max(Math.round(w), 300), Math.min(560, Math.round(window.innerWidth * 0.5)));
+      },
+      _ctxRestoreW() {
+        const w = parseInt(localStorage.getItem('al-ctx-w'), 10);
+        if (w) document.documentElement.style.setProperty('--context-w-user', this._ctxClampW(w) + 'px');
+      },
+      ctxResizeStart() {
+        const root = document.documentElement;
+        const rtl = root.getAttribute('dir') === 'rtl';
+        root.classList.add('ctx-resizing');
+        const move = (e) => {
+          const raw = rtl ? e.clientX : window.innerWidth - e.clientX;
+          root.style.setProperty('--context-w-user', this._ctxClampW(raw) + 'px');
+        };
+        const up = () => {
+          root.classList.remove('ctx-resizing');
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          const cur = parseInt(root.style.getPropertyValue('--context-w-user'), 10);
+          if (cur) localStorage.setItem('al-ctx-w', cur);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      },
+      ctxResizeReset() {
+        localStorage.removeItem('al-ctx-w');
+        document.documentElement.style.removeProperty('--context-w-user');
+      },
+      onShown() { this.loadTab(); },
+      setTab(t) {
+        this.tab = t;
+        localStorage.setItem('al-context-tab', t);
+        this.loadTab();
+      },
+      loadTab() {
+        if (this.tab === 'notif' && !this.loaded.notif) this.loadNotifs();
+      },
+      async loadNotifs() {
+        this.loadingNotifs = true;
+        try {
+          const res = await Auth.apiFetch('/api/v1/notifications/?page_size=10');
+          if (res && res.ok) {
+            const d = await res.json();
+            this.notifs = d.results || d;
+            this.loaded.notif = true;
+          }
+        } catch {}
+        this.loadingNotifs = false;
+      },
+      addNote() {
+        const text = this.noteDraft.trim();
+        const nk = Auth.userKey('al-notes');
+        if (!text || !nk) return;
+        this.notes.unshift({
+          id: Date.now(),
+          text,
+          page: location.pathname,
+          pageTitle: document.title.replace(/\s*[—|-]\s*PassMark.*$/i, ''),
+          created: Date.now(),
+        });
+        this.noteDraft = '';
+        try { localStorage.setItem(nk, JSON.stringify(this.notes)); } catch {}
+      },
+      deleteNote(id) {
+        const nk = Auth.userKey('al-notes');
+        if (!nk) return;
+        this.notes = this.notes.filter(n => n.id !== id);
+        try { localStorage.setItem(nk, JSON.stringify(this.notes)); } catch {}
+      },
+      timeAgo(iso) {
+        if (!iso) return '';
+        const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+        if (s < 60) return this.i18n.justNow || 'just now';
+        if (s < 3600) return Math.floor(s / 60) + 'm';
+        if (s < 86400) return Math.floor(s / 3600) + 'h';
+        return Math.floor(s / 86400) + 'd';
+      },
+    };
+  }
+</script>

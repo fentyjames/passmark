@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+{# Public directory (linked from the public header and footer). #}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{% load i18n static %}
+
+{% block title %}{% trans "Registered Institutions & Learning Hubs" %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div x-data="orgsDirectory()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  <!-- Hero Section -->
+  <div class="grad-slate rounded-3xl p-8 md:p-10 text-white shadow-xl mb-6 relative overflow-hidden">
+    <div class="absolute -right-10 -bottom-10 w-72 h-72 bg-sky/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="max-w-3xl relative z-10">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-on-grad-muted border border-white/20 mb-3">
+        <span class="w-2 h-2 rounded-full bg-green animate-pulse"></span>
+        {% trans "Verified Educational Directory" %}
+      </span>
+      <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight mb-3">
+        {% trans "Registered Institutions & Campuses" %}
+      </h1>
+      <p class="text-on-grad-muted text-sm md:text-base leading-relaxed mb-6">
+        {% trans "Universities, secondary schools, and vocational polytechnics powering local, low-bandwidth, and online learning across Sierra Leone." %}
+      </p>
+
+      <!-- Quick Metrics -->
+      <div class="flex flex-wrap items-center gap-6 pt-4 border-t border-white/10 text-xs text-on-grad-muted">
+        <div>
+          <span class="text-xl font-bold text-white block">{{ total_institutions }}</span>
+          <span>{% trans "Active Hubs" %}</span>
+        </div>
+        <div class="w-px h-8 bg-white/20"></div>
+        <div>
+          <span class="text-xl font-bold text-white block">{{ total_learners }}</span>
+          <span>{% trans "Enrolled Students" %}</span>
+        </div>
+        <div class="w-px h-8 bg-white/20"></div>
+        <div>
+          <span class="text-xl font-bold text-white block">{{ total_courses }}</span>
+          <span>{% trans "Offline Courses" %}</span>
+        </div>
+        {% if is_superadmin and deleted_count %}
+        <div class="w-px h-8 bg-white/20"></div>
+        <div>
+          <span class="text-xl font-bold text-amber-400 block">{{ deleted_count }}</span>
+          <span>{% trans "In Recycle Bin" %}</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if is_superadmin %}
+  <!-- Superadmin Quick Scope Tabs -->
+  <div class="bg-surface border border-sky/30 rounded-2xl p-4 mb-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <span class="text-lg">🛡️</span>
+      <span class="text-xs font-bold text-text uppercase tracking-wider">{% trans "Superadmin Filter:" %}</span>
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <a href="{% url 'organizations-list' %}{% if search_query %}?q={{ search_query }}{% endif %}"
+         class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {% if not status_filter %}bg-sky text-white shadow-xs{% else %}bg-surf2 text-muted hover:text-text{% endif %}">
+        {% trans "Active Hubs" %} ({{ total_institutions }})
+      </a>
+      <a href="{% url 'organizations-list' %}?status=suspended{% if search_query %}&q={{ search_query }}{% endif %}"
+         class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {% if status_filter == 'suspended' %}bg-red-500 text-white shadow-xs{% else %}bg-surf2 text-muted hover:text-text{% endif %}">
+        {% trans "Suspended" %} ({{ suspended_count }})
+      </a>
+      <a href="{% url 'organizations-list' %}?status=deleted{% if search_query %}&q={{ search_query }}{% endif %}"
+         class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {% if status_filter == 'deleted' %}bg-amber-500 text-white shadow-xs{% else %}bg-surf2 text-muted hover:text-text{% endif %}">
+        {% trans "Recycle Bin" %} ({{ deleted_count }})
+      </a>
+      <a href="{% url 'organizations-list' %}?status=all{% if search_query %}&q={{ search_query }}{% endif %}"
+         class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {% if status_filter == 'all' %}bg-indigo-600 text-white shadow-xs{% else %}bg-surf2 text-muted hover:text-text{% endif %}">
+        {% trans "All" %}
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Search & View Toggle Controls -->
+  <div class="bg-surface border border-border rounded-2xl p-4 mb-8 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+    <form method="get" action="{% url 'organizations-list' %}" class="flex-1 flex flex-col sm:flex-row items-center gap-3">
+      {% if status_filter %}
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      {% endif %}
+      <div class="relative flex-1 w-full">
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <input type="text" name="q" value="{{ search_query|default:'' }}"
+               placeholder="{% trans 'Search by institution name, city, or district...' %}"
+               class="w-full bg-surf2 border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-text focus:ring-2 focus:ring-sky/20 focus:border-sky transition">
+      </div>
+      <button type="submit" class="al-btn al-btn-primary w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm">
+        {% trans "Search Directory" %}
+      </button>
+      {% if search_query %}
+      <a href="{% url 'organizations-list' %}{% if status_filter %}?status={{ status_filter }}{% endif %}" class="al-btn al-btn-ghost text-xs text-muted hover:text-text">
+        {% trans "Clear filter" %}
+      </a>
+      {% endif %}
+    </form>
+
+    <!-- View toggle: card grid / list -->
+    <div class="flex items-center justify-between sm:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-border">
+      <span class="text-xs text-muted hidden lg:inline">{% trans "View:" %}</span>
+      <div class="al-seg shrink-0" role="group" aria-label="{% trans 'View mode' %}">
+        <button type="button" @click="setView('grid')"
+                :aria-pressed="view === 'grid' ? 'true' : 'false'" title="{% trans 'Card view' %}"
+                class="w-10 py-2.5">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="sr-only">{% trans "Card view" %}</span>
+        </button>
+        <button type="button" @click="setView('list')"
+                :aria-pressed="view === 'list' ? 'true' : 'false'" title="{% trans 'List view' %}"
+                class="w-10 py-2.5">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+          <span class="sr-only">{% trans "List view" %}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% if institutions %}
+  <!-- Card / Grid View -->
+  <div x-show="view === 'grid'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for org in institutions %}
+    <div class="bg-surface border {% if org.is_deleted %}border-amber-500/40{% elif not org.is_active %}border-red-500/40{% else %}border-border hover:border-sky/40{% endif %} rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+      <div>
+        <div class="flex items-start justify-between gap-4 mb-4">
+          <div class="w-14 h-14 rounded-2xl bg-sky/10 border border-border2 flex items-center justify-center text-sky font-bold text-xl shrink-0 group-hover:scale-105 transition-transform overflow-hidden">
+            {% if org.logo %}
+              <img src="{{ org.logo.url }}" alt="{{ org.name }}" class="w-full h-full object-cover rounded-2xl">
+            {% else %}
+              {{ org.name|make_list|first }}
+            {% endif %}
+          </div>
+          <div class="flex flex-col items-end gap-1.5">
+            {% if org.is_deleted %}
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              🗑️ {% trans "In Trash" %} · {{ org.days_until_purge|default:0 }}d
+            </span>
+            {% else %}
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold {% if org.is_active %}bg-success-subtle text-green border border-green/30{% else %}bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30{% endif %}">
+              {% if org.is_active %}{% trans "Active Hub" %}{% else %}{% trans "Suspended" %}{% endif %}
+            </span>
+            {% endif %}
+            {% if org.institution_type %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surf2 text-muted border border-border">
+              {{ org.get_institution_type_display }}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+
+        <h3 class="text-lg font-bold text-text group-hover:text-sky transition-colors leading-snug mb-1">
+          {{ org.name }}
+        </h3>
+        
+        <p class="text-xs text-muted flex items-center gap-1.5 mb-3">
+          <svg class="w-3.5 h-3.5 text-muted2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          {{ org.city|default:"Freetown" }}, {{ org.country|default:"Sierra Leone" }}
+        </p>
+
+        <!-- Prominent Courses Provided Badge -->
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-sky/10 text-sky border border-sky/20">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            <span><strong>{{ org.courses_count|default:0 }}</strong> {% if org.courses_count == 1 %}{% trans "Course provided" %}{% else %}{% trans "Courses provided" %}{% endif %}</span>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs text-muted bg-surf2 border border-border" title="{% trans 'Enrolled Members' %}">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            {{ org.members_count|default:0 }} {% trans "Members" %}
+          </span>
+        </div>
+
+        {% if org.description %}
+        <p class="text-xs text-muted2 line-clamp-2 mb-4 leading-relaxed">
+          {{ org.description }}
+        </p>
+        {% endif %}
+      </div>
+
+      <!-- Footer stats & actions -->
+      <div class="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="text-muted">
+          <span class="text-xs text-muted2">{% trans "Total courses:" %}</span>
+          <span class="font-bold text-text">{{ org.courses_count|default:0 }}</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          {% if is_superadmin %}
+            {% if org.is_deleted %}
+              <button type="button" @click="restoreOrg('{{ org.id }}', '{{ org.name|escapejs }}')"
+                      class="al-btn al-btn-secondary al-btn-sm text-xs font-semibold py-1 px-2.5 inline-flex items-center gap-1"
+                      title="{% trans 'Restore from recycle bin' %}">
+                <span>♻️</span> <span>{% trans "Restore" %}</span>
+              </button>
+              <button type="button" @click="openDeleteDialog('{{ org.id }}', '{{ org.name|escapejs }}', true)"
+                      class="al-btn al-btn-danger al-btn-sm text-xs font-semibold py-1 px-2.5 inline-flex items-center gap-1"
+                      title="{% trans 'Permanently delete institution & settings' %}">
+                <span>⚠️</span> <span>{% trans "Hard Delete" %}</span>
+              </button>
+            {% else %}
+              <button type="button" @click="confirmSuspend('{{ org.id }}', '{{ org.name|escapejs }}', {{ org.is_active|yesno:'true,false' }})"
+                      class="al-btn al-btn-sm text-xs font-semibold py-1 px-2.5 {% if org.is_active %}al-btn-secondary text-amber-600 dark:text-amber-400{% else %}al-btn-primary{% endif %}"
+                      title="{% if org.is_active %}{% trans 'Suspend institution' %}{% else %}{% trans 'Activate institution' %}{% endif %}">
+                {% if org.is_active %}{% trans "Suspend" %}{% else %}{% trans "Activate" %}{% endif %}
+              </button>
+              <button type="button" @click="openDeleteDialog('{{ org.id }}', '{{ org.name|escapejs }}', false)"
+                      class="al-btn al-btn-ghost al-btn-sm text-red-600 hover:bg-red-500/10 py-1 px-2 text-xs"
+                      title="{% trans 'Delete institution' %}">
+                <span>🗑️</span>
+              </button>
+            {% endif %}
+          {% endif %}
+
+          {% if not org.is_deleted %}
+          <a href="/courses/?org={{ org.slug }}" class="al-btn al-btn-sm al-btn-primary inline-flex items-center gap-1.5 font-semibold text-xs rounded-xl shadow-2xs">
+            {% trans "View Courses" %}
+            <span class="bg-white/20 text-white rounded-full px-1.5 py-0.2 text-[10px] font-bold">{{ org.courses_count|default:0 }}</span>
+            <svg class="w-3.5 h-3.5 al-mirror" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- List View -->
+  <div x-show="view === 'list'" x-cloak class="flex flex-col gap-4">
+    {% for org in institutions %}
+    <div class="bg-surface border {% if org.is_deleted %}border-amber-500/40{% elif not org.is_active %}border-red-500/40{% else %}border-border hover:border-sky/40{% endif %} rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+      <div class="flex items-start md:items-center gap-4 min-w-0 flex-1">
+        <div class="w-14 h-14 rounded-2xl bg-sky/10 border border-border2 flex items-center justify-center text-sky font-bold text-xl shrink-0 group-hover:scale-105 transition-transform overflow-hidden">
+          {% if org.logo %}
+            <img src="{{ org.logo.url }}" alt="{{ org.name }}" class="w-full h-full object-cover rounded-2xl">
+          {% else %}
+            {{ org.name|make_list|first }}
+          {% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <h3 class="text-base font-bold text-text group-hover:text-sky transition-colors leading-snug">
+              {{ org.name }}
+            </h3>
+            {% if org.is_deleted %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              🗑️ {% trans "In Trash" %} · {{ org.days_until_purge|default:0 }}d
+            </span>
+            {% else %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {% if org.is_active %}bg-success-subtle text-green border border-green/30{% else %}bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30{% endif %}">
+              {% if org.is_active %}{% trans "Active Hub" %}{% else %}{% trans "Suspended" %}{% endif %}
+            </span>
+            {% endif %}
+            {% if org.institution_type %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surf2 text-muted border border-border">
+              {{ org.get_institution_type_display }}
+            </span>
+            {% endif %}
+          </div>
+          <p class="text-xs text-muted flex items-center gap-1.5 mb-1.5">
+            <svg class="w-3.5 h-3.5 text-muted2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            {{ org.city|default:"Freetown" }}, {{ org.country|default:"Sierra Leone" }}
+          </p>
+          {% if org.description %}
+          <p class="text-xs text-muted2 line-clamp-1 max-w-2xl leading-relaxed">
+            {{ org.description }}
+          </p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-3 sm:gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-border">
+        <!-- Prominent Total Courses Badge in List View -->
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky/10 text-sky border border-sky/20">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span><strong>{{ org.courses_count|default:0 }}</strong> {% if org.courses_count == 1 %}{% trans "Course provided" %}{% else %}{% trans "Courses provided" %}{% endif %}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs text-muted bg-surf2 border border-border" title="{% trans 'Enrolled Members' %}">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          {{ org.members_count|default:0 }}
+        </span>
+
+        {% if is_superadmin %}
+          {% if org.is_deleted %}
+            <button type="button" @click="restoreOrg('{{ org.id }}', '{{ org.name|escapejs }}')"
+                    class="al-btn al-btn-secondary al-btn-sm text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+                    title="{% trans 'Restore from recycle bin' %}">
+              <span>♻️</span> <span>{% trans "Restore" %}</span>
+            </button>
+            <button type="button" @click="openDeleteDialog('{{ org.id }}', '{{ org.name|escapejs }}', true)"
+                    class="al-btn al-btn-danger al-btn-sm text-xs font-semibold py-1.5 px-3 inline-flex items-center gap-1"
+                    title="{% trans 'Permanently delete institution & settings' %}">
+              <span>⚠️</span> <span>{% trans "Hard Delete" %}</span>
+            </button>
+          {% else %}
+            <button type="button" @click="confirmSuspend('{{ org.id }}', '{{ org.name|escapejs }}', {{ org.is_active|yesno:'true,false' }})"
+                    class="al-btn al-btn-sm text-xs font-semibold py-1.5 px-3 {% if org.is_active %}al-btn-secondary text-amber-600 dark:text-amber-400{% else %}al-btn-primary{% endif %}"
+                    title="{% if org.is_active %}{% trans 'Suspend institution' %}{% else %}{% trans 'Activate institution' %}{% endif %}">
+              {% if org.is_active %}{% trans "Suspend" %}{% else %}{% trans "Activate" %}{% endif %}
+            </button>
+            <button type="button" @click="openDeleteDialog('{{ org.id }}', '{{ org.name|escapejs }}', false)"
+                    class="al-btn al-btn-ghost al-btn-sm text-red-600 hover:bg-red-500/10 py-1.5 px-2 text-xs"
+                    title="{% trans 'Delete institution' %}">
+              <span>🗑️</span>
+            </button>
+          {% endif %}
+        {% endif %}
+
+        {% if not org.is_deleted %}
+        <a href="/courses/?org={{ org.slug }}" class="al-btn al-btn-sm al-btn-primary inline-flex items-center gap-1.5 font-semibold text-xs rounded-xl shadow-2xs whitespace-nowrap">
+          {% trans "View Courses" %}
+          <span class="bg-white/20 text-white rounded-full px-1.5 py-0.2 text-[10px] font-bold">{{ org.courses_count|default:0 }}</span>
+          <svg class="w-3.5 h-3.5 al-mirror" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="bg-surface border border-border rounded-2xl p-12 text-center max-w-lg mx-auto">
+    <div class="w-12 h-12 rounded-full bg-surf2 flex items-center justify-center text-muted mx-auto mb-3">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+    </div>
+    <h3 class="text-base font-bold text-text mb-1">{% trans "No institutions match your search" %}</h3>
+    <p class="text-xs text-muted mb-4">{% trans "Try searching for a different institution name, city, or district." %}</p>
+    <a href="{% url 'organizations-list' %}" class="al-btn al-btn-secondary text-xs">{% trans "View all institutions" %}</a>
+  </div>
+  {% endif %}
+
+  {% if is_superadmin %}
+  <!-- MODAL: Confirmation Dialog for Suspend / Activate -->
+  <div x-show="showSuspendModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl" @click.away="showSuspendModal = false">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-2xl" x-text="targetOrgIsActive ? '⚠️' : '✅'"></span>
+        <h3 class="text-base font-bold text-text"
+            x-text="targetOrgIsActive ? '{{ _("Confirm Institution Suspension")|escapejs }}' : '{{ _("Confirm Institution Reinstatement")|escapejs }}'">
+        </h3>
+      </div>
+      <p class="text-xs text-muted2 leading-relaxed mb-4">
+        <template x-if="targetOrgIsActive">
+          <span>
+            {% trans "Suspending" %} <strong class="text-text" x-text="targetOrgName"></strong>
+            {% trans "will temporarily prevent all enrolled learners, teachers, and staff under this institution from logging in or creating content." %}
+          </span>
+        </template>
+        <template x-if="!targetOrgIsActive">
+          <span>
+            {% trans "Reinstating" %} <strong class="text-text" x-text="targetOrgName"></strong>
+            {% trans "will restore full platform access for its staff and learners immediately." %}
+          </span>
+        </template>
+      </p>
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="showSuspendModal = false" class="al-btn al-btn-secondary al-btn-sm" :disabled="loadingAction">
+          {% trans "Cancel" %}
+        </button>
+        <button type="button" @click="executeSuspend()" class="al-btn al-btn-sm font-semibold"
+                :class="targetOrgIsActive ? 'al-btn-danger' : 'al-btn-primary'" :disabled="loadingAction">
+          <span x-show="loadingAction" class="animate-spin inline-block mr-1">⏳</span>
+          <span x-text="targetOrgIsActive ? '{{ _("Confirm Suspension")|escapejs }}' : '{{ _("Confirm Activation")|escapejs }}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Deletion Dialog (Soft Delete with Retention vs Hash Delete) -->
+  <div x-show="showDeleteModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl" @click.away="showDeleteModal = false">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-2xl" x-text="deleteMode === 'hard' ? '⚠️' : '🗑️'"></span>
+        <div>
+          <h3 class="text-base font-bold text-text" x-text="deleteMode === 'hard' ? '{{ _("Permanent Hash Delete")|escapejs }}' : '{{ _("Delete Institution")|escapejs }}'"></h3>
+          <p class="text-xs text-muted" x-text="targetOrgName"></p>
+        </div>
+      </div>
+
+      <div class="space-y-3 mb-5 text-xs">
+        <p class="text-muted2">
+          {% trans "Choose how you want to delete this institution and all its associated data and configurations:" %}
+        </p>
+
+        <!-- Option 1: Soft Delete with Retention Period -->
+        <label class="block p-3.5 rounded-xl border cursor-pointer transition-all"
+               :class="deleteMode === 'soft' ? 'border-sky bg-sky/5 shadow-xs' : 'border-border bg-surf2/50 hover:bg-surf2'">
+          <div class="flex items-start gap-3">
+            <input type="radio" name="delete_mode" value="soft" x-model="deleteMode" class="mt-0.5 text-sky focus:ring-sky">
+            <div>
+              <div class="font-bold text-text text-xs flex items-center gap-1.5">
+                <span>📦</span>
+                <span>{% trans "Soft Delete (30-day Retention Period)" %}</span>
+                <span class="px-2 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]">{% trans "Recommended" %}</span>
+              </div>
+              <p class="text-[11px] text-muted2 mt-1 leading-relaxed">
+                {% trans "Retains the institution, student records, courses, and configurations in the Recycle Bin for 30 days before permanent purging. Superadmins can restore it at any time." %}
+              </p>
+            </div>
+          </div>
+        </label>
+
+        <!-- Option 2: Hash Delete / Immediate Hard Delete -->
+        <label class="block p-3.5 rounded-xl border cursor-pointer transition-all"
+               :class="deleteMode === 'hard' ? 'border-red-500 bg-red-500/5 shadow-xs' : 'border-border bg-surf2/50 hover:bg-surf2'">
+          <div class="flex items-start gap-3">
+            <input type="radio" name="delete_mode" value="hard" x-model="deleteMode" class="mt-0.5 text-red-600 focus:ring-red-500">
+            <div>
+              <div class="font-bold text-red-600 dark:text-red-400 text-xs flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>{% trans "Hash Delete / Immediate Hard Delete" %}</span>
+                <span class="px-2 py-0.2 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 font-semibold text-[10px]">{% trans "Irreversible" %}</span>
+              </div>
+              <p class="text-[11px] text-muted2 mt-1 leading-relaxed">
+                {% trans "Immediately and permanently purges this institution and ALL associated settings (campuses, school fees, ID card configs, timetables, and academic policies). Bypasses retention." %}
+              </p>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="showDeleteModal = false" class="al-btn al-btn-secondary al-btn-sm" :disabled="loadingAction">
+          {% trans "Cancel" %}
+        </button>
+        <button type="button" @click="executeDelete()" class="al-btn al-btn-sm font-semibold"
+                :class="deleteMode === 'hard' ? 'al-btn-danger' : 'al-btn-primary'" :disabled="loadingAction">
+          <span x-show="loadingAction" class="animate-spin inline-block mr-1">⏳</span>
+          <span x-text="deleteMode === 'hard' ? '{{ _("Permanently Delete Now")|escapejs }}' : '{{ _("Move to Recycle Bin")|escapejs }}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function orgsDirectory() {
+    return {
+      view: 'grid',
+      // Superadmin modal state
+      showSuspendModal: false,
+      showDeleteModal: false,
+      deleteMode: 'soft',
+      loadingAction: false,
+      targetOrgId: null,
+      targetOrgName: '',
+      targetOrgIsActive: true,
+
+      init() {
+        try {
+          const saved = localStorage.getItem('al_orgs_view');
+          if (saved === 'grid' || saved === 'list') {
+            this.view = saved;
+          }
+        } catch {}
+      },
+      setView(v) {
+        this.view = v;
+        try {
+          localStorage.setItem('al_orgs_view', v);
+        } catch {}
+      },
+
+      confirmSuspend(id, name, isActive) {
+        this.targetOrgId = id;
+        this.targetOrgName = name;
+        this.targetOrgIsActive = isActive;
+        this.showSuspendModal = true;
+      },
+
+      async executeSuspend() {
+        if (!this.targetOrgId) return;
+        this.loadingAction = true;
+        const isActivating = !this.targetOrgIsActive;
+        const endpoint = isActivating ? 'reinstate' : 'suspend';
+
+        try {
+          const res = await Auth.apiFetch(`/api/v1/organizations/${this.targetOrgId}/${endpoint}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: isActivating ? 'Reinstated by superadmin' : 'Suspended by superadmin' })
+          });
+
+          if (res && res.ok) {
+            window.location.reload();
+          } else {
+            // No direct-PATCH fallback: a refusal from suspend/reinstate is final.
+            await AlDialog.apiError(await res.json().catch(() => ({})),
+              { title: '{{ _("Could not update the institution")|escapejs }}' });
+          }
+        } catch (e) {
+          await AlDialog.apiError(null);
+        } finally {
+          this.loadingAction = false;
+        }
+      },
+
+      openDeleteDialog(id, name, isDirectHard) {
+        this.targetOrgId = id;
+        this.targetOrgName = name;
+        this.deleteMode = isDirectHard ? 'hard' : 'soft';
+        this.showDeleteModal = true;
+      },
+
+      async executeDelete() {
+        if (!this.targetOrgId) return;
+        this.loadingAction = true;
+        const isHard = this.deleteMode === 'hard';
+        const url = isHard 
+          ? `/api/v1/organizations/${this.targetOrgId}/hard_delete/` 
+          : `/api/v1/organizations/${this.targetOrgId}/`;
+        const method = isHard ? 'POST' : 'DELETE';
+
+        try {
+          const res = await Auth.apiFetch(url, { method: method });
+          if (res && (res.ok || res.status === 204)) {
+            window.location.reload();
+          } else {
+            await AlDialog.apiError(await res.json().catch(() => ({})),
+              { title: '{{ _("Could not delete the institution")|escapejs }}' });
+          }
+        } catch (e) {
+          await AlDialog.apiError(null);
+        } finally {
+          this.loadingAction = false;
+        }
+      },
+
+      async restoreOrg(id, name) {
+        const ok = await AlDialog.confirm({
+          title: interpolate(gettext('Restore %(name)s from the recycle bin?'), { name: name }, true),
+          confirmText: gettext('Restore'), cancelText: gettext('Cancel'),
+        });
+        if (!ok || !ok.isConfirmed) return;
+        this.loadingAction = true;
+        try {
+          const res = await Auth.apiFetch(`/api/v1/organizations/${id}/restore/`, { method: 'POST' });
+          if (res && res.ok) {
+            window.location.reload();
+          } else {
+            await AlDialog.apiError(await res.json().catch(() => ({})),
+              { title: '{{ _("Could not restore the institution")|escapejs }}' });
+          }
+        } catch (e) {
+          await AlDialog.apiError(null);
+        } finally {
+          this.loadingAction = false;
+        }
+      }
+    };
+  }
+</script>
+{% endblock %}

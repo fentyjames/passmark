@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Course poster placeholder">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4ed8" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#1d4ed8" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#g)"/>
+  <g fill="none" stroke="#1d4ed8" stroke-opacity="0.35" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M300 250 L400 175 L500 250"/>
+    <rect x="320" y="200" width="160" height="110" rx="8"/>
+  </g>
+  <text x="400" y="360" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="28" fill="#1d4ed8" fill-opacity="0.55">PassMark Course</text>
+</svg>

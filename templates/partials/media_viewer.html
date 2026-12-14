@@ -1,0 +1,94 @@
+{% load i18n al_i18n %}
+<!-- ════════════════════════════════════════════════════════════════
+     Global inline media viewer — available on every page.
+     Open with AlMedia.open(url, title, { kind, name, download, revoke })
+     where kind ∈ {video, doc, sheet, slides, csv}. PDFs use AlPdf instead.
+     Markup mirrors partials/pdf_viewer.html; logic in al_media_viewer.js.
+════════════════════════════════════════════════════════════════ -->
+<style>
+  #almedia { position: fixed; inset: 0; z-index: 480; pointer-events: none; }
+  #almedia .alm-backdrop {
+    position: absolute; inset: 0; background: rgba(15, 23, 42, .55); pointer-events: auto;
+  }
+  #almedia .alm-win {
+    pointer-events: auto; position: absolute; display: flex; flex-direction: column;
+    min-width: 300px; min-height: 240px;
+    background: var(--t-surface); border: 1px solid var(--t-border2); border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, .3); overflow: hidden;
+  }
+  #almedia.overlay .alm-win {
+    top: 3vh; left: 50%; transform: translateX(-50%);
+    width: min(980px, 94vw); height: 94vh;
+  }
+  #almedia.pop .alm-win {
+    top: 7vh; inset-inline-end: 3vw; width: min(720px, 90vw); height: 76vh; resize: both;
+  }
+  #almedia .alm-win:fullscreen { width: 100%; height: 100%; border-radius: 0; resize: none; }
+  #almedia .alm-bar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 8px 10px; border-bottom: 1px solid var(--t-border);
+    background: var(--t-surf2); user-select: none;
+  }
+  #almedia.pop .alm-bar { cursor: move; }
+  #almedia .alm-btn {
+    font-size: 11px; line-height: 1; padding: 5px 7px; border-radius: 6px;
+    border: 1px solid var(--t-border); color: var(--t-muted2); background: var(--t-surface);
+    cursor: pointer; white-space: nowrap; text-decoration: none;
+  }
+  #almedia .alm-btn:hover { color: var(--t-text); border-color: var(--t-border2); }
+  #almedia .alm-body {
+    flex: 1; min-height: 0; overflow: auto; background: var(--t-surf2); padding: 12px;
+  }
+  #almedia .alm-msg { padding: 40px 20px; text-align: center; font-size: 13px; color: var(--t-muted2); }
+  #almedia .alm-body video { display: block; max-width: 100%; margin: 0 auto; background: #000; border-radius: 8px; }
+  /* tabular previews (csv + xlsx) */
+  #almedia .alm-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  #almedia .alm-tab {
+    font-size: 11px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--t-border); background: var(--t-surface); color: var(--t-muted2);
+  }
+  #almedia .alm-tab.on { color: #1d4ed8; border-color: rgba(29, 78, 216, .4); background: rgba(29, 78, 216, .08); }
+  #almedia table.alm-grid { border-collapse: collapse; font-size: 12px; background: var(--t-surface); }
+  #almedia table.alm-grid td, #almedia table.alm-grid th {
+    border: 1px solid var(--t-border); padding: 4px 8px; white-space: nowrap;
+    color: var(--t-text); max-width: 320px; overflow: hidden; text-overflow: ellipsis;
+  }
+  #almedia table.alm-grid tr:first-child td { background: var(--t-surf2); font-weight: 600; }
+  /* docx-preview renders its own .docx wrapper; let it sit on a white sheet */
+  #almedia .alm-body .docx-wrapper { background: transparent; padding: 0; }
+  @media (max-width: 700px) {
+    #almedia.overlay .alm-win, #almedia.pop .alm-win {
+      inset: 0; width: 100%; height: 100%; top: 0; inset-inline-start: 0; inset-inline-end: auto;
+      transform: none; border-radius: 0; resize: none;
+    }
+  }
+</style>
+
+{% trans "Media viewer:" as t_mv_label %}
+{% trans "Expand to overlay" as t_mv_expand %}
+{% trans "Pop out to a floating window" as t_mv_popout %}
+{% i18n_script "al-media-i18n" label=t_mv_label expand=t_mv_expand popout=t_mv_popout %}
+
+<div id="almedia" x-data="Object.assign(alMediaViewer(), { i18n: JSON.parse(document.getElementById('al-media-i18n').textContent) })" x-show="open" x-cloak :class="mode">
+  <div class="alm-backdrop" x-show="mode === 'overlay'" x-transition.opacity.duration.150ms @click="close()"></div>
+
+  <div class="alm-win anim-fade-in" x-ref="win" tabindex="-1"
+       role="dialog" aria-modal="true" :aria-label="i18n.label + ' ' + title">
+
+    <header class="alm-bar" @pointerdown="startDrag($event)">
+      <span class="text-base" x-text="icon"></span>
+      <p class="text-xs font-semibold flex-1 truncate min-w-[80px]" :title="title" x-text="title"></p>
+      <button class="alm-btn" @click="togglePop()"
+              :data-tip="mode === 'pop' ? i18n.expand : i18n.popout"
+              x-text="mode === 'pop' ? '⤢' : '⧉'"></button>
+      <button class="alm-btn" @click="toggleFullscreen()" data-tip="{% trans 'Fullscreen' %}" aria-label="{% trans 'Fullscreen' %}">⛶</button>
+      <a class="alm-btn" :href="downloadUrl || url" :download="name || true" data-no-inline
+         data-tip="{% trans 'Download' %}" aria-label="{% trans 'Download' %}">↓</a>
+      <button class="alm-btn" @click="close()" data-tip="{% trans 'Close (Esc)' %}" aria-label="{% trans 'Close' %}">✕</button>
+    </header>
+
+    <div class="alm-body" x-ref="body">
+      <div class="alm-msg" x-show="loading">{% trans "Loading…" %}</div>
+    </div>
+  </div>
+</div>

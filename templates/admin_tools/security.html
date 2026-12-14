@@ -1,0 +1,1092 @@
+{% extends "base.html" %}
+{% load i18n al_i18n %}
+{% block title %}{% trans "Security settings" %} — PassMark Online{% endblock %}
+{% block nav_admin_security %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "On — every upload is scanned" as t_state_ok %}
+{% trans "On — virus definitions are getting old" as t_state_stale %}
+{% trans "Paused — virus definitions are out of date" as t_state_outdated %}
+{% trans "Paused — the scanner isn't responding" as t_state_unavailable %}
+{% trans "Off — uploads are not scanned" as t_state_disabled %}
+{% trans "%(days)s days old" as t_days_old %}
+{% trans "Not reported" as t_not_reported %}
+{% trans "This page (super admin)" as t_source_page %}
+{% trans "Server configuration (UPLOAD_SCAN_BACKEND)" as t_source_env %}
+{% trans "Turn on virus scanning?" as t_on_title %}
+{% trans "Every file people upload will be checked by ClamAV before it is saved." as t_on_text %}
+{% trans "Turn on scanning" as t_on_confirm %}
+{% trans "ClamAV isn't reachable" as t_on_unreachable_title %}
+{% trans "Nothing answered at %(address)s. If you turn scanning on now, every upload will be refused until the scanner is running. Unscanned files never get through." as t_on_unreachable_text %}
+{% trans "Turn on anyway" as t_on_anyway %}
+{% trans "Uploads are protected" as t_on_done_title %}
+{% trans "Virus scanning is on. Every upload is checked before it is saved." as t_on_done_text %}
+{% trans "Scanning is on, uploads are paused" as t_on_paused_title %}
+{% trans "Uploads will be refused until ClamAV is running and its virus definitions are up to date." as t_on_paused_text %}
+{% trans "Turn off virus scanning?" as t_off_title %}
+{% trans "Files will be saved without being checked for viruses. Students and staff share these files, so one infected file can spread across the whole school network. This change is recorded in the audit log." as t_off_text %}
+{% trans "Turn off scanning" as t_off_confirm %}
+{% trans "Keep scanning on" as t_off_cancel %}
+{% trans "Virus scanning is off" as t_off_done_title %}
+{% trans "Uploads are no longer checked. Turn scanning back on as soon as ClamAV is available." as t_off_done_text %}
+{% trans "ClamAV is reachable" as t_test_ok_title %}
+{% trans "The scanner answered. Uploads can be scanned." as t_test_ok_text %}
+{% trans "ClamAV isn't reachable" as t_test_fail_title %}
+{% trans "Nothing answered at %(address)s. Start the ClamAV service (see “How to run ClamAV” on this page), then test again." as t_test_fail_text %}
+{% trans "Scanner address" as t_address %}
+{% trans "Engine" as t_engine %}
+{% trans "Virus definitions" as t_definitions %}
+{% trans "Couldn't save the change" as t_error_title %}
+{% trans "Check your connection to the server and try again." as t_error_text %}
+{% i18n_script "security-i18n" state_ok=t_state_ok state_stale_warning=t_state_stale state_outdated=t_state_outdated state_unavailable=t_state_unavailable state_disabled=t_state_disabled days_old=t_days_old not_reported=t_not_reported source_page=t_source_page source_env=t_source_env on_title=t_on_title on_text=t_on_text on_confirm=t_on_confirm on_unreachable_title=t_on_unreachable_title on_unreachable_text=t_on_unreachable_text on_anyway=t_on_anyway on_done_title=t_on_done_title on_done_text=t_on_done_text on_paused_title=t_on_paused_title on_paused_text=t_on_paused_text off_title=t_off_title off_text=t_off_text off_confirm=t_off_confirm off_cancel=t_off_cancel off_done_title=t_off_done_title off_done_text=t_off_done_text test_ok_title=t_test_ok_title test_ok_text=t_test_ok_text test_fail_title=t_test_fail_title test_fail_text=t_test_fail_text address=t_address engine=t_engine definitions=t_definitions error_title=t_error_title error_text=t_error_text %}
+
+<style>
+  /* .al-switch lives in base.html (shared primitive, DESIGN_SYSTEM.md §5). */
+
+  .al-sec-state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+                  border-radius: 999px; font-size: .8rem; font-weight: 600; border: 1px solid currentColor; }
+  .al-sec-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .al-sec-state--ok { color: var(--t-success); }
+  .al-sec-state--warn { color: var(--t-warning); }
+  .al-sec-state--bad { color: var(--t-error); }
+  .al-sec-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; font-size: .875rem; }
+  .al-sec-dl dt { color: var(--t-muted); }
+  .al-sec-dl dd { margin: 0; color: var(--t-text); overflow-wrap: anywhere; }
+  .al-sec-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px;
+                 border: 1px solid var(--t-border); border-radius: var(--r-control); background: var(--t-surf2);
+                 font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
+</style>
+
+<div class="al-page pt-2.5 sm:pt-3 pb-8 al-sec-layout">
+<div x-data="Object.assign(securitySettings(), { i18n: JSON.parse((document.getElementById('security-i18n') || {}).textContent || '{}') })"
+     @al-services-changed.window="load()" class="al-contents">
+
+  <header class="al-page-head al-span-all">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Security settings" %}</h1>
+        <p class="al-page-head__desc">{% trans "Server-wide protections and services. Only super admins can change these, and every change is recorded in the audit log." %}</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Loading -->
+  <div x-show="loading" class="al-span-all h-48 bg-surface border border-border rounded-2xl animate-pulse" aria-hidden="true"></div>
+
+  <!-- Not a super admin -->
+  <div x-show="!loading && denied" x-cloak class="al-span-all text-center py-20">
+    <h2 class="font-display font-semibold text-lg mb-2">{% trans "Super admins only" %}</h2>
+    <p class="text-muted2 text-sm max-w-sm mx-auto">{% trans "Security settings can only be viewed and changed by a super admin." %}</p>
+  </div>
+
+  <!-- Could not load -->
+  <div x-show="!loading && !denied && loadError" x-cloak role="alert"
+       class="al-span-all rounded-2xl border border-border bg-surface p-6 text-sm">
+    {% trans "Couldn't load the security settings. Check your connection to the server and reload the page." %}
+  </div>
+
+  <!-- Upload virus scanning -->
+  <section x-show="!loading && !denied && !loadError" x-cloak
+           class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="scan-title">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 id="scan-title" class="font-display font-semibold text-base">{% trans "Upload virus scanning" %}</h2>
+        <p class="text-sm text-muted mt-1">
+          {% trans "Every file people upload (assignments, chat attachments, library files, lesson media, profile photos) is checked by ClamAV before it is saved. If the scanner stops responding, uploads are paused instead of being let through." %}
+        </p>
+      </div>
+      <button type="button" class="al-switch" role="switch" data-scan-switch
+              :aria-checked="enabled ? 'true' : 'false'" :disabled="busy"
+              aria-labelledby="scan-title" aria-describedby="scan-state"
+              @click="toggle()">
+        <span class="al-switch__track"></span>
+      </button>
+    </div>
+
+    <p class="mt-4" aria-live="polite">
+      <span id="scan-state" class="al-sec-state" :class="stateClass()" x-text="stateLabel()"></span>
+    </p>
+
+    <dl class="al-sec-dl mt-5">
+      <dt>{% trans "Scanner address" %}</dt>
+      <dd x-text="data.address || '—'"></dd>
+      <dt>{% trans "Engine" %}</dt>
+      <dd x-text="engine()"></dd>
+      <dt>{% trans "Virus definitions" %}</dt>
+      <dd x-text="definitions()"></dd>
+      <dt>{% trans "Setting comes from" %}</dt>
+      <dd x-text="data.source === 'security_settings' ? i18n.source_page : i18n.source_env"></dd>
+    </dl>
+
+    <div class="mt-5 flex flex-wrap gap-2">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" data-scan-test
+              :disabled="busy" @click="testConnection()">{% trans "Test connection" %}</button>
+      <a href="/audit/" class="al-btn al-btn-ghost al-btn-sm">{% trans "View audit log" %}</a>
+    </div>
+
+    <details class="mt-6 pt-5 border-t border-border text-sm" :open="state() === 'unavailable'">
+      <summary class="cursor-pointer font-semibold">{% trans "How to run ClamAV" %}</summary>
+      <div class="mt-3 space-y-3 text-muted">
+        <p>{% trans "On the LAN server (docker-compose.local.yml already includes it):" %}</p>
+        <code class="al-sec-code">docker compose -f docker-compose.local.yml up -d clamav</code>
+        <p>{% trans "On a Windows machine running the development server, start it with Docker Desktop:" %}</p>
+        <code class="al-sec-code">docker run -d --name passmark-clamav --restart unless-stopped -p 127.0.0.1:3310:3310 -v passmark_clamav_db:/var/lib/clamav clamav/clamav:stable</code>
+        <p>{% trans "ClamAV needs about 1.5 GB of memory and takes a few minutes to load its virus definitions the first time. Without internet, update the definitions from a USB stick at least every few weeks: uploads pause when they are more than 30 days old. Full steps are in docs/clamav.md." %}</p>
+      </div>
+    </details>
+  </section>
+</div>
+
+{% trans "Upload virus scanning (ClamAV)" as t_sc_clamav %}
+{% trans "Meetings (Jitsi)" as t_sc_jitsi %}
+{% trans "Live streams (MediaMTX)" as t_sc_mediamtx %}
+{% trans "Running" as t_sc_running %}
+{% trans "Stopped" as t_sc_stopped %}
+{% trans "Starting…" as t_sc_starting %}
+{% trans "Stopping…" as t_sc_stopping %}
+{% trans "Docker isn't running and couldn't be started. Open Docker Desktop on the server, wait until it says it is running, and try again." as t_sc_err_docker %}
+{% trans "Not set up on this machine yet. See docs/service_control.md." as t_sc_err_setup %}
+{% trans "Docker couldn't do it. The details are in the server log." as t_sc_err_failed %}
+{% trans "Docker took too long to answer. Try again." as t_sc_err_timeout %}
+{% trans "ClamAV is loading its virus definitions. This takes a few minutes; uploads stay paused until it's ready." as t_sc_clamav_loading %}
+{% trans "Stop ClamAV?" as t_sc_stop_clamav_title %}
+{% trans "While it is stopped, every upload is refused. Scanning stays on, so no file gets through unscanned." as t_sc_stop_clamav_text %}
+{% trans "Stop meetings?" as t_sc_stop_jitsi_title %}
+{% trans "Everyone in a meeting is disconnected, and nobody can join until Jitsi is started again." as t_sc_stop_jitsi_text %}
+{% trans "Stop live streams?" as t_sc_stop_mediamtx_title %}
+{% trans "Live classes stop for everyone watching, and teachers can't stream until MediaMTX is started again." as t_sc_stop_mediamtx_text %}
+{% trans "Stop" as t_sc_stop_confirm %}
+{% trans "Start" as t_sc_start %}
+{% trans "Docker is running." as t_sc_docker_on %}
+{% trans "Docker is not running." as t_sc_docker_off %}
+{% trans "Keep running" as t_sc_stop_cancel %}
+{% trans "Couldn't do that" as t_sc_error_title %}
+{% trans "Check your connection to the server and try again." as t_sc_error_text %}
+{% i18n_script "service-control-i18n" clamav=t_sc_clamav jitsi=t_sc_jitsi mediamtx=t_sc_mediamtx state_running=t_sc_running state_stopped=t_sc_stopped state_starting=t_sc_starting state_stopping=t_sc_stopping err_docker_unavailable=t_sc_err_docker err_not_set_up=t_sc_err_setup err_command_failed=t_sc_err_failed err_timeout=t_sc_err_timeout clamav_loading=t_sc_clamav_loading stop_clamav_title=t_sc_stop_clamav_title stop_clamav_text=t_sc_stop_clamav_text stop_jitsi_title=t_sc_stop_jitsi_title stop_jitsi_text=t_sc_stop_jitsi_text stop_mediamtx_title=t_sc_stop_mediamtx_title stop_mediamtx_text=t_sc_stop_mediamtx_text stop_confirm=t_sc_stop_confirm start=t_sc_start docker_on=t_sc_docker_on docker_off=t_sc_docker_off stop_cancel=t_sc_stop_cancel error_title=t_sc_error_title error_text=t_sc_error_text %}
+
+<!-- Start/Stop the helper services (only when SERVICE_CONTROL_ENABLED is on: GET 404s otherwise) -->
+<div x-data="Object.assign(serviceControl(), { i18n: JSON.parse((document.getElementById('service-control-i18n') || {}).textContent || '{}') })"
+     class="al-contents">
+  <section x-show="available" x-cloak class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="sc-title">
+    <h2 id="sc-title" class="font-display font-semibold text-base">{% trans "Services on this machine" %}</h2>
+    <p class="text-sm text-muted mt-1">{% trans "Start or stop the programs this server runs in Docker. Starting one also starts Docker Desktop if it isn't running, which can take a minute or two." %}</p>
+    <ul class="al-sc-list mt-5" aria-live="polite">
+      <template x-for="s in services" :key="s.key">
+        <li class="al-sc-row" :data-service="s.key">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm" x-text="i18n[s.key]"></p>
+            <p class="mt-1"><span class="al-sec-state" :class="stateClass(s)" x-text="i18n['state_' + s.state] || s.state"></span></p>
+            <p class="al-svc-status mt-2" x-show="s.key === 'clamav' && s.state === 'starting'" x-text="i18n.clamav_loading"></p>
+            <p class="al-svc-status al-svc-status--bad mt-2" role="alert" x-show="s.error" x-text="i18n['err_' + s.error] || s.error"></p>
+          </div>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :data-sc-btn="s.key"
+                  :disabled="!!s.busy || s.state === 'starting' || s.state === 'stopping'"
+                  :aria-label="(s.state === 'running' ? i18n.stop_confirm : i18n.start) + ': ' + i18n[s.key]"
+                  @click="toggle(s)" x-text="s.state === 'running' ? i18n.stop_confirm : i18n.start"></button>
+        </li>
+      </template>
+    </ul>
+    <p class="text-xs text-muted mt-4">
+      <span x-text="docker ? i18n.docker_on : i18n.docker_off"></span>
+      {% trans "The same services start automatically with deploy/serve-lan-https.ps1, or run: manage.py services start" %}
+    </p>
+  </section>
+</div>
+
+
+{% trans "Saved" as t_saved %}
+{% trans "Couldn't save. Check the highlighted fields." as t_save_invalid %}
+{% trans "Couldn't save the change. Check your connection to the server and try again." as t_save_failed %}
+{% trans "Server default: %(value)s" as t_default %}
+{% trans "Changed here" as t_overridden %}
+{% trans "On" as t_on %}
+{% trans "Off" as t_off %}
+{% trans "Ollama is running" as t_ai_ok %}
+{% trans "Ollama isn't reachable" as t_ai_down %}
+{% trans "Not tested yet" as t_untested %}
+{% trans "Testing…" as t_testing %}
+{% trans "%(model)s isn't installed. Run: ollama pull %(model)s" as t_ai_missing %}
+{% trans "Reachable from this device" as t_dev_ok %}
+{% trans "Not reachable from this device" as t_dev_bad %}
+{% trans "Camera and microphone can be used" as t_media_ok %}
+{% trans "Camera and microphone are blocked: this page isn't opened over HTTPS" as t_media_bad %}
+{% trans "Phones can't open the app at %(hosts)s: add it to ALLOWED_HOSTS (deploy/set-mode.ps1 lan does this) and restart the server. Until then they see “Bad Request (400)”." as t_chk_allowed_bad %}
+{% trans "Phones on this Wi-Fi are allowed to open the app." as t_chk_allowed_ok %}
+{% trans "Couldn't find this server's Wi-Fi/LAN address. Is it connected to the network?" as t_chk_lan_ip %}
+{% trans "This page is open over HTTPS, so phones can use camera and microphone in meetings." as t_chk_https_ok %}
+{% trans "This page is open over plain HTTP. Phones can watch live streams, but browsers only allow camera and microphone in meetings over HTTPS. Use the HTTPS address and install the certificate on each phone." as t_chk_https_warn %}
+{% trans "Meetings use the public meet.jit.si: they need internet, and classroom audio/video goes to a third party." as t_chk_jitsi_public %}
+{% trans "The Jitsi address points at this server's own loopback (localhost). Phones can't reach it — use the server's Wi-Fi address." as t_chk_jitsi_loop %}
+{% trans "The Jitsi address ends in .local. Many Android phones can't resolve .local names — use the server's Wi-Fi address." as t_chk_jitsi_mdns %}
+{% trans "Phones load meetings from the configured Jitsi server." as t_chk_jitsi_ok %}
+{% trans "Live streams play from the same address phones open the app at." as t_chk_hls_same %}
+{% trans "The live-stream address points at localhost. Phones can't play it — use /hls behind the web server, or the server's Wi-Fi address." as t_chk_hls_loop %}
+{% trans "The live-stream address ends in .local. Many Android phones can't resolve it — use /hls or the server's Wi-Fi address." as t_chk_hls_mdns %}
+{% trans "Phones play live streams from the configured address." as t_chk_hls_ok %}
+{% trans "The OBS ingest address only works on this server itself. A teacher streaming from another computer needs the server's network address." as t_chk_rtmp_warn %}
+{% trans "Teachers can stream to this server from OBS." as t_chk_rtmp_ok %}
+{% trans "Use %(value)s" as t_use %}
+{% trans "Meetings send signed room tokens, so a Jitsi server that requires sign-in lets people in." as t_chk_jwt_ok %}
+{% trans "Signed room tokens are off. If your Jitsi server requires sign-in, everyone waits on “waiting for a moderator” — turn on Signed room tokens in Meetings." as t_chk_jwt_warn %}
+{% trans "None" as t_none_loaded %}
+{% trans "not installed" as t_not_installed %}
+{% trans "Off — students can't use the AI tutor" as t_ai_state_off %}
+{% trans "On — Ollama is running" as t_ai_state_on %}
+{% trans "On — but Ollama isn't reachable" as t_ai_state_down %}
+{% trans "Turn off the AI tutor?" as t_ai_off_title %}
+{% trans "Students and teachers will be told the AI tutor is turned off when they try to use it, and chat summaries stop. Loaded models are removed from the server's memory. Past conversations are kept. This change is recorded in the audit log." as t_ai_off_text %}
+{% trans "Turn off AI tutor" as t_ai_off_confirm %}
+{% trans "Keep it on" as t_ai_off_cancel %}
+{% trans "Memory freed" as t_ai_unloaded_title %}
+{% trans "The models were removed from memory. Ollama loads one again when someone asks a question." as t_ai_unloaded_text %}
+{% i18n_script "services-i18n" saved=t_saved save_invalid=t_save_invalid save_failed=t_save_failed default=t_default overridden=t_overridden on=t_on off=t_off ai_ok=t_ai_ok ai_down=t_ai_down untested=t_untested testing=t_testing ai_missing=t_ai_missing dev_ok=t_dev_ok dev_bad=t_dev_bad media_ok=t_media_ok media_bad=t_media_bad chk_allowed_hosts_bad=t_chk_allowed_bad chk_allowed_hosts_ok=t_chk_allowed_ok chk_lan_ip_warn=t_chk_lan_ip chk_https_ok=t_chk_https_ok chk_https_warn=t_chk_https_warn chk_jitsi_host_public_jitsi=t_chk_jitsi_public chk_jitsi_host_loopback=t_chk_jitsi_loop chk_jitsi_host_mdns=t_chk_jitsi_mdns chk_jitsi_host_ok=t_chk_jitsi_ok chk_hls_host_same_origin=t_chk_hls_same chk_hls_host_loopback=t_chk_hls_loop chk_hls_host_mdns=t_chk_hls_mdns chk_hls_host_ok=t_chk_hls_ok chk_rtmp_host_warn=t_chk_rtmp_warn chk_rtmp_host_ok=t_chk_rtmp_ok use=t_use chk_jitsi_jwt_ok=t_chk_jwt_ok chk_jitsi_jwt_warn=t_chk_jwt_warn none_loaded=t_none_loaded not_installed=t_not_installed ai_state_off=t_ai_state_off ai_state_on=t_ai_state_on ai_state_down=t_ai_state_down ai_off_title=t_ai_off_title ai_off_text=t_ai_off_text ai_off_confirm=t_ai_off_confirm ai_off_cancel=t_ai_off_cancel ai_unloaded_title=t_ai_unloaded_title ai_unloaded_text=t_ai_unloaded_text error_title=t_error_title error_text=t_error_text %}
+
+<style>
+  /* Cards from both components share one grid (their wrappers are
+     display:contents): two columns on wide screens, the AI tutor card
+     across both; one column on phones. */
+  .al-sec-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+                   gap: 20px; align-items: start; grid-auto-flow: row dense; max-width: 1280px; }
+  .al-contents { display: contents; }
+  .al-span-all, .al-svc-wide { grid-column: 1 / -1; }
+  .al-sec-layout > .al-contents > section, .al-sec-layout > .al-contents > header { margin: 0; min-width: 0; }
+  .al-svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 20px; }
+  .al-svc-grid .al-field { margin-bottom: 14px; }
+  .al-svc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 8px 32px; }
+  .al-svc-mem { list-style: none; margin: 0; padding: 0; }
+  .al-svc-models { display: flex; flex-wrap: wrap; gap: 8px; }
+  .al-svc-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+                  border: 1px solid var(--t-border2); border-radius: var(--r-control); font-size: .85rem; cursor: pointer; }
+  .al-svc-check:has(input:checked) { border-color: var(--t-primary); background: var(--t-surf2); }
+  .al-svc-check input { width: 16px; height: 16px; accent-color: var(--t-primary); }
+  fieldset.al-field { border: 0; padding: 0; min-width: 0; }
+  .al-svc-reset { margin-inline-start: 6px; font-size: .75rem; color: var(--t-primary); background: none;
+                  border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .al-svc-badge { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px;
+                  font-size: .7rem; font-weight: 600; color: var(--t-primary); border: 1px solid currentColor; }
+  .al-svc-suggest { margin-top: 6px; }
+  .al-sess-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .al-sess-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 20px; }
+  .al-sess-grid .al-field { margin-bottom: 14px; }
+  .al-svc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .al-svc-status { font-size: .8rem; color: var(--t-muted); }
+  .al-svc-status--bad { color: var(--t-error); }
+  .al-svc-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: .875rem; }
+  .al-svc-checks li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
+  .al-svc-dot { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--t-success); }
+  .al-svc-dot--warn { background: var(--t-warning); }
+  .al-svc-dot--bad { background: var(--t-error); }
+  .al-svc-phone { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: center; }
+  @media (min-width: 560px) { .al-svc-phone { grid-template-columns: 1fr 168px; } }
+  .al-svc-qr { width: 168px; height: 168px; padding: 6px; background: #fff; border-radius: var(--r-card);
+               border: 1px solid var(--t-border); justify-self: center; }
+  .al-svc-qr svg { width: 100%; height: 100%; display: block; }
+  .al-sc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .al-sc-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+               padding: 14px 0; border-top: 1px solid var(--t-border); }
+  .al-sc-row:first-child { border-top: 0; padding-top: 0; }
+  .al-sc-row .al-btn { flex-shrink: 0; min-width: 5.5rem; }
+  .al-svc-url { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem;
+                font-weight: 600; overflow-wrap: anywhere; color: var(--t-text); }
+</style>
+
+<div x-data="Object.assign(serviceSettings(), { i18n: JSON.parse((document.getElementById('services-i18n') || {}).textContent || '{}') })"
+     x-show="ready" x-cloak class="al-contents">
+
+  <!-- AI tutor -->
+  <section class="al-svc-wide bg-surface border border-border rounded-2xl p-6" aria-labelledby="ai-title">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 id="ai-title" class="font-display font-semibold text-base">{% trans "AI tutor" %}</h2>
+        <p class="text-sm text-muted mt-1" id="ai-desc">{% trans "Runs on this server with Ollama — nothing is sent to the internet. Turn it off to stop students using it and free the server's memory." %}</p>
+      </div>
+      <button type="button" class="al-switch" role="switch" data-ai-switch
+              :aria-checked="saved.ai_tutor.enabled && saved.ai_tutor.enabled.value ? 'true' : 'false'" :disabled="busy.ai_tutor"
+              aria-labelledby="ai-title" aria-describedby="ai-desc" @click="toggleAI()">
+        <span class="al-switch__track"></span>
+      </button>
+    </div>
+
+    <div class="al-svc-cols mt-5">
+      <!-- status + memory -->
+      <div class="min-w-0">
+        <p aria-live="polite">
+          <span class="al-sec-state" :class="aiStateClass()" x-text="aiStateLabel()"></span>
+        </p>
+        <dl class="al-sec-dl mt-4">
+          <dt>{% trans "Ollama address" %}</dt>
+          <dd x-text="ai.probe.address || '—'"></dd>
+          <dt>{% trans "Installed models" %}</dt>
+          <dd x-text="ai.probe.reachable ? chatModels().length : '—'"></dd>
+          <dt>{% trans "Search model (RAG)" %}</dt>
+          <dd x-text="ai.probe.embedding_model || '—'"></dd>
+          <dt>{% trans "In memory now" %}</dt>
+          <dd>
+            <ul class="al-svc-mem" x-show="(ai.probe.running || []).length">
+              <template x-for="m in ai.probe.running || []" :key="m.name">
+                <li><span x-text="m.name"></span> <span class="text-muted" x-text="gb(m.size)"></span></li>
+              </template>
+            </ul>
+            <span x-show="!(ai.probe.running || []).length" x-text="ai.probe.reachable ? i18n.none_loaded : '—'"></span>
+          </dd>
+        </dl>
+        <div class="al-svc-actions mt-4">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" data-ai-unload
+                  :disabled="ai.testing || !(ai.probe.running || []).length" @click="unloadAI()">{% trans "Free memory now" %}</button>
+          <button type="button" class="al-btn al-btn-ghost al-btn-sm" :disabled="ai.testing" @click="testAI()">{% trans "Test connection" %}</button>
+        </div>
+        <p class="text-xs text-muted mt-3">{% trans "“Free memory now” unloads the models from RAM; Ollama itself keeps running and loads a model again on the next question. The Ollama address and the search model are set in the server's .env (OLLAMA_BASE_URL, OLLAMA_EMBEDDING_MODEL)." %}</p>
+      </div>
+
+      <!-- models + limits -->
+      <form class="min-w-0" @submit.prevent="save('ai_tutor')" novalidate>
+        <div class="al-field">
+          <label class="al-field__label" id="ai-chat_model-label" for="ai-chat_model">{% trans "Default model" %}</label>
+          <select id="ai-chat_model" class="al-field__control" x-show="chatModels().length" x-model="forms.ai_tutor.chat_model"
+                  :aria-invalid="!!errors.ai_tutor.chat_model" aria-describedby="ai-chat_model-hint">
+            <template x-for="m in modelOptions()" :key="m.name">
+              <option :value="m.name" :selected="m.name === forms.ai_tutor.chat_model" x-text="m.label"></option>
+            </template>
+          </select>
+          <input id="ai-chat_model-text" class="al-field__control" type="text" autocomplete="off" spellcheck="false"
+                 x-show="!chatModels().length" x-model="forms.ai_tutor.chat_model" aria-labelledby="ai-chat_model-label"
+                 :aria-invalid="!!errors.ai_tutor.chat_model" aria-describedby="ai-chat_model-hint">
+          <p class="al-field__hint" id="ai-chat_model-hint">{% trans "Answers students unless they pick another allowed model." %} <span x-text="hint('ai_tutor', 'chat_model')"></span><template x-if="isOverridden('ai_tutor', 'chat_model')"><button type="button" class="al-svc-reset" @click="reset('ai_tutor', 'chat_model')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.ai_tutor.chat_model" x-text="errors.ai_tutor.chat_model"></p>
+          <p class="al-field__error" role="alert" x-show="aiModelMissing()" x-text="interpolate(i18n.ai_missing, { model: forms.ai_tutor.chat_model }, true)"></p>
+        </div>
+
+        <fieldset class="al-field" x-show="chatModels().length > 1">
+          <legend class="al-field__label">{% trans "Models students can choose" %}</legend>
+          <div class="al-svc-models">
+            <template x-for="m in chatModels()" :key="m.name">
+              <label class="al-svc-check">
+                <input type="checkbox" :value="m.name" x-model="forms.ai_tutor.allowed_models">
+                <span x-text="m.name"></span>
+              </label>
+            </template>
+          </div>
+          <p class="al-field__hint">{% trans "Tick none to offer every installed model. Larger models answer better but are slower and use more memory. Ollama cloud models are never offered: they send questions to the internet." %}</p>
+          <p class="al-field__error" role="alert" x-show="errors.ai_tutor.allowed_models" x-text="errors.ai_tutor.allowed_models"></p>
+        </fieldset>
+
+        <div class="al-svc-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="ai-temperature">{% trans "Creativity (temperature)" %}</label>
+            <input id="ai-temperature" class="al-field__control" type="number" min="0" max="2" step="0.1" inputmode="decimal"
+                   x-model="forms.ai_tutor.temperature" :aria-invalid="!!errors.ai_tutor.temperature" aria-describedby="ai-temperature-hint">
+            <p class="al-field__hint" id="ai-temperature-hint">{% trans "0 = precise, 2 = inventive." %} <span x-text="hint('ai_tutor', 'temperature')"></span><template x-if="isOverridden('ai_tutor', 'temperature')"><button type="button" class="al-svc-reset" @click="reset('ai_tutor', 'temperature')">{% trans "Reset" %}</button></template></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_tutor.temperature" x-text="errors.ai_tutor.temperature"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ai-max_tokens">{% trans "Longest answer (tokens)" %}</label>
+            <input id="ai-max_tokens" class="al-field__control" type="number" min="64" max="8192" step="64" inputmode="numeric"
+                   x-model="forms.ai_tutor.max_tokens" :aria-invalid="!!errors.ai_tutor.max_tokens" aria-describedby="ai-max_tokens-hint">
+            <p class="al-field__hint" id="ai-max_tokens-hint"><span x-text="hint('ai_tutor', 'max_tokens')"></span><template x-if="isOverridden('ai_tutor', 'max_tokens')"><button type="button" class="al-svc-reset" @click="reset('ai_tutor', 'max_tokens')">{% trans "Reset" %}</button></template></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_tutor.max_tokens" x-text="errors.ai_tutor.max_tokens"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ai-max_history_messages">{% trans "Conversation memory (messages)" %}</label>
+            <input id="ai-max_history_messages" class="al-field__control" type="number" min="0" max="100" step="1" inputmode="numeric"
+                   x-model="forms.ai_tutor.max_history_messages" :aria-invalid="!!errors.ai_tutor.max_history_messages" aria-describedby="ai-max_history_messages-hint">
+            <p class="al-field__hint" id="ai-max_history_messages-hint"><span x-text="hint('ai_tutor', 'max_history_messages')"></span><template x-if="isOverridden('ai_tutor', 'max_history_messages')"><button type="button" class="al-svc-reset" @click="reset('ai_tutor', 'max_history_messages')">{% trans "Reset" %}</button></template></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_tutor.max_history_messages" x-text="errors.ai_tutor.max_history_messages"></p>
+          </div>
+        </div>
+        <div class="al-svc-actions">
+          <button type="submit" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy.ai_tutor">{% trans "Save AI tutor settings" %}</button>
+          <span class="al-svc-status" :class="statusBad.ai_tutor && 'al-svc-status--bad'" aria-live="polite" x-text="status.ai_tutor"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Meetings (Jitsi) -->
+  <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="meet-title">
+    <h2 id="meet-title" class="font-display font-semibold text-base">{% trans "Meetings (Jitsi)" %}</h2>
+    <p class="text-sm text-muted mt-1">{% trans "The Jitsi server every browser and phone loads meetings from. On the school network, use this server's Wi-Fi address and the Jitsi HTTPS port, e.g. 192.168.1.10:8443." %}</p>
+
+    <form class="mt-5" @submit.prevent="save('meetings')" novalidate>
+      <div class="al-field">
+        <label class="al-field__label" for="meet-jitsi_domain">{% trans "Jitsi address (host and port, no https://)" %}</label>
+        <input id="meet-jitsi_domain" class="al-field__control" type="text" autocomplete="off" spellcheck="false" inputmode="url"
+               x-model="forms.meetings.jitsi_domain" :aria-invalid="!!errors.meetings.jitsi_domain" aria-describedby="meet-jitsi_domain-hint">
+        <p class="al-field__hint" id="meet-jitsi_domain-hint"><span x-text="hint('meetings', 'jitsi_domain')"></span><template x-if="isOverridden('meetings', 'jitsi_domain')"><button type="button" class="al-svc-reset" @click="reset('meetings', 'jitsi_domain')">{% trans "Reset" %}</button></template></p>
+        <p class="al-field__error" role="alert" x-show="errors.meetings.jitsi_domain" x-text="errors.meetings.jitsi_domain"></p>
+        <template x-if="suggest('jitsi_domain', forms.meetings.jitsi_domain)">
+          <button type="button" class="al-btn al-btn-ghost al-btn-sm al-svc-suggest" @click="forms.meetings.jitsi_domain = net.suggestions.jitsi_domain"
+                  x-text="interpolate(i18n.use, { value: net.suggestions.jitsi_domain }, true)"></button>
+        </template>
+      </div>
+
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <p id="meet-fallback-label" class="text-sm font-semibold">{% trans "Fall back to the public meet.jit.si" %}</p>
+          <p id="meet-fallback-desc" class="text-sm text-muted mt-1">{% trans "If this server's Jitsi doesn't answer, browsers may use meet.jit.si instead. It needs internet, and classroom audio and video go to a third-party server." %}</p>
+        </div>
+        <button type="button" class="al-switch" role="switch" :aria-checked="forms.meetings.public_fallback ? 'true' : 'false'"
+                aria-labelledby="meet-fallback-label" aria-describedby="meet-fallback-desc"
+                @click="forms.meetings.public_fallback = !forms.meetings.public_fallback">
+          <span class="al-switch__track"></span>
+        </button>
+      </div>
+
+      <div class="flex items-start justify-between gap-4 mt-4">
+        <div class="min-w-0">
+          <p id="meet-jwt-label" class="text-sm font-semibold">{% trans "Signed room tokens" %}</p>
+          <p id="meet-jwt-desc" class="text-sm text-muted mt-1">{% trans "Turn on when your Jitsi server requires sign-in (ENABLE_AUTH=1, AUTH_TYPE=jwt). Each person gets a token, and hosts and teachers join as moderators. Without it such a server keeps everyone on “waiting for a moderator”. The shared secret stays in the server's .env (JITSI_APP_SECRET)." %}</p>
+          <p class="al-field__error" role="alert" x-show="errors.meetings.jwt_enabled" x-text="errors.meetings.jwt_enabled"></p>
+        </div>
+        <button type="button" class="al-switch" role="switch" :aria-checked="forms.meetings.jwt_enabled ? 'true' : 'false'"
+                aria-labelledby="meet-jwt-label" aria-describedby="meet-jwt-desc"
+                @click="forms.meetings.jwt_enabled = !forms.meetings.jwt_enabled">
+          <span class="al-switch__track"></span>
+        </button>
+      </div>
+
+      <div class="al-svc-actions mt-4">
+        <button type="submit" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy.meetings">{% trans "Save meeting settings" %}</button>
+        <span class="al-svc-status" :class="statusBad.meetings && 'al-svc-status--bad'" aria-live="polite" x-text="status.meetings"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- Live streams (MediaMTX) -->
+  <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="live-title">
+    <h2 id="live-title" class="font-display font-semibold text-base">{% trans "Live streams (MediaMTX / HLS)" %}</h2>
+    <p class="text-sm text-muted mt-1">{% trans "Teachers stream from OBS to MediaMTX over RTMP; students watch the HLS version in any browser. Playback is checked per viewer, so these addresses aren't secret." %}</p>
+
+    <form class="mt-5" @submit.prevent="save('livestreams')" novalidate>
+      <div class="al-field">
+        <label class="al-field__label" for="live-hls_base">{% trans "HLS playback address" %}</label>
+        <input id="live-hls_base" class="al-field__control" type="text" autocomplete="off" spellcheck="false" inputmode="url"
+               x-model="forms.livestreams.hls_base" :aria-invalid="!!errors.livestreams.hls_base" aria-describedby="live-hls_base-hint">
+        <p class="al-field__hint" id="live-hls_base-hint">{% trans "Best: /hls — phones then play from whatever address they opened the app at (the web server forwards /hls to MediaMTX)." %} <span x-text="hint('livestreams', 'hls_base')"></span><template x-if="isOverridden('livestreams', 'hls_base')"><button type="button" class="al-svc-reset" @click="reset('livestreams', 'hls_base')">{% trans "Reset" %}</button></template></p>
+        <p class="al-field__error" role="alert" x-show="errors.livestreams.hls_base" x-text="errors.livestreams.hls_base"></p>
+        <template x-if="suggest('hls_base', forms.livestreams.hls_base)">
+          <button type="button" class="al-btn al-btn-ghost al-btn-sm al-svc-suggest" @click="forms.livestreams.hls_base = net.suggestions.hls_base"
+                  x-text="interpolate(i18n.use, { value: net.suggestions.hls_base }, true)"></button>
+        </template>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="live-rtmp_base">{% trans "RTMP ingest address (for OBS)" %}</label>
+        <input id="live-rtmp_base" class="al-field__control" type="text" autocomplete="off" spellcheck="false" inputmode="url"
+               x-model="forms.livestreams.rtmp_base" :aria-invalid="!!errors.livestreams.rtmp_base" aria-describedby="live-rtmp_base-hint">
+        <p class="al-field__hint" id="live-rtmp_base-hint"><span x-text="hint('livestreams', 'rtmp_base')"></span><template x-if="isOverridden('livestreams', 'rtmp_base')"><button type="button" class="al-svc-reset" @click="reset('livestreams', 'rtmp_base')">{% trans "Reset" %}</button></template></p>
+        <p class="al-field__error" role="alert" x-show="errors.livestreams.rtmp_base" x-text="errors.livestreams.rtmp_base"></p>
+        <template x-if="suggest('rtmp_base', forms.livestreams.rtmp_base)">
+          <button type="button" class="al-btn al-btn-ghost al-btn-sm al-svc-suggest" @click="forms.livestreams.rtmp_base = net.suggestions.rtmp_base"
+                  x-text="interpolate(i18n.use, { value: net.suggestions.rtmp_base }, true)"></button>
+        </template>
+      </div>
+      <p class="text-sm text-muted">{% trans "The webhook secret and recording storage stay in the server's .env (LIVESTREAM_WEBHOOK_SECRET, LIVESTREAM_RECORDINGS_ROOT)." %}</p>
+      <div class="al-svc-actions mt-4">
+        <button type="submit" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy.livestreams">{% trans "Save live-stream settings" %}</button>
+        <span class="al-svc-status" :class="statusBad.livestreams && 'al-svc-status--bad'" aria-live="polite" x-text="status.livestreams"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- Phones & network -->
+  <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="net-title">
+    <h2 id="net-title" class="font-display font-semibold text-base">{% trans "Phones & network" %}</h2>
+    <p class="text-sm text-muted mt-1">{% trans "What a phone on the school Wi-Fi needs to open the app, watch a live stream and join a meeting." %}</p>
+
+    <div class="al-svc-phone mt-5">
+      <div class="min-w-0">
+        <p class="text-sm text-muted">{% trans "On a phone, connect to the same Wi-Fi, then open:" %}</p>
+        <p class="al-svc-url mt-1" x-text="net.phone_url"></p>
+        <dl class="al-sec-dl mt-4">
+          <dt>{% trans "Network mode" %}</dt>
+          <dd x-text="net.mode"></dd>
+          <dt>{% trans "Server addresses" %}</dt>
+          <dd x-text="(net.lan_ips || []).join(', ') || '—'"></dd>
+        </dl>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <template x-if="net.ca_certificate">
+            <a :href="net.ca_certificate" class="al-btn al-btn-secondary al-btn-sm">{% trans "Download the HTTPS certificate" %}</a>
+          </template>
+          <a href="/install-cert/" class="al-btn al-btn-ghost al-btn-sm">{% trans "How to install it on a phone" %}</a>
+          <a href="/admin-tools/network/" class="al-btn al-btn-ghost al-btn-sm">{% trans "Network name, welcome pop-up & diagnostics" %}</a>
+        </div>
+      </div>
+      <div class="al-svc-qr" role="img" aria-label="{% trans 'QR code for the address above' %}" x-html="net.phone_qr_svg"></div>
+    </div>
+
+    <h3 class="text-sm font-semibold mt-6 mb-3">{% trans "Checks" %}</h3>
+    <ul class="al-svc-checks">
+      <template x-for="c in net.checks || []" :key="c.id">
+        <li>
+          <span class="al-svc-dot" :class="c.level === 'bad' ? 'al-svc-dot--bad' : (c.level === 'warn' ? 'al-svc-dot--warn' : '')" aria-hidden="true"></span>
+          <span x-text="checkText(c)"></span>
+        </li>
+      </template>
+    </ul>
+
+    <div class="mt-6 pt-5 border-t border-border">
+      <h3 class="text-sm font-semibold">{% trans "Test from this device" %}</h3>
+      <p class="text-sm text-muted mt-1">{% trans "Open this page on a phone (scan the QR code and sign in as a super admin) and run the test there: it checks what that phone can actually reach." %}</p>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm mt-3" :disabled="device.testing" @click="testDevice()">{% trans "Test this device" %}</button>
+      <ul class="al-svc-checks mt-4" x-show="device.done" aria-live="polite">
+        <li><span class="al-svc-dot" :class="!device.media && 'al-svc-dot--bad'" aria-hidden="true"></span>
+            <span x-text="device.media ? i18n.media_ok : i18n.media_bad"></span></li>
+        <li><span class="al-svc-dot" :class="!device.jitsi && 'al-svc-dot--bad'" aria-hidden="true"></span>
+            <span><strong>{% trans "Jitsi" %}</strong> (<span x-text="net.jitsi_domain"></span>): <span x-text="device.jitsi ? i18n.dev_ok : i18n.dev_bad"></span></span></li>
+        <li><span class="al-svc-dot" :class="!device.hls && 'al-svc-dot--bad'" aria-hidden="true"></span>
+            <span><strong>{% trans "Live streams" %}</strong> (<span x-text="net.hls_base"></span>): <span x-text="device.hls ? i18n.dev_ok : i18n.dev_bad"></span></span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Sign-in sessions -->
+  <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="sess-title">
+    <h2 id="sess-title" class="font-display font-semibold text-base">{% trans "Sign-in sessions" %}</h2>
+    <p class="text-sm text-muted mt-1">{% trans "How many devices each role may stay signed in on, how long sessions last, and when people are told about unusual sign-ins. Changes apply to the next sign-in; idle and lifetime limits apply immediately." %}</p>
+
+    <form class="mt-5" @submit.prevent="save('sessions')" novalidate>
+      <fieldset class="al-sess-fieldset">
+        <legend class="text-sm font-semibold mb-3">{% trans "Devices each person can stay signed in on (0 = no limit)" %}</legend>
+        <div class="al-sess-grid">
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_student">{% trans "Students" %}</label>
+          <input id="sess-limit_student" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_student" :aria-invalid="!!errors.sessions.limit_student" aria-describedby="sess-limit_student-hint">
+          <p class="al-field__hint" id="sess-limit_student-hint"><span x-text="hint('sessions', 'limit_student')"></span><template x-if="isOverridden('sessions', 'limit_student')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_student')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_student" x-text="errors.sessions.limit_student"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_teacher">{% trans "Teachers" %}</label>
+          <input id="sess-limit_teacher" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_teacher" :aria-invalid="!!errors.sessions.limit_teacher" aria-describedby="sess-limit_teacher-hint">
+          <p class="al-field__hint" id="sess-limit_teacher-hint"><span x-text="hint('sessions', 'limit_teacher')"></span><template x-if="isOverridden('sessions', 'limit_teacher')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_teacher')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_teacher" x-text="errors.sessions.limit_teacher"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_parent">{% trans "Parents" %}</label>
+          <input id="sess-limit_parent" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_parent" :aria-invalid="!!errors.sessions.limit_parent" aria-describedby="sess-limit_parent-hint">
+          <p class="al-field__hint" id="sess-limit_parent-hint"><span x-text="hint('sessions', 'limit_parent')"></span><template x-if="isOverridden('sessions', 'limit_parent')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_parent')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_parent" x-text="errors.sessions.limit_parent"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_auditor">{% trans "Auditors" %}</label>
+          <input id="sess-limit_auditor" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_auditor" :aria-invalid="!!errors.sessions.limit_auditor" aria-describedby="sess-limit_auditor-hint">
+          <p class="al-field__hint" id="sess-limit_auditor-hint"><span x-text="hint('sessions', 'limit_auditor')"></span><template x-if="isOverridden('sessions', 'limit_auditor')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_auditor')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_auditor" x-text="errors.sessions.limit_auditor"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_admin">{% trans "Admins" %}</label>
+          <input id="sess-limit_admin" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_admin" :aria-invalid="!!errors.sessions.limit_admin" aria-describedby="sess-limit_admin-hint">
+          <p class="al-field__hint" id="sess-limit_admin-hint"><span x-text="hint('sessions', 'limit_admin')"></span><template x-if="isOverridden('sessions', 'limit_admin')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_admin')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_admin" x-text="errors.sessions.limit_admin"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_superadmin">{% trans "Super admins" %}</label>
+          <input id="sess-limit_superadmin" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_superadmin" :aria-invalid="!!errors.sessions.limit_superadmin" aria-describedby="sess-limit_superadmin-hint">
+          <p class="al-field__hint" id="sess-limit_superadmin-hint"><span x-text="hint('sessions', 'limit_superadmin')"></span><template x-if="isOverridden('sessions', 'limit_superadmin')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_superadmin')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_superadmin" x-text="errors.sessions.limit_superadmin"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-limit_guest">{% trans "Guests" %}</label>
+          <input id="sess-limit_guest" class="al-field__control" type="number" min="0" max="50" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.limit_guest" :aria-invalid="!!errors.sessions.limit_guest" aria-describedby="sess-limit_guest-hint">
+          <p class="al-field__hint" id="sess-limit_guest-hint"><span x-text="hint('sessions', 'limit_guest')"></span><template x-if="isOverridden('sessions', 'limit_guest')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'limit_guest')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.limit_guest" x-text="errors.sessions.limit_guest"></p>
+        </div>
+        </div>
+      </fieldset>
+
+      <div class="al-sess-grid mt-4">
+        <div class="al-field">
+          <label class="al-field__label" for="sess-idle_timeout_hours">{% trans "Sign out after this many hours without activity" %}</label>
+          <input id="sess-idle_timeout_hours" class="al-field__control" type="number" min="1" max="720" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.idle_timeout_hours" :aria-invalid="!!errors.sessions.idle_timeout_hours" aria-describedby="sess-idle_timeout_hours-hint">
+          <p class="al-field__hint" id="sess-idle_timeout_hours-hint"><span x-text="hint('sessions', 'idle_timeout_hours')"></span><template x-if="isOverridden('sessions', 'idle_timeout_hours')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'idle_timeout_hours')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.idle_timeout_hours" x-text="errors.sessions.idle_timeout_hours"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="sess-max_lifetime_days">{% trans "Longest a sign-in can last, in days" %}</label>
+          <input id="sess-max_lifetime_days" class="al-field__control" type="number" min="1" max="90" step="1" inputmode="numeric"
+                 x-model.number="forms.sessions.max_lifetime_days" :aria-invalid="!!errors.sessions.max_lifetime_days" aria-describedby="sess-max_lifetime_days-hint">
+          <p class="al-field__hint" id="sess-max_lifetime_days-hint"><span x-text="hint('sessions', 'max_lifetime_days')"></span><template x-if="isOverridden('sessions', 'max_lifetime_days')"><button type="button" class="al-svc-reset" @click="reset('sessions', 'max_lifetime_days')">{% trans "Reset" %}</button></template></p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.max_lifetime_days" x-text="errors.sessions.max_lifetime_days"></p>
+        </div>
+      </div>
+
+      <div class="flex items-start justify-between gap-4 mt-4">
+        <div class="min-w-0">
+          <p id="sess-new_device_stepup-label" class="text-sm font-semibold">{% trans "Ask for the verification code on a new device" %}</p>
+          <p id="sess-new_device_stepup-desc" class="text-sm text-muted mt-1">{% trans "People who use two-factor sign-in must enter their code when they sign in from a device we haven't seen. (They already enter it at every sign-in today; this keeps it that way if a 'remember this device' option is added later.)" %}</p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.new_device_stepup" x-text="errors.sessions.new_device_stepup"></p>
+        </div>
+        <button type="button" class="al-switch" role="switch" :aria-checked="forms.sessions.new_device_stepup ? 'true' : 'false'"
+                aria-labelledby="sess-new_device_stepup-label" aria-describedby="sess-new_device_stepup-desc"
+                @click="forms.sessions.new_device_stepup = !forms.sessions.new_device_stepup">
+          <span class="al-switch__track"></span>
+        </button>
+      </div>
+
+      <div class="flex items-start justify-between gap-4 mt-4">
+        <div class="min-w-0">
+          <p id="sess-suspicious_alerts-label" class="text-sm font-semibold">{% trans "Tell people about unusual sign-ins" %}</p>
+          <p id="sess-suspicious_alerts-desc" class="text-sm text-muted mt-1">{% trans "Sends an in-app notice after a sign-in that follows several failed attempts, or comes from a new country." %}</p>
+          <p class="al-field__error" role="alert" x-show="errors.sessions.suspicious_alerts" x-text="errors.sessions.suspicious_alerts"></p>
+        </div>
+        <button type="button" class="al-switch" role="switch" :aria-checked="forms.sessions.suspicious_alerts ? 'true' : 'false'"
+                aria-labelledby="sess-suspicious_alerts-label" aria-describedby="sess-suspicious_alerts-desc"
+                @click="forms.sessions.suspicious_alerts = !forms.sessions.suspicious_alerts">
+          <span class="al-switch__track"></span>
+        </button>
+      </div>
+
+      <div class="al-svc-actions mt-4">
+        <button type="submit" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy.sessions">{% trans "Save session settings" %}</button>
+        <span class="al-svc-status" :class="statusBad.sessions && 'al-svc-status--bad'" aria-live="polite" x-text="status.sessions"></span>
+      </div>
+    </form>
+  </section>
+</div>
+</div>  <!-- /.al-sec-layout -->
+
+<script>
+  function securitySettings() {
+    return {
+      i18n: {},
+      loading: true,
+      denied: false,
+      loadError: false,
+      busy: false,
+      dialogOpen: false,
+      returnTo: null,
+      dialog(kind, ...args) {
+        // every dialog hands focus back to the control that started the flow
+        if (kind === 'fire' || kind === 'confirm') args[0] = Object.assign({ returnFocus: this.returnTo }, args[0]);
+        else args[2] = Object.assign({ returnFocus: this.returnTo }, args[2] || {});
+        return AlDialog[kind](...args);
+      },
+      data: { enabled: false, status: {} },
+
+      get enabled() { return !!this.data.enabled; },
+
+      async init() {
+        await this.load();
+      },
+      async load() {
+        try {
+          const res = await Auth.apiFetch('/api/v1/security/upload-scanning/');
+          if (res && (res.status === 401 || res.status === 403)) { this.denied = true; return; }
+          if (!res || !res.ok) { this.loadError = true; return; }
+          this.data = await res.json();
+          this.loadError = false;
+        } catch (e) {
+          this.loadError = true;
+        } finally {
+          this.loading = false;
+        }
+      },
+
+      state() { return (this.data.status || {}).state || 'disabled'; },
+      stateLabel() { return this.i18n['state_' + this.state()] || this.state(); },
+      stateClass() {
+        const s = this.state();
+        if (s === 'ok') return 'al-sec-state--ok';
+        if (s === 'stale_warning' || s === 'disabled') return 'al-sec-state--warn';
+        return 'al-sec-state--bad';
+      },
+      engine() { return (this.data.status || {}).version || this.i18n.not_reported; },
+      definitionsFrom(date, age) {
+        if (!date) return this.i18n.not_reported;
+        const day = new Date(date).toLocaleDateString(document.documentElement.lang || undefined,
+                                                      { year: 'numeric', month: 'short', day: 'numeric' });
+        return age == null ? day : day + ' · ' + interpolate(this.i18n.days_old, { days: age }, true);
+      },
+      definitions() {
+        const s = this.data.status || {};
+        return this.definitionsFrom(s.signatures_date, s.signatures_age_days);
+      },
+      probeDetails(p) {
+        return [
+          [this.i18n.address, p.address || this.data.address || '—'],
+          [this.i18n.engine, p.version || this.i18n.not_reported],
+          [this.i18n.definitions, this.definitionsFrom(p.signatures_date, p.signatures_age_days)],
+        ];
+      },
+
+      // busy only covers the request itself: a button disabled while its
+      // dialog is open could not take focus back when the dialog closes.
+      async request(url, opts) {
+        this.busy = true;
+        try {
+          const res = await Auth.apiFetch(url, opts);
+          if (!res || !res.ok) throw new Error('request failed');
+          return await res.json();
+        } finally {
+          this.busy = false;
+        }
+      },
+      probe() {
+        return this.request('/api/v1/security/upload-scanning/test/', { method: 'POST', body: '{}' });
+      },
+      async save(enabled) {
+        this.data = await this.request('/api/v1/security/upload-scanning/',
+                                       { method: 'PUT', body: JSON.stringify({ enabled }) });
+      },
+      async failed() {
+        await this.dialog('error', this.i18n.error_title, this.i18n.error_text);
+      },
+
+      async toggle() {
+        if (this.busy || this.dialogOpen) return;
+        this.dialogOpen = true;
+        this.returnTo = this.$root.querySelector('[data-scan-switch]');
+        try {
+          if (this.enabled) await this.turnOff();
+          else await this.turnOn();
+        } finally {
+          this.dialogOpen = false;
+        }
+      },
+
+      async turnOn() {
+        let p;
+        try { p = await this.probe(); } catch (e) { return this.failed(); }
+        const outdated = p.signatures_age_days != null &&
+                         p.signatures_age_days > (this.data.status || {}).max_signature_age_days;
+        const r = p.reachable && !outdated
+          ? await this.dialog('confirm', { icon: 'shield', title: this.i18n.on_title, text: this.i18n.on_text,
+                                     details: this.probeDetails(p), confirmText: this.i18n.on_confirm })
+          : await this.dialog('confirm', { icon: 'warning', title: this.i18n.on_unreachable_title,
+                                     text: interpolate(this.i18n.on_unreachable_text, { address: p.address }, true),
+                                     details: this.probeDetails(p), confirmText: this.i18n.on_anyway,
+                                     focusCancel: true });
+        if (!r.isConfirmed) return;
+        try { await this.save(true); } catch (e) { return this.failed(); }
+        if (['ok', 'stale_warning'].includes(this.state()))
+          await this.dialog('fire', { icon: 'shield', title: this.i18n.on_done_title, text: this.i18n.on_done_text });
+        else
+          await this.dialog('warning', this.i18n.on_paused_title, this.i18n.on_paused_text);
+      },
+
+      async turnOff() {
+        const r = await this.dialog('confirm', { icon: 'warning', danger: true,
+                                           title: this.i18n.off_title, text: this.i18n.off_text,
+                                           confirmText: this.i18n.off_confirm, cancelText: this.i18n.off_cancel });
+        if (!r.isConfirmed) return;
+        try { await this.save(false); } catch (e) { return this.failed(); }
+        await this.dialog('info', this.i18n.off_done_title, this.i18n.off_done_text);
+      },
+
+      async testConnection() {
+        if (this.busy || this.dialogOpen) return;
+        this.dialogOpen = true;
+        this.returnTo = this.$root.querySelector('[data-scan-test]');
+        try {
+          let p;
+          try { p = await this.probe(); } catch (e) { return this.failed(); }
+          if (p.reachable)
+            await this.dialog('success', this.i18n.test_ok_title, this.i18n.test_ok_text, { details: this.probeDetails(p) });
+          else
+            await this.dialog('error', this.i18n.test_fail_title,
+                                 interpolate(this.i18n.test_fail_text, { address: p.address }, true),
+                                 { details: this.probeDetails(p) });
+          await this.load();
+        } finally {
+          this.dialogOpen = false;
+        }
+      },
+    };
+  }
+
+  // AI tutor / Jitsi / MediaMTX settings (apps.core.runtime_config) and the
+  // phone-readiness checks. Each form sends only the fields that changed.
+  function serviceSettings() {
+    const SECTIONS = ['ai_tutor', 'meetings', 'livestreams', 'sessions'];
+    const blank = () => Object.fromEntries(SECTIONS.map(s => [s, {}]));
+    return {
+      i18n: {},
+      ready: false,
+      saved: blank(),      // {section: {field: {value, default, overridden}}}
+      forms: blank(),
+      errors: blank(),
+      status: { ai_tutor: '', meetings: '', livestreams: '', sessions: '' },
+      statusBad: { ai_tutor: false, meetings: false, livestreams: false, sessions: false },
+      busy: { ai_tutor: false, meetings: false, livestreams: false, sessions: false },
+      ai: { testing: false, probe: {} },
+      net: { checks: [], suggestions: {} },
+      device: { testing: false, done: false, media: false, jitsi: false, hls: false },
+
+      async init() {
+        const results = await Promise.all(SECTIONS.map(s => this.get('/api/v1/security/services/' + s + '/')));
+        if (results.some(r => !r)) return;   // not a super admin / offline: the card above explains
+        SECTIONS.forEach((s, i) => this.apply(s, results[i]));
+        this.net = (await this.get('/api/v1/security/network/')) || this.net;
+        this.ready = true;
+        this.testAI();
+      },
+      async get(url) {
+        try {
+          const res = await Auth.apiFetch(url);
+          return res && res.ok ? await res.json() : null;
+        } catch (e) { return null; }
+      },
+      apply(section, body) {
+        this.saved[section] = body;
+        this.forms[section] = Object.fromEntries(Object.entries(body).map(
+          ([k, v]) => [k, Array.isArray(v.value) ? [...v.value] : v.value]));
+        this.errors[section] = {};
+      },
+      fmt(v) {
+        if (v === true) return this.i18n.on;
+        if (v === false) return this.i18n.off;
+        return String(v);
+      },
+      hint(section, field) {
+        const f = (this.saved[section] || {})[field];
+        if (!f) return '';
+        const text = interpolate(this.i18n.default, { value: this.fmt(f.default) }, true);
+        return f.overridden ? this.i18n.overridden + ' · ' + text : text;
+      },
+      isOverridden(section, field) { return !!((this.saved[section] || {})[field] || {}).overridden; },
+      changes(section) {
+        const same = (a, b) => Array.isArray(a)
+          ? JSON.stringify([...a].sort()) === JSON.stringify([...(b || [])].sort())
+          : String(a) === String(b);
+        const out = {};
+        for (const [k, v] of Object.entries(this.forms[section])) {
+          if (!same(v, this.saved[section][k].value)) out[k] = v;
+        }
+        return out;
+      },
+      async put(section, data) {
+        this.busy[section] = true;
+        this.status[section] = '';
+        this.statusBad[section] = false;
+        try {
+          const res = await Auth.apiFetch('/api/v1/security/services/' + section + '/',
+                                          { method: 'PUT', body: JSON.stringify(data) });
+          const body = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            this.apply(section, body);
+            this.status[section] = this.i18n.saved;
+            this.net = (await this.get('/api/v1/security/network/')) || this.net;
+            if (section === 'ai_tutor') this.testAI();
+            return;
+          }
+          if (res && res.status === 400) {
+            const fe = body.field_errors || body;
+            this.errors[section] = Object.fromEntries(
+              Object.entries(fe).map(([k, v]) => [k, Array.isArray(v) ? v[0] : String(v)]));
+            this.status[section] = this.i18n.save_invalid;
+          } else {
+            this.status[section] = this.i18n.save_failed;
+          }
+          this.statusBad[section] = true;
+          AlDialog.apiError(res ? body : null, { title: this.i18n.error_title });
+        } catch (e) {
+          this.status[section] = this.i18n.save_failed;
+          this.statusBad[section] = true;
+          AlDialog.apiError(null, { title: this.i18n.error_title });
+        } finally {
+          this.busy[section] = false;
+        }
+      },
+      save(section) {
+        const data = this.changes(section);
+        if (!Object.keys(data).length) { this.status[section] = this.i18n.saved; return; }
+        return this.put(section, data);
+      },
+      reset(section, field) { return this.put(section, { [field]: null }); },
+
+      // Offer the address phones on this Wi-Fi can use when the current one won't work for them.
+      suggest(field, current) {
+        const s = (this.net.suggestions || {})[field];
+        const id = { jitsi_domain: 'jitsi_host', hls_base: 'hls_host', rtmp_base: 'rtmp_host' }[field];
+        const c = (this.net.checks || []).find(x => x.id === id);
+        return !!s && s !== current && !!c && c.level !== 'ok';
+      },
+      checkText(c) {
+        // Address checks explain *why* a host won't work (kind); the rest go by level.
+        const byKind = (c.id === 'jitsi_host' || c.id === 'hls_host') && (c.level !== 'ok' || c.kind === 'same_origin');
+        const text = this.i18n['chk_' + c.id + '_' + (byKind ? c.kind : c.level)] || c.id;
+        return interpolate(text, { hosts: (c.hosts || []).join(', ') }, true);
+      },
+
+      async testAI() {
+        this.ai.testing = true;
+        try {
+          const res = await Auth.apiFetch('/api/v1/security/ai-tutor/test/', { method: 'POST', body: '{}' });
+          this.ai.probe = res && res.ok ? await res.json() : { reachable: false };
+        } catch (e) {
+          this.ai.probe = { reachable: false };
+        } finally {
+          this.ai.testing = false;
+        }
+      },
+      gb(bytes) { return bytes ? (bytes / 1e9).toFixed(1) + ' GB' : ''; },
+      // installed models that can chat (embedding models only power search)
+      chatModels() {
+        const sizes = this.ai.probe.sizes || {};
+        return (this.ai.probe.models || [])
+          .filter(n => !/embed|bge|rerank/i.test(n) && !/[:-]cloud$/.test(n))   // cloud models leave the server
+          .map(n => ({ name: n, size: sizes[n] }));
+      },
+      modelOptions() {
+        const list = this.chatModels().map(m => ({ name: m.name, label: m.name + (m.size ? ' · ' + this.gb(m.size) : '') }));
+        const cur = this.forms.ai_tutor.chat_model;
+        if (cur && !list.some(m => m.name === cur)) list.unshift({ name: cur, label: cur + ' — ' + this.i18n.not_installed });
+        return list;
+      },
+      aiOn() { return !!((this.saved.ai_tutor || {}).enabled || {}).value; },
+      aiStateLabel() {
+        if (!this.aiOn()) return this.i18n.ai_state_off;
+        if (this.ai.testing) return this.i18n.testing;
+        if (this.ai.probe.reachable === true) return this.i18n.ai_state_on;
+        if (this.ai.probe.reachable === false) return this.i18n.ai_state_down;
+        return this.i18n.untested;
+      },
+      aiStateClass() {
+        if (!this.aiOn()) return 'al-sec-state--warn';
+        return this.ai.probe.reachable === false ? 'al-sec-state--bad' : 'al-sec-state--ok';
+      },
+      async toggleAI() {
+        const sw = this.$root.querySelector('[data-ai-switch]');
+        if (this.aiOn()) {
+          const r = await AlDialog.confirm({ icon: 'warning', danger: true, title: this.i18n.ai_off_title,
+                                             text: this.i18n.ai_off_text, confirmText: this.i18n.ai_off_confirm,
+                                             cancelText: this.i18n.ai_off_cancel, returnFocus: sw });
+          if (!r.isConfirmed) return;
+        }
+        await this.put('ai_tutor', { enabled: !this.aiOn() });
+        if (this.statusBad.ai_tutor) await AlDialog.error(this.i18n.error_title, this.i18n.error_text, { returnFocus: sw });
+      },
+      async unloadAI() {
+        const btn = this.$root.querySelector('[data-ai-unload]');
+        try {
+          const res = await Auth.apiFetch('/api/v1/security/ai-tutor/unload/', { method: 'POST', body: '{}' });
+          const body = res && res.ok ? await res.json() : null;
+          if (!body || !body.reachable) throw new Error('unreachable');
+          await this.testAI();
+          await AlDialog.success(this.i18n.ai_unloaded_title, this.i18n.ai_unloaded_text, { returnFocus: btn });
+        } catch (e) {
+          await AlDialog.error(this.i18n.error_title, this.i18n.error_text, { returnFocus: btn });
+        }
+      },
+      aiModelMissing() {
+        const p = this.ai.probe;
+        const m = (this.forms.ai_tutor.chat_model || '').trim();
+        if (!p.reachable || !m || !(p.models || []).length) return false;
+        return !p.models.some(n => n === m || n === m + ':latest' || n.split(':')[0] === m);
+      },
+
+      // Runs in this browser, so on a phone it shows what that phone can reach.
+      // no-cors: any HTTP answer (even 404) means the server is reachable;
+      // DNS, TLS-trust, mixed-content and connection failures reject.
+      async reach(url) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 6000);
+        try {
+          await fetch(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ctl.signal });
+          return true;
+        } catch (e) {
+          return false;
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      async testDevice() {
+        this.device.testing = true;
+        try {
+          const hls = this.net.hls_base || '';
+          const [jitsi, hlsOk] = await Promise.all([
+            this.reach('https://' + this.net.jitsi_domain + '/external_api.js'),
+            this.reach(new URL(hls.replace(/\/$/, '') + '/', location.href).href),
+          ]);
+          Object.assign(this.device, {
+            media: !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+            jitsi, hls: hlsOk, done: true,
+          });
+        } finally {
+          this.device.testing = false;
+        }
+      },
+    };
+  }
+
+  // Start/Stop ClamAV, Jitsi and MediaMTX on this machine (apps/core/service_control.py).
+  // The card stays hidden unless the server has SERVICE_CONTROL_ENABLED on (GET 404s).
+  function serviceControl() {
+    const POLL_MS = 3000;
+    const POLL_LIMIT = 300;   // 15 minutes: ClamAV's first start downloads and loads definitions
+    return {
+      i18n: {},
+      available: false,
+      docker: false,
+      services: [],
+      polls: 0,
+      timer: null,
+
+      async init() {
+        await this.refresh();
+      },
+      settling() {
+        return this.services.some(s => s.busy || s.state === 'starting' || s.state === 'stopping');
+      },
+      apply(body) {
+        const before = JSON.stringify(this.services.map(s => [s.key, s.state]));
+        this.services = body.services || [];
+        this.docker = !!body.docker;
+        if (before !== JSON.stringify(this.services.map(s => [s.key, s.state])))
+          window.dispatchEvent(new CustomEvent('al-services-changed'));
+      },
+      async refresh() {
+        let res;
+        try { res = await Auth.apiFetch('/api/v1/security/service-control/'); } catch (e) { res = null; }
+        if (!res || !res.ok) {
+          if (res && [401, 403, 404].includes(res.status)) this.available = false;
+          return;
+        }
+        this.available = true;
+        this.apply(await res.json());
+        this.schedule();
+      },
+      schedule() {
+        clearTimeout(this.timer);
+        if (!this.settling()) { this.polls = 0; return; }
+        if (++this.polls > POLL_LIMIT) return;
+        this.timer = setTimeout(() => this.refresh(), POLL_MS);
+      },
+      stateClass(s) {
+        if (s.state === 'running') return 'al-sec-state--ok';
+        if (s.state === 'stopped') return 'al-sec-state--bad';
+        return 'al-sec-state--warn';
+      },
+      async toggle(s) {
+        const action = s.state === 'running' ? 'stop' : 'start';
+        const btn = this.$root.querySelector('[data-sc-btn="' + s.key + '"]');
+        if (action === 'stop') {
+          const r = await AlDialog.confirm({ icon: 'warning', danger: true, returnFocus: btn,
+                                             title: this.i18n['stop_' + s.key + '_title'],
+                                             text: this.i18n['stop_' + s.key + '_text'],
+                                             confirmText: this.i18n.stop_confirm, cancelText: this.i18n.stop_cancel });
+          if (!r.isConfirmed) return;
+        }
+        let res;
+        try {
+          res = await Auth.apiFetch('/api/v1/security/service-control/' + s.key + '/' + action + '/',
+                                    { method: 'POST', body: '{}' });
+        } catch (e) { res = null; }
+        if (!res || (!res.ok && res.status !== 409)) {
+          await AlDialog.error(this.i18n.error_title, this.i18n.error_text, { returnFocus: btn });
+          return;
+        }
+        if (res.status === 202) this.apply(await res.json());
+        this.polls = 0;
+        await this.refresh();
+      },
+    };
+  }
+</script>
+{% endblock %}

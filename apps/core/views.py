@@ -1,0 +1,422 @@
+"""Security settings API (super admins only): turn upload virus scanning on
+or off and test the connection to ClamAV (docs/clamav.md); change the AI
+tutor, Jitsi and MediaMTX settings (apps.core.runtime_config); and check what
+phones on the Wi-Fi need to reach live sessions and meetings."""
+import socket
+
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import status
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsActiveUser, IsSuperAdmin
+
+from . import lan_network, runtime_config, scanning
+
+
+def _payload():
+    status_ = scanning.scanner_status()
+    return {
+        'enabled': status_['backend'] != 'disabled',
+        'source': status_['source'],
+        'address': scanning.clamd_address(),
+        'status': status_,
+    }
+
+
+def _home_contact_box():
+    """The homepage contact bar; never lets a settings problem break the landing page."""
+    try:
+        from apps.core.contact_box import get_contact_box
+        return get_contact_box()
+    except Exception:
+        return None
+
+
+def _home_hero():
+    """The homepage hero carousel & background config; never lets an error break the landing page."""
+    try:
+        from apps.core.hero_services import get_hero_slides
+        return get_hero_slides()
+    except Exception:
+        return {'slides': [], 'interval': 6, 'bg': {'mode': 'default', 'css': '', 'animate': False}}
+
+
+def home_view(request):
+    """PassMark Online Landing Page (/): West Africa exam hub, live bank stats, featured plans & code redemption."""
+    from django.db.models import Count
+    from django.shortcuts import render
+    from apps.billing.models import ExamPlan
+    from apps.exambank.models import COUNTRY_CHOICES, EXAM_TYPE_CHOICES, ExamPaper, ExamQuestion
+    from apps.quizzes.models import Quiz
+
+    published_q = ExamQuestion.objects.filter(status=ExamQuestion.STATUS_PUBLISHED)
+    by_exam = {
+        row['exam_type']: row['n']
+        for row in published_q.values('exam_type').annotate(n=Count('id'))
+    }
+    plans = list(ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')[:12])
+    return render(request, 'index.html', {
+        'total_questions': published_q.count(),
+        'total_papers': ExamPaper.objects.count(),
+        'total_quizzes': Quiz.objects.filter(is_active=True, is_published=True).count(),
+        'exam_counts': by_exam,
+        'exam_choices': EXAM_TYPE_CHOICES,
+        'country_choices': COUNTRY_CHOICES,
+        'plans': plans,
+        'contact_box': _home_contact_box(),
+        'hero': _home_hero(),
+    })
+
+
+def dashboard_view(request):
+    """Role-aware PassMark Online Dashboard (/dashboard/)."""
+    from django.contrib.auth.views import redirect_to_login
+    from django.db.models import Avg, Count
+    from django.shortcuts import render
+    from django.utils import timezone
+    from apps.accounts.permissions import resolve_request_user
+    from apps.billing.models import ExamOrder
+    from apps.exambank.models import ExamAccessGrant, ExamMock, ExamPracticeAttempt, ExamQuestion, ExamSession
+    from apps.exambank.services import reports
+    from apps.quizzes.models import Quiz, QuizAttempt
+
+    user = resolve_request_user(request)
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return redirect_to_login(request.get_full_path())
+
+    now = timezone.now()
+    active_exam = ExamSession.objects.filter(
+        user=user, mode=ExamSession.MODE_EXAM, status=ExamSession.STATUS_ACTIVE
+    ).first()
+    active_grants = list(
+        ExamAccessGrant.objects.filter(user=user, revoked_at__isnull=True)
+        .order_by('-created_at')[:5]
+    )
+    summary = reports.student_summary(user)
+
+    # Weakest topics for 1-click drill
+    weak_topics = []
+    topic_rows = (
+        ExamPracticeAttempt.objects.filter(student=user)
+        .values('exam_type', 'subject')
+        .annotate(avg_pct=Avg('percentage'), n=Count('id'))
+        .order_by('avg_pct')[:4]
+    )
+    for r in topic_rows:
+        weak_topics.append({
+            'exam_type': r['exam_type'],
+            'subject': r['subject'],
+            'avg_pct': round(float(r['avg_pct'] or 0), 1),
+            'attempts': r['n'],
+        })
+
+    ctx = {
+        'active_exam': active_exam,
+        'active_grants': active_grants,
+        'summary': summary,
+        'weak_topics': weak_topics,
+        'recent_attempts': summary['attempts'][:6],
+        'recent_quizzes': summary['quiz_attempts'][:6],
+    }
+
+    role = getattr(user, 'role', 'student')
+    if user.is_superuser or role in ('admin', 'superadmin', 'auditor'):
+        today = now.date()
+        ctx['admin_kpis'] = {
+            'sittings_today': ExamSession.objects.filter(started_at__date=today).count(),
+            'active_grants': ExamAccessGrant.objects.filter(revoked_at__isnull=True).count(),
+            'pending_verifications': ExamOrder.objects.filter(status=ExamOrder.STATUS_AWAITING_VERIFICATION).count(),
+            'published_questions': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_PUBLISHED).count(),
+            'draft_questions': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
+        }
+    elif role == 'exam_reviewer':
+        ctx['reviewer_kpis'] = {
+            'draft_queue': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
+            'published_total': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_PUBLISHED).count(),
+        }
+    elif role == 'teacher':
+        org_id = getattr(user, 'organization_id', None)
+        ctx['teacher_kpis'] = {
+            'my_quizzes': Quiz.objects.filter(created_by=user, is_active=True).count(),
+            'org_mocks': ExamMock.objects.filter(organization_id=org_id, is_active=True).count() if org_id else 0,
+            'pending_grading': QuizAttempt.objects.filter(
+                quiz__created_by=user, status=QuizAttempt.STATUS_COMPLETED
+            ).count(),
+        }
+    return render(request, 'dashboard/index.html', ctx)
+
+
+def service_worker_view(request):
+    """Serve the root Service Worker script with required PWA headers.
+
+    Headers:
+      - Content-Type: application/javascript
+      - Service-Worker-Allowed: / (allows root origin scope)
+      - Cache-Control: no-cache, no-store, must-revalidate (browser always checks for SW updates)
+    """
+    from django.shortcuts import render
+    response = render(request, 'sw.js', content_type='application/javascript')
+    response['Service-Worker-Allowed'] = '/'
+    response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return response
+
+
+class UploadScanningSettingsView(APIView):
+    """GET the current state; PUT {"enabled": true|false} to change it.
+
+    Turning scanning on while ClamAV is unreachable is allowed on purpose:
+    scanning fails closed, so uploads are refused (503) until the scanner is
+    back, never accepted unscanned."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def get(self, request):
+        return Response(_payload())
+
+    def put(self, request):
+        enabled = request.data.get('enabled')
+        if not isinstance(enabled, bool):
+            raise ValidationError({'enabled': 'Send true or false.'})
+        scanning.set_scanning_enabled(request.user, enabled, request=request)
+        return Response(_payload(), status=status.HTTP_200_OK)
+
+
+class UploadScanningTestView(APIView):
+    """POST: ask ClamAV for its version and signature date right now."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def post(self, request):
+        return Response(scanning.probe_clamd())
+
+
+class AITutorUnloadView(APIView):
+    """POST: free the memory Ollama holds for loaded models right now."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def post(self, request):
+        from apps.accounts.audit_chain import record_admin_action
+        unloaded = _unload_models()
+        if unloaded is None:
+            return Response({'reachable': False, 'unloaded': []})
+        record_admin_action(request.user, 'AI_MODELS_UNLOADED', 'system_config', 'security.ai_tutor',
+                            after={'unloaded': unloaded}, request=request)
+        return Response({'reachable': True, 'unloaded': unloaded})
+
+
+# ── Service settings: AI tutor, meetings (Jitsi), live streams (MediaMTX) ──
+
+class ServiceSettingsView(APIView):
+    """GET /api/v1/security/services/<section>/ -> {field: {value, default, overridden}}.
+    PUT a partial {field: value}; null puts a field back to the server default.
+    Sections and validation live in apps.core.runtime_config."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def _section(self, section):
+        # sms / email / ai_providers have their own page and API (config_views)
+        if section not in runtime_config.SECTIONS or section in runtime_config.SYSTEM_CONFIG_SECTIONS:
+            raise NotFound()
+        return section
+
+    def get(self, request, section):
+        return Response(runtime_config.describe(self._section(section)))
+
+    def put(self, request, section):
+        section = self._section(section)
+        was_on = runtime_config.ai_enabled()
+        try:
+            runtime_config.set_overrides(request.user, section, request.data, request=request)
+        except DjangoValidationError as e:
+            raise ValidationError(e.message_dict if hasattr(e, 'error_dict') else e.messages)
+        if section == 'ai_tutor' and was_on and not runtime_config.ai_enabled():
+            _unload_models()   # turning the tutor off also frees the server's memory
+        return Response(runtime_config.describe(section))
+
+
+def _ollama(timeout=5):
+    from apps.core.ai.ollama_client import OllamaClient
+    return OllamaClient(timeout=timeout)
+
+
+def _unload_models():
+    """Ask Ollama to drop every loaded model from memory. Best effort:
+    returns the names it unloaded, or None when Ollama isn't reachable."""
+    client = _ollama()
+    try:
+        names = [m.get('name') or m.get('model') for m in client.running_models()]
+        for name in names:
+            if name:
+                client.unload_model(name)
+        return [n for n in names if n]
+    except Exception:
+        return None
+
+
+class AITutorTestView(APIView):
+    """POST: ask the local Ollama (OLLAMA_BASE_URL, env-only) which models
+    are installed, so the page can offer them and flag a missing one."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def post(self, request):
+        client = _ollama()
+        chosen = runtime_config.ai_tutor()['chat_model']
+        embedding = settings.OLLAMA_EMBEDDING_MODEL
+        payload = {'reachable': False, 'address': client.base_url, 'models': [], 'running': [],
+                   'chat_model': chosen, 'chat_model_installed': False,
+                   'embedding_model': embedding, 'embedding_model_installed': False}
+        try:
+            listed = [m for m in client.list_models() if m.get('name')]
+        except Exception:
+            return Response(payload)
+        if not listed:   # list_models() swallows connection errors: ask /api/ps to tell them apart
+            try:
+                client.running_models()
+            except Exception:
+                return Response(payload)
+        names = sorted(m['name'] for m in listed)
+        try:
+            payload['running'] = [{'name': m.get('name') or m.get('model'), 'size': m.get('size_vram') or m.get('size')}
+                                  for m in client.running_models()]
+        except Exception:
+            pass
+        payload['sizes'] = {m['name']: m.get('size') for m in listed}
+
+        def installed(name):
+            return any(n == name or n == f'{name}:latest' or n.split(':')[0] == name for n in names)
+
+        payload.update(reachable=True, models=names, chat_model_installed=installed(chosen),
+                       embedding_model_installed=installed(embedding))
+        return Response(payload)
+
+
+def _lan_ipv4s():
+    # kept as a module-level name: tests and callers patch views._lan_ipv4s
+    return lan_network.lan_ipv4s()
+
+
+def _qr_svg(text):
+    import qrcode
+    import qrcode.image.svg
+    img = qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
+    return img.to_string(encoding='unicode')
+
+
+class NetworkStatusView(APIView):
+    """GET: the address phones on the Wi-Fi should open (with a QR code), and a
+    check list of what would stop a phone from reaching the app, a live
+    stream or a meeting."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def get(self, request):
+        scheme = 'https' if request.is_secure() else 'http'
+        # the port from the address the browser used, not the socket's (a proxy may differ)
+        request_host = runtime_config.url_host(request.get_host())
+        port = request.get_host().rpartition(']')[2].rpartition(':')[2] if ':' in request.get_host() else ''
+        default_port = '443' if scheme == 'https' else '80'
+        ips = _lan_ipv4s()
+        allowed = list(settings.ALLOWED_HOSTS)
+
+        def host_allowed(host):
+            return any(a == '*' or a == host or (a.startswith('.') and host.endswith(a)) for a in allowed)
+
+        phone_host = ips[0] if runtime_config.host_kind(request_host) == 'loopback' and ips else request_host
+        phone_url = f'{scheme}://{phone_host}' + ('' if port in ('', default_port) else f':{port}') + '/'
+        if runtime_config.network()['enabled']:
+            # the fixed name survives address changes; QR codes and installed apps use it
+            phone_url = f'https://{lan_network.NAME}/'
+
+        jitsi = runtime_config.meetings()
+        live = runtime_config.livestreams()
+        checks = []
+
+        def check(id_, level, **extra):
+            checks.append({'id': id_, 'level': level, **extra})
+
+        if not ips:
+            check('lan_ip', 'warn')
+        blocked = [ip for ip in ips if not host_allowed(ip)]
+        check('allowed_hosts', 'bad' if blocked else 'ok', hosts=blocked)
+        check('https', 'ok' if scheme == 'https' else 'warn')
+        if jitsi['jitsi_domain'] == 'meet.jit.si':
+            check('jitsi_host', 'warn', kind='public_jitsi')
+        else:
+            kind = runtime_config.host_kind(runtime_config.url_host(jitsi['jitsi_domain']))
+            check('jitsi_host', {'loopback': 'bad', 'mdns': 'warn'}.get(kind, 'ok'), kind=kind)
+            # A self-hosted Jitsi with sign-in on (ENABLE_AUTH=1, AUTH_TYPE=jwt) never
+            # starts a room without a token: everyone waits for a moderator.
+            check('jitsi_jwt', 'ok' if jitsi['jwt_enabled'] else 'warn')
+        kind = runtime_config.host_kind(runtime_config.url_host(live['hls_base']))
+        check('hls_host', {'loopback': 'bad', 'mdns': 'warn'}.get(kind, 'ok'), kind=kind or 'same_origin')
+        kind = runtime_config.host_kind(runtime_config.url_host(live['rtmp_base']))
+        check('rtmp_host', 'warn' if kind in ('loopback', 'mdns') else 'ok', kind=kind)
+
+        ip = ips[0] if ips else ''
+        ca_available = (settings.BASE_DIR / 'deploy' / 'certs' / 'lan-root-ca.crt').exists()
+        return Response({
+            'mode': getattr(settings, 'PASSMARK_MODE', 'lan'),
+            'scheme': scheme,
+            'request_host': request_host,
+            'lan_ips': ips,
+            'allowed_hosts': allowed,
+            'phone_url': phone_url,
+            'phone_qr_svg': _qr_svg(phone_url),
+            'ca_certificate': '/ca.crt' if ca_available else '',
+            'jitsi_domain': jitsi['jitsi_domain'],
+            'jitsi_jwt_enabled': jitsi['jwt_enabled'],
+            'jitsi_secret_set': bool(getattr(settings, 'JITSI_APP_SECRET', '')),
+            'hls_base': live['hls_base'],
+            'rtmp_base': live['rtmp_base'],
+            # Values that would work for phones on this Wi-Fi, offered as
+            # one-click fixes. Behind nginx (local_server) HLS is proxied at /hls.
+            'suggestions': {
+                'jitsi_domain': f'{ip}:8443' if ip else '',
+                'hls_base': f'http://{ip}:8888' if settings.DEBUG and ip else '/hls',
+                'rtmp_base': f'rtmp://{ip}:1935' if ip else '',
+            },
+            'checks': checks,
+        })
+
+
+# ── Service control: Start/Stop ClamAV, Jitsi, MediaMTX on this machine ─────
+
+class NetworkDiagnosticsView(APIView):
+    """GET: the community network's health (apps/core/lan_diagnostics.py)."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def get(self, request):
+        from . import lan_diagnostics
+        return Response(lan_diagnostics.collect())
+
+
+class ServiceControlView(APIView):
+    """GET: each service's state. 404 unless SERVICE_CONTROL_ENABLED is on
+    (and never inside a container): the page hides the card then."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def get(self, request):
+        from . import service_control
+        if not service_control.enabled():
+            raise NotFound()
+        return Response(service_control.status())
+
+
+class ServiceControlActionView(APIView):
+    """POST /api/v1/security/service-control/<service>/<start|stop>/ -> 202.
+    The work runs in the background; the page polls GET for progress."""
+    permission_classes = [IsActiveUser, IsSuperAdmin]
+
+    def post(self, request, service, action):
+        from apps.accounts.audit_chain import record_admin_action
+        from . import service_control
+        if (not service_control.enabled() or service not in service_control.SERVICES
+                or action not in service_control.ACTIONS):
+            raise NotFound()
+        try:
+            service_control.start_job(service, action)
+        except service_control.Busy:
+            return Response({'detail': 'busy'}, status=status.HTTP_409_CONFLICT)
+        record_admin_action(request.user, f'SERVICE_{action.upper()}', 'service', service,
+                            after={'service': service, 'action': action}, request=request,
+                            status_code=202)
+        return Response(service_control.status(), status=status.HTTP_202_ACCEPTED)

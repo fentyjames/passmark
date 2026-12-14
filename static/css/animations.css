@@ -1,0 +1,232 @@
+/* ════════════════════════════════════════════════════════════════════════
+   PassMark Online — Motion & micro-interaction layer
+   ────────────────────────────────────────────────────────────────────────
+   Consistent with DESIGN_SYSTEM.md §10 (premium layer / micro-interaction
+   budget). Every effect uses transform / opacity / shadow / color only
+   (GPU-friendly, no layout thrash) on standard easing curves, 120–260ms.
+
+   This layer is GLOBALLY disabled by both the system `prefers-reduced-motion`
+   media query and the manual `html[data-motion="reduce"]` toggle, whose rules
+   in base.html collapse all animation/transition durations to ~0. Keyframes
+   are authored so their *resting* (final) state is the visible one, so when
+   durations collapse the UI simply appears in place. Transform-based hover /
+   press effects carry an extra explicit guard below so they snap to rest
+   rather than lingering for assistive users.
+   ════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --al-ease:      cubic-bezier(0.4, 0, 0.2, 1);    /* standard */
+  --al-ease-out:  cubic-bezier(0.16, 1, 0.3, 1);   /* decelerate / entrance */
+  --al-ease-in:   cubic-bezier(0.4, 0, 1, 1);      /* accelerate / exit */
+  --al-dur-fast:  120ms;
+  --al-dur:       180ms;
+  --al-dur-slow:  260ms;
+}
+
+/* ─────────────────────────── Keyframes ─────────────────────────── */
+@keyframes al-fade-in    { from { opacity: 0; }                                  to { opacity: 1; } }
+@keyframes al-fade-up    { from { opacity: 0; transform: translateY(8px); }      to { opacity: 1; transform: none; } }
+@keyframes al-fade-down  { from { opacity: 0; transform: translateY(-8px); }     to { opacity: 1; transform: none; } }
+@keyframes al-scale-in   { from { opacity: 0; transform: scale(0.96); }          to { opacity: 1; transform: none; } }
+@keyframes al-slide-in   { from { opacity: 0; transform: translateX(-10px); }    to { opacity: 1; transform: none; } }
+@keyframes al-shimmer    { 100% { transform: translateX(100%); } }
+@keyframes al-spin       { to { transform: rotate(360deg); } }
+
+/* ─────────────────────────── Opt-in utilities ─────────────────────────── */
+.anim-fade-in  { animation: al-fade-in  var(--al-dur)      var(--al-ease)     both; }
+.anim-fade-up  { animation: al-fade-up  var(--al-dur-slow) var(--al-ease-out) both; }
+.anim-fade-down{ animation: al-fade-down var(--al-dur)     var(--al-ease-out) both; }
+.anim-scale-in { animation: al-scale-in var(--al-dur)      var(--al-ease-out) both; }
+.anim-slide-in { animation: al-slide-in var(--al-dur)      var(--al-ease-out) both; }
+
+/* Staggered reveal for grids / lists — set on the container, children cascade.
+   Caps at the 12th item so long lists don't accrue a visible lag. */
+.anim-stagger > * { animation: al-fade-up var(--al-dur-slow) var(--al-ease-out) both; }
+.anim-stagger > *:nth-child(1)  { animation-delay: 30ms;  }
+.anim-stagger > *:nth-child(2)  { animation-delay: 60ms;  }
+.anim-stagger > *:nth-child(3)  { animation-delay: 90ms;  }
+.anim-stagger > *:nth-child(4)  { animation-delay: 120ms; }
+.anim-stagger > *:nth-child(5)  { animation-delay: 150ms; }
+.anim-stagger > *:nth-child(6)  { animation-delay: 180ms; }
+.anim-stagger > *:nth-child(7)  { animation-delay: 210ms; }
+.anim-stagger > *:nth-child(8)  { animation-delay: 240ms; }
+.anim-stagger > *:nth-child(9)  { animation-delay: 270ms; }
+.anim-stagger > *:nth-child(10) { animation-delay: 300ms; }
+.anim-stagger > *:nth-child(11) { animation-delay: 330ms; }
+.anim-stagger > *:nth-child(n+12) { animation-delay: 360ms; }
+
+/* ─────────────────────── Buttons & press feedback ───────────────────────
+   Tactile press on real buttons / .btn only (transform never affects layout).
+   Hover colour transitions already live on most controls via Tailwind /
+   token rules; this guarantees a smooth curve and adds the active press. */
+button:not(:disabled), .btn, [type="button"], [type="submit"], [type="reset"] {
+  transition: background-color var(--al-dur-fast) var(--al-ease),
+              border-color     var(--al-dur-fast) var(--al-ease),
+              color            var(--al-dur-fast) var(--al-ease),
+              box-shadow       var(--al-dur)      var(--al-ease),
+              transform        var(--al-dur-fast) var(--al-ease);
+}
+button:not(:disabled):active,
+.btn:not(:disabled):active,
+[type="button"]:not(:disabled):active,
+[type="submit"]:not(:disabled):active { transform: scale(0.96); }
+
+/* Icon-only square controls feel better with a gentler press */
+.net-pill, .float-btn, .ctx-tab { transition: background-color var(--al-dur-fast) var(--al-ease),
+                                               border-color var(--al-dur-fast) var(--al-ease),
+                                               color var(--al-dur-fast) var(--al-ease),
+                                               box-shadow var(--al-dur) var(--al-ease),
+                                               transform var(--al-dur-fast) var(--al-ease); }
+.float-btn:active { transform: scale(0.92); }
+
+/* ───────────────────────── Links & nav items ─────────────────────────── */
+a { transition: color var(--al-dur-fast) var(--al-ease); }
+.bnav-item .bnav-icon, .bnav-item svg { transition: transform var(--al-dur) var(--al-ease-out); }
+.bnav-item:active svg { transform: scale(0.9); }
+
+/* ─────────────────── Dropdowns / menus / popovers ─────────────────────
+   `.menu-pop` is the shared dropdown surface (theme picker, account menu,
+   org switcher, history menus…). Display toggles re-trigger the entrance. */
+.menu-pop { animation: al-scale-in var(--al-dur) var(--al-ease-out); transform-origin: top; }
+/* Right-anchored menus grow from their trigger's corner (mirrored in RTL). */
+.menu-pop.right-0, .al-net-menu.menu-pop { transform-origin: top right; }
+/* rtl.css moves .menu-pop.right-0 to the left edge; .al-net-menu stays on the right. */
+[dir="rtl"] .menu-pop.right-0 { transform-origin: top left; }
+/* Menus that open upward (sidebar account menu) grow from their bottom edge. */
+.menu-pop.bottom-full { transform-origin: bottom; }
+
+/* Command palette */
+.pal-item { transition: background-color var(--al-dur-fast) var(--al-ease), color var(--al-dur-fast) var(--al-ease), box-shadow var(--al-dur-fast) var(--al-ease); }
+
+/* Tooltips (JS-positioned #al-tip) */
+#al-tip { animation: al-fade-in var(--al-dur-fast) var(--al-ease); }
+
+/* Toast — Alpine x-transition classes (base.html). A transition, not a
+   keyframe, so a toast re-fired mid-exit retargets instead of restarting.
+   It drops in from the top bar and leaves the same way, a touch faster.
+   The off-state keeps translateX(-50%) so centering holds throughout, and
+   carries the id so it outranks #al-toast's own transform in base.html. */
+.al-toast-enter { transition: opacity var(--al-dur) var(--al-ease-out), transform var(--al-dur) var(--al-ease-out); }
+.al-toast-leave { transition: opacity var(--al-dur-fast) var(--al-ease-out), transform var(--al-dur-fast) var(--al-ease-out); }
+#al-toast.al-toast-off { opacity: 0; transform: translate(-50%, -8px); }
+
+/* Focus-mode exit chip */
+#al-focus-exit { animation: al-fade-down var(--al-dur) var(--al-ease-out); }
+
+/* ──────────────────────────── Cards ──────────────────────────────────
+   `.card-hover` (lift + shadow) is defined in base.html. Add a gentle
+   media-card / clickable-surface helper for hover scale on imagery. */
+.al-media-zoom { overflow: hidden; }
+.al-media-zoom img, .al-media-zoom video { transition: transform var(--al-dur-slow) var(--al-ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .al-media-zoom:hover img, .al-media-zoom:hover video { transform: scale(1.04); }
+}
+
+/* ─────────────────────────── Tabs ──────────────────────────────────── */
+.ctx-tab, [role="tab"] { transition: color var(--al-dur-fast) var(--al-ease),
+                                      border-color var(--al-dur) var(--al-ease),
+                                      background-color var(--al-dur-fast) var(--al-ease); }
+
+/* ─────────────────────── Forms / inputs ───────────────────────────────
+   Focus ring transition already in base.html; ensure non-focus props ease. */
+input:not([type=checkbox]):not([type=radio]), select, textarea {
+  transition: border-color var(--al-dur-fast) var(--al-ease),
+              box-shadow   var(--al-dur)      var(--al-ease),
+              background-color var(--al-dur-fast) var(--al-ease);
+}
+
+/* ───────────────────── Loading states ────────────────────────────────
+   `.al-skeleton` = shimmering placeholder; `.al-spinner` = inline spinner.
+   (Tailwind `animate-pulse` remains the lightweight default per spec.) */
+.al-skeleton { position: relative; overflow: hidden; background: var(--t-surf2); border-radius: 4px; }
+.al-skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent,
+              color-mix(in srgb, var(--t-text) 7%, transparent), transparent);
+  animation: al-shimmer 1.4s var(--al-ease) infinite;
+}
+.al-spinner {
+  display: inline-block; width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--t-border); border-top-color: var(--t-primary);
+  animation: al-spin 0.7s linear infinite; vertical-align: middle;
+}
+.al-spinner-sm { width: 14px; height: 14px; border-width: 2px; }
+.al-spinner-lg { width: 28px; height: 28px; border-width: 3px; }
+
+/* Top-of-page indeterminate progress bar helper */
+.al-loadbar { position: relative; height: 2px; overflow: hidden; background: transparent; }
+.al-loadbar::before {
+  content: ""; position: absolute; left: 0; top: 0; height: 100%; width: 40%;
+  background: var(--t-primary); border-radius: 2px;
+  animation: al-loadbar-slide 1.1s linear infinite;
+}
+/* transform, not `left`: translateX(%) is relative to the bar's own 40% width,
+   so -100% parks it just off the start and 250% just past the end. */
+@keyframes al-loadbar-slide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+/* ───────────────────── AI chat message entrance ──────────────────────
+   Applied to rendered chat bubbles (see al_ai.js / chat surfaces). */
+.al-msg-in { animation: al-fade-up var(--al-dur) var(--al-ease-out) both; }
+/* Typing / thinking indicator dots */
+.al-typing { display: inline-flex; align-items: center; gap: 4px; }
+.al-typing > span {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--t-muted);
+  animation: al-typing-bounce 1.1s var(--al-ease) infinite;
+}
+.al-typing > span:nth-child(2) { animation-delay: 0.15s; }
+.al-typing > span:nth-child(3) { animation-delay: 0.30s; }
+@keyframes al-typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ───────────────────── Progress bars ─────────────────────────────────── */
+.progress-bar-fill, [data-progress-fill] { transition: width var(--al-dur-slow) var(--al-ease-out); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   REDUCED MOTION — explicit guards for transform-based effects.
+   The global base.html rules already collapse animation/transition durations;
+   these additionally remove residual transforms so nothing shifts or holds
+   off-position for users who opt out of motion.
+   ════════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-in, .anim-fade-up, .anim-fade-down, .anim-scale-in,
+  .anim-slide-in, .anim-stagger > *, .menu-pop,
+  #al-tip, #al-focus-exit, .al-msg-in { animation: none !important; }
+  button:active, .btn:active, .float-btn:active, [type="button"]:active,
+  [type="submit"]:active, .bnav-item:active svg { transform: none !important; }
+  .al-media-zoom:hover img,
+  .al-media-zoom:hover video { transform: none !important; }
+  .al-skeleton::after, .al-spinner, .al-typing > span, .al-loadbar::before { animation: none !important; }
+  #al-toast.al-toast-off { transform: translateX(-50%); }  /* fade only, no drop */
+}
+html[data-motion="reduce"] .anim-fade-in,
+html[data-motion="reduce"] .anim-fade-up,
+html[data-motion="reduce"] .anim-fade-down,
+html[data-motion="reduce"] .anim-scale-in,
+html[data-motion="reduce"] .anim-slide-in,
+html[data-motion="reduce"] .anim-stagger > *,
+html[data-motion="reduce"] .menu-pop,
+html[data-motion="reduce"] #al-tip,
+html[data-motion="reduce"] #al-focus-exit,
+html[data-motion="reduce"] .al-msg-in { animation: none !important; }
+html[data-motion="reduce"] button:active,
+html[data-motion="reduce"] .btn:active,
+html[data-motion="reduce"] .float-btn:active,
+html[data-motion="reduce"] [type="button"]:active,
+html[data-motion="reduce"] [type="submit"]:active,
+html[data-motion="reduce"] .bnav-item:active svg,
+html[data-motion="reduce"] .al-media-zoom:hover img,
+html[data-motion="reduce"] .al-media-zoom:hover video { transform: none !important; }
+html[data-motion="reduce"] .al-skeleton::after,
+html[data-motion="reduce"] .al-spinner,
+html[data-motion="reduce"] .al-typing > span,
+html[data-motion="reduce"] .al-loadbar::before { animation: none !important; }
+html[data-motion="reduce"] #al-toast.al-toast-off { transform: translateX(-50%); }
+
+/* High Contrast — keep things crisp; no decorative motion */
+[data-theme="contrast"] .al-media-zoom:hover img,
+[data-theme="contrast"] .menu-pop { animation: none; transform: none; }

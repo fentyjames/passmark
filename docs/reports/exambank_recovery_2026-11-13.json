@@ -1,0 +1,288 @@
+{
+ "summary": {
+  "papers": 21,
+  "recoverable": 0,
+  "changed_text": 0,
+  "number_gaps": 9,
+  "incomplete": 0,
+  "recovered": 0,
+  "mode": "dry-run"
+ },
+ "papers": [
+  {
+   "paper": "71e9bf3a-1ed0-4480-b49d-9afa57ca2a03",
+   "title": "WASSCE Agricultural Science 2000",
+   "filed": 70,
+   "parsed_now": 70,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "a0da5e5e-c859-44c4-8392-71b0c67453be",
+   "title": "WASSCE Agricultural Science 2001",
+   "filed": 70,
+   "parsed_now": 70,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "99f92a24-884c-45a8-944b-bfd9dce3d1ff",
+   "title": "WASSCE Agricultural Science 2002",
+   "filed": 70,
+   "parsed_now": 70,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "8d8c88a8-52db-41ec-b94b-c42c07f12947",
+   "title": "WASSCE Biology 2011",
+   "filed": 68,
+   "parsed_now": 68,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "051007e5-c130-47d7-b138-90b760db53ee",
+   "title": "WASSCE Chemistry 2011",
+   "filed": 58,
+   "parsed_now": 58,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "e70d6b50-dd47-4508-b873-382188d86290",
+   "title": "WASSCE Christian Religious Knowledge 2010",
+   "filed": 57,
+   "parsed_now": 58,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [
+    24,
+    25,
+    27,
+    28
+   ],
+   "notes": [
+    {
+     "number": 26,
+     "page": 6,
+     "text": "[Questions 24 to 28 are on a page missing from the scanned copy of this paper.]"
+    }
+   ],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "23a13b53-3951-4183-8e99-d7415791dc7e",
+   "title": "WASSCE Christian Religious Knowledge 2011",
+   "filed": 62,
+   "parsed_now": 62,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "dbc8a6ec-e3a3-4dca-83e5-58b774cfa368",
+   "title": "WASSCE Economics 2011",
+   "filed": 62,
+   "parsed_now": 62,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "a2255d62-56ae-410c-bfc2-b29440d1168b",
+   "title": "WASSCE English Language 2011",
+   "filed": 100,
+   "parsed_now": 100,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "33fe9dba-4c0f-4cb6-8751-c4c6eb005f67",
+   "title": "WASSCE English Language 2011",
+   "filed": 7,
+   "parsed_now": 7,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "6f370e57-755e-4ffc-a1db-49a2b87ad69f",
+   "title": "WASSCE English Language 2011",
+   "filed": 60,
+   "parsed_now": 60,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "458125a7-1ff4-488d-a85b-ad6bea3c724d",
+   "title": "WASSCE English Language 2013",
+   "filed": 100,
+   "parsed_now": 100,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "46efdb1e-a617-4069-866e-462484b6a0c0",
+   "title": "WASSCE Financial Accounting 2011",
+   "filed": 59,
+   "parsed_now": 59,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "c121d445-d3ef-4e38-b85e-a05fe1d72880",
+   "title": "WASSCE Further Mathematics 2011",
+   "filed": 34,
+   "parsed_now": 35,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [
+    1,
+    2,
+    3,
+    10,
+    11
+   ],
+   "notes": [
+    {
+     "number": 12,
+     "page": 2,
+     "text": "[Questions 1 to 3 and 10 to 12 are on pages missing from the scanned copy of this paper.]"
+    }
+   ],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "6f85335e-aebc-4594-9922-ea5026b694f0",
+   "title": "WASSCE Further Mathematics 2011",
+   "filed": 18,
+   "parsed_now": 18,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "be4e5fb7-8c1a-42fa-ad64-803a1ec12f09",
+   "title": "WASSCE Geography 2011",
+   "filed": 58,
+   "parsed_now": 58,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "e1927191-bfd4-4aa9-9592-d8bc60d8e1e1",
+   "title": "WASSCE Literature in English 2008",
+   "filed": 12,
+   "parsed_now": 12,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "c07dfb63-06da-4f4b-b0ce-433696c4b1ac",
+   "title": "WASSCE Literature in English 2011",
+   "filed": 58,
+   "parsed_now": 58,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "7c89fda7-f020-41ac-8b81-dbb7fca6c08d",
+   "title": "WASSCE Mathematics 2013",
+   "filed": 50,
+   "parsed_now": 50,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "a5b89935-d670-4097-9337-74b5e382c7d2",
+   "title": "WASSCE Mathematics 2013",
+   "filed": 15,
+   "parsed_now": 15,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  },
+  {
+   "paper": "7e7eb75d-c465-454c-98d0-6d4c76534940",
+   "title": "WASSCE Physics 2011",
+   "filed": 75,
+   "parsed_now": 75,
+   "recoverable": [],
+   "changed_text": [],
+   "number_gaps": [],
+   "notes": [],
+   "incomplete": [],
+   "has_text": true
+  }
+ ]
+}

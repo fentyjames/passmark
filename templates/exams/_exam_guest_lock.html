@@ -1,0 +1,51 @@
+{% load i18n %}
+{# Shown instead of the paper once a guest has used today's practice papers (services/guest_quota.py). #}
+{# Reads window.alExamQuota (set in _exam_focus_bar.html) and counts down to the next local midnight. #}
+<section class="exf-lock" x-data="exfLock()" x-show="q.applies && q.locked" x-cloak
+         role="status" aria-labelledby="exf-lock-h" data-testid="exf-guest-lock">
+  <div class="exf-lock__icon" aria-hidden="true">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+  </div>
+  <h2 id="exf-lock-h">{% trans "You have used today's practice papers" %}</h2>
+  <p x-text="T.used(q.limit)"></p>
+  <p>{% trans "Practice opens again at midnight." %}</p>
+  <p class="exf-lock__clock" x-show="left" x-text="left" :aria-label="T.opensIn(left)"></p>
+  <div class="exf-lock__actions">
+    {% if user.is_authenticated %}
+    <a href="/exams/progress/" class="al-btn al-btn-primary">{% trans "Review my results" %}</a>
+    <a href="/dashboard/" class="al-btn al-btn-secondary">{% trans "Back to dashboard" %}</a>
+    {% else %}
+    <a href="/login/?next=/exams/practice/" class="al-btn al-btn-primary">{% trans "Sign in for more practice" %}</a>
+    <a href="/exams/free/" class="al-btn al-btn-secondary">{% trans "Take the free exam" %}</a>
+    {% endif %}
+  </div>
+  {% if user.is_authenticated %}
+  <p class="mt-3 text-xs">{% trans "Guest accounts have a daily limit. When your school approves your account, the limit is lifted." %}</p>
+  {% endif %}
+</section>
+<script>
+  window.EXF_LOCK_T = {
+    used: function (n) { return interpolate(ngettext('Guests can practise %s paper a day.', 'Guests can practise %s papers a day.', n), [n]); },
+    opensIn: function (t) { return interpolate(gettext('Practice opens again in %s'), [t]); },
+  };
+  function exfLock() {
+    return {
+      T: window.EXF_LOCK_T,
+      q: Object.assign({ applies: false, locked: false, limit: 5 }, window.alExamQuota || {}),
+      left: '',
+      init() {
+        window.addEventListener('al:exam-quota', (e) => { this.q = Object.assign({}, this.q, e.detail || {}); this.tick(); });
+        this.tick();
+        setInterval(() => this.tick(), 1000);
+      },
+      tick() {
+        if (!this.q.locked || !this.q.resets_at) { this.left = ''; return; }
+        const ms = new Date(this.q.resets_at).getTime() - Date.now();
+        // Reload once when midnight passes (not again if the server's clock is behind).
+        if (ms <= 0) { this.left = ''; if (ms > -3000 && !this._reloading) { this._reloading = true; location.reload(); } return; }
+        const s = Math.floor(ms / 1000), pad = (n) => String(n).padStart(2, '0');
+        this.left = pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+      },
+    };
+  }
+</script>

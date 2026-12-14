@@ -1,0 +1,757 @@
+{% extends "base.html" %}
+{% load i18n al_i18n %}
+{% block title %}{% trans "Sessions & devices" %} — PassMark Online{% endblock %}
+{% block nav_admin_sessions %}nav-active{% endblock %}
+{% block nav_admin_sessions_auditor %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Sessions & devices" as t_title %}
+{% trans "Who is signed in, from which device, and recent sign-in attempts. Ending a session signs that device out on its next request; every action is recorded in the audit log." as t_desc %}
+{% trans "Sessions" as t_tab_sessions %}
+{% trans "Devices" as t_tab_devices %}
+{% trans "Sign-in attempts" as t_tab_attempts %}
+{% trans "Search name, email or ID…" as t_search_ph %}
+{% trans "Search" as t_search_label %}
+{% trans "Organisation" as t_org %}
+{% trans "All organisations" as t_org_all %}
+{% trans "No organisation" as t_org_none %}
+{% trans "Status" as t_status %}
+{% trans "Any status" as t_status_any %}
+{% trans "Device type" as t_dtype %}
+{% trans "Any device" as t_dtype_any %}
+{% trans "IP address starts with" as t_ip %}
+{% trans "From" as t_from %}
+{% trans "To" as t_to %}
+{% trans "New devices only" as t_new_only %}
+{% trans "Result" as t_result %}
+{% trans "Any result" as t_result_any %}
+{% trans "Succeeded" as t_succeeded %}
+{% trans "Failed" as t_failed %}
+{% trans "Apply" as t_apply %}
+{% trans "Clear" as t_clear %}
+{% trans "Export CSV" as t_export_csv %}
+{% trans "Export Excel" as t_export_xlsx %}
+{% trans "Export PDF" as t_export_pdf %}
+{% trans "User" as t_col_user %}
+{% trans "Device" as t_col_device %}
+{% trans "Network" as t_col_network %}
+{% trans "Signed in" as t_col_signed_in %}
+{% trans "Last activity" as t_col_last %}
+{% trans "Last seen" as t_col_last_seen %}
+{% trans "Active sessions" as t_col_active %}
+{% trans "Time" as t_col_time %}
+{% trans "Actions" as t_col_actions %}
+{% trans "End session" as t_revoke %}
+{% trans "Deactivate" as t_deactivate %}
+{% trans "Previous" as t_prev %}
+{% trans "Next" as t_next %}
+{% trans "Access denied" as t_denied_title %}
+{% trans "Your account does not have permission to view this page." as t_denied_desc %}
+{% trans "Nothing matches these filters." as t_empty %}
+{% trans "A device is a browser or app install that presented the same device ID — not a verified physical device. Browser, system and location are reported by the device and can be wrong." as t_device_note %}
+{% trans "You're offline — revoking needs a connection to the server." as t_offline %}
+{% trans "Active sessions" as t_k_active %}
+{% trans "People signed in on more than one device" as t_k_concurrent %}
+{% trans "Failed sign-ins (24 h)" as t_k_failed %}
+{% trans "New devices (7 days)" as t_k_new %}
+{% trans "Locked accounts" as t_k_locked %}
+{% trans "Reason (recorded in the audit log)" as t_reason %}
+{% trans "Cancel" as t_cancel %}
+{% trans "Pagination" as t_pagination %}
+{% trans "End this session?" as t_p1 %}
+{% trans "{name} will be signed out on {device} at their next request." as t_p2 %}
+{% trans "Deactivate this device?" as t_p3 %}
+{% trans "{name}'s sessions on {device} end now, and the next sign-in from it counts as a new device." as t_p4 %}
+{% trans "Session ended" as t_p5 %}
+{% trans "Device deactivated" as t_p6 %}
+{% trans "Action failed ({code})" as t_p7 %}
+{% trans "Export failed" as t_p8 %}
+{% trans "A reason of at least 3 characters is required." as t_p9 %}
+{% trans "Unknown account" as t_p10 %}
+{% trans "School network" as t_p11 %}
+{% trans "Unknown location" as t_p12 %}
+{% trans "Active" as t_s_active %}
+{% trans "Ended" as t_s_revoked %}
+{% trans "Revoked by an administrator" as t_rv_Admin %}
+{% trans "Signed out everywhere by an administrator" as t_rv_AdminAll %}
+{% trans "Device deactivated" as t_rv_Device %}
+{% trans "Too many active sessions" as t_rv_Limit %}
+{% trans "Signed out" as t_rv_Logout %}
+{% trans "Signed out from another device" as t_rv_Other %}
+{% trans "Password changed" as t_rv_Password %}
+{% trans "Account suspended" as t_rv_Suspend %}
+{% trans "Expired" as t_s_expired %}
+{% trans "Signed out" as t_s_logged_out %}
+{% trans "Deactivated" as t_s_deactivated %}
+{% trans "New device" as t_new_device %}
+{% trans "Offline sync" as t_kind_sync %}
+{% trans "Phone" as t_dt_mobile %}
+{% trans "Tablet" as t_dt_tablet %}
+{% trans "Computer" as t_dt_desktop %}
+{% trans "Unknown device" as t_dt_unknown %}
+{% trans "Wrong email or password" as t_r_bad %}
+{% trans "Account locked" as t_r_locked %}
+{% trans "Account inactive" as t_r_inactive %}
+{% trans "Wrong verification code" as t_r_mfa %}
+{% trans "End session — {name}" as t_aria_revoke %}
+{% trans "Deactivate {device}" as t_aria_deactivate %}
+{% trans "Reports" as t_tab_reports %}
+{% trans "Suspicious (24 h)" as t_k_suspicious %}
+{% trans "Report" as t_report %}
+{% trans "Active sessions" as t_rp_active %}
+{% trans "Signed in on several devices" as t_rp_concurrent %}
+{% trans "Failed sign-ins" as t_rp_failed %}
+{% trans "Suspicious access" as t_rp_suspicious %}
+{% trans "New devices" as t_rp_new %}
+{% trans "Sign-in history" as t_rp_history %}
+{% trans "Repeated failed sign-ins (account)" as t_rule_account %}
+{% trans "Repeated failed sign-ins (address)" as t_rule_ip %}
+{% trans "Signed in after failures" as t_rule_success %}
+{% trans "First sign-in from a new country" as t_rule_country %}
+{% trans "More devices than allowed" as t_rule_limit %}
+{% trans "Many different addresses" as t_rule_ips %}
+{% trans "Rule" as t_col_rule %}
+{% trans "Details" as t_col_details %}
+{% trans "Failures" as t_col_failures %}
+{% trans "Reasons" as t_col_reasons %}
+{% trans "Devices" as t_col_devices %}
+{% trans "First" as t_col_first %}
+{% trans "Last" as t_col_lastat %}
+{% trans "View user" as t_view_user %}
+{% trans "Over the limit" as t_over_limit %}
+{% trans "View user — {name}" as t_aria_view %}
+{% trans "Results are incomplete — the time window had more activity than a report reads at once. Narrow the dates." as t_rp_truncated %}
+{% trans "Filters" as t_filters %}
+{% trans "{report} · {summary}" as t_rp_line %}
+{% i18n_script "session-admin-i18n" revokeTitle=t_p1 revokeText=t_p2 deactivateTitle=t_p3 deactivateText=t_p4 revoked=t_p5 deactivated=t_p6 actionFailed=t_p7 exportFailed=t_p8 reasonRequired=t_p9 unknownAccount=t_p10 schoolNetwork=t_p11 unknownLocation=t_p12 sActive=t_s_active sRevoked=t_s_revoked sExpired=t_s_expired sLoggedOut=t_s_logged_out sDeactivated=t_s_deactivated rBad=t_r_bad rLocked=t_r_locked rInactive=t_r_inactive rMfa=t_r_mfa ariaRevoke=t_aria_revoke ariaDeactivate=t_aria_deactivate rvAdmin=t_rv_Admin rvAdminAll=t_rv_AdminAll rvDevice=t_rv_Device rvLimit=t_rv_Limit rvLogout=t_rv_Logout rvOther=t_rv_Other rvPassword=t_rv_Password rvSuspend=t_rv_Suspend dtMobile=t_dt_mobile dtTablet=t_dt_tablet dtDesktop=t_dt_desktop dtUnknown=t_dt_unknown ruleAccount=t_rule_account ruleIp=t_rule_ip ruleSuccess=t_rule_success ruleCountry=t_rule_country ruleLimit=t_rule_limit ruleIps=t_rule_ips reportLine=t_rp_line kActive=t_rp_active kConcurrent=t_rp_concurrent kFailed=t_rp_failed kSuspicious=t_rp_suspicious kNewDevices=t_rp_new kHistory=t_rp_history ariaView=t_aria_view %}
+
+<style>
+  .sa-kpis { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin-bottom: 1.5rem; }
+  .sa-contents { display: contents; }
+  .sa-kpi { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: var(--r-card); padding: .75rem .9rem; min-width: 0; }
+  .sa-kpi dt { font-size: .75rem; color: var(--t-muted); }
+  .sa-kpi dd { font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.25rem; font-weight: 600; color: var(--t-text); }
+  .sa-tabs { display: flex; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--t-border); margin-bottom: 1rem; }
+  .sa-tab { padding: .6rem .9rem; min-height: 44px; font-size: .875rem; color: var(--t-muted2); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .sa-tab[aria-selected="true"] { color: var(--t-text); border-bottom-color: #1d4ed8; font-weight: 600; }
+  .al-btn.sa-filter-toggle { display: none; margin-bottom: .5rem; }
+  @media (max-width: 640px) {
+    .al-btn.sa-filter-toggle { display: inline-flex; }
+    .al-filters.sa-filters--collapsed { display: none; }
+  }
+  .sa-status { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+  .sa-status--ok { color: var(--t-success); }
+  .sa-status--off { color: var(--t-muted2); }
+  .sa-status--bad { color: var(--t-error); }
+  .sa-note { font-size: .8rem; color: var(--t-muted2); margin-bottom: .75rem; }
+  .sa-sub { display: block; font-size: .75rem; color: var(--t-muted); }
+  #sa-dialog { border: none; border-radius: var(--r-card); padding: 1.5rem; width: min(520px, 92vw);
+    background: var(--t-surface); color: var(--t-text); box-shadow: var(--elev-3); }
+  #sa-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+</style>
+
+<div x-data="sessionAdminPage()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <div x-show="denied" x-cloak class="text-center py-20">
+    <h2 class="font-display font-semibold text-lg mb-2">{{ t_denied_title }}</h2>
+    <p class="text-muted2 text-sm max-w-sm mx-auto">{{ t_denied_desc }}</p>
+  </div>
+
+  <div x-show="!denied" x-cloak>
+    <dl class="sa-kpis" aria-live="polite">
+      <div class="sa-kpi"><dt>{{ t_k_active }}</dt><dd x-text="fmt(stats.active_sessions)">—</dd></div>
+      <div class="sa-kpi"><dt>{{ t_k_concurrent }}</dt><dd x-text="fmt(stats.users_with_concurrent_sessions)">—</dd></div>
+      <div class="sa-kpi"><dt>{{ t_k_failed }}</dt><dd x-text="fmt(stats.failed_logins_24h)">—</dd></div>
+      <div class="sa-kpi"><dt>{{ t_k_new }}</dt><dd x-text="fmt(stats.new_devices_7d)">—</dd></div>
+      <div class="sa-kpi"><dt>{{ t_k_locked }}</dt><dd x-text="fmt(stats.locked_accounts)">—</dd></div>
+      <div class="sa-kpi"><dt>{{ t_k_suspicious }}</dt><dd x-text="fmt(stats.suspicious_24h)">—</dd></div>
+    </dl>
+
+    <p class="sa-note" role="status" x-show="!online" x-cloak>{{ t_offline }}</p>
+
+    <div class="sa-tabs" role="tablist" aria-label="{{ t_title }}"
+         @keydown.right.prevent="moveTab(1)" @keydown.left.prevent="moveTab(-1)">
+      <template x-for="t in TABS" :key="t">
+        <button type="button" role="tab" class="sa-tab" :id="'sa-tab-' + t" :aria-controls="'sa-panel-' + t"
+                :aria-selected="tab === t ? 'true' : 'false'" :tabindex="tab === t ? 0 : -1"
+                @click="selectTab(t)" x-text="tabLabel(t)"></button>
+      </template>
+    </div>
+
+    <section role="tabpanel" :id="'sa-panel-' + tab" :aria-labelledby="'sa-tab-' + tab" tabindex="0">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm sa-filter-toggle" :aria-expanded="filtersOpen ? 'true' : 'false'"
+              aria-controls="sa-filter-form" @click="filtersOpen = !filtersOpen">{{ t_filters }}</button>
+      <form id="sa-filter-form" class="al-filters" :class="{ 'sa-filters--collapsed': !filtersOpen }" @submit.prevent="load(1)">
+        <div class="al-field" x-show="tab === 'reports'">
+          <label for="sa-report" class="al-field__label">{{ t_report }}</label>
+          <select id="sa-report" class="al-field__control" :value="rep.kind" @change="selectReport($event.target.value)">
+            <option value="active">{{ t_rp_active }}</option>
+            <option value="concurrent">{{ t_rp_concurrent }}</option>
+            <option value="failed">{{ t_rp_failed }}</option>
+            <option value="suspicious">{{ t_rp_suspicious }}</option>
+            <option value="new-devices">{{ t_rp_new }}</option>
+            <option value="history">{{ t_rp_history }}</option>
+          </select>
+        </div>
+        <div class="al-field" x-show="tab !== 'reports'">
+          <label for="sa-q" class="al-field__label">{{ t_search_label }}</label>
+          <input id="sa-q" type="search" class="al-field__control" x-model="f.q" placeholder="{{ t_search_ph }}">
+        </div>
+        <div class="al-field">
+          <label for="sa-org" class="al-field__label">{{ t_org }}</label>
+          <select id="sa-org" class="al-field__control" x-model="f.organization">
+            <option value="">{{ t_org_all }}</option>
+            <option value="none">{{ t_org_none }}</option>
+            <template x-for="o in orgs" :key="o.id"><option :value="o.id" x-text="o.name"></option></template>
+          </select>
+        </div>
+        <div class="al-field al-filters__half" x-show="tab === 'reports' && WINDOWED.includes(rep.kind)">
+          <label for="sa-rfrom" class="al-field__label">{{ t_from }}</label>
+          <input id="sa-rfrom" type="date" class="al-field__control" x-model="f.from">
+        </div>
+        <div class="al-field al-filters__half" x-show="tab === 'reports' && WINDOWED.includes(rep.kind)">
+          <label for="sa-rto" class="al-field__label">{{ t_to }}</label>
+          <input id="sa-rto" type="date" class="al-field__control" x-model="f.to" :min="f.from || null">
+        </div>
+        <div class="sa-contents" x-show="tab !== 'reports'">
+        <div class="al-field" x-show="tab !== 'attempts'">
+          <label for="sa-status" class="al-field__label">{{ t_status }}</label>
+          <select id="sa-status" class="al-field__control" x-model="f.status">
+            <option value="">{{ t_status_any }}</option>
+            <template x-for="s in statusOptions()" :key="s"><option :value="s" x-text="statusLabel(s)"></option></template>
+          </select>
+        </div>
+        <div class="al-field" x-show="tab === 'attempts'">
+          <label for="sa-success" class="al-field__label">{{ t_result }}</label>
+          <select id="sa-success" class="al-field__control" x-model="f.success">
+            <option value="">{{ t_result_any }}</option>
+            <option value="true">{{ t_succeeded }}</option>
+            <option value="false">{{ t_failed }}</option>
+          </select>
+        </div>
+        <div class="al-field" x-show="tab !== 'attempts'">
+          <label for="sa-dtype" class="al-field__label">{{ t_dtype }}</label>
+          <select id="sa-dtype" class="al-field__control" x-model="f.device_type">
+            <option value="">{{ t_dtype_any }}</option>
+            <template x-for="d in ['mobile', 'tablet', 'desktop', 'unknown']" :key="d"><option :value="d" x-text="deviceTypeLabel(d)"></option></template>
+          </select>
+        </div>
+        <div class="al-field" x-show="can('view_sensitive') && tab !== 'devices'">
+          <label for="sa-ip" class="al-field__label">{{ t_ip }}</label>
+          <input id="sa-ip" type="text" inputmode="decimal" class="al-field__control" x-model="f.ip">
+        </div>
+        <div class="al-field al-filters__half">
+          <label for="sa-from" class="al-field__label">{{ t_from }}</label>
+          <input id="sa-from" type="date" class="al-field__control" x-model="f.from">
+        </div>
+        <div class="al-field al-filters__half">
+          <label for="sa-to" class="al-field__label">{{ t_to }}</label>
+          <input id="sa-to" type="date" class="al-field__control" x-model="f.to" :min="f.from || null">
+        </div>
+        </div>
+        <div class="al-filters__actions">
+          <label class="al-filters__check" x-show="tab === 'sessions'">
+            <input type="checkbox" x-model="f.new_device"> {{ t_new_only }}
+          </label>
+          <span class="al-filters__buttons">
+            <button type="button" class="al-btn al-btn-secondary" :disabled="!hasFilters()" @click="clearFilters()">{{ t_clear }}</button>
+            <button type="submit" class="al-btn al-btn-primary" :disabled="loading">{{ t_apply }}</button>
+          </span>
+        </div>
+      </form>
+
+      <div class="flex items-center justify-between gap-2 mb-3" x-show="can('export')">
+        <p class="sa-note" x-show="tab === 'devices'">{{ t_device_note }}</p>
+        <span class="flex gap-2 ms-auto">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="downloading" @click="download('csv')">{{ t_export_csv }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="downloading" @click="download('xlsx')">{{ t_export_xlsx }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="downloading" @click="download('pdf')">{{ t_export_pdf }}</button>
+        </span>
+      </div>
+      <p class="sa-note" x-show="tab === 'devices' && !can('export')">{{ t_device_note }}</p>
+      <p class="sa-note" x-show="tab === 'reports'" x-text="summaryText()"></p>
+      <p class="sa-note" role="status" x-show="tab === 'reports' && rep.summary.truncated" x-cloak>{{ t_rp_truncated }}</p>
+
+      <div class="bg-surface border border-border rounded-2xl overflow-x-auto">
+        <!-- Sessions -->
+        <template x-if="tab === 'sessions' || (tab === 'reports' && ['active', 'history'].includes(rep.kind))">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr class="text-start">
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_device }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_network }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_signed_in }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_last }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_status }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_actions }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="r in rows" :key="r.id">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user.name"></span><span class="sa-sub" x-text="r.user.email"></span></div>
+                  </div></td>
+                <td data-label="{{ t_col_device }}" class="px-4 py-3">
+                  <span x-text="r.browser + ' · ' + r.os"></span>
+                  <span class="sa-sub"><span x-text="deviceTypeLabel(r.device_type)"></span><template x-if="r.is_new_device"><span> · {{ t_new_device }}</span></template></span>
+                </td>
+                <td data-label="{{ t_col_network }}" class="px-4 py-3 al-col-lo"><span class="font-mono text-xs" x-text="r.ip || '—'"></span><span class="sa-sub" x-text="place(r)"></span></td>
+                <td data-label="{{ t_col_signed_in }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.created_at)"></td>
+                <td data-label="{{ t_col_last }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" x-text="fmtTime(r.last_activity_at)"></td>
+                <td data-label="{{ t_status }}" class="px-4 py-3">
+                  <span class="sa-status" :class="r.status === 'active' ? 'sa-status--ok' : 'sa-status--off'">
+                    <span aria-hidden="true" x-text="r.status === 'active' ? '●' : '○'"></span><span x-text="statusLabel(r.status)"></span>
+                  </span>
+                  <span class="sa-sub" x-show="r.status === 'revoked' && revokeReasonLabel(r.revoke_reason)" x-text="revokeReasonLabel(r.revoke_reason)"></span>
+                </td>
+                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
+                  <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="r.actions.revoke"
+                          :disabled="!online" :aria-label="aria('ariaRevoke', r.user.name, r.browser)"
+                          @click="ask('revoke', r, $event.currentTarget)">{{ t_revoke }}</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <!-- Devices -->
+        <template x-if="tab === 'devices' || (tab === 'reports' && rep.kind === 'new-devices')">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_device }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_last_seen }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_network }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_active }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_status }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_actions }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="r in rows" :key="r.id">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user.name"></span><span class="sa-sub" x-text="r.user.email"></span></div>
+                  </div></td>
+                <td data-label="{{ t_col_device }}" class="px-4 py-3"><span x-text="r.name"></span>
+                  <span class="sa-sub"><span x-text="deviceTypeLabel(r.device_type)"></span><template x-if="r.kind === 'offline_sync'"><span> · {{ t_kind_sync }}</span></template></span></td>
+                <td data-label="{{ t_col_last_seen }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.last_seen_at)"></td>
+                <td data-label="{{ t_col_network }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="r.ip || '—'"></td>
+                <td data-label="{{ t_col_active }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="r.active_sessions"></td>
+                <td data-label="{{ t_status }}" class="px-4 py-3">
+                  <span class="sa-status" :class="r.status === 'active' ? 'sa-status--ok' : 'sa-status--off'">
+                    <span aria-hidden="true" x-text="r.status === 'active' ? '●' : '○'"></span><span x-text="statusLabel(r.status)"></span>
+                  </span>
+                </td>
+                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
+                  <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="r.actions.deactivate"
+                          :disabled="!online" :aria-label="aria('ariaDeactivate', r.user.name, r.name)"
+                          @click="ask('deactivate', r, $event.currentTarget)">{{ t_deactivate }}</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <!-- Sign-in attempts -->
+        <template x-if="tab === 'attempts'">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_time }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_result }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_network }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_device }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="r in rows" :key="r.id">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_time }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.created_at)"></td>
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user ? r.user.name : I.unknownAccount"></span></div>
+                  </div></td>
+                <td data-label="{{ t_result }}" class="px-4 py-3">
+                  <span class="sa-status" :class="r.success ? 'sa-status--ok' : 'sa-status--bad'">
+                    <span aria-hidden="true" x-text="r.success ? '✓' : '✕'"></span>
+                    <span x-text="r.success ? '{{ t_succeeded|escapejs }}' : reasonLabel(r.failure_reason)"></span>
+                  </span>
+                </td>
+                <td data-label="{{ t_col_network }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="r.ip || '—'"></td>
+                <td data-label="{{ t_col_device }}" class="px-4 py-3 al-col-lo" x-text="r.browser + ' · ' + r.os"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <!-- Report: signed in on several devices -->
+        <template x-if="tab === 'reports' && rep.kind === 'concurrent'">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_active }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_devices }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_last }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_actions }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="(r, i) in rows" :key="(r.user ? r.user.id : '') + '-' + i">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user ? r.user.name : I.unknownAccount"></span><template x-if="r.user"><span class="sa-sub" x-text="r.user.email"></span></template></div>
+                  </div></td>
+                <td data-label="{{ t_col_active }}" class="px-4 py-3">
+                  <span class="font-mono text-xs" x-text="r.active_sessions + (r.limit ? ' / ' + r.limit : '')"></span>
+                  <template x-if="r.over_limit"><span class="sa-status sa-status--bad"><span aria-hidden="true">⚠</span><span>{{ t_over_limit }}</span></span></template>
+                </td>
+                <td data-label="{{ t_col_devices }}" class="px-4 py-3 al-col-lo" x-text="(r.devices || []).join(', ') || '—'"></td>
+                <td data-label="{{ t_col_last }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.last_activity_at)"></td>
+                <td data-label="{{ t_col_actions }}" class="px-4 py-3"><template x-if="r.user"><a :href="'/admin-tools/users/' + r.user.id + '/'" class="al-btn al-btn-ghost al-btn-sm" :aria-label="aria('ariaView', r.user.name, '')">{{ t_view_user }}</a></template></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <!-- Report: failed sign-ins -->
+        <template x-if="tab === 'reports' && rep.kind === 'failed'">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_failures }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_reasons }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_first }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_lastat }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="(r, i) in rows" :key="(r.user ? r.user.id : '') + '-' + i">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user ? r.user.name : I.unknownAccount"></span><template x-if="r.user"><span class="sa-sub" x-text="r.user.email"></span></template></div>
+                  </div></td>
+                <td data-label="{{ t_col_failures }}" class="px-4 py-3 font-mono text-xs" x-text="r.failures"></td>
+                <td data-label="{{ t_col_reasons }}" class="px-4 py-3 al-col-lo" x-text="reasonsText(r)"></td>
+                <td data-label="{{ t_col_first }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" x-text="fmtTime(r.first_at)"></td>
+                <td data-label="{{ t_col_lastat }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.last_at)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <!-- Report: suspicious access -->
+        <template x-if="tab === 'reports' && rep.kind === 'suspicious'">
+        <table class="w-full text-sm al-table-cards">
+          <thead><tr>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_time }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_rule }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_details }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_user }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start al-col-lo">{{ t_col_network }}</th>
+            <th scope="col" class="px-4 py-3 font-semibold text-start">{{ t_col_actions }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="(r, i) in rows" :key="r.rule + '-' + i">
+              <tr class="border-t border-border">
+                <td data-label="{{ t_col_time }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.at)"></td>
+                <td data-label="{{ t_col_rule }}" class="px-4 py-3">
+                  <span class="sa-status sa-status--bad"><span aria-hidden="true">⚠</span><span x-text="ruleLabel(r.rule)"></span></span>
+                </td>
+                <td data-label="{{ t_col_details }}" class="px-4 py-3" x-text="r.reason"></td>
+                <td data-label="{{ t_col_user }}" class="px-4 py-3"><div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-sm" aria-hidden="true" :style="avatarStyle(r.user)">
+                      <template x-if="r.user && r.user.avatar"><img :src="r.user.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!(r.user && r.user.avatar)"><span x-text="AlAvatar.initials((r.user && r.user.name) || '?')"></span></template>
+                    </span>
+                    <div class="min-w-0"><span x-text="r.user ? r.user.name : I.unknownAccount"></span><template x-if="r.user"><span class="sa-sub" x-text="r.user.email"></span></template></div>
+                  </div></td>
+                <td data-label="{{ t_col_network }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="r.ip || '—'"></td>
+                <td data-label="{{ t_col_actions }}" class="px-4 py-3"><template x-if="r.user"><a :href="'/admin-tools/users/' + r.user.id + '/'" class="al-btn al-btn-ghost al-btn-sm" :aria-label="aria('ariaView', r.user.name, '')">{{ t_view_user }}</a></template></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </template>
+
+        <p class="text-center text-sm text-muted2 py-20" x-show="!loading && rows.length === 0">{{ t_empty }}</p>
+      </div>
+
+      <nav class="flex items-center justify-between mt-4" x-show="!loading && rows.length > 0" aria-label="{{ t_pagination }}">
+        <p class="text-xs text-muted" x-text="pageLabel()"></p>
+        <div class="flex items-center gap-2">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page <= 1" @click="load(pageInfo.page - 1)">{{ t_prev }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page >= pageInfo.pages" @click="load(pageInfo.page + 1)">{{ t_next }}</button>
+        </div>
+      </nav>
+    </section>
+  </div>
+
+  <dialog id="sa-dialog" x-ref="dialog" @close="onDialogClose()">
+    <form method="dialog" @submit.prevent="confirmAction()">
+      <h2 class="font-display font-semibold text-lg mb-2" x-text="dlg.title"></h2>
+      <p class="text-sm text-muted2 mb-3" x-text="dlg.text"></p>
+      <div class="al-field">
+        <label for="sa-reason" class="al-field__label">{{ t_reason }} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="sa-reason" type="text" class="al-field__control" x-model="dlg.reason" maxlength="500"
+               required aria-required="true" minlength="3" x-ref="reason">
+      </div>
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" class="al-btn al-btn-secondary" @click="$refs.dialog.close()">{{ t_cancel }}</button>
+        <button type="submit" class="al-btn al-btn-danger" :disabled="dlg.busy || !online" x-text="dlg.confirmText"></button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function sessionAdminPage() {
+  const I = JSON.parse(document.getElementById('session-admin-i18n').textContent);
+  const LOCALE = document.documentElement.lang || undefined;
+  const API = '/api/v1/session-admin/';
+  const toast = (msg) => window.dispatchEvent(new CustomEvent('al:toast', { detail: msg }));
+  const EMPTY = () => ({ q: '', organization: '', status: '', success: '', device_type: '', ip: '', from: '', to: '', new_device: false });
+  const STATUSES = { sessions: ['active', 'revoked', 'expired', 'logged_out'], devices: ['active', 'deactivated'] };
+  return {
+    I, TABS: ['sessions', 'devices', 'attempts', 'reports'],
+    REPORTS: ['active', 'concurrent', 'failed', 'suspicious', 'new-devices', 'history'],
+    WINDOWED: ['failed', 'suspicious', 'new-devices', 'history'],
+    rep: { kind: 'suspicious', summary: {}, window: {} }, filtersOpen: false,
+    denied: false, loading: true, downloading: false, online: navigator.onLine,
+    me: { capabilities: [] }, stats: {}, orgs: [], tab: 'sessions',
+    rows: [], pageInfo: { count: 0, page: 1, pages: 1 }, f: EMPTY(),
+    dlg: { kind: '', row: null, title: '', text: '', reason: '', confirmText: '', busy: false, trigger: null },
+
+    async init() {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login/'; return; }
+      window.addEventListener('online', () => { this.online = true; });
+      window.addEventListener('offline', () => { this.online = false; });
+      const params = new URLSearchParams(location.search);
+      if (this.TABS.includes(params.get('tab'))) this.tab = params.get('tab');
+      if (this.REPORTS.includes(params.get('kind'))) this.rep.kind = params.get('kind');
+      if (params.get('q')) this.f.q = params.get('q');
+      const res = await Auth.apiFetch(API + 'me/');
+      if (!res || !res.ok) { this.denied = true; this.loading = false; return; }
+      this.me = await res.json();
+      await Promise.all([this.fetchStats(), this.fetchOrgs(), this.load(1)]);
+    },
+
+    can(cap) { return (this.me.capabilities || []).includes(cap); },
+    tabLabel(t) { return { sessions: '{{ t_tab_sessions|escapejs }}', devices: '{{ t_tab_devices|escapejs }}', attempts: '{{ t_tab_attempts|escapejs }}', reports: '{{ t_tab_reports|escapejs }}' }[t]; },
+    selectTab(t) {
+      if (this.tab === t) return;
+      this.tab = t; this.f = EMPTY(); this.rep = { kind: this.rep.kind, summary: {}, window: {} }; this.rows = []; this.pageInfo = { count: 0, page: 1, pages: 1 }; this.load(1);
+      this.$nextTick(() => document.getElementById('sa-tab-' + t)?.focus());
+    },
+    moveTab(d) {
+      const i = (this.TABS.indexOf(this.tab) + d + this.TABS.length) % this.TABS.length;
+      this.selectTab(this.TABS[i]);
+    },
+    selectReport(kind) {
+      if (this.rep.kind === kind || !this.REPORTS.includes(kind)) return;
+      this.rep = { kind, summary: {}, window: {} };
+      this.rows = []; this.pageInfo = { count: 0, page: 1, pages: 1 };
+      this.load(1);
+    },
+    statusOptions() { return STATUSES[this.tab] || []; },
+
+    async fetchStats() {
+      const r = await Auth.apiFetch(API + 'stats/');
+      if (r && r.ok) this.stats = await r.json();
+    },
+    async fetchOrgs() {
+      // Reuse the user console's organisation list (same scope rules).
+      const r = await Auth.apiFetch('/api/v1/user-admin/organizations/');
+      if (r && r.ok) this.orgs = ((await r.json()).results || []).filter((o) => o && o.id);
+    },
+
+    params() {
+      const p = new URLSearchParams();
+      if (this.tab === 'reports') {
+        if (this.f.organization) p.set('organization', this.f.organization);
+        if (this.WINDOWED.includes(this.rep.kind)) {
+          if (this.f.from) p.set('from', this.f.from);
+          if (this.f.to) p.set('to', this.f.to);
+        }
+        return p;
+      }
+      for (const [k, v] of Object.entries(this.f)) {
+        if (k === 'new_device') { if (v) p.set(k, 'true'); continue; }
+        if (v) p.set(k, v);
+      }
+      return p;
+    },
+    async load(page) {
+      this.loading = true;
+      const p = this.params();
+      p.set('page', page); p.set('page_size', 20);
+      const tab = this.tab, kind = this.rep.kind;
+      history.replaceState(null, '', '?tab=' + tab + (tab === 'reports' ? '&kind=' + kind : '') + (this.f.q ? '&q=' + encodeURIComponent(this.f.q) : ''));
+      try {
+        const res = await Auth.apiFetch(API + (tab === 'reports' ? 'reports/' + kind : tab) + '/?' + p.toString());
+        if (tab !== this.tab || kind !== this.rep.kind) return;
+        if (res && res.ok) {
+          const d = await res.json();
+          if (tab !== this.tab || kind !== this.rep.kind) return;
+          if (tab === 'reports') { this.rep.summary = d.summary || {}; this.rep.window = d.window || {}; }
+          this.rows = d.results || [];
+          this.pageInfo = { count: d.count, page: d.page, pages: d.pages };
+        } else if (res && res.status === 403) { this.denied = true; }
+        else { toast(await this.failMsg(res)); }
+      } catch { toast(I.actionFailed.replace('{code}', '?')); }
+      if (tab === this.tab && kind === this.rep.kind) this.loading = false;
+    },
+    hasFilters() { return Object.values(this.f).some(Boolean); },
+    clearFilters() { this.f = EMPTY(); this.load(1); },
+    pageLabel() {
+      // ngettext picks the language's own plural form (fr: 0 is singular, ar has six);
+      // msgids are anchored in static/js/i18n.js for the djangojs catalog.
+      const n = this.pageInfo.count;
+      return interpolate(ngettext('Page %(page)s of %(pages)s · %(count)s record',
+        'Page %(page)s of %(pages)s · %(count)s records', n),
+        { page: this.pageInfo.page, pages: this.pageInfo.pages || 1, count: this.fmt(n) }, true);
+    },
+
+    ask(kind, row, trigger) {
+      const device = kind === 'revoke' ? (row.browser + ' · ' + row.os) : row.name;
+      this.dlg = {
+        kind, row, trigger, reason: '', busy: false,
+        title: kind === 'revoke' ? I.revokeTitle : I.deactivateTitle,
+        text: (kind === 'revoke' ? I.revokeText : I.deactivateText)
+          .replace('{name}', row.user.name).replace('{device}', device),
+        confirmText: kind === 'revoke' ? '{{ t_revoke|escapejs }}' : '{{ t_deactivate|escapejs }}',
+      };
+      this.$refs.dialog.showModal();
+      this.$nextTick(() => this.$refs.reason && this.$refs.reason.focus());
+    },
+    onDialogClose() {
+      const t = this.dlg.trigger;
+      if (t && document.contains(t) && t.offsetParent !== null) t.focus();
+      else { const pnl = document.getElementById('sa-panel-' + this.tab); if (pnl) pnl.focus(); }
+      this.dlg.trigger = null;
+    },
+    async confirmAction() {
+      if (this.dlg.reason.trim().length < 3) { toast(I.reasonRequired); return; }
+      const { kind, row } = this.dlg;
+      const url = kind === 'revoke' ? `${API}sessions/${row.id}/revoke/` : `${API}devices/${row.id}/deactivate/`;
+      this.dlg.busy = true;
+      try {
+        const res = await Auth.apiFetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: this.dlg.reason.trim(), confirm: true }),
+        });
+        if (res && res.ok) {
+          toast(kind === 'revoke' ? I.revoked : I.deactivated);
+          this.$refs.dialog.close();
+          await Promise.all([this.load(this.pageInfo.page), this.fetchStats()]);
+        } else {
+          const d = res ? await res.json().catch(() => ({})) : null;
+          if (res && res.status === 409) { this.$refs.dialog.close(); this.load(this.pageInfo.page); }
+          AlDialog.apiError(d);
+        }
+      } catch { AlDialog.apiError(null); }
+      finally { this.dlg.busy = false; }
+    },
+
+    async download(kind) {
+      if (this.downloading) return;
+      this.downloading = true;
+      const p = this.params(); p.set('file', kind);
+      const url = API + (this.tab === 'reports' ? 'reports/' + this.rep.kind : this.tab) + '/export/?' + p.toString();
+      try {
+        if (kind === 'pdf' && window.AlPdf && window.AlPdf.openAuth) {
+          const ok = await window.AlPdf.openAuth(url, 'Session & Device Report');
+          if (!ok) toast(I.exportFailed);
+          return;
+        }
+        const res = await Auth.apiFetch(url);
+        if (!res || !res.ok) { toast(I.exportFailed); return; }
+        const blob = await res.blob();
+        const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = m ? m[1] : 'export.' + kind;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch { toast(I.exportFailed); }
+      finally { this.downloading = false; }
+    },
+
+    ruleLabel(code) {
+      return ({ failed_burst_account: I.ruleAccount, failed_burst_ip: I.ruleIp, success_after_failures: I.ruleSuccess,
+        new_country: I.ruleCountry, over_limit: I.ruleLimit, many_ips: I.ruleIps })[code] || code;
+    },
+    summaryText() {
+      // Plural form via ngettext, as in pageLabel.
+      const w = this.rep.window || {}, count = this.pageInfo.count;
+      const n = this.fmt(count);
+      const line = (!w.from && !w.to)
+        ? interpolate(ngettext('%(n)s record', '%(n)s records', count), { n }, true)
+        : interpolate(ngettext('%(n)s record · %(from)s – %(to)s', '%(n)s records · %(from)s – %(to)s', count),
+          { n, from: w.from ? this.fmtTime(w.from) : '—', to: w.to ? this.fmtTime(w.to) : '—' }, true);
+      // the picker sits in the collapsed filter form on phones: name the report here too
+      const name = ({ active: I.kActive, concurrent: I.kConcurrent, failed: I.kFailed, suspicious: I.kSuspicious,
+        'new-devices': I.kNewDevices, history: I.kHistory })[this.rep.kind];
+      return name ? I.reportLine.replace('{report}', name).replace('{summary}', line) : line;
+    },
+    reasonsText(r) {
+      return Object.entries(r.reasons || {}).filter(([, n]) => n > 0)
+        .map(([code, n]) => this.reasonLabel(code) + ' ' + n).join(', ') || '—';
+    },
+    avatarStyle(u) { return u && u.avatar ? '' : 'background:' + AlAvatar.colorFor((u && u.name) || '?'); },
+    statusLabel(s) {
+      return { active: I.sActive, revoked: I.sRevoked, expired: I.sExpired, logged_out: I.sLoggedOut, deactivated: I.sDeactivated }[s] || s;
+    },
+    async failMsg(res) {
+      let d = {};
+      if (res) { try { d = await res.json(); } catch { d = {}; } }
+      const fe = (d && d.field_errors) || {};
+      const one = (v) => (Array.isArray(v) ? v[0] : v);
+      const m = one(fe.detail) || one(fe.non_field_errors) || (typeof d.detail === 'string' && d.detail.indexOf('ErrorDetail(') < 0 && d.detail);
+      return (typeof m === 'string' && m) || I.actionFailed.replace('{code}', res ? res.status : '?');
+    },
+    revokeReasonLabel(code) { return ({ admin: I.rvAdmin, admin_all: I.rvAdminAll, device_deactivated: I.rvDevice, concurrent_limit: I.rvLimit, user_logout: I.rvLogout, user_other_devices: I.rvOther, password_change: I.rvPassword, suspend: I.rvSuspend })[code] || ''; },
+    deviceTypeLabel(t) {
+      return { mobile: I.dtMobile, tablet: I.dtTablet, desktop: I.dtDesktop }[t] || I.dtUnknown;
+    },
+    reasonLabel(r) {
+      return { bad_credentials: I.rBad, locked: I.rLocked, inactive: I.rInactive, mfa_failed: I.rMfa }[r] || r || '—';
+    },
+    place(r) {
+      if (r.city === 'School network') return I.schoolNetwork;
+      return [r.city, r.country].filter(Boolean).join(', ') || I.unknownLocation;
+    },
+    aria(key, name, device) { return (I[key] || '').replace('{name}', name).replace('{device}', device); },
+    fmt(n) { return (n === undefined || n === null) ? '—' : Number(n).toLocaleString(LOCALE); },
+    fmtTime(d) {
+      if (!d) return '—';
+      try { return new Date(d).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+      catch { return d; }
+    },
+  };
+}
+</script>
+{% endblock %}

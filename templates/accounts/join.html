@@ -1,0 +1,185 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Join my class" %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div x-data="joinPage()" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
+
+  <!-- Step 1: class code -->
+  <div x-show="step === 'code'">
+    <div class="mb-6">
+      <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Join my class" %}</h1>
+      <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">{% trans "Type the class code your teacher gave you." %}</p>
+    </div>
+    <form @submit.prevent="checkCode()" novalidate>
+      <div class="al-field">
+        <label for="join-code" class="al-field__label">{% trans "Class code" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="join-code" type="text" x-model="code" required aria-required="true"
+               autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12"
+               :aria-invalid="errors.code ? 'true' : 'false'" aria-describedby="join-code-err"
+               class="al-field__control font-mono tracking-widest uppercase" style="min-height:44px" />
+        <p id="join-code-err" class="al-field__error" role="alert" x-show="errors.code" x-cloak x-text="errors.code"></p>
+      </div>
+      <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2" style="min-height:44px">
+        <span x-text="loading ? gettext('Checking...') : gettext('Continue')"></span>
+      </button>
+    </form>
+    <p class="text-center text-sm text-muted mt-5">
+      <a href="/login/" class="text-sky hover:text-sky/80 font-medium transition-colors">{% trans "Back to sign in" %}</a>
+    </p>
+  </div>
+
+  <!-- Step 2: name and PIN -->
+  <div x-show="step === 'details'" x-cloak>
+    <div class="mb-6">
+      <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Tell us who you are" %}</h1>
+      <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">
+        <span x-text="interpolate(gettext('You are joining %(class)s at %(school)s.'), { 'class': className, 'school': schoolName }, true)"></span>
+      </p>
+    </div>
+    <form @submit.prevent="submit()" novalidate>
+      <div class="al-field">
+        <label for="join-first" class="al-field__label">{% trans "First name" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="join-first" type="text" x-model="firstName" required aria-required="true" autocomplete="given-name"
+               :aria-invalid="errors.first_name ? 'true' : 'false'" aria-describedby="join-first-err"
+               class="al-field__control" style="min-height:44px" />
+        <p id="join-first-err" class="al-field__error" role="alert" x-show="errors.first_name" x-cloak x-text="errors.first_name"></p>
+      </div>
+      <div class="al-field">
+        <label for="join-last" class="al-field__label">{% trans "Last name" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="join-last" type="text" x-model="lastName" required aria-required="true" autocomplete="family-name"
+               :aria-invalid="errors.last_name ? 'true' : 'false'" aria-describedby="join-last-err"
+               class="al-field__control" style="min-height:44px" />
+        <p id="join-last-err" class="al-field__error" role="alert" x-show="errors.last_name" x-cloak x-text="errors.last_name"></p>
+      </div>
+      <div class="al-field">
+        <label for="join-pin" class="al-field__label">{% trans "Choose a PIN" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="join-pin" type="password" x-model="pin" required aria-required="true"
+               inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password"
+               :aria-invalid="errors.pin ? 'true' : 'false'" aria-describedby="join-pin-hint join-pin-err"
+               class="al-field__control font-mono tracking-widest" style="min-height:44px" />
+        <p id="join-pin-hint" class="al-field__hint">{% trans "6 numbers. Do not use 123456 or the same number six times." %}</p>
+        <p id="join-pin-err" class="al-field__error" role="alert" x-show="errors.pin" x-cloak x-text="errors.pin"></p>
+      </div>
+      <div class="al-field">
+        <label for="join-pin2" class="al-field__label">{% trans "Type the PIN again" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="join-pin2" type="password" x-model="pinConfirm" required aria-required="true"
+               inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password"
+               :aria-invalid="errors.pin_confirm ? 'true' : 'false'" aria-describedby="join-pin2-err"
+               class="al-field__control font-mono tracking-widest" style="min-height:44px" />
+        <p id="join-pin2-err" class="al-field__error" role="alert" x-show="errors.pin_confirm" x-cloak x-text="errors.pin_confirm"></p>
+      </div>
+      <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2" style="min-height:44px">
+        <span x-text="loading ? gettext('Joining...') : gettext('Join class')"></span>
+      </button>
+      <button type="button" @click="back()" class="al-btn al-btn-ghost al-btn-block mt-2" style="min-height:44px">{% trans "Use a different code" %}</button>
+    </form>
+  </div>
+
+  <!-- Step 3: username reveal -->
+  <div x-show="step === 'done'" x-cloak class="text-center">
+    <h1 class="font-display font-bold text-2xl text-text mb-3">{% trans "You are in!" %}</h1>
+    <p class="text-sm text-muted mb-2">{% trans "Your username is" %}</p>
+    <p class="text-2xl text-text mb-2"><strong id="join-username" class="font-mono" x-text="username"></strong></p>
+    <p class="text-sm text-muted mb-6">{% trans "Write this down. You need it, with your PIN, every time you sign in." %}</p>
+    <a href="/join/waiting/" class="al-btn al-btn-primary al-btn-block" style="min-height:44px">{% trans "Continue" %}</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function joinPage() {
+    return {
+      step: 'code', code: '', className: '', schoolName: '',
+      firstName: '', lastName: '', pin: '', pinConfirm: '', username: '',
+      loading: false, errors: {},
+
+      normCode() { return (this.code || '').replace(/\s+/g, '').toUpperCase(); },
+      clearPins() { this.pin = ''; this.pinConfirm = ''; },
+      back() { this.clearPins(); this.errors = {}; this.step = 'code'; },
+
+      // Both endpoints are public (no Authorization header), so plain fetch.
+      async post(url, body) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          let data = null;
+          try { data = await res.json(); } catch (e) { data = null; }
+          return { res, data };
+        } catch (e) {
+          return { res: null, data: null };
+        }
+      },
+      fieldErrors(data) {
+        const out = {};
+        const fe = (data && data.field_errors) || {};
+        Object.keys(fe).forEach(k => {
+          const v = fe[k];
+          out[k] = Array.isArray(v) ? String(v[0]) : String(v);
+        });
+        return out;
+      },
+
+      async checkCode() {
+        this.errors = {};
+        this.code = this.normCode();
+        if (!this.code) { this.errors = { code: gettext('Type the class code your teacher gave you.') }; return; }
+        this.loading = true;
+        const { res, data } = await this.post('/api/v1/join/check/', { code: this.code });
+        this.loading = false;
+        if (res && res.ok) {
+          this.className = data.class_name || '';
+          this.schoolName = data.school_name || '';
+          this.step = 'details';
+          this.$nextTick(() => document.getElementById('join-first')?.focus());
+        } else if (res && res.status === 429) {
+          this.errors = { code: gettext('Too many tries. Please wait a few minutes and try again.') };
+        } else if (res && data && data.detail) {
+          this.errors = { code: String(data.detail) };
+        } else {
+          this.errors = { code: gettext('Could not reach the school server. Check your connection and try again.') };
+        }
+      },
+
+      async submit() {
+        this.errors = {};
+        this.loading = true;
+        const { res, data } = await this.post('/api/v1/join/', {
+          code: this.normCode(), first_name: this.firstName.trim(), last_name: this.lastName.trim(),
+          pin: this.pin, pin_confirm: this.pinConfirm,
+        });
+        this.loading = false;
+        if (res && res.status === 201 && data && data.access) {
+          // Same storage as sign-in; the PIN is never stored.
+          Auth.setTokens(data.access, data.refresh);
+          // Drop any previous user's cached profile so it cannot flash on a shared device.
+          try { localStorage.removeItem('user'); } catch (e) {}
+          this.username = data.username;
+          this.clearPins();
+          this.step = 'done';
+          return;
+        }
+        this.clearPins();
+        if (res && res.status === 400 && data && data.field_errors && Object.keys(data.field_errors).length) {
+          this.errors = this.fieldErrors(data);
+          // Any key without an inline slot (detail, code, non_field_errors, ...) would be invisible.
+          const inline = ['first_name', 'last_name', 'pin', 'pin_confirm'];
+          if (Object.keys(this.errors).some(k => inline.indexOf(k) === -1)) {
+            await AlDialog.apiError(data, { title: gettext('Could not join') });
+          }
+          return;
+        }
+        if (res && res.status === 429) {
+          this.errors = { code: gettext('Too many tries. Please wait a few minutes and try again.') };
+          this.step = 'code';
+          return;
+        }
+        await AlDialog.apiError(res ? data : null, { title: gettext('Could not join') });
+      },
+    };
+  }
+</script>
+{% endblock %}

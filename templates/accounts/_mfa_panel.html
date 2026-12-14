@@ -1,0 +1,202 @@
+{% load i18n al_i18n %}
+{% trans "Loading…" as t_loading %}
+{% trans "Something went wrong. Please try again." as t_generic_err %}
+{% trans "That code was not accepted." as t_bad_code %}
+{% trans "Password is incorrect." as t_bad_pw %}
+{% i18n_script "mfa-panel-i18n" loading=t_loading genericErr=t_generic_err badCode=t_bad_code badPw=t_bad_pw %}
+
+<div x-data="mfaPanel()"
+     x-init="i18n = JSON.parse(document.getElementById('mfa-panel-i18n').textContent); load()"
+     class="pt-4 border-t border-border">
+  <h3 class="font-display font-semibold text-sm mb-1">{% trans "Two-factor authentication" %}</h3>
+  <p class="text-xs text-muted mb-4">
+    {% trans "Protect your account with a one-time code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, and others)." %}
+  </p>
+
+  <p x-show="stage === 'loading'" class="text-sm text-muted" x-text="i18n.loading"></p>
+  <p x-show="err" x-cloak class="mb-3 text-sm" style="color:var(--t-error)" x-text="err" role="alert"></p>
+
+  <!-- DISABLED -->
+  <div x-show="stage === 'disabled'" x-cloak>
+    <button type="button" class="al-btn al-btn-primary" @click="stage = 'password'">
+      {% trans "Enable two-factor authentication" %}
+    </button>
+  </div>
+
+  <!-- PASSWORD RECONFIRM -->
+  <form x-show="stage === 'password'" x-cloak @submit.prevent="beginSetup()">
+    <div class="al-field">
+      <label for="mfa-pw" class="al-field__label">{% trans "Confirm your password" %}</label>
+      <input id="mfa-pw" type="password" x-model="password" required autocomplete="current-password"
+             class="al-field__control" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" :disabled="busy" class="al-btn al-btn-primary">{% trans "Continue" %}</button>
+      <button type="button" class="al-btn al-btn-ghost" @click="reset()">{% trans "Cancel" %}</button>
+    </div>
+  </form>
+
+  <!-- SCAN + VERIFY -->
+  <div x-show="stage === 'scan'" x-cloak>
+    <p class="text-xs text-muted mb-2">{% trans "Scan this QR code with your authenticator app." %}</p>
+    <img :src="qr" alt="{% trans 'Two-factor setup QR code' %}"
+         class="w-48 h-48 border border-border rounded-lg bg-white p-2" />
+    <p class="text-xs text-muted mt-3 mb-1">{% trans "Or enter this key manually:" %}</p>
+    <code class="block text-sm bg-surf2 border border-border rounded px-2 py-1 mb-4" style="user-select:all"
+          x-text="manualKey"></code>
+    <form @submit.prevent="submitActivate()">
+      <div class="al-field">
+        <label for="mfa-otp" class="al-field__label">{% trans "Enter the 6-digit code" %}</label>
+        <input id="mfa-otp" type="text" x-model="otp" required inputmode="numeric"
+               autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"
+               aria-required="true" class="al-field__control" />
+      </div>
+      <div class="flex gap-2">
+        <button type="submit" :disabled="busy" class="al-btn al-btn-primary">{% trans "Verify and turn on" %}</button>
+        <button type="button" class="al-btn al-btn-ghost" @click="reset()">{% trans "Cancel" %}</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- RECOVERY CODES -->
+  <div x-show="stage === 'codes'" x-cloak>
+    <p class="text-sm mb-2">{% trans "Save these recovery codes somewhere safe. Each can be used once if you lose your authenticator." %}</p>
+    <ul class="grid grid-cols-2 gap-2 font-mono text-sm bg-surf2 border border-border rounded p-3 mb-3">
+      <template x-for="c in codes" :key="c"><li x-text="c"></li></template>
+    </ul>
+    <label class="flex items-start gap-2 text-sm mb-3">
+      <input type="checkbox" x-model="savedAck" class="mt-0.5" />
+      <span>{% trans "I have saved these recovery codes." %}</span>
+    </label>
+    <button type="button" class="al-btn al-btn-primary" :disabled="!savedAck" @click="finishCodes()">
+      {% trans "Done" %}
+    </button>
+  </div>
+
+  <!-- ENABLED -->
+  <div x-show="stage === 'enabled'" x-cloak>
+    <p class="text-sm mb-1" style="color:var(--t-success)">{% trans "Two-factor authentication is on." %}</p>
+    <p class="text-xs text-muted mb-4">
+      <span x-text="recoveryRemaining"></span> {% trans "recovery codes remaining." %}
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="stage = 'regen-pw'">
+        {% trans "Regenerate recovery codes" %}
+      </button>
+      <button type="button" class="al-btn al-btn-danger al-btn-sm" @click="stage = 'disable'">
+        {% trans "Turn off two-factor" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- REGENERATE (password) -->
+  <form x-show="stage === 'regen-pw'" x-cloak @submit.prevent="regenerate()">
+    <div class="al-field">
+      <label for="mfa-regen-pw" class="al-field__label">{% trans "Confirm your password" %}</label>
+      <input id="mfa-regen-pw" type="password" x-model="password" required autocomplete="current-password"
+             class="al-field__control" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" :disabled="busy" class="al-btn al-btn-primary">{% trans "Regenerate" %}</button>
+      <button type="button" class="al-btn al-btn-ghost" @click="afterEnabled()">{% trans "Cancel" %}</button>
+    </div>
+  </form>
+
+  <!-- DISABLE (password + code) -->
+  <form x-show="stage === 'disable'" x-cloak @submit.prevent="submitDisable()">
+    <div class="al-field">
+      <label for="mfa-dis-pw" class="al-field__label">{% trans "Confirm your password" %}</label>
+      <input id="mfa-dis-pw" type="password" x-model="password" required autocomplete="current-password"
+             class="al-field__control" />
+    </div>
+    <div class="al-field">
+      <label for="mfa-dis-code" class="al-field__label">{% trans "Authenticator or recovery code" %}</label>
+      <input id="mfa-dis-code" type="text" x-model="otp" required inputmode="numeric"
+             autocomplete="one-time-code" class="al-field__control" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" :disabled="busy" class="al-btn al-btn-danger">{% trans "Turn off two-factor" %}</button>
+      <button type="button" class="al-btn al-btn-ghost" @click="afterEnabled()">{% trans "Cancel" %}</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  function mfaPanel() {
+    return {
+      i18n: {}, stage: 'loading', err: '', busy: false,
+      password: '', otp: '', qr: '', manualKey: '', secret: '',
+      codes: [], savedAck: false, recoveryRemaining: 0,
+
+      async load() {
+        this.err = '';
+        try {
+          const r = await Auth.apiFetch('/api/v1/users/me/mfa/');
+          if (r && r.ok) {
+            const d = await r.json();
+            this.recoveryRemaining = d.recovery_codes_remaining || 0;
+            this.stage = d.enabled ? 'enabled' : 'disabled';
+          } else { this.stage = 'disabled'; }
+        } catch { this.stage = 'disabled'; }
+      },
+      reset() {
+        this.password = ''; this.otp = ''; this.err = ''; this.qr = '';
+        this.manualKey = ''; this.secret = ''; this.savedAck = false;
+        this.stage = 'disabled';
+      },
+      afterEnabled() { this.password = ''; this.otp = ''; this.err = ''; this.stage = 'enabled'; },
+
+      async beginSetup() {
+        this.busy = true; this.err = '';
+        try {
+          const r = await Auth.apiFetch('/api/v1/users/me/mfa/setup/', {
+            method: 'POST', body: JSON.stringify({ password: this.password }),
+          });
+          const d = await r.json();
+          if (!r.ok) { this.err = d.detail || this.i18n.badPw; return; }
+          this.secret = d.secret; this.qr = d.qr_data_uri; this.manualKey = d.manual_key;
+          this.password = ''; this.otp = ''; this.stage = 'scan';
+        } catch { this.err = this.i18n.genericErr; }
+        finally { this.busy = false; }
+      },
+      async submitActivate() {
+        this.busy = true; this.err = '';
+        try {
+          const r = await Auth.apiFetch('/api/v1/users/me/mfa/activate/', {
+            method: 'POST', body: JSON.stringify({ otp: this.otp }),
+          });
+          const d = await r.json();
+          if (!r.ok) { this.err = d.detail || this.i18n.badCode; return; }
+          this.codes = d.recovery_codes; this.savedAck = false; this.stage = 'codes';
+        } catch { this.err = this.i18n.genericErr; }
+        finally { this.busy = false; }
+      },
+      finishCodes() { this.codes = []; this.recoveryRemaining = 10; this.stage = 'enabled'; },
+
+      async regenerate() {
+        this.busy = true; this.err = '';
+        try {
+          const r = await Auth.apiFetch('/api/v1/users/me/mfa/recovery-codes/regenerate/', {
+            method: 'POST', body: JSON.stringify({ password: this.password }),
+          });
+          const d = await r.json();
+          if (!r.ok) { this.err = d.detail || this.i18n.badPw; return; }
+          this.codes = d.recovery_codes; this.savedAck = false; this.password = ''; this.stage = 'codes';
+        } catch { this.err = this.i18n.genericErr; }
+        finally { this.busy = false; }
+      },
+      async submitDisable() {
+        this.busy = true; this.err = '';
+        try {
+          const r = await Auth.apiFetch('/api/v1/users/me/mfa/disable/', {
+            method: 'POST', body: JSON.stringify({ password: this.password, otp: this.otp }),
+          });
+          const d = await r.json();
+          if (!r.ok) { this.err = d.detail || this.i18n.badCode; return; }
+          this.reset();
+        } catch { this.err = this.i18n.genericErr; }
+        finally { this.busy = false; }
+      },
+    };
+  }
+</script>

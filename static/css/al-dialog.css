@@ -1,0 +1,107 @@
+/* AlDialog — animated alert / confirm dialogs (static/js/al-dialog.js).
+   Themed from the --t-* tokens so dark / contrast / children / elderly remap;
+   motion is dropped under prefers-reduced-motion and html[data-motion="reduce"]. */
+
+.al-dlg {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.al-dlg__backdrop {
+  position: absolute; inset: 0;
+  background: var(--t-scrim, rgba(16, 24, 40, .4));
+  animation: al-dlg-fade-in 200ms ease-out both;
+}
+.al-dlg__panel {
+  position: relative;
+  width: min(28rem, 100%);
+  max-height: calc(100vh - 32px); overflow: auto;
+  padding: 28px 24px 20px;
+  background: var(--t-surface); color: var(--t-text);
+  border: 1px solid var(--t-border);
+  border-radius: var(--r-card, 6px);
+  box-shadow: var(--elev-4);
+  text-align: center;
+  animation: al-dlg-pop-in 420ms cubic-bezier(.2, .9, .3, 1.2) both;
+  outline: none;
+}
+.al-dlg[data-closing] .al-dlg__backdrop { animation: al-dlg-fade-out 180ms ease-in both; }
+.al-dlg[data-closing] .al-dlg__panel    { animation: al-dlg-pop-out 180ms ease-in both; }
+
+.al-dlg__title { margin: 14px 0 6px; font-size: 1.25rem; font-weight: 700; line-height: 1.3; color: var(--t-text); }
+.al-dlg__text  { margin: 0; font-size: .95rem; line-height: 1.55; color: var(--t-muted2); white-space: pre-line; }
+
+.al-dlg__details {
+  margin: 16px 0 0; padding: 12px 14px;
+  border: 1px solid var(--t-border); border-radius: var(--r-control, 4px);
+  background: var(--t-surf2);
+  text-align: start; font-size: .85rem;
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 14px;
+}
+.al-dlg__details dt { color: var(--t-muted); }
+.al-dlg__details dd { margin: 0; color: var(--t-text); font-weight: 600; overflow-wrap: anywhere; }
+
+.al-dlg__actions { margin-top: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.al-dlg__actions .al-btn { min-height: 44px; min-width: 7.5rem; justify-content: center; }
+@media (max-width: 420px) {
+  .al-dlg__actions { flex-direction: column-reverse; }
+  .al-dlg--danger .al-dlg__actions { flex-direction: column; }   /* the safe choice on top */
+  .al-dlg__actions .al-btn { width: 100%; }
+}
+
+/* ── Icons ────────────────────────────────────────────────────────────── */
+.al-dlg__icon { --c: var(--t-primary); position: relative; width: 72px; height: 72px; margin: 0 auto; color: var(--c); }
+.al-dlg__icon svg { width: 100%; height: 100%; overflow: visible; }
+.al-dlg__icon--success, .al-dlg__icon--shield { --c: var(--t-success); }
+.al-dlg__icon--error    { --c: var(--t-error); }
+.al-dlg__icon--warning  { --c: var(--t-warning); }
+html[data-theme="contrast"] .al-dlg__icon { --c: var(--t-text); }
+html[data-theme="contrast"] .al-dlg__panel { border-width: 2px; }
+
+/* Soft disc behind the icon, plus a one-off ripple. */
+.al-dlg__icon::before, .al-dlg__icon::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: var(--c); opacity: .1;
+}
+.al-dlg__icon::after { opacity: 0; animation: al-dlg-ripple 900ms ease-out 350ms 1 both; }
+.al-dlg__icon--warning::after, .al-dlg__icon--error::after { animation-iteration-count: 2; }
+
+.al-dlg__icon .ring, .al-dlg__icon .mark {
+  fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+}
+.al-dlg__icon .ring { stroke-dasharray: 201; stroke-dashoffset: 201; animation: al-dlg-draw 520ms ease-out 80ms forwards; }
+.al-dlg__icon .mark { stroke-dasharray: 80;  stroke-dashoffset: 80;  animation: al-dlg-draw 360ms ease-out 480ms forwards; }
+.al-dlg__icon .mark + .mark { animation-delay: 620ms; }
+.al-dlg__icon .dot { fill: currentColor; opacity: 0; animation: al-dlg-fade-in 200ms ease-out 700ms forwards; }
+.al-dlg__icon--success svg, .al-dlg__icon--shield svg { animation: al-dlg-bump 360ms ease-out 760ms both; }
+.al-dlg__icon--error svg   { animation: al-dlg-shake 420ms ease-in-out 820ms both; }
+.al-dlg__icon--warning svg { animation: al-dlg-nudge 520ms ease-in-out 760ms both; }
+
+@keyframes al-dlg-fade-in  { from { opacity: 0 } to { opacity: 1 } }
+@keyframes al-dlg-fade-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes al-dlg-pop-in {
+  0%   { opacity: 0; transform: translateY(12px) scale(.86); }
+  60%  { opacity: 1; transform: translateY(0) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes al-dlg-pop-out { to { opacity: 0; transform: scale(.95); } }
+@keyframes al-dlg-draw    { to { stroke-dashoffset: 0; } }
+@keyframes al-dlg-ripple  { 0% { opacity: .28; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes al-dlg-bump    { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.1); } }
+@keyframes al-dlg-shake   { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes al-dlg-nudge   { 0%, 100% { transform: none; } 30% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } }
+
+/* Reduced motion: no movement, marks drawn immediately, fades only. */
+@media (prefers-reduced-motion: reduce) {
+  .al-dlg__panel, .al-dlg[data-closing] .al-dlg__panel,
+  .al-dlg__icon svg, .al-dlg__icon::after { animation: none !important; }
+  .al-dlg__icon .ring, .al-dlg__icon .mark { animation: none !important; stroke-dashoffset: 0; }
+  .al-dlg__icon .dot { animation: none !important; opacity: 1; }
+}
+html[data-motion="reduce"] .al-dlg__panel,
+html[data-motion="reduce"] .al-dlg[data-closing] .al-dlg__panel,
+html[data-motion="reduce"] .al-dlg__icon svg,
+html[data-motion="reduce"] .al-dlg__icon::after { animation: none !important; }
+html[data-motion="reduce"] .al-dlg__icon .ring,
+html[data-motion="reduce"] .al-dlg__icon .mark { animation: none !important; stroke-dashoffset: 0; }
+html[data-motion="reduce"] .al-dlg__icon .dot { animation: none !important; opacity: 1; }

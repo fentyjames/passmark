@@ -1,0 +1,2888 @@
+{
+ "summary": {
+  "open_flags": 115,
+  "by_kind": {
+   "similar_text": 4,
+   "different_options": 111
+  },
+  "cleared": 0,
+  "mode": "dry-run"
+ },
+ "pairs": [
+  {
+   "kind": "similar_text",
+   "id": "efa39db8-55f1-4ac8-aba8-3a79e2cb1a12",
+   "number": 9,
+   "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+   "stem": "Use the frequency table to answer questions 8 and 9. Table: age (in years) 15, 16, 17, 18, 19, 20 with frequencies 3, 5, 11, 13, 4, 1 respectively. What is the median of the distribution?",
+   "options": [
+    "18",
+    "17",
+    "12",
+    "11"
+   ],
+   "duplicate_of": {
+    "id": "1639a588-7679-44e1-a400-3709154c18dd",
+    "number": 8,
+    "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+    "stem": "Use the frequency table to answer questions 8 and 9. Table: age (in years) 15, 16, 17, 18, 19, 20 with frequencies 3, 5, 11, 13, 4, 1 respectively. What is the mode of the distribution?",
+    "options": [
+     "12",
+     "17",
+     "18",
+     "22"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "51f69c56-c29a-4e0c-ae18-e46bc617f762",
+   "number": 77,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 77.",
+   "options": [
+    "promptly",
+    "purposefully",
+    "possibly",
+    "partially"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+   "number": 78,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 78.",
+   "options": [
+    "information",
+    "messages",
+    "coaching",
+    "learning"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "043afaf3-068b-4fb8-9f1d-70b6a90c475f",
+   "number": 79,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 79.",
+   "options": [
+    "instructions",
+    "practices",
+    "books",
+    "systems"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "5fa96ed1-1b91-436d-910d-78bc7d78249e",
+   "number": 80,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 80.",
+   "options": [
+    "schemes",
+    "manuals",
+    "orders",
+    "programmes"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "1239dbf8-09ce-478b-be91-b57c8388984b",
+   "number": 81,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 81.",
+   "options": [
+    "action",
+    "study",
+    "time",
+    "teaching"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "599fe145-2507-476f-94a0-5ab005507f70",
+   "number": 82,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 82.",
+   "options": [
+    "proper",
+    "formal",
+    "strict",
+    "serious"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "7154a545-3c42-4412-850c-48afb71d5a09",
+   "number": 83,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 83.",
+   "options": [
+    "solid",
+    "sophisticated",
+    "simple",
+    "new"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "853ea681-dcf7-4a89-b69f-caa440d7a979",
+   "number": 84,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 84.",
+   "options": [
+    "activity",
+    "class",
+    "arrangement",
+    "meeting"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "f2ebddee-e7a2-428c-b7f6-5d3b979419a7",
+   "number": 85,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 85.",
+   "options": [
+    "allow",
+    "offer",
+    "observe",
+    "meet"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "913ede21-42f5-4cc5-9f16-76670b8769b1",
+   "number": 86,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 86.",
+   "options": [
+    "wants",
+    "needs",
+    "desires",
+    "demands"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "71e5d592-b241-42ad-9cd6-c01db9561ef6",
+   "number": 87,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 87.",
+   "options": [
+    "artificial",
+    "abnormal",
+    "unacceptable",
+    "natural"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "46c004ef-e77a-4b3f-affb-36802e03c35f",
+   "number": 88,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage A, gap 88.",
+   "options": [
+    "specially",
+    "consciously",
+    "unconsciously",
+    "quickly"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "4b38f245-f728-4e9f-8fdd-e21ecb996535",
+   "number": 90,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 90.",
+   "options": [
+    "society",
+    "community",
+    "town",
+    "city"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "36bb453d-3713-4187-80f7-2262b07a5ff6",
+   "number": 91,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 91.",
+   "options": [
+    "aspects",
+    "causes",
+    "effects",
+    "symptoms"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "05af7cbe-924d-4404-bed1-72808b616797",
+   "number": 92,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 92.",
+   "options": [
+    "chaotic",
+    "traumatic",
+    "sensitive",
+    "punitive"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "37d2a1a3-dadc-4c70-b9be-acdbcc7f13ea",
+   "number": 93,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 93.",
+   "options": [
+    "inability",
+    "sterility",
+    "handicap",
+    "inconsistency"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "83357309-41d0-4fad-91cf-5a249320a236",
+   "number": 94,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 94.",
+   "options": [
+    "confusion",
+    "concession",
+    "condemnation",
+    "complications"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "d20f6c71-35a7-460e-b45f-994be1fa72b0",
+   "number": 95,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 95.",
+   "options": [
+    "injury",
+    "labour",
+    "haemorrhage",
+    "hardship"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "6e6d308d-0a67-422d-b00d-6db63ecaeed9",
+   "number": 96,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 96.",
+   "options": [
+    "stigmatization",
+    "refusal",
+    "corruption",
+    "inferiority"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "9ddf25e8-26ce-4e9a-a786-e9ec5b25d476",
+   "number": 97,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 97.",
+   "options": [
+    "banned",
+    "suspended",
+    "biased",
+    "frustrated"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "a1db6e52-858b-4c4d-9d1f-76e430f61021",
+   "number": 98,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 98.",
+   "options": [
+    "breakout",
+    "break in",
+    "breakthrough",
+    "break up"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "27556370-4851-4c01-9997-cce9329ee4c1",
+   "number": 99,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 99.",
+   "options": [
+    "action",
+    "infection",
+    "infusion",
+    "projection"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "eab6195a-8dda-4bf3-b83e-590e25846bfd",
+   "number": 100,
+   "source": "WASSCE 2013 Paper 2 (Objective)",
+   "stem": "Passage B, gap 100.",
+   "options": [
+    "curable",
+    "controllable",
+    "preventable",
+    "detectable"
+   ],
+   "duplicate_of": {
+    "id": "4b38f245-f728-4e9f-8fdd-e21ecb996535",
+    "number": 90,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 90.",
+    "options": [
+     "society",
+     "community",
+     "town",
+     "city"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "739f43cc-8656-4b42-bbdc-89e85b69384c",
+   "number": 2,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in teacher (the letters \"er\" are underlined):",
+   "options": [
+    "erase",
+    "peck",
+    "alone",
+    "prey"
+   ],
+   "duplicate_of": {
+    "id": "e3a4c7f7-529b-48e9-8442-d78bcbedc79a",
+    "number": 1,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in reach (the letters \"ea\" are underlined):",
+    "options": [
+     "breath",
+     "chick",
+     "breed",
+     "heard"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "d4583769-0534-4128-a8c1-d9262902a28c",
+   "number": 3,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in said (the letters \"ai\" are underlined):",
+   "options": [
+    "says",
+    "paid",
+    "laid",
+    "pride"
+   ],
+   "duplicate_of": {
+    "id": "e3a4c7f7-529b-48e9-8442-d78bcbedc79a",
+    "number": 1,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in reach (the letters \"ea\" are underlined):",
+    "options": [
+     "breath",
+     "chick",
+     "breed",
+     "heard"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "ca99f4cc-5b49-4d9f-befe-40fb463c1dbc",
+   "number": 4,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in stew (the letters \"ew\" are underlined):",
+   "options": [
+    "book",
+    "coup",
+    "sew",
+    "were"
+   ],
+   "duplicate_of": {
+    "id": "739f43cc-8656-4b42-bbdc-89e85b69384c",
+    "number": 2,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in teacher (the letters \"er\" are underlined):",
+    "options": [
+     "erase",
+     "peck",
+     "alone",
+     "prey"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "31ed9517-c428-479e-a0b6-71a2c81ccbf5",
+   "number": 5,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in guitar (the letters \"ui\" are underlined):",
+   "options": [
+    "circuit",
+    "seize",
+    "fruit",
+    "quay"
+   ],
+   "duplicate_of": {
+    "id": "d4583769-0534-4128-a8c1-d9262902a28c",
+    "number": 3,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in said (the letters \"ai\" are underlined):",
+    "options": [
+     "says",
+     "paid",
+     "laid",
+     "pride"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "5f9c403c-4d5c-47b7-80c4-209fef0a66d1",
+   "number": 6,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in plait (the letters \"ai\" are underlined):",
+   "options": [
+    "plate",
+    "cab",
+    "path",
+    "wait"
+   ],
+   "duplicate_of": {
+    "id": "d4583769-0534-4128-a8c1-d9262902a28c",
+    "number": 3,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in said (the letters \"ai\" are underlined):",
+    "options": [
+     "says",
+     "paid",
+     "laid",
+     "pride"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "2b2611e3-e9ba-4db7-8de7-34c62e6959c9",
+   "number": 7,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in guard (the letters \"ua\" are underlined):",
+   "options": [
+    "gourd",
+    "clerk",
+    "man",
+    "guest"
+   ],
+   "duplicate_of": {
+    "id": "31ed9517-c428-479e-a0b6-71a2c81ccbf5",
+    "number": 5,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in guitar (the letters \"ui\" are underlined):",
+    "options": [
+     "circuit",
+     "seize",
+     "fruit",
+     "quay"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "927f688e-0b25-42bc-a29b-d4f5130678a6",
+   "number": 8,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in pause (the letters \"au\" are underlined):",
+   "options": [
+    "was",
+    "sport",
+    "dog",
+    "swam"
+   ],
+   "duplicate_of": {
+    "id": "5f9c403c-4d5c-47b7-80c4-209fef0a66d1",
+    "number": 6,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in plait (the letters \"ai\" are underlined):",
+    "options": [
+     "plate",
+     "cab",
+     "path",
+     "wait"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "a64c9c84-925a-4d6c-82c3-3669f8945034",
+   "number": 10,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in could (the letters \"ou\" are underlined):",
+   "options": [
+    "canoe",
+    "shoe",
+    "fuel",
+    "put"
+   ],
+   "duplicate_of": {
+    "id": "6c073194-7780-40d9-b9da-d8981fa7742c",
+    "number": 9,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in bough (the letters \"ough\" are underlined):",
+    "options": [
+     "now",
+     "boo",
+     "young",
+     "bought"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "3132cef6-0124-4e40-99d0-fe2c745d1170",
+   "number": 11,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in cover (the letters \"o\" are underlined):",
+   "options": [
+    "flush",
+    "work",
+    "cot",
+    "over"
+   ],
+   "duplicate_of": {
+    "id": "a64c9c84-925a-4d6c-82c3-3669f8945034",
+    "number": 10,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in could (the letters \"ou\" are underlined):",
+    "options": [
+     "canoe",
+     "shoe",
+     "fuel",
+     "put"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "b51d410c-3378-4da5-94fd-042e87f7a4e1",
+   "number": 12,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in journey (the letters \"our\" are underlined):",
+   "options": [
+    "ugly",
+    "four",
+    "couple",
+    "earth"
+   ],
+   "duplicate_of": {
+    "id": "a64c9c84-925a-4d6c-82c3-3669f8945034",
+    "number": 10,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in could (the letters \"ou\" are underlined):",
+    "options": [
+     "canoe",
+     "shoe",
+     "fuel",
+     "put"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "4283a8ef-eb3f-4549-9491-0e954b68c4a8",
+   "number": 13,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in height (the letters \"eigh\" are underlined):",
+   "options": [
+    "eight",
+    "heir",
+    "rye",
+    "weight"
+   ],
+   "duplicate_of": {
+    "id": "6c073194-7780-40d9-b9da-d8981fa7742c",
+    "number": 9,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in bough (the letters \"ough\" are underlined):",
+    "options": [
+     "now",
+     "boo",
+     "young",
+     "bought"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "ce8d172f-efa3-4d2c-b609-7014224c409d",
+   "number": 14,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in weird (the letters \"eir\" are underlined):",
+   "options": [
+    "fire",
+    "peer",
+    "pea",
+    "fried"
+   ],
+   "duplicate_of": {
+    "id": "d4583769-0534-4128-a8c1-d9262902a28c",
+    "number": 3,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in said (the letters \"ai\" are underlined):",
+    "options": [
+     "says",
+     "paid",
+     "laid",
+     "pride"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "caa7b53d-ca9b-46c4-b9d3-8fcfa6133df2",
+   "number": 15,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same vowel sound as in care (the letters \"are\" are underlined):",
+   "options": [
+    "here",
+    "fear",
+    "air",
+    "deer"
+   ],
+   "duplicate_of": {
+    "id": "e3a4c7f7-529b-48e9-8442-d78bcbedc79a",
+    "number": 1,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same vowel sound as in reach (the letters \"ea\" are underlined):",
+    "options": [
+     "breath",
+     "chick",
+     "breed",
+     "heard"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "2f9c9308-e3c9-478e-be19-c97b6a39122d",
+   "number": 17,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in seize (the letters \"z\" are underlined):",
+   "options": [
+    "cease",
+    "peace",
+    "sees",
+    "price"
+   ],
+   "duplicate_of": {
+    "id": "24275cbb-d8f1-444e-8f66-d6830d46cddd",
+    "number": 16,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in song (the letters \"ng\" are underlined):",
+    "options": [
+     "snag",
+     "thing",
+     "stone",
+     "smog"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "907c051e-8268-4992-a4b2-c95a34ba9434",
+   "number": 19,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in cough (the letters \"gh\" are underlined):",
+   "options": [
+    "psyche",
+    "physics",
+    "psychology",
+    "though"
+   ],
+   "duplicate_of": {
+    "id": "24275cbb-d8f1-444e-8f66-d6830d46cddd",
+    "number": 16,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in song (the letters \"ng\" are underlined):",
+    "options": [
+     "snag",
+     "thing",
+     "stone",
+     "smog"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "83d09468-925b-4aef-8614-deed18658571",
+   "number": 20,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in thought (the letters \"th\" are underlined):",
+   "options": [
+    "taught",
+    "though",
+    "those",
+    "theme"
+   ],
+   "duplicate_of": {
+    "id": "907c051e-8268-4992-a4b2-c95a34ba9434",
+    "number": 19,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in cough (the letters \"gh\" are underlined):",
+    "options": [
+     "psyche",
+     "physics",
+     "psychology",
+     "though"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "1e908c5b-5800-4a46-9ea1-0c76a520ea25",
+   "number": 21,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in treasure (the letters \"s\" are underlined):",
+   "options": [
+    "fridge",
+    "soldier",
+    "illusion",
+    "stage"
+   ],
+   "duplicate_of": {
+    "id": "2f9c9308-e3c9-478e-be19-c97b6a39122d",
+    "number": 17,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in seize (the letters \"z\" are underlined):",
+    "options": [
+     "cease",
+     "peace",
+     "sees",
+     "price"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "a546f427-0c3e-4a36-b6ef-36cad250c593",
+   "number": 22,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in further (the letters \"th\" are underlined):",
+   "options": [
+    "tooth",
+    "think",
+    "although",
+    "thanks"
+   ],
+   "duplicate_of": {
+    "id": "83d09468-925b-4aef-8614-deed18658571",
+    "number": 20,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in thought (the letters \"th\" are underlined):",
+    "options": [
+     "taught",
+     "though",
+     "those",
+     "theme"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "d096ec91-870b-4f09-b74b-ec1f3b045df3",
+   "number": 23,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in river (the letters \"r\" are underlined):",
+   "options": [
+    "cart",
+    "bark",
+    "hurt",
+    "marry"
+   ],
+   "duplicate_of": {
+    "id": "2f9c9308-e3c9-478e-be19-c97b6a39122d",
+    "number": 17,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in seize (the letters \"z\" are underlined):",
+    "options": [
+     "cease",
+     "peace",
+     "sees",
+     "price"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "5b9519c3-5438-44cf-8254-faace453a10c",
+   "number": 24,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in salt (the letters \"s\" are underlined):",
+   "options": [
+    "boys",
+    "psalm",
+    "praise",
+    "shore"
+   ],
+   "duplicate_of": {
+    "id": "24275cbb-d8f1-444e-8f66-d6830d46cddd",
+    "number": 16,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in song (the letters \"ng\" are underlined):",
+    "options": [
+     "snag",
+     "thing",
+     "stone",
+     "smog"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "9df0df18-1d31-496c-a9a7-c4e3d37d116a",
+   "number": 25,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in ritual (the letters \"t\" are underlined):",
+   "options": [
+    "taste",
+    "rite",
+    "watch",
+    "it"
+   ],
+   "duplicate_of": {
+    "id": "5b9519c3-5438-44cf-8254-faace453a10c",
+    "number": 24,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in salt (the letters \"s\" are underlined):",
+    "options": [
+     "boys",
+     "psalm",
+     "praise",
+     "shore"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "663d9834-0566-4ae5-a31d-5919006d5aca",
+   "number": 26,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in vast (the letters \"v\" are underlined):",
+   "options": [
+    "pest",
+    "fiesta",
+    "invest",
+    "west"
+   ],
+   "duplicate_of": {
+    "id": "5b9519c3-5438-44cf-8254-faace453a10c",
+    "number": 24,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in salt (the letters \"s\" are underlined):",
+    "options": [
+     "boys",
+     "psalm",
+     "praise",
+     "shore"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "94a2ac19-02c6-4c51-814d-019a8f595000",
+   "number": 27,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in den (the letters \"d\" are underlined):",
+   "options": [
+    "bathe",
+    "then",
+    "laid",
+    "they"
+   ],
+   "duplicate_of": {
+    "id": "24275cbb-d8f1-444e-8f66-d6830d46cddd",
+    "number": 16,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in song (the letters \"ng\" are underlined):",
+    "options": [
+     "snag",
+     "thing",
+     "stone",
+     "smog"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "ca6fcd12-13b4-46b4-b273-5c274d9a48c5",
+   "number": 28,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in home (the letters \"h\" are underlined):",
+   "options": [
+    "honour",
+    "heir",
+    "hour",
+    "hover"
+   ],
+   "duplicate_of": {
+    "id": "94a2ac19-02c6-4c51-814d-019a8f595000",
+    "number": 27,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in den (the letters \"d\" are underlined):",
+    "options": [
+     "bathe",
+     "then",
+     "laid",
+     "they"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "b481b6ab-38d7-41e0-8acf-1a94d60b673a",
+   "number": 29,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in get (the letters \"g\" are underlined):",
+   "options": [
+    "gesture",
+    "engine",
+    "ghastly",
+    "neighbour"
+   ],
+   "duplicate_of": {
+    "id": "24275cbb-d8f1-444e-8f66-d6830d46cddd",
+    "number": 16,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in song (the letters \"ng\" are underlined):",
+    "options": [
+     "snag",
+     "thing",
+     "stone",
+     "smog"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "066de8d4-7f6d-4cac-88e2-f9f9d2335fea",
+   "number": 30,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Same consonant sound as in tomb (the letters \"t\" are underlined):",
+   "options": [
+    "castle",
+    "length",
+    "thigh",
+    "worked"
+   ],
+   "duplicate_of": {
+    "id": "ca6fcd12-13b4-46b4-b273-5c274d9a48c5",
+    "number": 28,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Same consonant sound as in home (the letters \"h\" are underlined):",
+    "options": [
+     "honour",
+     "heir",
+     "hour",
+     "hover"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "48ab4bf5-cefb-451d-bcb9-2ab0486be1b9",
+   "number": 40,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which option shows the correct stress for \"impossible\"?",
+   "options": [
+    "IM-pos-si-ble",
+    "im-POS-si-ble",
+    "im-pos-SI-ble",
+    "im-pos-si-BLE"
+   ],
+   "duplicate_of": {
+    "id": "814bebdf-a4b2-4862-8296-9c9adac1b58d",
+    "number": 38,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which option shows the correct stress for \"perishable\"?",
+    "options": [
+     "PER-i-sha-ble",
+     "per-I-sha-ble",
+     "per-i-SHA-ble",
+     "per-i-sha-BLE"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "ebc56db3-8426-4005-91c2-4148a64a7562",
+   "number": 42,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word has a different stress pattern from the others?",
+   "options": [
+    "centre",
+    "people",
+    "certain",
+    "concern"
+   ],
+   "duplicate_of": {
+    "id": "f690bf24-63c7-44d0-9a3d-76b394319e1d",
+    "number": 41,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word has a different stress pattern from the others?",
+    "options": [
+     "number",
+     "command",
+     "conclude",
+     "remark"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "028b277c-00f4-42f8-bee6-c32f5211828f",
+   "number": 43,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word has a different stress pattern from the others?",
+   "options": [
+    "defensive",
+    "quality",
+    "dependable",
+    "indiscipline"
+   ],
+   "duplicate_of": {
+    "id": "f690bf24-63c7-44d0-9a3d-76b394319e1d",
+    "number": 41,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word has a different stress pattern from the others?",
+    "options": [
+     "number",
+     "command",
+     "conclude",
+     "remark"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "43685b12-c4be-4276-998f-9dcff4c08b4d",
+   "number": 44,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word has a different stress pattern from the others?",
+   "options": [
+    "exodus",
+    "exercise",
+    "examine",
+    "execute"
+   ],
+   "duplicate_of": {
+    "id": "f690bf24-63c7-44d0-9a3d-76b394319e1d",
+    "number": 41,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word has a different stress pattern from the others?",
+    "options": [
+     "number",
+     "command",
+     "conclude",
+     "remark"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "19745ff5-8e8e-41a4-b948-cc02a6244017",
+   "number": 45,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word has a different stress pattern from the others?",
+   "options": [
+    "supply",
+    "madam",
+    "demand",
+    "request"
+   ],
+   "duplicate_of": {
+    "id": "f690bf24-63c7-44d0-9a3d-76b394319e1d",
+    "number": 41,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word has a different stress pattern from the others?",
+    "options": [
+     "number",
+     "command",
+     "conclude",
+     "remark"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "c2f71cca-9935-4e56-afce-9c7b8f369124",
+   "number": 52,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /e/?",
+   "options": [
+    "leopard",
+    "pity",
+    "phoenix",
+    "key"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "135956b6-a81f-4466-8b0b-1dc88d312edc",
+   "number": 53,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /ʊ/?",
+   "options": [
+    "foot",
+    "two",
+    "blue",
+    "shoe"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "61fafffd-16d6-46ab-a89e-b9e222754a9b",
+   "number": 54,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /ʌ/?",
+   "options": [
+    "cool",
+    "couple",
+    "work",
+    "journey"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "5d567bcc-5517-43cc-9b13-c6dffdd4b14d",
+   "number": 55,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /ə/?",
+   "options": [
+    "early",
+    "work",
+    "kingdom",
+    "make"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "8455648f-bff8-4a30-916b-1c3e2009efb2",
+   "number": 56,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /ʃ/?",
+   "options": [
+    "measure",
+    "beige",
+    "pressure",
+    "church"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "ae6f925a-5d42-4b22-911d-0a31c111294c",
+   "number": 57,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /dʒ/?",
+   "options": [
+    "wages",
+    "matches",
+    "goggle",
+    "saddle"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "871313cd-36fa-4e97-800c-c71161690a70",
+   "number": 58,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /j/?",
+   "options": [
+    "rage",
+    "stew",
+    "jump",
+    "jail"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "3e5d3374-def2-4219-8227-316066b4c5bc",
+   "number": 59,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /z/?",
+   "options": [
+    "lace",
+    "dress",
+    "sink",
+    "easy"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "b31df2f3-99bc-480e-8711-3c85bd90bd0f",
+   "number": 60,
+   "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+   "stem": "Which word contains the sound /θ/?",
+   "options": [
+    "this",
+    "brother",
+    "method",
+    "sudden"
+   ],
+   "duplicate_of": {
+    "id": "cfbc05d2-d679-4052-b317-ea7e732dde1d",
+    "number": 51,
+    "source": "WASSCE 2011 Paper 3 (Test of Orals, Objective)",
+    "stem": "Which word contains the sound /i/?",
+    "options": [
+     "guitar",
+     "seize",
+     "pretty",
+     "lettuce"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "41130515-b75b-45c8-aa15-6d0ff6c958b6",
+   "number": 75,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 75.",
+   "options": [
+    "oligarchy",
+    "autocracy",
+    "theocracy",
+    "democracy"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "de61c4cd-637e-45c7-b075-0178249f1175",
+   "number": 76,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 76.",
+   "options": [
+    "system",
+    "variety",
+    "process",
+    "kind"
+   ],
+   "duplicate_of": {
+    "id": "d9a1bab8-714b-4b16-ad14-a2b6f6d1739f",
+    "number": 76,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 76.",
+    "options": [
+     "Establishments",
+     "Organizations",
+     "Institutions",
+     "Formations"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "be69f140-e14f-47f9-93a4-123672bd31e0",
+   "number": 77,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 77.",
+   "options": [
+    "non-committal",
+    "non-aggressive",
+    "non-conforming",
+    "non-governmental"
+   ],
+   "duplicate_of": {
+    "id": "51f69c56-c29a-4e0c-ae18-e46bc617f762",
+    "number": 77,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 77.",
+    "options": [
+     "promptly",
+     "purposefully",
+     "possibly",
+     "partially"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "cf5a5fe9-5d80-4e11-9a54-7b7d123f4b5f",
+   "number": 78,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 78.",
+   "options": [
+    "combinations",
+    "alliances",
+    "mergers",
+    "talks"
+   ],
+   "duplicate_of": {
+    "id": "3eab4504-8924-46f3-909c-b758a1d4e4fa",
+    "number": 78,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 78.",
+    "options": [
+     "information",
+     "messages",
+     "coaching",
+     "learning"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "1bed49f6-0379-471b-9601-930730370d69",
+   "number": 79,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 79.",
+   "options": [
+    "conformity",
+    "consent",
+    "collaboration",
+    "corroboration"
+   ],
+   "duplicate_of": {
+    "id": "043afaf3-068b-4fb8-9f1d-70b6a90c475f",
+    "number": 79,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 79.",
+    "options": [
+     "instructions",
+     "practices",
+     "books",
+     "systems"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "e364e4a6-e59f-42f6-a717-674e1e022e94",
+   "number": 80,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 80.",
+   "options": [
+    "consultations",
+    "speeches",
+    "discourse",
+    "agreement"
+   ],
+   "duplicate_of": {
+    "id": "5fa96ed1-1b91-436d-910d-78bc7d78249e",
+    "number": 80,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 80.",
+    "options": [
+     "schemes",
+     "manuals",
+     "orders",
+     "programmes"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "544bb1f6-98ec-4c01-bb59-d5aa2bcb274d",
+   "number": 81,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 81.",
+   "options": [
+    "options",
+    "concessions",
+    "allowances",
+    "compensations"
+   ],
+   "duplicate_of": {
+    "id": "1239dbf8-09ce-478b-be91-b57c8388984b",
+    "number": 81,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 81.",
+    "options": [
+     "action",
+     "study",
+     "time",
+     "teaching"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "a2831879-bd30-4dd0-91fc-50bf75448bcc",
+   "number": 82,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 82.",
+   "options": [
+    "interests",
+    "aspirations",
+    "views",
+    "desires"
+   ],
+   "duplicate_of": {
+    "id": "599fe145-2507-476f-94a0-5ab005507f70",
+    "number": 82,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 82.",
+    "options": [
+     "proper",
+     "formal",
+     "strict",
+     "serious"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "a63ca8d1-0ccd-485b-b813-b55e376429d1",
+   "number": 83,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 83.",
+   "options": [
+    "factors",
+    "indices",
+    "reasons",
+    "points"
+   ],
+   "duplicate_of": {
+    "id": "7154a545-3c42-4412-850c-48afb71d5a09",
+    "number": 83,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 83.",
+    "options": [
+     "solid",
+     "sophisticated",
+     "simple",
+     "new"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "c4cd3a3a-3bf2-4f17-956c-d4debe85e6f8",
+   "number": 84,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 84.",
+   "options": [
+    "graphically",
+    "swiftly",
+    "seriously",
+    "highly"
+   ],
+   "duplicate_of": {
+    "id": "853ea681-dcf7-4a89-b69f-caa440d7a979",
+    "number": 84,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 84.",
+    "options": [
+     "activity",
+     "class",
+     "arrangement",
+     "meeting"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "e84da2a2-5634-4512-a286-b0471743ea53",
+   "number": 85,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 85.",
+   "options": [
+    "collaborative",
+    "unilateral",
+    "singular",
+    "unique"
+   ],
+   "duplicate_of": {
+    "id": "f2ebddee-e7a2-428c-b7f6-5d3b979419a7",
+    "number": 85,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 85.",
+    "options": [
+     "allow",
+     "offer",
+     "observe",
+     "meet"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "88c7e594-b03c-4aa5-8b8b-3df69c2f2d01",
+   "number": 86,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 86.",
+   "options": [
+    "process",
+    "rule",
+    "avenue",
+    "method"
+   ],
+   "duplicate_of": {
+    "id": "913ede21-42f5-4cc5-9f16-76670b8769b1",
+    "number": 86,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 86.",
+    "options": [
+     "wants",
+     "needs",
+     "desires",
+     "demands"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "b37bc761-4229-40d4-96d0-5be467795a69",
+   "number": 87,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage A, gap 87.",
+   "options": [
+    "complementary",
+    "consoling",
+    "beneficial",
+    "sufficient"
+   ],
+   "duplicate_of": {
+    "id": "71e5d592-b241-42ad-9cd6-c01db9561ef6",
+    "number": 87,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage A, gap 87.",
+    "options": [
+     "artificial",
+     "abnormal",
+     "unacceptable",
+     "natural"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "93b78533-4797-440c-9a32-282ff869777b",
+   "number": 88,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 88.",
+   "options": [
+    "knock-out",
+    "series",
+    "tournament",
+    "qualifiers"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "8b0541b7-5eb7-4c18-8e75-435ec6912a61",
+   "number": 89,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 89.",
+   "options": [
+    "play",
+    "match",
+    "soccer",
+    "league"
+   ],
+   "duplicate_of": {
+    "id": "e47ac9d0-f52f-4086-865b-25ba0de9c107",
+    "number": 89,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 89.",
+    "options": [
+     "control",
+     "state",
+     "spread",
+     "attack"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "94e1b06c-0cea-4e11-a864-d8c68aa770a1",
+   "number": 90,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 90.",
+   "options": [
+    "group",
+    "tactical",
+    "physical",
+    "management"
+   ],
+   "duplicate_of": {
+    "id": "4b38f245-f728-4e9f-8fdd-e21ecb996535",
+    "number": 90,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 90.",
+    "options": [
+     "society",
+     "community",
+     "town",
+     "city"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "54705334-1816-43c2-a850-3d803531e3a2",
+   "number": 91,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 91.",
+   "options": [
+    "teams",
+    "squad",
+    "officials",
+    "players"
+   ],
+   "duplicate_of": {
+    "id": "36bb453d-3713-4187-80f7-2262b07a5ff6",
+    "number": 91,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 91.",
+    "options": [
+     "aspects",
+     "causes",
+     "effects",
+     "symptoms"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "54399ec2-ea94-4633-9f02-478eafb3ad7d",
+   "number": 92,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 92.",
+   "options": [
+    "wards",
+    "fans",
+    "managers",
+    "organizer"
+   ],
+   "duplicate_of": {
+    "id": "05af7cbe-924d-4404-bed1-72808b616797",
+    "number": 92,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 92.",
+    "options": [
+     "chaotic",
+     "traumatic",
+     "sensitive",
+     "punitive"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "66229f01-af6e-4d01-be5e-40aba86502e0",
+   "number": 93,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 93.",
+   "options": [
+    "won",
+    "resisted",
+    "conquered",
+    "eliminated"
+   ],
+   "duplicate_of": {
+    "id": "37d2a1a3-dadc-4c70-b9be-acdbcc7f13ea",
+    "number": 93,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 93.",
+    "options": [
+     "inability",
+     "sterility",
+     "handicap",
+     "inconsistency"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "3cf0b4d0-db34-465f-8199-6745323d07ea",
+   "number": 94,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 94.",
+   "options": [
+    "operation",
+    "action",
+    "team-work",
+    "running"
+   ],
+   "duplicate_of": {
+    "id": "83357309-41d0-4fad-91cf-5a249320a236",
+    "number": 94,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 94.",
+    "options": [
+     "confusion",
+     "concession",
+     "condemnation",
+     "complications"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "bd6af7b0-d277-40c8-b8c7-5877d2d4a0d8",
+   "number": 95,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 95.",
+   "options": [
+    "intense",
+    "qualifying",
+    "penalty",
+    "playing"
+   ],
+   "duplicate_of": {
+    "id": "d20f6c71-35a7-460e-b45f-994be1fa72b0",
+    "number": 95,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 95.",
+    "options": [
+     "injury",
+     "labour",
+     "haemorrhage",
+     "hardship"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "60eca9c5-2539-4ae5-ab03-726a9907b466",
+   "number": 96,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 96.",
+   "options": [
+    "defended",
+    "scored",
+    "blasted",
+    "posted"
+   ],
+   "duplicate_of": {
+    "id": "6e6d308d-0a67-422d-b00d-6db63ecaeed9",
+    "number": 96,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 96.",
+    "options": [
+     "stigmatization",
+     "refusal",
+     "corruption",
+     "inferiority"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "abd1a414-b223-4eb2-9a30-97d71c72d6dd",
+   "number": 97,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 97.",
+   "options": [
+    "ratings",
+    "plays",
+    "matches",
+    "stages"
+   ],
+   "duplicate_of": {
+    "id": "9ddf25e8-26ce-4e9a-a786-e9ec5b25d476",
+    "number": 97,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 97.",
+    "options": [
+     "banned",
+     "suspended",
+     "biased",
+     "frustrated"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "4585271f-97c8-45c3-9a8e-321388055e64",
+   "number": 98,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 98.",
+   "options": [
+    "defences",
+    "shots",
+    "tackles",
+    "kicks"
+   ],
+   "duplicate_of": {
+    "id": "a1db6e52-858b-4c4d-9d1f-76e430f61021",
+    "number": 98,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 98.",
+    "options": [
+     "breakout",
+     "break in",
+     "breakthrough",
+     "break up"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "645926a8-1cb0-47ea-ae2f-024887d9c1d4",
+   "number": 99,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 99.",
+   "options": [
+    "strikers",
+    "mid-fielders",
+    "goal-keepers",
+    "defenders"
+   ],
+   "duplicate_of": {
+    "id": "27556370-4851-4c01-9997-cce9329ee4c1",
+    "number": 99,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 99.",
+    "options": [
+     "action",
+     "infection",
+     "infusion",
+     "projection"
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "bc396e8a-a3f2-4077-b762-fb1e4ecb7589",
+   "number": 100,
+   "source": "WASSCE 2011 Paper 2 (Objective)",
+   "stem": "Passage B, gap 100.",
+   "options": [
+    "game",
+    "championship",
+    "medal",
+    "match"
+   ],
+   "duplicate_of": {
+    "id": "eab6195a-8dda-4bf3-b83e-590e25846bfd",
+    "number": 100,
+    "source": "WASSCE 2013 Paper 2 (Objective)",
+    "stem": "Passage B, gap 100.",
+    "options": [
+     "curable",
+     "controllable",
+     "preventable",
+     "detectable"
+    ]
+   }
+  },
+  {
+   "kind": "similar_text",
+   "id": "f2685d92-2253-41a7-a585-18d1c1760f9e",
+   "number": 21,
+   "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+   "stem": "Use the following information to answer questions 20 to 22: repairs of market stalls Le400,000; licences Le900,000; purchases of furniture Le300,000; property rates Le200,000. Total expenditure is",
+   "options": [
+    "Le2,000,000.",
+    "Le1,100,000.",
+    "Le900,000.",
+    "Le700,000."
+   ],
+   "duplicate_of": {
+    "id": "1388a3ea-c5ea-428c-8f4b-7c89a2754cd6",
+    "number": 20,
+    "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+    "stem": "Use the following information to answer questions 20 to 22: repairs of market stalls Le400,000; licences Le900,000; purchases of furniture Le300,000; property rates Le200,000. Total revenue is",
+    "options": [
+     "Le2,000,000.",
+     "Le1,100,000.",
+     "Le900,000.",
+     "Le500,000."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "09b925dc-d0aa-475e-9eed-2f6183dbc5f2",
+   "number": 22,
+   "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+   "stem": "Use the following information to answer questions 20 to 22: repairs of market stalls Le400,000; licences Le900,000; purchases of furniture Le300,000; property rates Le200,000. The surplus is",
+   "options": [
+    "Le700,000.",
+    "Le600,000.",
+    "Le400,000.",
+    "Le300,000."
+   ],
+   "duplicate_of": {
+    "id": "1388a3ea-c5ea-428c-8f4b-7c89a2754cd6",
+    "number": 20,
+    "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+    "stem": "Use the following information to answer questions 20 to 22: repairs of market stalls Le400,000; licences Le900,000; purchases of furniture Le300,000; property rates Le200,000. Total revenue is",
+    "options": [
+     "Le2,000,000.",
+     "Le1,100,000.",
+     "Le900,000.",
+     "Le500,000."
+    ]
+   }
+  },
+  {
+   "kind": "similar_text",
+   "id": "474b336c-69ad-422b-9e22-d9b680c2890e",
+   "number": 33,
+   "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+   "stem": "Use the following information to answer questions 31 to 33 (amounts in D): stock of raw materials: opening 30,000, closing 14,000; raw material purchased 168,000; carriage inwards 6,000; returns outwa",
+   "options": [
+    "D186,000.",
+    "D174,000.",
+    "D172,000.",
+    "D168,000."
+   ],
+   "duplicate_of": {
+    "id": "a810dfce-e221-42fe-91d5-5ea091c2c547",
+    "number": 32,
+    "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+    "stem": "Use the following information to answer questions 31 to 33 (amounts in D): stock of raw materials: opening 30,000, closing 14,000; raw material purchased 168,000; carriage inwards 6,000; returns outwa",
+    "options": [
+     "D186,000.",
+     "D174,000.",
+     "D172,000.",
+     "D168,000."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "e75b3ac3-1a67-4cee-b1c4-71314cfbf2f3",
+   "number": 41,
+   "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+   "stem": "Use the following information to answer questions 40 and 41: Obi Plc commences business after fixing the total capital of Le4,000,000 made up of 20,000,000 ordinary shares. The nominal value per share",
+   "options": [
+    "Le5.00.",
+    "Le0.50.",
+    "Le0.20.",
+    "Le0.10."
+   ],
+   "duplicate_of": {
+    "id": "8fb8943c-68e6-45b8-badf-76eae7aca449",
+    "number": 40,
+    "source": "WASSCE 2011 Papers 2 & 1 (Essay and Objective)",
+    "stem": "Use the following information to answer questions 40 and 41: Obi Plc commences business after fixing the total capital of Le4,000,000 made up of 20,000,000 ordinary shares. The authorized capital is",
+    "options": [
+     "Le24,000,000.",
+     "Le20,000,000.",
+     "Le16,000,000.",
+     "Le4,000,000."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "17531e6c-0b51-428a-93a8-cf976a0dec27",
+   "number": 6,
+   "source": "WASSCE 2011 Paper 1 (Objective and Essay)",
+   "stem": "[Map: NNOLI DISTRICT, scale bar 0 to 8 km, north at the top. Contours at 100 m, 200 m and 300 m; the highest ground is a 300 m hill in the west. River Aka flows south past Nnoli. A main road runs from",
+   "options": [
+    "12.",
+    "44.",
+    "66.",
+    "88."
+   ],
+   "duplicate_of": {
+    "id": "b138a689-3baf-406f-b2e8-1555f434c3d5",
+    "number": 2,
+    "source": "WASSCE 2011 Paper 1 (Objective and Essay)",
+    "stem": "[Map: NNOLI DISTRICT, scale bar 0 to 8 km, north at the top. Contours at 100 m, 200 m and 300 m; the highest ground is a 300 m hill in the west. River Aka flows south past Nnoli. A main road runs from",
+    "options": [
+     "30 km.",
+     "35 km.",
+     "40 km.",
+     "45 km."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "58364704-c053-40e1-8d83-3c247cd0be06",
+   "number": 22,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Passage for Questions 21 to 25.] Stella had to do her midweek shopping. There were four people before her in the queue. She watched the blond at the counter striking feverishly away at the numbers on",
+   "options": [
+    "omniscient.",
+    "third person.",
+    "flashback.",
+    "first person."
+   ],
+   "duplicate_of": {
+    "id": "7872711a-0198-453b-a452-c7371a3f76a3",
+    "number": 21,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Part II, unseen prose. Passage for Questions 21 to 25; underlined parts are written between underscores.] Stella had to do her midweek shopping. There were four people before her in the queue. She wa",
+    "options": [
+     "litotes.",
+     "personification.",
+     "synecdoche.",
+     "onomatopoeia."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "0ce90293-e92e-450b-b14d-4e0ab6601bc9",
+   "number": 23,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Passage for Questions 21 to 25.] Stella had to do her midweek shopping. There were four people before her in the queue. She watched the blond at the counter striking feverishly away at the numbers on",
+   "options": [
+    "excitement.",
+    "fear.",
+    "anxiety.",
+    "joy."
+   ],
+   "duplicate_of": {
+    "id": "58364704-c053-40e1-8d83-3c247cd0be06",
+    "number": 22,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Passage for Questions 21 to 25.] Stella had to do her midweek shopping. There were four people before her in the queue. She watched the blond at the counter striking feverishly away at the numbers on",
+    "options": [
+     "omniscient.",
+     "third person.",
+     "flashback.",
+     "first person."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "2601b3cd-9565-455d-aa57-34c1d68c131e",
+   "number": 27,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+   "options": [
+    "epigram.",
+    "metonymy.",
+    "paradox.",
+    "simile."
+   ],
+   "duplicate_of": {
+    "id": "aa88f830-09e8-4c3a-9c42-db7d5819c52d",
+    "number": 26,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+    "options": [
+     "angry.",
+     "frustrated.",
+     "excited.",
+     "indifferent."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "42e4568e-07ed-40cd-8b4b-cc416c4a3ee7",
+   "number": 28,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+   "options": [
+    "need to overcome limitations.",
+    "joy of travelling.",
+    "the flight of birds.",
+    "the sighting of the sea"
+   ],
+   "duplicate_of": {
+    "id": "aa88f830-09e8-4c3a-9c42-db7d5819c52d",
+    "number": 26,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+    "options": [
+     "angry.",
+     "frustrated.",
+     "excited.",
+     "indifferent."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "71e31892-ab4a-4994-9176-cb2286724543",
+   "number": 29,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+   "options": [
+    "ode.",
+    "epic.",
+    "pastoral.",
+    "lyric."
+   ],
+   "duplicate_of": {
+    "id": "aa88f830-09e8-4c3a-9c42-db7d5819c52d",
+    "number": 26,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Poem for Questions 26 to 30.] Your world is as big as you make it / I know for I used to abide / In the narrowest nest in a corner / My wings pressing close to my side // But I sighted the distant ho",
+    "options": [
+     "angry.",
+     "frustrated.",
+     "excited.",
+     "indifferent."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "99046b44-837f-4864-8dd6-1e50afeb66b3",
+   "number": 32,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+   "options": [
+    "He has hit his foot against a stone.",
+    "Ariel has refused to appear when ordered.",
+    "Miranda has tried to intercede.",
+    "Caliban brings in wood for burning."
+   ],
+   "duplicate_of": {
+    "id": "a5e4eddb-fef6-46b2-9598-eff0e0189e7c",
+    "number": 31,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+    "options": [
+     "Sebastian.",
+     "Prospero.",
+     "Trinculo.",
+     "Alonso."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "f7b41238-5155-4abb-975b-1528ce73f571",
+   "number": 33,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+   "options": [
+    "He has drawn his sword to fight Prospero.",
+    "He has kicked Caliban.",
+    "He has kissed Miranda.",
+    "He has disclosed the whereabouts of the others."
+   ],
+   "duplicate_of": {
+    "id": "99046b44-837f-4864-8dd6-1e50afeb66b3",
+    "number": 32,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+    "options": [
+     "He has hit his foot against a stone.",
+     "Ariel has refused to appear when ordered.",
+     "Miranda has tried to intercede.",
+     "Caliban brings in wood for burning."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "1d3a2130-85ef-4468-9c84-eceee99374ae",
+   "number": 34,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+   "options": [
+    "dignity.",
+    "love.",
+    "indifference.",
+    "contempt."
+   ],
+   "duplicate_of": {
+    "id": "99046b44-837f-4864-8dd6-1e50afeb66b3",
+    "number": 32,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+    "options": [
+     "He has hit his foot against a stone.",
+     "Ariel has refused to appear when ordered.",
+     "Miranda has tried to intercede.",
+     "Caliban brings in wood for burning."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "e251e265-da68-4a0b-9f87-ac9c99308e69",
+   "number": 35,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+   "options": [
+    "He has been charmed.",
+    "He is afraid.",
+    "He respects Prospero.",
+    "He loves Miranda."
+   ],
+   "duplicate_of": {
+    "id": "99046b44-837f-4864-8dd6-1e50afeb66b3",
+    "number": 32,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 31 to 35, Act 1, Scene Two, lines 472-477. Speaker B: \"What! I say, / My foot my tutor? [To Ferdinand] Put thy sword up, traitor; / Who mak'st a show, but dar'st not strike, thy",
+    "options": [
+     "He has hit his foot against a stone.",
+     "Ariel has refused to appear when ordered.",
+     "Miranda has tried to intercede.",
+     "Caliban brings in wood for burning."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "4c6fb300-1a6b-4243-b2c6-c0b7adac02e9",
+   "number": 37,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+   "options": [
+    "produce everything about the island.",
+    "tell the whole story of my life.",
+    "give you what I owe you.",
+    "run errands for you when asked."
+   ],
+   "duplicate_of": {
+    "id": "b0c33af1-aa67-418a-a5eb-c2bb53b6de11",
+    "number": 36,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+    "options": [
+     "Miranda.",
+     "Prospero.",
+     "Alonso.",
+     "Ferdinard."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "e47d32f1-7946-4716-8e3a-688e84cd51e2",
+   "number": 38,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+   "options": [
+    "Caliban.",
+    "Stephano.",
+    "Trinculo.",
+    "Sebastian."
+   ],
+   "duplicate_of": {
+    "id": "b0c33af1-aa67-418a-a5eb-c2bb53b6de11",
+    "number": 36,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+    "options": [
+     "Miranda.",
+     "Prospero.",
+     "Alonso.",
+     "Ferdinard."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "bd32efee-9138-4fee-97b3-45b589c47ac9",
+   "number": 39,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+   "options": [
+    "Provide safe sailing conditions.",
+    "Raise gales that would make the sea rough.",
+    "Bring the royal fleet back to the island.",
+    "Send the sailors away in a storm."
+   ],
+   "duplicate_of": {
+    "id": "b0c33af1-aa67-418a-a5eb-c2bb53b6de11",
+    "number": 36,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+    "options": [
+     "Miranda.",
+     "Prospero.",
+     "Alonso.",
+     "Ferdinard."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "d37f9402-f144-4756-bbc2-ffe074244d07",
+   "number": 40,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+   "options": [
+    "Caliban insults Prospero.",
+    "Miranda walks in.",
+    "Stephano and Trinculo quarrel.",
+    "Ariel is freed by Prospero."
+   ],
+   "duplicate_of": {
+    "id": "b0c33af1-aa67-418a-a5eb-c2bb53b6de11",
+    "number": 36,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 36 to 40, Act V, Scene One, lines 312-317. Speaker X: \"I'll deliver all: / And promise you calm seas, auspicious gales, / And sail so expeditious, that shall catch / Your royal ",
+    "options": [
+     "Miranda.",
+     "Prospero.",
+     "Alonso.",
+     "Ferdinard."
+    ]
+   }
+  },
+  {
+   "kind": "similar_text",
+   "id": "8129314c-26e2-4558-9bc6-50b5416afb97",
+   "number": 42,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+   "options": [
+    "Ariel.",
+    "Caliban.",
+    "Ferdinard.",
+    "Prospero."
+   ],
+   "duplicate_of": {
+    "id": "09297813-0e7b-4a4e-be63-23843a828538",
+    "number": 41,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+    "options": [
+     "Ferdinard.",
+     "Caliban.",
+     "Ariel.",
+     "Prospero."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "74ae25b8-8ea1-44d9-bd5b-fc40e6e0d061",
+   "number": 43,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+   "options": [
+    "complained about his master.",
+    "asked for his liberty.",
+    "requested for a glass of water.",
+    "said that his yoke is heavy."
+   ],
+   "duplicate_of": {
+    "id": "09297813-0e7b-4a4e-be63-23843a828538",
+    "number": 41,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+    "options": [
+     "Ferdinard.",
+     "Caliban.",
+     "Ariel.",
+     "Prospero."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "8b42e7dd-5f16-4777-958c-d2f96827d942",
+   "number": 44,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+   "options": [
+    "ordering R to be obedient.",
+    "telling R to remember his ugly state.",
+    "advising R not to aspire.",
+    "reminding R of his recent release."
+   ],
+   "duplicate_of": {
+    "id": "74ae25b8-8ea1-44d9-bd5b-fc40e6e0d061",
+    "number": 43,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+    "options": [
+     "complained about his master.",
+     "asked for his liberty.",
+     "requested for a glass of water.",
+     "said that his yoke is heavy."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "7a8e04de-02dd-450b-a9bd-f8225d639269",
+   "number": 45,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+   "options": [
+    "anger",
+    "rebellion.",
+    "regret",
+    "pride."
+   ],
+   "duplicate_of": {
+    "id": "74ae25b8-8ea1-44d9-bd5b-fc40e6e0d061",
+    "number": 43,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 41 to 45, Act I, Scene Two, lines 294-299. Q: \"If thou more murmur'st, I will rend an oak, / And peg thee in his knotty entrails, till / Thou hast howled away twelve winters.\" R",
+    "options": [
+     "complained about his master.",
+     "asked for his liberty.",
+     "requested for a glass of water.",
+     "said that his yoke is heavy."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "85791c6d-1aa4-476a-8e8e-d12d56cb0171",
+   "number": 47,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+   "options": [
+    "Trinculo has struck Stephano.",
+    "Trinculo has accused Stephano directly.",
+    "Stephano thinks Trinculo has called him a liar.",
+    "Stephano thinks Trinculo has called him a thief."
+   ],
+   "duplicate_of": {
+    "id": "815961de-a984-454b-9adc-5e2ba85db69b",
+    "number": 46,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+    "options": [
+     "Trinculo has accused him of stealing.",
+     "He thinks he has heard Trinculo call him a liar.",
+     "He has been accused of shielding Caliban.",
+     "Trinculo has called him a drunkard."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "cf9fbd29-e6b2-46bd-a3f9-ebf5b9b43ee1",
+   "number": 49,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+   "options": [
+    "Ariel.",
+    "Caliban.",
+    "Prospero.",
+    "Trinculo."
+   ],
+   "duplicate_of": {
+    "id": "815961de-a984-454b-9adc-5e2ba85db69b",
+    "number": 46,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+    "options": [
+     "Trinculo has accused him of stealing.",
+     "He thinks he has heard Trinculo call him a liar.",
+     "He has been accused of shielding Caliban.",
+     "Trinculo has called him a drunkard."
+    ]
+   }
+  },
+  {
+   "kind": "different_options",
+   "id": "6247cefc-17b5-4dac-a9dc-98c42203b146",
+   "number": 50,
+   "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+   "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+   "options": [
+    "Ariel.",
+    "Caliban.",
+    "Fredinard.",
+    "Alonso."
+   ],
+   "duplicate_of": {
+    "id": "815961de-a984-454b-9adc-5e2ba85db69b",
+    "number": 46,
+    "source": "WASSCE 2011 Papers 3 & 1 (Prose and Objective)",
+    "stem": "[Extract for Questions 46 to 50, Act III, Scene Two, lines 72-77. Stephano: \"Do I so? Take thou that. [He hits Trinculo] As you like this, give me the lie another time.\" Trinculo: \"I did not give the ",
+    "options": [
+     "Trinculo has accused him of stealing.",
+     "He thinks he has heard Trinculo call him a liar.",
+     "He has been accused of shielding Caliban.",
+     "Trinculo has called him a drunkard."
+    ]
+   }
+  }
+ ]
+}

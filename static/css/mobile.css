@@ -1,0 +1,387 @@
+/* ════════════════════════════════════════════════════════════════
+   Mobile-first foundation layer (loaded once in base.html).
+   Mobile rules are the base; desktop layers on via min-width queries.
+   Scope: cross-cutting concerns only — per-surface fixes live with
+   their surface. Breakpoint: 1023px = the shell drawer/bottom-nav edge.
+════════════════════════════════════════════════════════════════ */
+
+/* ── Fluid type tokens (320 → 1920px) ─────────────────────────── */
+:root {
+  --fs-xs:   clamp(0.70rem, 0.66rem + 0.20vw, 0.78rem);
+  --fs-sm:   clamp(0.80rem, 0.75rem + 0.25vw, 0.90rem);
+  --fs-base: clamp(0.92rem, 0.86rem + 0.30vw, 1.02rem);
+  --fs-lg:   clamp(1.05rem, 0.96rem + 0.45vw, 1.25rem);
+  --fs-xl:   clamp(1.30rem, 1.12rem + 0.90vw, 1.80rem);
+}
+
+/* ── Touch tap targets (≤1023px): ≥44px hit area ──────────────────
+   Icon-dense controls keep their visual size but gain a centered
+   invisible 44px hit-expander via ::after, so toolbars don't grow. */
+@media (max-width: 1023px) and (pointer: coarse) {
+  a, button, [role="button"], input[type="checkbox"], input[type="radio"],
+  select, summary {
+    position: relative;
+  }
+  /* default: grow the box itself where it's standalone */
+  .al-tap, .al-tap button { min-height: 44px; min-width: 44px; }
+  /* hit-expander for compact icon buttons that opt in */
+  .al-hit::after {
+    content: ""; position: absolute; top: 50%; left: 50%;
+    width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+
+  /* Shared chrome — applied without opt-in so every page benefits.
+     (Hooks are #al-topnav / [data-al-ctx-toggle], never aria-label text:
+     labels are translated, so an aria-label selector silently stops
+     matching in fr/ar/kri.)
+     Top navbar icon controls (hamburger, search, language, display,
+     context-panel, notifications, avatar menu) → full 44×44 targets. */
+  #al-topnav > button,
+  #al-topnav a[aria-label],
+  #al-topnav > div > button {
+    min-width: 44px; min-height: 44px;
+  }
+  /* Sidebar drawer nav links → ≥44px rows (they're flex/centered). */
+  #al-sidebar .al-nav-link { min-height: 44px; }
+  /* Design-system buttons (incl. the dense .al-btn-sm) and opt-in plain
+     controls (.al-touch) reach a full 44px on touch screens only. */
+  .al-btn, .al-touch { min-height: 44px; }
+  .al-touch { display: inline-flex; align-items: center; }
+}
+
+/* ── Safe-area helpers (notches / home indicator) ─────────────── */
+.al-safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+
+/* ── Reusable full-screen mobile sheet ────────────────────────── */
+/* Applied to a fixed element to make it a slide-up full-screen sheet
+   on mobile. Desktop callers simply don't add the mobile override. */
+.al-sheet-mobile {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+  width: 100vw !important; height: 100dvh !important;
+  max-width: 100vw !important; max-height: 100dvh !important;
+  border-radius: 0 !important;
+  resize: none !important;
+  transform: none !important;
+}
+
+/* ── Tables → cards (≤640px) ──────────────────────────────────── */
+@media (max-width: 640px) {
+  table.al-table-cards thead { position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.al-table-cards, table.al-table-cards tbody { display: block; width: 100%; }
+  table.al-table-cards tr {
+    display: block; margin-bottom: 12px; border: 1px solid var(--t-border);
+    border-radius: 12px; padding: 10px 14px; background: var(--t-surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02);
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  table.al-table-cards tr:hover,
+  table.al-table-cards tr:focus-within,
+  table.al-table-cards tr.is-active,
+  table.al-table-cards tr.active,
+  table.al-table-cards tr.is-selected,
+  table.al-table-cards tr.selected,
+  table.al-table-cards tr[aria-selected="true"] {
+    background-color: var(--t-surf2) !important;
+    border-color: var(--t-primary) !important;
+    box-shadow: 0 4px 14px rgba(16,24,40,0.10), inset 4px 0 0 var(--t-primary) !important;
+  }
+  [dir="rtl"] table.al-table-cards tr:hover,
+  [dir="rtl"] table.al-table-cards tr:focus-within,
+  [dir="rtl"] table.al-table-cards tr.is-active,
+  [dir="rtl"] table.al-table-cards tr.active,
+  [dir="rtl"] table.al-table-cards tr.is-selected,
+  [dir="rtl"] table.al-table-cards tr.selected,
+  [dir="rtl"] table.al-table-cards tr[aria-selected="true"] {
+    box-shadow: 0 4px 14px rgba(16,24,40,0.10), inset -4px 0 0 var(--t-primary) !important;
+  }
+  table.al-table-cards tr:hover > td:first-child,
+  table.al-table-cards tr:focus-within > td:first-child,
+  table.al-table-cards tr.is-active > td:first-child,
+  table.al-table-cards tr.active > td:first-child,
+  table.al-table-cards tr.is-selected > td:first-child {
+    box-shadow: none !important;
+  }
+  table.al-table-cards td {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 7px 0; border: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--t-border) 60%, transparent);
+    text-align: right;
+    max-width: none !important; white-space: normal; overflow: visible;
+    text-overflow: clip; min-width: 0;
+  }
+  table.al-table-cards td:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+  }
+  /* Empty state / colspan */
+  table.al-table-cards td[colspan] {
+    display: block; text-align: center; border-bottom: none; padding: 16px 8px;
+  }
+  table.al-table-cards td[colspan]::before {
+    display: none !important;
+  }
+  /* keep value side from blowing out the card; truncate within its flex slot */
+  table.al-table-cards td > * { min-width: 0; max-width: 100%; }
+  table.al-table-cards td::before {
+    content: attr(data-label); font-weight: 700; color: var(--t-muted);
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
+    text-align: left; flex-shrink: 0;
+  }
+  /* Actions row styling in cards */
+  table.al-table-cards td[data-label="Actions"],
+  table.al-table-cards td[data-label="Action"] {
+    margin-top: 4px; padding-top: 9px;
+    border-top: 1px solid var(--t-border); border-bottom: none;
+  }
+  /* Small button overflow protection on mobile phones */
+  .al-btn {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .al-btn-sm {
+    max-width: 100%;
+    min-width: 0;
+  }
+  table.al-table-cards td .al-btn,
+  table.al-table-cards td .al-btn-sm {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    text-align: center;
+  }
+  table.al-table-cards td div.flex,
+  table.al-table-cards td div.inline-flex {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Phones <= 480px: tighten button padding in dense card & action contexts */
+  .al-btn-secondary.al-btn-sm,
+  .al-btn-sm {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    gap: 4px;
+    min-width: 0;
+  }
+  /* Prevent horizontal blowout in action bars like early-warning bulkbar */
+  .ew-bulkbar {
+    padding: .625rem 0.75rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ew-bulkbar .ms-auto {
+    margin-inline-start: 0 !important;
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 360px) {
+  /* Very narrow mobile screens (<=360px): allow button text to break or wrap cleanly */
+  .al-btn-secondary.al-btn-sm,
+  .al-btn-sm {
+    padding: 5px 8px;
+    font-size: 0.71875rem;
+  }
+}
+
+/* ── Mobile drawer always shows full nav labels ───────────────────
+   The sidebar collapses to a 64px icon rail on desktop, but on mobile/
+   tablet it opens as a full-width (240px) drawer where icon-only is
+   useless (touch has no hover tooltips). Undo the collapsed text-hiding
+   inside the drawer so every label, section heading and footer shows. */
+@media (max-width: 1023px) {
+  #al-sidebar {
+    position: fixed !important;
+    left: 0 !important;
+    top: var(--navbar-h) !important;
+    width: min(290px, 86vw) !important;
+    height: calc(100dvh - var(--navbar-h)) !important;
+    max-height: calc(100dvh - var(--navbar-h)) !important;
+    z-index: 55 !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.28) !important;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mobile-sidebar-open #al-sidebar {
+    transform: translateX(0) !important;
+  }
+  #al-overlay {
+    z-index: 54 !important;
+  }
+  html.sidebar-collapsed .al-nav-text,
+  html.sidebar-collapsed .al-nav-header,
+  html.sidebar-collapsed .al-section-label,
+  html.sidebar-collapsed .al-workspace-label {
+    position: static !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: normal !important;
+  }
+  html.sidebar-collapsed .al-section-label {
+    padding: 14px 14px 4px !important;
+  }
+  html.sidebar-collapsed .al-nav-link {
+    justify-content: flex-start !important; padding: 8px 12px !important;
+  }
+}
+
+/* ── Off-canvas chrome safety net (phones + tablets) ──────────────
+   Global fixed chrome that lives just off the right edge when closed —
+   the context panel (#al-context, translateX(100%)), drawers — must never
+   produce a horizontal scrollbar. `clip` (not `hidden`) contains the
+   overflow WITHOUT creating a scroll container, so descendant
+   position:sticky (e.g. the chat/AI composers) keeps working. Real content
+   overflow is handled per-surface and verified separately. */
+@media (max-width: 1023px) {
+  html { overflow-x: clip; }
+}
+
+/* ── Phones: thin the top nav so 44px touch targets fit ───────────
+   The 44px tap-target rule widens every nav icon, which overcrowds the
+   bar below ~400px. Drop the two controls that are redundant on phones —
+   the context-panel toggle (the FAB's Help opens the same panel) and the
+   connection pill (state is mirrored in the sidebar sync footer) — and
+   tighten the gap. Theme + language stay reachable in the bar; tablets
+   (≥640px) keep the full set. */
+@media (max-width: 639px) {
+  #al-topnav { gap: 0.25rem; }
+  #al-topnav .net-pill,
+  #al-topnav [data-al-ctx-toggle] {
+    display: none !important;
+  }
+}
+/* Phones under 420px (most budget Android at 360-412px): drop the
+   decorative logo and the avatar caret so the account menu (Profile,
+   Settings, Sign out) stays on-screen. Home is still reachable via the menu
+   drawer and the bottom nav. */
+@media (max-width: 419px) {
+  #al-topnav a[href="/"] { display: none !important; }
+  #al-topnav .al-avatar-caret { display: none; }
+}
+/* Very small phones (≤359px): icon buttons go 38px wide (still 44px tall)
+   and the bar's side padding tightens, so nothing falls off the right edge. */
+@media (max-width: 359px) {
+  #al-topnav { padding-inline: 8px !important; }
+  #al-topnav > button,
+  #al-topnav a[aria-label],
+  #al-topnav > div > button { min-width: 38px !important; }
+}
+
+/* ── Context-aware FAB suppression ────────────────────────────────
+   A page that owns a sticky bottom UI (chat composer, lesson player)
+   sets data-no-fab on <body>; hide the global FAB on mobile there so
+   it never covers Send/Cancel/CTA. Desktop keeps it. */
+@media (max-width: 1023px) {
+  body[data-no-fab] #al-float { display: none !important; }
+}
+
+/* ── Course Mode: distraction-free learning shell ─────────────────
+   html.course-mode is auto-set on learning routes. Mobile hides all chrome
+   for a full-bleed, single-column view and keeps AI/Chat reachable via the
+   FAB. Desktop is unchanged (top bar stays; sidebar collapse is driven by the
+   JS sidebar-collapsed flag, not by this block). */
+@media (max-width: 1023px) {
+  html.course-mode #al-topnav,
+  html.course-mode #al-sidebar,
+  html.course-mode #al-bottomnav,
+  html.course-mode footer { display: none !important; }
+
+  /* The context panel stays reachable in course mode — the lesson header and
+     labs toolbar carry a toggle. Closed = fully gone; open = full-height
+     overlay drawer anchored to the very top (the nav is hidden here). */
+  html.course-mode:not(.context-open) #al-context { display: none !important; }
+  html.course-mode #al-context { top: 0; height: 100vh; height: 100dvh; }
+
+  /* The fixed top nav is hidden here — drop its body offset too, or every
+     course-mode page starts with a dead 56px band. */
+  html.course-mode body { padding-top: 0 !important; }
+
+  html.course-mode #al-main {
+    padding: 0 !important;
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+  html.course-mode .lp-wrap,
+  html.course-mode #al-main .al-page { overflow-x: hidden; max-width: 100%; }
+
+  /* Keep course content single-column. */
+  html.course-mode #al-main .lp-content { display: block; }
+
+  /* Keep AI/Chat reachable: re-show the FAB even where data-no-fab is set,
+     and lift it above any lesson bottom bar + safe area. */
+  html.course-mode body[data-no-fab] #al-float,
+  html.course-mode #al-float {
+    display: flex !important;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A top row that the floating course-mode Exit pill (#al-coursemode-exit,
+   fixed top-right below 1024px) would otherwise cover: reserve its corner. */
+@media (max-width: 1023px) {
+  html.course-mode .al-cm-clear { padding-inline-end: 84px; }
+}
+
+/* ── Keyboard-aware sticky composer + chat/AI surface polish ──────── */
+@media (max-width: 1023px) {
+  /* Sticky composer rides above the on-screen keyboard + safe area. */
+  .al-kb-sticky {
+    position: sticky; bottom: 0; z-index: 2;
+    /* keep the element's own base padding (0.75rem) so buttons never sit
+       flush against the frame edge, then add keyboard + safe-area insets. */
+    padding-bottom: calc(0.75rem + var(--al-kb, 0px) + env(safe-area-inset-bottom)) !important;
+    background: var(--t-surface);
+  }
+  /* Subtle card surface behind a message area for separation. */
+  .al-surface-card {
+    background: var(--t-surface);
+    border: 1px solid var(--t-border);
+    border-radius: 12px;
+  }
+  /* No horizontal overflow from long words / code in messages. */
+  .al-msg-in, .al-msg-in *, #chat-messages, #chat-messages * {
+    overflow-wrap: anywhere; word-break: break-word; max-width: 100%;
+  }
+  .al-msg-in pre, .al-msg-in code, #chat-messages pre, #chat-messages code {
+    overflow-x: auto; max-width: 100%;
+  }
+}
+
+/* ── Form Inputs: hide placeholder on focus / active ── */
+input:focus::placeholder,
+textarea:focus::placeholder,
+input:active::placeholder,
+textarea:active::placeholder {
+  color: transparent !important;
+  opacity: 0 !important;
+}
+input:focus::-webkit-input-placeholder,
+textarea:focus::-webkit-input-placeholder,
+input:active::-webkit-input-placeholder,
+textarea:active::-webkit-input-placeholder {
+  color: transparent !important;
+  opacity: 0 !important;
+}
+input:focus::-moz-placeholder,
+textarea:focus::-moz-placeholder,
+input:active::-moz-placeholder,
+textarea:active::-moz-placeholder {
+  color: transparent !important;
+  opacity: 0 !important;
+}

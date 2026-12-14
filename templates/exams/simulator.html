@@ -1,0 +1,923 @@
+{% extends "base.html" %}
+{# Open to signed-out visitors: a study paper plus the free-exam link. #}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{# Guests (signed out, or role 'guest') get no main sidebar: the exam bar (_exam_focus_bar.html) #}
+{# is their navigation. Registered users keep the sidebar. #}
+{% block body_attrs %}{% if guest_quota.applies %} data-exam-focus{% endif %}{% endblock %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "National Exam CBT Simulator" %} — PassMark Online{% endblock %}
+{% block nav_cbt %}active{% endblock %}
+{% block extra_css %}{% include "exams/_exam_focus_css.html" %}{% endblock %}
+
+{% block content %}
+{% if signed_in %}
+{% include "exams/_exam_hall.html" %}
+{% else %}
+<script id="cbt-config" type="application/json">{
+  "mode": "{{ current_mode|escapejs }}",
+  "tier": "{{ current_tier|escapejs }}",
+  "subject": "{{ current_subject|escapejs }}",
+  "count": {{ current_count }},
+  "paper": "{{ paper_id|escapejs }}",
+  "topic": "{{ current_topic|escapejs }}",
+  "year": "{{ current_year|default_if_none:''|escapejs }}",
+  "difficulty": "{{ current_difficulty|escapejs }}",
+  "source": "{{ current_source|escapejs }}",
+  "signedIn": false,
+  "timeLimit": {{ time_limit_seconds }},
+  "paperUrl": "{% url 'exam-practice-visitor-paper' %}",
+  "csrf": "{{ csrf_token }}"
+}</script>
+{% include "exams/_exam_styles.html" %}
+<style>
+  /* Visitor study paper (/exams/practice/ signed out). Layout only; colours are --t-* tokens. */
+  .exs-hero { border-radius: 14px; padding: clamp(16px, 3vw, 28px); margin-bottom: 16px; color: #fff; }
+  .exs-hero h1 { font-size: clamp(1.375rem, 2.4vw, 1.875rem); font-weight: 800; letter-spacing: -.01em; margin: 6px 0 4px; }
+  .exs-hero p { font-size: .875rem; max-width: 62ch; }
+  .exs-hero .exs-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+                        font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+                        border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1); }
+  .exs-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .exs-stat { padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18);
+              font-size: .75rem; }
+  .exs-stat b { display: block; font-size: 1rem; font-weight: 800; }
+  .exs-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+  @media (min-width: 1024px) { .exs-layout { grid-template-columns: minmax(0, 1fr) 360px; } }
+  .exs-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 12px; padding: clamp(14px, 2vw, 20px); }
+  .exs-card h2 { font-size: 1rem; font-weight: 800; margin-bottom: 4px; }
+  .exs-card h2.mt-5 { margin-top: 20px; }
+  .exs-step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; margin-inline-end: 6px;
+              font-size: .75rem; font-weight: 800; background: var(--t-primary); color: #fff; vertical-align: 1px; }
+  .exs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-top: 12px; }
+  .exs-grid .al-field { margin-bottom: 0; }
+  .exs-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .exs-mode { display: block; padding: 12px; border-radius: 10px; border: 1px solid var(--t-border2); text-decoration: none;
+              color: var(--t-text); background: var(--t-surface); }
+  .exs-mode:hover { background: var(--t-surf2); }
+  .exs-mode[aria-current="true"] { border-color: var(--t-primary); box-shadow: inset 0 0 0 1px var(--t-primary);
+                                   background: color-mix(in srgb, var(--t-primary) 7%, var(--t-surface)); }
+  .exs-mode b { display: block; font-size: .875rem; }
+  .exs-mode span { display: block; font-size: .75rem; color: var(--t-muted2); margin-top: 2px; }
+  .exs-summary { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+  .exs-summary li { display: flex; justify-content: space-between; gap: 12px; font-size: .8125rem; padding-bottom: 8px;
+                    border-bottom: 1px dashed var(--t-border); }
+  .exs-summary li span:first-child { color: var(--t-muted2); }
+  .exs-summary li span:last-child { font-weight: 700; text-align: end; }
+  .exs-note { font-size: .75rem; color: var(--t-muted2); margin-top: 10px; }
+  @media (min-width: 1024px) { .exs-side { position: sticky; top: calc(var(--navbar-h, 56px) + 16px); } }
+  /* Phones: question navigation stays within thumb reach. */
+  @media (max-width: 767px) {
+    .exs-qnav { position: sticky; bottom: 0; z-index: 20; margin: 24px -16px -16px !important; padding: 10px 16px !important;
+                background: var(--t-surface); border-top: 1px solid var(--t-border); }
+    .exs-qnav .al-btn { flex: 1 1 0; justify-content: center; }
+  }
+</style>
+<div class="al-page xh pt-2.5 sm:pt-3 pb-8" x-data="cbtSimulator()" x-init="AlMath.watch($el)">
+  {% with exam_tab='practice' %}{% include "exams/_exam_focus_bar.html" %}{% endwith %}
+
+  <p class="sr-only" aria-live="assertive" x-text="announce"></p>
+
+  <div x-show="phase !== 'running'">
+  <header class="exs-hero grad-slate">
+    <span class="exs-pill">{% trans "MBSSE & WAEC Official Test Hall" %}</span>
+    <h1>{% trans "National Exam CBT Practice Simulator" %}</h1>
+    <p class="text-on-grad-muted">
+      {% trans "Self-paced and timed mock examination simulator for NPSE, BECE, and WASSCE candidates with instant WAEC grading." %}
+    </p>
+    <div class="exs-stats">
+      <span class="exs-stat"><b>{{ pool.national|default:0 }}</b>{% trans "National bank" %}</span>
+      {% if pool.ai %}<span class="exs-stat"><b>{{ pool.ai }}</b>{% trans "AI practice" %}</span>{% endif %}
+      {% if pool.school %}<span class="exs-stat"><b>{{ pool.school }}</b>{% trans "School bank" %}</span>{% endif %}
+      {% if pool.generated %}<span class="exs-stat"><b>&infin;</b>{% trans "Generated practice" %}</span>{% endif %}
+      <span class="exs-stat"><b class="font-mono">{{ paper_id }}</b>{% trans "Paper" %}</span>
+    </div>
+  </header>
+
+  <div class="exs-layout">
+    <div class="space-y-4">
+      <form method="GET" class="exs-card" aria-labelledby="exs-setup-h">
+        <h2 id="exs-setup-h"><span class="exs-step" aria-hidden="true">1</span>{% trans "Choose your paper" %}</h2>
+        <input type="hidden" name="mode" value="{{ current_mode }}">
+        <div class="exs-grid">
+          <div class="al-field">
+            <label for="cbt-tier" class="al-field__label">{% trans "Exam Tier" %}</label>
+            <select id="cbt-tier" name="tier" onchange="this.form.subject.value=''; this.form.submit()" class="al-field__control">
+              {% if 'WASSCE' in allowed_tiers %}<option value="WASSCE" {% if current_tier == 'WASSCE' %}selected{% endif %}>WASSCE (SSS 3)</option>{% endif %}
+              {% if 'BECE' in allowed_tiers %}<option value="BECE" {% if current_tier == 'BECE' %}selected{% endif %}>BECE (JSS 3)</option>{% endif %}
+              {% if 'NPSE' in allowed_tiers %}<option value="NPSE" {% if current_tier == 'NPSE' %}selected{% endif %}>NPSE (Primary 6)</option>{% endif %}
+              {% if 'JAMB' in allowed_tiers %}<option value="JAMB" {% if current_tier == 'JAMB' %}selected{% endif %}>JAMB / UTME</option>{% endif %}
+              {% if 'NECO' in allowed_tiers %}<option value="NECO" {% if current_tier == 'NECO' %}selected{% endif %}>NECO SSCE</option>{% endif %}
+              {% if 'CUSTOM' in allowed_tiers %}<option value="CUSTOM" {% if current_tier == 'CUSTOM' %}selected{% endif %}>Custom / Mock</option>{% endif %}
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="cbt-subject" class="al-field__label">{% trans "Subject" %}</label>
+            <select id="cbt-subject" name="subject" onchange="this.form.submit()" class="al-field__control">
+              {% for s in tier_subjects %}
+              <option value="{{ s }}" {% if current_subject == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="cbt-count" class="al-field__label">{% trans "Questions" %}</label>
+            <select id="cbt-count" name="count" onchange="this.form.submit()" class="al-field__control">
+              {% for c in count_choices %}
+              <option value="{{ c }}" {% if current_count == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="cbt-topic" class="al-field__label">{% trans "Topic" %}</label>
+            <select id="cbt-topic" name="topic" onchange="this.form.submit()" class="al-field__control">
+              <option value="">{% trans "All topics" %}</option>
+              {% for t in topic_choices %}
+              <option value="{{ t }}" {% if current_topic == t %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="cbt-source" class="al-field__label">{% trans "Questions from" %}</label>
+            <select id="cbt-source" name="source" onchange="this.form.submit()" class="al-field__control">
+              <option value="all" {% if current_source == 'all' %}selected{% endif %}>{% trans "All sources" %}</option>
+              <option value="ai" {% if current_source == 'ai' %}selected{% endif %}>{% trans "AI practice only" %}</option>
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="cbt-diff" class="al-field__label">{% trans "Difficulty" %}</label>
+            <select id="cbt-diff" name="difficulty" onchange="this.form.submit()" class="al-field__control">
+              <option value="">{% trans "Any" %}</option>
+              <option value="easy" {% if current_difficulty == 'easy' %}selected{% endif %}>{% trans "Easy" %}</option>
+              <option value="medium" {% if current_difficulty == 'medium' %}selected{% endif %}>{% trans "Medium" %}</option>
+              <option value="hard" {% if current_difficulty == 'hard' %}selected{% endif %}>{% trans "Hard" %}</option>
+            </select>
+          </div>
+        </div>
+        <noscript><button type="submit" class="al-btn al-btn-secondary al-btn-sm mt-3">{% trans "Apply" %}</button></noscript>
+
+        <h2 class="mt-5"><span class="exs-step" aria-hidden="true">2</span>{% trans "Choose how to practise" %}</h2>
+        <div class="exs-modes" role="list">
+          <a role="listitem" class="exs-mode" href="?{{ base_query }}&amp;mode=practice" {% if current_mode == 'practice' %}aria-current="true"{% endif %}>
+            <b>{% trans "Study / Practice" %}</b>
+            <span>{% trans "No clock. See the answer and explanation after each question." %}</span>
+          </a>
+          <a role="listitem" class="exs-mode" href="?{{ base_query }}&amp;mode=exam" {% if current_mode == 'exam' %}aria-current="true"{% endif %}>
+            <b>{% trans "Timed Exam" %}</b>
+            <span>{% trans "WAEC conditions: a countdown, answers shown at the end." %}</span>
+          </a>
+        </div>
+      </form>
+
+      <div class="exs-card" data-testid="cbt-signin-cta">
+        <p class="text-sm text-text">
+          {% trans "This practice paper is not tracked. Sign in to save your results, resume where you left off and sit timed standard exams, or take the free Standard exam without an account." %}
+        </p>
+        <p class="text-sm text-muted mt-2" data-testid="cbt-no-past-note">
+          {% trans "These are practice questions, not real past-paper questions. Real past-paper questions are in the free exam, or after you sign in." %}
+        </p>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <a href="/login/?next=/exams/practice/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Sign in" %}</a>
+          <a href="/exams/free/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Take the free exam" %}</a>
+        </div>
+      </div>
+    </div>
+
+    <aside class="exs-side" aria-labelledby="exs-start-h">
+      {% include "exams/_exam_guest_lock.html" %}
+      <div class="exs-card" x-show="phase !== 'locked'">
+        <h2 id="exs-start-h"><span class="exs-step" aria-hidden="true">3</span>{% trans "Start" %}</h2>
+        <ul class="exs-summary">
+          <li><span>{% trans "Exam" %}</span><span>{{ current_tier }}</span></li>
+          <li><span>{% trans "Subject" %}</span><span>{{ current_subject }}</span></li>
+          <li><span>{% trans "Questions" %}</span><span>{{ current_count }}</span></li>
+          <li><span>{% trans "Mode" %}</span><span>{% if current_mode == 'exam' %}{% trans "Timed Exam" %}{% else %}{% trans "Study / Practice" %}{% endif %}</span></li>
+          {% if current_mode == 'exam' %}<li><span>{% trans "Time" %}</span><span x-text="fmtClock(cfg.timeLimit)"></span></li>{% endif %}
+          {% if current_topic %}<li><span>{% trans "Topic" %}</span><span>{{ current_topic }}</span></li>{% endif %}
+        </ul>
+        <p x-show="phase === 'empty'" x-cloak class="xh-note xh-note--warn mb-3" role="alert">
+          {% if filters_active %}{% trans "No published questions match these filters yet. Try another topic, year or difficulty, or choose All sources." %}
+          {% else %}{% trans "No questions are available for this subject yet. Choose another subject." %}{% endif %}
+        </p>
+        <button type="button" class="al-btn al-btn-primary al-btn-block" data-testid="cbt-start"
+                :disabled="phase === 'loading'" @click="startPaper($event.currentTarget)">
+          <span x-show="phase !== 'loading'">{% trans "Start practice" %}</span>
+          <span x-show="phase === 'loading'" x-cloak>{% trans "Please wait…" %}</span>
+        </button>
+        <a href="?{{ base_query }}" class="al-btn al-btn-ghost al-btn-sm al-btn-block mt-2">{% trans "New paper" %}</a>
+        <p class="exs-note" x-show="quota.applies && !quota.locked" x-text="quotaNote"></p>
+        <p class="exs-note hidden md:block">{% trans "Keyboard: A–D or 1–4 to answer, ← → to move, F to flag." %}</p>
+      </div>
+    </aside>
+  </div>
+  </div>
+
+  <template x-if="phase === 'running'">
+  <div>
+  <!-- Active paper -->
+  <template x-if="!submitted">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div class="lg:col-span-3 space-y-4">
+        <div class="bg-surface rounded-2xl shadow-sm border border-border px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-xl bg-warning-subtle text-amber font-bold text-xs border border-amber/30">
+              {{ current_tier }} &bull; {{ current_subject }}
+            </span>
+            <span class="text-xs font-medium text-muted">
+              {% trans "Question" %} <span class="font-bold text-text" x-text="currentIndex + 1"></span> {% trans "of" %} <span class="font-bold text-text" x-text="questions.length"></span>
+            </span>
+            <span x-show="retryRound" x-cloak class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky/10 text-sky">{% trans "Retrying missed questions" %}</span>
+          </div>
+
+          <template x-if="mode === 'exam'">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl border"
+                 :class="timerSeconds < 180 ? 'bg-error-subtle border-error/30 text-error' : 'bg-surf2 border-border text-muted2'"
+                 role="timer" :aria-label="T.timeLeft + ' ' + timerDisplay">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span class="font-mono font-bold text-sm" x-text="timerDisplay"></span>
+            </div>
+          </template>
+          <template x-if="mode === 'practice'">
+            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-success-subtle text-green border border-green/30">
+              {% trans "Untimed Study Mode" %} &middot; <span x-text="practiceScoreText"></span>
+            </span>
+          </template>
+        </div>
+
+        <!-- Progress -->
+        <div class="h-1.5 rounded-full bg-surf2 overflow-hidden" aria-hidden="true">
+          <div class="h-full bg-sky transition-all" :style="'width:' + (answeredCount / questions.length * 100) + '%'"></div>
+        </div>
+
+        <div class="bg-surface rounded-2xl shadow-sm border border-border p-5 md:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted" x-text="currentQuestion.strand || T.general"></span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                    :class="currentQuestion.source === 'ai' ? 'bg-warning-subtle text-amber border-amber/30' : (currentQuestion.source === 'past' ? 'bg-sky/10 text-sky border-sky/30' : 'bg-surf2 text-muted2 border-border')"
+                    x-text="sourceLabel(currentQuestion)"></span>
+            </div>
+            <button type="button" @click="toggleFlag(currentIndex)" :aria-pressed="!!flagged[currentIndex]"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition"
+                    :class="flagged[currentIndex] ? 'bg-warning-subtle text-amber border-amber/30' : 'bg-surf2 text-muted border-border'">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3a1 1 0 000 2h11.2a1 1 0 01.8 1.6l-2.4 3.2 2.4 3.2a1 1 0 01-.8 1.6H3a1 1 0 100 2h13a2 2 0 001.6-3.2l-2.4-3.2 2.4-3.2A2 2 0 0016 3H3z"/></svg>
+              <span x-text="flagged[currentIndex] ? T.flagged : T.flag"></span>
+            </button>
+          </div>
+
+          <p x-show="currentQuestion.instructions" x-cloak class="text-xs text-muted italic mb-2" x-text="currentQuestion.instructions"></p>
+          <h2 id="cbt-question" class="text-lg md:text-xl font-bold text-text leading-snug mb-6" x-text="currentQuestion.question" tabindex="-1"></h2>
+          <template x-if="currentQuestion.diagram">
+            <img :src="currentQuestion.diagram" :alt="T.diagramAlt" loading="lazy" decoding="async"
+                 class="max-w-full max-h-80 h-auto mb-6 rounded-lg border border-border bg-white">
+          </template>
+
+          <fieldset class="space-y-3" aria-labelledby="cbt-question">
+            <template x-for="(opt, optIdx) in currentQuestion.options" :key="currentIndex + '-' + optIdx">
+              <label class="flex items-start gap-3.5 p-4 rounded-xl border transition select-none"
+                     :class="getOptionClass(optIdx, opt) + (isLocked(currentIndex) ? '' : ' cursor-pointer')">
+                <input type="radio" :name="'question-' + currentIndex" :value="optIdx"
+                       @change="selectOption(currentIndex, optIdx)"
+                       :checked="answers[currentIndex] === optIdx"
+                       :disabled="isLocked(currentIndex)"
+                       class="mt-1">
+                <span class="flex-1">
+                  <span class="text-xs font-bold text-muted me-2" x-text="String.fromCharCode(65 + optIdx) + '.'"></span>
+                  <span class="text-sm font-medium text-text" x-text="opt.text"></span>
+                </span>
+                <span x-show="mode === 'practice' && isLocked(currentIndex) && opt.is_correct" class="text-[11px] font-bold text-green" x-text="T.correctAnswer"></span>
+              </label>
+            </template>
+          </fieldset>
+
+          <div x-show="mode === 'practice' && answers[currentIndex] !== undefined" x-cloak
+               class="mt-6 p-4 rounded-xl border"
+               :class="isQuestionCorrect(currentIndex) ? 'bg-success-subtle border-green/30' : 'bg-error-subtle border-error/30'">
+            <p class="text-sm font-bold mb-1" :class="isQuestionCorrect(currentIndex) ? 'text-green' : 'text-error'"
+               x-text="isQuestionCorrect(currentIndex) ? T.rightFeedback : T.wrongFeedback"></p>
+            <p class="text-sm text-text leading-relaxed" x-text="currentQuestion.explanation || T.noExplanation"></p>
+            <p x-show="currentQuestion.answer_basis" class="text-xs text-muted2 mt-2" x-text="currentQuestion.answer_basis"></p>
+          </div>
+
+          <div class="exs-qnav flex items-center justify-between gap-3 mt-8 pt-6 border-t border-border">
+            <button type="button" @click="go(currentIndex - 1)" :disabled="currentIndex === 0" class="al-btn al-btn-secondary">
+              <span class="al-mirror" aria-hidden="true">&larr;</span> {% trans "Previous" %}
+            </button>
+            <button type="button" x-show="currentIndex < questions.length - 1" @click="go(currentIndex + 1)" class="al-btn al-btn-primary">
+              {% trans "Next Question" %} <span class="al-mirror" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" x-show="currentIndex === questions.length - 1" @click="confirmSubmit($event.currentTarget)" class="al-btn al-btn-primary">
+              {% trans "Submit Exam" %}
+            </button>
+          </div>
+        </div>
+
+        <p class="hidden md:block text-xs text-muted">
+          {% trans "Keyboard: A–D or 1–4 to answer, ← → to move, F to flag." %}
+        </p>
+      </div>
+
+      <!-- Palette -->
+      <div>
+        <div class="bg-surface rounded-2xl shadow-sm border border-border p-5 lg:sticky lg:top-20">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-muted mb-3">{% trans "Question Palette" %}</h3>
+          <div class="grid grid-cols-6 lg:grid-cols-5 gap-2 mb-5 max-h-72 overflow-y-auto p-0.5">
+            <template x-for="(q, idx) in questions" :key="idx">
+              <button type="button" @click="go(idx)"
+                      class="h-9 rounded-xl font-bold text-xs flex items-center justify-center border transition relative"
+                      :class="getPaletteClass(idx)" :aria-label="paletteLabel(idx)"
+                      :aria-current="currentIndex === idx ? 'step' : null">
+                <span x-text="idx + 1"></span>
+                <span x-show="flagged[idx]" class="absolute -top-1 -end-1 w-2.5 h-2.5 bg-amber rounded-full border-2 border-surface"></span>
+              </button>
+            </template>
+          </div>
+          <div class="space-y-2 text-xs border-t border-border pt-4 text-muted">
+            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-green inline-block"></span>{% trans "Answered" %} (<span x-text="answeredCount"></span>)</div>
+            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-surf2 border border-border2 inline-block"></span>{% trans "Unanswered" %} (<span x-text="questions.length - answeredCount"></span>)</div>
+            <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-warning-subtle border border-amber/30 inline-block"></span>{% trans "Flagged" %} (<span x-text="flaggedCount"></span>)</div>
+          </div>
+          <button type="button" @click="confirmSubmit($event.currentTarget)" class="al-btn al-btn-secondary al-btn-block mt-5"
+                  :aria-disabled="canFinish ? 'false' : 'true'" :class="canFinish ? '' : 'opacity-60'"
+                  aria-describedby="cbt-min-hint">
+            {% trans "Finish & Submit" %}
+          </button>
+          <p id="cbt-min-hint" class="text-[11px] mt-2" :class="canFinish ? 'text-muted' : 'text-error font-semibold'"
+             x-text="T.minHint(answeredCount, minAnswers)"></p>
+          <p x-show="restored" x-cloak class="text-[11px] text-muted mt-3">{% trans "Your answers were restored from this device." %}</p>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Results -->
+  <template x-if="submitted">
+    <div class="w-full space-y-6">
+      <div class="bg-surface rounded-2xl shadow-md border border-border p-6 md:p-8 text-center">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase mb-4" :class="resultData.badgeClass"
+              x-text="T.waecGrade + ' ' + resultData.grade + ' (' + resultData.remark + ')'"></span>
+        <h2 id="cbt-result" tabindex="-1" class="text-4xl md:text-5xl font-black text-text tracking-tight" x-text="resultData.percentage + '%'"></h2>
+        <p class="text-sm font-semibold text-muted mt-2">
+          <span x-text="resultData.correct"></span> {% trans "correct out of" %} <span x-text="questions.length"></span> {% trans "questions" %}
+        </p>
+        <p x-show="resultData.timedOut" x-cloak class="text-sm text-error font-semibold mt-2">{% trans "Time ran out — the paper was submitted automatically." %}</p>
+        <p x-show="saveState" x-cloak class="text-xs mt-2" :class="saveState === 'failed' ? 'text-error' : 'text-muted'">
+          <span x-text="saveMessage"></span>
+          <a x-show="saveState === 'saved'" href="/exams/progress/" class="underline font-semibold ms-1">{% trans "See my progress" %}</a>
+          <a x-show="saveState === 'saved' && savedAttemptId" :href="'/exams/progress/attempts/' + savedAttemptId + '/'" class="underline font-semibold ms-2">{% trans "Detailed report" %}</a>
+          <a x-show="saveState === 'saved' && savedAttemptId" :href="'/exams/progress/attempts/' + savedAttemptId + '/pdf/'" class="underline font-semibold ms-2" download>{% trans "Download PDF" %}</a>
+        </p>
+        <p x-show="bestPrevious !== null" x-cloak class="text-xs text-muted mt-1"
+           x-text="resultData.percentage > bestPrevious ? T.newBest : (T.bestSoFar + ' ' + bestPrevious + '%')"></p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-border text-start">
+          <div class="bg-surf2 p-4 rounded-xl border border-border">
+            <p class="text-[11px] font-bold uppercase text-muted">{% trans "Correct" %}</p>
+            <p class="text-2xl font-black text-green mt-1" x-text="resultData.correct"></p>
+          </div>
+          <div class="bg-surf2 p-4 rounded-xl border border-border">
+            <p class="text-[11px] font-bold uppercase text-muted">{% trans "Incorrect" %}</p>
+            <p class="text-2xl font-black text-error mt-1" x-text="resultData.incorrect"></p>
+          </div>
+          <div class="bg-surf2 p-4 rounded-xl border border-border">
+            <p class="text-[11px] font-bold uppercase text-muted">{% trans "Unattempted" %}</p>
+            <p class="text-2xl font-black text-muted2 mt-1" x-text="resultData.unattempted"></p>
+          </div>
+          <div class="bg-surf2 p-4 rounded-xl border border-border">
+            <p class="text-[11px] font-bold uppercase text-muted">{% trans "Time Used" %}</p>
+            <p class="text-2xl font-black text-text mt-1" x-text="timeUsedDisplay"></p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
+          <button type="button" x-show="resultData.missed > 0" @click="retryMissed()" class="al-btn al-btn-primary">
+            <span x-text="T.retryMissed.replace('%s', resultData.missed)"></span>
+          </button>
+          <a href="?{{ base_query }}"
+             class="al-btn" :class="resultData.missed > 0 ? 'al-btn-secondary' : 'al-btn-primary'">{% trans "New paper" %}</a>
+          <button type="button" @click="retake()" class="al-btn al-btn-secondary">{% trans "Retake this paper" %}</button>
+        </div>
+      </div>
+
+      <!-- Topic breakdown -->
+      <section class="bg-surface rounded-2xl shadow-sm border border-border p-5 md:p-6" aria-labelledby="cbt-topics-h">
+        <h3 id="cbt-topics-h" class="text-base font-bold text-text">{% trans "Performance by Topic" %}</h3>
+        <p class="text-xs text-muted mb-4">{% trans "Weakest topics first — revise these before your next paper." %}</p>
+        <ul class="space-y-3">
+          <template x-for="s in strandStats" :key="s.strand">
+            <li>
+              <div class="flex items-center justify-between gap-3 text-sm mb-1">
+                <span class="font-semibold text-text truncate" x-text="s.strand"></span>
+                <span class="shrink-0 text-xs font-bold" :class="s.pct >= 50 ? 'text-green' : 'text-error'" x-text="s.correct + '/' + s.total + ' (' + s.pct + '%)'"></span>
+              </div>
+              <div class="h-2 rounded-full bg-surf2 overflow-hidden" aria-hidden="true">
+                <div class="h-full" :class="s.pct >= 50 ? 'bg-green' : 'bg-error'" :style="'width:' + s.pct + '%'"></div>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <!-- History -->
+      <section x-show="history.length" x-cloak class="bg-surface rounded-2xl shadow-sm border border-border p-5 md:p-6" aria-labelledby="cbt-hist-h">
+        <h3 id="cbt-hist-h" class="text-base font-bold text-text mb-1">{% trans "Your Recent Papers" %}</h3>
+        <p class="text-xs text-muted mb-3">{{ current_tier }} &bull; {{ current_subject }} &middot; {% trans "saved on this device" %}</p>
+        <ul class="divide-y divide-border">
+          <template x-for="(h, i) in history.slice(0, 8)" :key="i">
+            <li class="py-2 flex items-center justify-between gap-3 text-sm">
+              <span class="text-muted2" x-text="new Date(h.at).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) + ' · ' + h.total + ' Q · ' + (h.mode === 'exam' ? T.timed : T.study)"></span>
+              <span class="shrink-0 font-bold" :class="h.pct >= 50 ? 'text-green' : 'text-error'" x-text="h.pct + '% · ' + h.grade"></span>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <!-- Review -->
+      <section class="bg-surface rounded-2xl shadow-sm border border-border p-5 md:p-6" aria-labelledby="cbt-review-h">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3 mb-5">
+          <h3 id="cbt-review-h" class="text-base font-bold text-text">{% trans "Comprehensive Question Review" %}</h3>
+          <div class="al-seg al-seg--sm" role="radiogroup" aria-label="{% trans 'Show' %}">
+            <input type="radio" class="al-seg__radio" name="cbt-review" id="cbt-rv-all" value="all" x-model="reviewFilter">
+            <label for="cbt-rv-all">{% trans "All" %}</label>
+            <input type="radio" class="al-seg__radio" name="cbt-review" id="cbt-rv-wrong" value="wrong" x-model="reviewFilter">
+            <label for="cbt-rv-wrong">{% trans "Missed" %}</label>
+            <input type="radio" class="al-seg__radio" name="cbt-review" id="cbt-rv-flag" value="flagged" x-model="reviewFilter">
+            <label for="cbt-rv-flag">{% trans "Flagged" %}</label>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <template x-for="(q, qIdx) in questions" :key="qIdx">
+            <div x-show="showInReview(qIdx)" class="p-4 rounded-2xl border"
+                 :class="isQuestionCorrect(qIdx) ? 'border-green/30 bg-success-subtle' : 'border-error/30 bg-error-subtle'">
+              <div class="flex items-center justify-between gap-3 mb-2">
+                <span class="text-xs font-bold text-muted" x-text="T.question + ' ' + (qIdx + 1) + ' · ' + (q.strand || T.general) + ' · ' + sourceLabel(q)"></span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface"
+                      :class="isQuestionCorrect(qIdx) ? 'text-green' : 'text-error'"
+                      x-text="isQuestionCorrect(qIdx) ? T.correct : (answers[qIdx] === undefined ? T.unattempted : T.incorrect)"></span>
+              </div>
+              <p class="text-sm font-bold text-text mb-3" x-text="q.question"></p>
+              <template x-if="q.diagram"><img :src="q.diagram" :alt="T.diagramAlt" loading="lazy" class="max-w-full max-h-60 h-auto mb-3 rounded-lg border border-border bg-white"></template>
+              <div class="space-y-2 mb-3">
+                <template x-for="(opt, oIdx) in q.options" :key="oIdx">
+                  <div class="text-xs p-3 rounded-xl border flex items-center justify-between gap-3" :class="getReviewOptionClass(qIdx, oIdx, opt)">
+                    <span x-text="String.fromCharCode(65 + oIdx) + '. ' + opt.text"></span>
+                    <span class="shrink-0 font-bold text-[11px]" x-text="opt.is_correct ? T.correctAnswer : (answers[qIdx] === oIdx ? T.yourChoice : '')"></span>
+                  </div>
+                </template>
+              </div>
+              <div class="p-3 bg-surface rounded-xl border border-border text-xs text-muted2">
+                <span class="font-bold text-text">{% trans "Syllabus Explanation:" %}</span>
+                <span x-text="q.explanation || T.noExplanation"></span>
+                <span x-show="q.answer_basis" class="block mt-1" x-text="q.answer_basis"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </div>
+  </template>
+  </div>
+  </template>
+</div>
+
+<script src="/static/js/al-math.js?v=1"></script>
+<script>
+const CBT_T = {
+  general: "{% filter escapejs %}{{ _("General")|escapejs }}{% endfilter %}",
+  flag: "{% filter escapejs %}{{ _("Flag for Review")|escapejs }}{% endfilter %}",
+  flagged: "{% filter escapejs %}{{ _("Flagged")|escapejs }}{% endfilter %}",
+  question: "{% filter escapejs %}{{ _("Question")|escapejs }}{% endfilter %}",
+  answered: "{% filter escapejs %}{{ _("answered")|escapejs }}{% endfilter %}",
+  notAnswered: "{% filter escapejs %}{{ _("not answered")|escapejs }}{% endfilter %}",
+  correct: "{% filter escapejs %}{{ _("Correct")|escapejs }}{% endfilter %}",
+  incorrect: "{% filter escapejs %}{{ _("Incorrect")|escapejs }}{% endfilter %}",
+  unattempted: "{% filter escapejs %}{{ _("Unattempted")|escapejs }}{% endfilter %}",
+  correctAnswer: "{% filter escapejs %}{{ _("Correct Answer")|escapejs }}{% endfilter %}",
+  yourChoice: "{% filter escapejs %}{{ _("Your Choice")|escapejs }}{% endfilter %}",
+  rightFeedback: "{% filter escapejs %}{{ _("Correct!")|escapejs }}{% endfilter %}",
+  wrongFeedback: "{% filter escapejs %}{{ _("Not quite — the correct answer is marked.")|escapejs }}{% endfilter %}",
+  noExplanation: "{% filter escapejs %}{{ _("Refer to your syllabus textbook for the full working.")|escapejs }}{% endfilter %}",
+  timeLeft: "{% filter escapejs %}{{ _("Time left")|escapejs }}{% endfilter %}",
+  fiveMin: "{% filter escapejs %}{{ _("Five minutes left.")|escapejs }}{% endfilter %}",
+  oneMin: "{% filter escapejs %}{{ _("One minute left.")|escapejs }}{% endfilter %}",
+  waecGrade: "{% filter escapejs %}{{ _("WAEC Grade")|escapejs }}{% endfilter %}",
+  newBest: "{% filter escapejs %}{{ _("Your best score on this subject so far!")|escapejs }}{% endfilter %}",
+  bestSoFar: "{% filter escapejs %}{{ _("Your best so far:")|escapejs }}{% endfilter %}",
+  retryMissed: "{% filter escapejs %}{{ _("Practise the %s I missed")|escapejs }}{% endfilter %}",
+  timed: "{% filter escapejs %}{{ _("Timed")|escapejs }}{% endfilter %}",
+  study: "{% filter escapejs %}{{ _("Study")|escapejs }}{% endfilter %}",
+  srcSchool: "{% filter escapejs %}{{ _("School bank")|escapejs }}{% endfilter %}",
+  srcNational: "{% filter escapejs %}{{ _("National bank")|escapejs }}{% endfilter %}",
+  srcGenerated: "{% filter escapejs %}{{ _("Generated")|escapejs }}{% endfilter %}",
+  srcPast: "{% filter escapejs %}{{ _("Past question")|escapejs }}{% endfilter %}",
+  srcAi: "{% filter escapejs %}{{ _("AI practice question")|escapejs }}{% endfilter %}",
+  srcTeacher: "{% filter escapejs %}{{ _("Teacher question")|escapejs }}{% endfilter %}",
+  diagramAlt: "{% filter escapejs %}{{ _("Diagram for this question")|escapejs }}{% endfilter %}",
+  saving: "{% filter escapejs %}{{ _("Saving your result…")|escapejs }}{% endfilter %}",
+  saved: "{% filter escapejs %}{{ _("Result saved to your progress.")|escapejs }}{% endfilter %}",
+  queued: "{% filter escapejs %}{{ _("You are offline. Your result will be saved when you reconnect.")|escapejs }}{% endfilter %}",
+  saveFailed: "{% filter escapejs %}{{ _("Your result could not be saved. It is still kept on this device.")|escapejs }}{% endfilter %}",
+  submitTitle: "{% filter escapejs %}{{ _("Submit your paper?")|escapejs }}{% endfilter %}",
+  submitReady: "{% filter escapejs %}{{ _("You have answered every question. Submit now to see your grade.")|escapejs }}{% endfilter %}",
+  submitConfirm: "{% filter escapejs %}{{ _("Submit")|escapejs }}{% endfilter %}",
+  keepGoing: "{% filter escapejs %}{{ _("Keep working")|escapejs }}{% endfilter %}",
+  remarks: {
+    A1: "{% filter escapejs %}{{ _("Excellent")|escapejs }}{% endfilter %}",
+    B2: "{% filter escapejs %}{{ _("Very Good")|escapejs }}{% endfilter %}",
+    B3: "{% filter escapejs %}{{ _("Good")|escapejs }}{% endfilter %}",
+    C: "{% filter escapejs %}{{ _("Credit")|escapejs }}{% endfilter %}",
+    P: "{% filter escapejs %}{{ _("Pass")|escapejs }}{% endfilter %}",
+    F9: "{% filter escapejs %}{{ _("Fail")|escapejs }}{% endfilter %}",
+  },
+  unanswered: function (n) {
+    return interpolate(ngettext(
+      'You still have %s unanswered question. Submit anyway?',
+      'You still have %s unanswered questions. Submit anyway?', n), [n]);
+  },
+  tooFewTitle: "{% filter escapejs %}{{ _("Answer a few more questions")|escapejs }}{% endfilter %}",
+  minHint: function (done, need) {
+    if (done >= need) return gettext('You can finish and submit now.');
+    return interpolate(ngettext(
+      'Answer at least %s question (20% of the paper) before you can submit. %s answered so far.',
+      'Answer at least %s questions (20% of the paper) before you can submit. %s answered so far.', need),
+      [need, done]);
+  },
+  tooFew: function (need, left) {
+    return interpolate(ngettext(
+      'You must answer at least 20% of the paper (%s question) before submitting. Answer %s more.',
+      'You must answer at least 20% of the paper (%s questions) before submitting. Answer %s more.', need),
+      [need, left]);
+  },
+  practiceScore: function (c, n) {
+    return interpolate(gettext('%s of %s right'), [c, n]);
+  },
+};
+
+// WAEC scale (mirrors apps/curriculum/services/exam_simulator.WAEC_GRADING_SCALE).
+const CBT_SCALE = [
+  [75, 'A1', 'A1', 'bg-success-subtle text-green border border-green/30'],
+  [70, 'B2', 'B2', 'bg-success-subtle text-green border border-green/30'],
+  [65, 'B3', 'B3', 'bg-sky/10 text-sky border border-sky/30'],
+  [60, 'C4', 'C', 'bg-sky/10 text-sky border border-sky/30'],
+  [55, 'C5', 'C', 'bg-sky/10 text-sky border border-sky/30'],
+  [50, 'C6', 'C', 'bg-sky/10 text-sky border border-sky/30'],
+  [45, 'D7', 'P', 'bg-warning-subtle text-amber border border-amber/30'],
+  [40, 'E8', 'P', 'bg-warning-subtle text-amber border border-amber/30'],
+  [0, 'F9', 'F9', 'bg-error-subtle text-error border border-error/30'],
+];
+
+function cbtSimulator() {
+  const cfg = JSON.parse(document.getElementById('cbt-config').textContent);
+  // Questions come from POST cfg.paperUrl after the guest allowance is checked
+  // (apps/exambank/services/guest_quota.py); a reload of the same paper is free.
+  let all = [];
+  const storeKey = ['al-cbt', cfg.paper, cfg.tier, cfg.subject, cfg.count, cfg.mode].join(':');
+  const HISTORY_MAX = 50;
+
+  return {
+    T: CBT_T,
+    cfg: cfg,
+    mode: cfg.mode,
+    phase: 'ready',   // ready | loading | running | empty | locked
+    quota: Object.assign({ applies: false }, window.alExamQuota || {}),
+    questions: all,
+    currentIndex: 0,
+    answers: {},
+    flagged: {},
+    submitted: false,
+    retryRound: false,
+    restored: false,
+    timerSeconds: cfg.timeLimit,
+    elapsed: 0,
+    timerInterval: null,
+    resultData: {},
+    strandStats: [],
+    reviewFilter: 'all',
+    history: [],
+    bestPrevious: null,
+    announce: '',
+    saveState: '',
+    savedAttemptId: '',
+
+    init() {
+      this.loadHistory();
+      window.addEventListener('al:exam-quota', (e) => {
+        this.quota = Object.assign({}, this.quota, e.detail || {});
+        if (this.quota.locked && this.phase !== 'running') this.phase = 'locked';
+      });
+      window.addEventListener('keydown', (e) => this.onKey(e));
+      window.addEventListener('pagehide', () => this.save());
+      if (this.quota.locked) { this.phase = 'locked'; }
+      // A paper already under way on this tab (reload) carries straight on.
+      let saved = null;
+      try { saved = sessionStorage.getItem(storeKey); } catch (e) {}
+      if (saved) this.startPaper(null);
+      else if (this.quota.locked) this.phase = 'locked';
+    },
+    get quotaNote() {
+      const q = this.quota;
+      return interpolate(ngettext('Guests can practise %s paper a day.', 'Guests can practise %s papers a day.', q.limit), [q.limit])
+        + ' ' + interpolate(ngettext('%s paper left today', '%s papers left today', q.remaining), [q.remaining]) + '.';
+    },
+    async startPaper(opener) {
+      if (this.phase === 'loading') return;
+      const prev = this.phase;
+      this.phase = 'loading';
+      const params = new URLSearchParams();
+      ['tier', 'subject', 'count', 'mode', 'paper', 'topic', 'difficulty', 'source'].forEach(k => params.set(k, cfg[k] == null ? '' : cfg[k]));
+      let res, body = null;
+      try {
+        res = await fetch(cfg.paperUrl, { method: 'POST', body: params, credentials: 'same-origin',
+                                         headers: { 'X-CSRFToken': cfg.csrf, 'Accept': 'application/json' } });
+        try { body = await res.json(); } catch (e) {}
+      } catch (e) {
+        this.phase = prev === 'loading' ? 'ready' : prev;
+        AlDialog.apiError(null, { returnFocus: opener || undefined });
+        return;
+      }
+      if (body && body.quota && window.alSetExamQuota) window.alSetExamQuota(body.quota);
+      if (res.status === 429) { this.phase = 'locked'; return; }
+      if (!res.ok || !body) {
+        this.phase = 'ready';
+        AlDialog.apiError(body, { returnFocus: opener || undefined });
+        return;
+      }
+      all = body.questions || [];
+      if (!all.length) { this.phase = 'empty'; return; }
+      cfg.timeLimit = body.time_limit_seconds || cfg.timeLimit;
+      // Keep the paper id in the address so a reload reopens this paper.
+      try {
+        const u = new URL(location.href);
+        u.searchParams.set('paper', body.paper);
+        history.replaceState(history.state, '', u.toString());
+      } catch (e) {}
+      this.questions = all;
+      this.timerSeconds = cfg.timeLimit;
+      this.restore();
+      this.phase = 'running';
+      this.startTimer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.$nextTick(() => { const h = document.getElementById('cbt-question'); if (h) h.focus({ preventScroll: true }); });
+    },
+
+    get currentQuestion() { return this.questions[this.currentIndex] || {}; },
+    get answeredCount() { return Object.keys(this.answers).length; },
+    // Mirrors practice.MIN_ANSWERED_FRACTION; the server enforces it too.
+    get minAnswers() { return this.questions.length ? Math.max(1, Math.ceil(this.questions.length * 0.2)) : 0; },
+    get canFinish() { return this.answeredCount >= this.minAnswers; },
+    get flaggedCount() { return Object.values(this.flagged).filter(Boolean).length; },
+    get correctCount() { return this.questions.filter((q, i) => this.isQuestionCorrect(i)).length; },
+    get practiceScoreText() { return this.T.practiceScore(this.correctCount, this.answeredCount); },
+    get timerDisplay() { return this.fmtClock(this.timerSeconds); },
+    get timeUsedDisplay() {
+      const m = Math.floor(this.elapsed / 60), s = this.elapsed % 60;
+      return m + 'm ' + s + 's';
+    },
+    fmtClock(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    },
+
+    // ── Timer + autosave ─────────────────────────────
+    startTimer() {
+      if (this.timerInterval) clearInterval(this.timerInterval);
+      this.timerInterval = setInterval(() => {
+        if (this.submitted || this.phase !== 'running') return;
+        this.elapsed++;
+        if (this.mode === 'exam') {
+          this.timerSeconds = Math.max(0, this.timerSeconds - 1);
+          if (this.timerSeconds === 300) this.announce = this.T.fiveMin;
+          if (this.timerSeconds === 60) this.announce = this.T.oneMin;
+          if (this.timerSeconds === 0) { this.finishExam(true); return; }
+        }
+        if (this.elapsed % 5 === 0) this.save();
+      }, 1000);
+    },
+    save() {
+      if (this.submitted || this.retryRound) return;
+      try {
+        sessionStorage.setItem(storeKey, JSON.stringify({
+          answers: this.answers, flagged: this.flagged, currentIndex: this.currentIndex,
+          timerSeconds: this.timerSeconds, elapsed: this.elapsed,
+        }));
+      } catch (e) {}
+    },
+    restore() {
+      try {
+        const s = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
+        if (!s) return;
+        this.answers = s.answers || {};
+        this.flagged = s.flagged || {};
+        this.currentIndex = Math.min(s.currentIndex || 0, this.questions.length - 1);
+        if (typeof s.timerSeconds === 'number') this.timerSeconds = s.timerSeconds;
+        this.elapsed = s.elapsed || 0;
+        this.restored = Object.keys(this.answers).length > 0;
+      } catch (e) {}
+    },
+    clearSaved() { try { sessionStorage.removeItem(storeKey); } catch (e) {} },
+
+    // ── Answering + navigation ───────────────────────
+    isLocked(i) { return this.mode === 'practice' && this.answers[i] !== undefined; },
+    selectOption(qIndex, optIndex) {
+      if (this.isLocked(qIndex)) return;
+      this.answers[qIndex] = optIndex;
+      this.save();
+    },
+    toggleFlag(i) { this.flagged[i] = !this.flagged[i]; this.save(); },
+    go(i) {
+      if (i < 0 || i >= this.questions.length) return;
+      this.currentIndex = i;
+      this.$nextTick(() => { const h = document.getElementById('cbt-question'); if (h) h.focus({ preventScroll: true }); });
+    },
+    onKey(e) {
+      if (this.phase !== 'running' || this.submitted || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.al-dlg')) return;
+      const t = e.target, tag = (t && t.tagName) || '';
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && t.type !== 'radio') || (t && t.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      const opts = (this.currentQuestion.options || []).length;
+      let idx = -1;
+      if (k >= '1' && k <= '9') idx = Number(k) - 1;
+      else if (k.length === 1 && k >= 'a' && k <= 'e' && k !== 'f') idx = k.charCodeAt(0) - 97;
+      if (idx >= 0 && idx < opts) { this.selectOption(this.currentIndex, idx); e.preventDefault(); return; }
+      if (k === 'f') { this.toggleFlag(this.currentIndex); e.preventDefault(); return; }
+      if (tag === 'INPUT') return; // arrow keys move between radio options natively
+      const rtl = document.documentElement.dir === 'rtl';
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const fwd = (e.key === 'ArrowRight') !== rtl;
+        this.go(this.currentIndex + (fwd ? 1 : -1));
+        e.preventDefault();
+      }
+    },
+
+    // ── Presentation helpers ─────────────────────────
+    sourceLabel(q) {
+      const src = (q && q.source) || '';
+      if (src === 'past') return this.T.srcPast + (q.source_label ? ' · ' + q.source_label : (q.year ? ' · ' + q.year : ''));
+      if (src === 'ai') return this.T.srcAi;
+      if (src === 'teacher') return this.T.srcTeacher;
+      return src === 'school' ? this.T.srcSchool : src === 'generated' ? this.T.srcGenerated : this.T.srcNational;
+    },
+    paletteLabel(i) {
+      return this.T.question + ' ' + (i + 1) + ', ' + (this.answers[i] !== undefined ? this.T.answered : this.T.notAnswered)
+        + (this.flagged[i] ? ', ' + this.T.flagged : '');
+    },
+    getPaletteClass(idx) {
+      if (this.currentIndex === idx) return 'bg-sky/10 border-sky/30 text-sky ring-2 ring-sky/40';
+      if (this.mode === 'practice' && this.answers[idx] !== undefined) {
+        return this.isQuestionCorrect(idx) ? 'bg-green border-green/30 text-white' : 'bg-error border-error/30 text-white';
+      }
+      if (this.answers[idx] !== undefined) return 'bg-green border-green/30 text-white';
+      if (this.flagged[idx]) return 'bg-warning-subtle border-amber/30 text-amber';
+      return 'bg-surf2 border-border text-muted2';
+    },
+    getOptionClass(optIdx, opt) {
+      const selected = this.answers[this.currentIndex] === optIdx;
+      if (this.isLocked(this.currentIndex)) {
+        if (opt.is_correct) return 'bg-success-subtle border-green/30 ring-2 ring-green/20';
+        if (selected) return 'bg-error-subtle border-error/30 ring-2 ring-error/20';
+        return 'bg-surface border-border opacity-70';
+      }
+      return selected ? 'bg-sky/10 border-sky/30 ring-2 ring-sky/40' : 'bg-surface border-border hover:bg-surf2';
+    },
+    getReviewOptionClass(qIdx, oIdx, opt) {
+      if (opt.is_correct) return 'bg-success-subtle border-green/30 text-green font-bold';
+      if (this.answers[qIdx] === oIdx) return 'bg-error-subtle border-error/30 text-error font-bold';
+      return 'bg-surface border-border text-muted2';
+    },
+    isQuestionCorrect(i) {
+      const q = this.questions[i], c = this.answers[i];
+      return c !== undefined && !!(q && q.options[c] && q.options[c].is_correct);
+    },
+    showInReview(i) {
+      if (this.reviewFilter === 'wrong') return !this.isQuestionCorrect(i);
+      if (this.reviewFilter === 'flagged') return !!this.flagged[i];
+      return true;
+    },
+
+    // ── Submit + results ─────────────────────────────
+    async confirmSubmit(opener) {
+      if (!this.canFinish) {
+        AlDialog.warning(this.T.tooFewTitle,
+                         this.T.tooFew(this.minAnswers, this.minAnswers - this.answeredCount),
+                         { returnFocus: opener });
+        return;
+      }
+      const left = this.questions.length - this.answeredCount;
+      const r = await AlDialog.confirm({
+        icon: left ? 'warning' : 'question',
+        title: this.T.submitTitle,
+        text: left ? this.T.unanswered(left) : this.T.submitReady,
+        confirmText: this.T.submitConfirm, cancelText: this.T.keepGoing,
+        returnFocus: opener,
+      });
+      if (r && r.isConfirmed) this.finishExam(false);
+    },
+    finishExam(timedOut) {
+      if (this.submitted) return;
+      if (this.timerInterval) clearInterval(this.timerInterval);
+      const total = this.questions.length || 1;
+      const correct = this.correctCount;
+      const pct = Math.round((correct / total) * 100);
+      const row = CBT_SCALE.find(r => pct >= r[0]);
+      const missed = this.questions.length - correct;
+      this.resultData = {
+        correct, missed, percentage: pct, timedOut: !!timedOut,
+        incorrect: this.answeredCount - correct,
+        unattempted: this.questions.length - this.answeredCount,
+        grade: row[1], remark: this.T.remarks[row[2]], badgeClass: row[3],
+      };
+      const byStrand = {};
+      this.questions.forEach((q, i) => {
+        const k = q.strand || this.T.general;
+        byStrand[k] = byStrand[k] || { strand: k, correct: 0, total: 0 };
+        byStrand[k].total++;
+        if (this.isQuestionCorrect(i)) byStrand[k].correct++;
+      });
+      this.strandStats = Object.values(byStrand)
+        .map(s => Object.assign(s, { pct: Math.round(s.correct / s.total * 100) }))
+        .sort((a, b) => a.pct - b.pct || b.total - a.total);
+      const prior = this.history.map(h => h.pct);
+      this.bestPrevious = prior.length ? Math.max.apply(null, prior) : null;
+      if (!this.retryRound) { this.recordHistory(); this.submitToServer(timedOut); }
+      this.clearSaved();
+      this.submitted = true;
+      this.reviewFilter = 'all';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.$nextTick(() => { const h = document.getElementById('cbt-result'); if (h) h.focus({ preventScroll: true }); });
+    },
+    reset(questions, mode) {
+      this.questions = questions;
+      this.mode = mode;
+      this.currentIndex = 0;
+      this.answers = {};
+      this.flagged = {};
+      this.timerSeconds = cfg.timeLimit;
+      this.elapsed = 0;
+      this.restored = false;
+      this.submitted = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.startTimer();
+    },
+    retryMissed() {
+      const missed = this.questions.filter((q, i) => !this.isQuestionCorrect(i));
+      if (!missed.length) return;
+      this.retryRound = true;
+      this.reset(missed, 'practice');
+    },
+    retake() {
+      this.retryRound = false;
+      this.savedAttemptId = '';
+      this.saveState = '';
+      this.reset(all, cfg.mode);
+    },
+
+    // ── Server record (the server rebuilds the paper and grades it itself) ──
+    get saveMessage() {
+      return { saving: this.T.saving, saved: this.T.saved, queued: this.T.queued, failed: this.T.saveFailed }[this.saveState] || '';
+    },
+    async submitToServer(timedOut) {
+      if (!cfg.signedIn || typeof Auth === 'undefined' || this.retryRound) return;
+      const clientId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+      const body = {
+        client_id: clientId, tier: cfg.tier, subject: cfg.subject, count: cfg.count, paper: cfg.paper,
+        mode: this.mode, topic: cfg.topic, year: cfg.year, difficulty: cfg.difficulty, source: cfg.source,
+        elapsed: this.elapsed, timed_out: !!timedOut,
+        answers: Object.keys(this.answers).map(i => ({ id: this.questions[i].id, choice: this.questions[i].options[this.answers[i]].text })),
+      };
+      this.saveState = 'saving';
+      try {
+        const res = await Auth.apiFetchQueued('/api/v1/exam-bank/attempts/', { method: 'POST', body: JSON.stringify(body) },
+                                              { kind: 'exam-attempt', client_id: clientId });
+        this.saveState = res && res.queued ? 'queued' : (res && res.ok ? 'saved' : 'failed');
+        if (res && res.ok) {
+          try { const d = await res.json(); this.savedAttemptId = d.id || ''; } catch (e) {}
+        }
+      } catch (e) { this.saveState = 'failed'; }
+    },
+
+    // ── History (per user, this device) ──────────────
+    historyKey() { return (typeof Auth !== 'undefined' && Auth.userKey) ? Auth.userKey('al-cbt-history') : null; },
+    readAllHistory() {
+      const key = this.historyKey();
+      if (!key) return [];
+      try { return JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { return []; }
+    },
+    loadHistory() {
+      this.history = this.readAllHistory().filter(h => h.tier === cfg.tier && h.subject === cfg.subject);
+    },
+    recordHistory() {
+      const key = this.historyKey();
+      if (!key) return;
+      const entry = {
+        tier: cfg.tier, subject: cfg.subject, mode: this.mode, total: this.questions.length,
+        pct: this.resultData.percentage, grade: this.resultData.grade, at: Date.now(),
+      };
+      const list = [entry].concat(this.readAllHistory()).slice(0, HISTORY_MAX);
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) {}
+      this.history = [entry].concat(this.history);
+    },
+  };
+}
+</script>
+{% endif %}
+{% endblock %}

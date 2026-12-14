@@ -1,0 +1,63 @@
+{% load i18n %}
+{% comment %}
+Delete-result dialog for /exams/reports/ and the paper report page.
+Triggers: <button type="button" data-al-del="<attempt id>" data-exam="1|0" data-label="…">.
+Rules live on the server (services/reports.request_or_delete); this only
+explains them: Study results go now, Timed (exam) results go to a superadmin
+for approval unless the viewer is a superadmin.
+{% endcomment %}
+<style>
+  #xr-del-dialog { border: none; border-radius: var(--r-card); padding: 1.5rem; width: min(480px, 92vw);
+                   background: var(--t-surface); color: var(--t-text); box-shadow: var(--elev-3); }
+  #xr-del-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+</style>
+<dialog id="xr-del-dialog" aria-labelledby="xr-del-title">
+  <form method="post" id="xr-del-form" action="">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <h2 id="xr-del-title" class="font-display font-semibold text-lg mb-1">{% trans "Delete this result?" %}</h2>
+    <p class="text-sm font-semibold text-text mb-2" id="xr-del-label"></p>
+    <p class="text-sm text-muted2 mb-3" id="xr-del-note-now">{% trans "The paper, its score and every answer will be removed for good. This can't be undone." %}</p>
+    <p class="text-sm text-muted2 mb-3" id="xr-del-note-request" hidden>{% trans "This is a timed exam result. It stays until a super admin approves the deletion. Say why it should be removed." %}</p>
+    <div class="al-field">
+      <label for="xr-del-reason" class="al-field__label">{% trans "Reason" %} <span class="al-field__req" id="xr-del-req" aria-hidden="true" hidden>*</span></label>
+      <textarea id="xr-del-reason" name="reason" rows="3" maxlength="300" class="al-field__control"></textarea>
+    </div>
+    <div class="flex justify-end gap-2 mt-4">
+      <button type="button" class="al-btn al-btn-secondary" id="xr-del-cancel">{% trans "Cancel" %}</button>
+      <button type="submit" class="al-btn al-btn-danger" id="xr-del-submit"
+              data-now="{% trans 'Delete result' %}" data-request="{% trans 'Request deletion' %}">{% trans "Delete result" %}</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(function () {
+  const dlg = document.getElementById('xr-del-dialog');
+  if (!dlg || dlg.dataset.ready) return;
+  dlg.dataset.ready = '1';
+  const form = document.getElementById('xr-del-form');
+  const reason = document.getElementById('xr-del-reason');
+  const submit = document.getElementById('xr-del-submit');
+  let opener = null;
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-al-del]');
+    if (!b) return;
+    opener = b;
+    const request = b.dataset.exam === '1' && b.dataset.super !== '1';
+    form.action = '/exams/reports/attempts/' + encodeURIComponent(b.dataset.alDel) + '/delete/';
+    document.getElementById('xr-del-label').textContent = b.dataset.label || '';
+    document.getElementById('xr-del-note-now').hidden = request;
+    document.getElementById('xr-del-note-request').hidden = !request;
+    document.getElementById('xr-del-req').hidden = !request;
+    reason.required = request;
+    reason.setAttribute('aria-required', request ? 'true' : 'false');
+    reason.value = '';
+    submit.textContent = request ? submit.dataset.request : submit.dataset.now;
+    dlg.showModal();
+    reason.focus();
+  });
+  document.getElementById('xr-del-cancel').addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('close', function () { if (opener) opener.focus(); });
+  form.addEventListener('submit', function () { submit.disabled = true; });
+})();
+</script>

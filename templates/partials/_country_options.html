@@ -1,0 +1,5 @@
+{% for c in all_countries %}
+<option value="{{ c }}"{% if selected_country and selected_country == c or not selected_country and c == default_country %} selected{% endif %}>{{ c }}</option>
+{% empty %}
+<option value="Sierra Leone" selected>Sierra Leone</option>
+{% endfor %}

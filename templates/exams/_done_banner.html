@@ -1,0 +1,14 @@
+{% load i18n %}
+{% if done %}
+<div role="status" class="mb-4 rounded-xl border px-4 py-3 text-sm font-semibold
+  {% if done == 'deleted' or done == 'approved' or done == 'requested' or done == 'rejected' %}border-green/30 bg-success-subtle text-green{% else %}border-error/30 bg-error-subtle text-error{% endif %}">
+  {% if done == 'deleted' %}{% trans "The result was deleted." %}
+  {% elif done == 'requested' %}{% trans "Deletion requested. A super admin must approve it before the exam result is removed." %}
+  {% elif done == 'approved' %}{% trans "Deletion approved. The exam result was removed." %}
+  {% elif done == 'rejected' %}{% trans "Deletion request rejected. The exam result was kept." %}
+  {% elif done == 'already_requested' %}{% trans "A deletion request for this result is already waiting for a super admin." %}
+  {% elif done == 'reason_required' %}{% trans "Give a reason so the super admin can decide." %}
+  {% elif done == 'not_pending' %}{% trans "That request was already decided." %}
+  {% else %}{% trans "That result could not be found or you are not allowed to change it." %}{% endif %}
+</div>
+{% endif %}

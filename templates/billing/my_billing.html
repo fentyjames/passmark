@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "My Subscriptions, Codes & Receipts" %} — PassMark Online{% endblock %}
+{% block nav_billing %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="myBillingPage()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Subscriptions, Access Codes & Billing" %}</h1>
+        <p class="al-page-head__desc">{% trans "Manage your active PassMark Online exam subscriptions, attempt pack credits, voucher code redemptions, and official PDF receipts." %}</p>
+      </div>
+      <a href="/pricing/" class="al-btn al-btn-primary al-btn-sm">{% trans "Upgrade Plan / Buy Pack" %}</a>
+    </div>
+  </header>
+
+  <!-- Redeem 10-Char Subscription / Scratch Code -->
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <h2 class="text-base font-bold text-text mb-1">{% trans "Redeem Subscription or Scratch Access Code" %}</h2>
+    <p class="text-xs text-muted2 mb-3">{% trans "Enter your 10-character PassMark Online voucher code to activate a time subscription or attempt pack immediately." %}</p>
+    <form @submit.prevent="redeem()" class="flex flex-wrap gap-2">
+      <label for="mb-code" class="sr-only">{% trans "Access code" %}</label>
+      <input id="mb-code" type="text" x-model="code" maxlength="20" placeholder="PMK7X9K2M4"
+             class="al-field__control font-mono uppercase tracking-widest max-w-xs" autocomplete="off" />
+      <button type="submit" :disabled="redeeming || !code.trim()" class="al-btn al-btn-primary">
+        <span x-text="redeeming ? '{{ _("Redeeming…")|escapejs }}' : '{{ _("Redeem Code")|escapejs }}'"></span>
+      </button>
+    </form>
+    <p x-show="redeemMsg" x-cloak class="text-xs font-semibold mt-2" :class="redeemOk ? 'text-green' : 'text-error'" x-text="redeemMsg"></p>
+  </section>
+
+  <!-- Active Entitlements -->
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <h2 class="text-base font-bold text-text mb-3">{% trans "Active Exam Entitlements" %}</h2>
+    <template x-if="grants.length">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <template x-for="g in grants" :key="g.id">
+          <div class="p-4 rounded-xl bg-surf2 border border-border flex items-start justify-between gap-3">
+            <div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                    :class="g.is_active ? 'bg-success-subtle text-green' : 'bg-border text-muted'"
+                    x-text="g.attempts_allowed === null ? '{{ _("Unlimited Time Subscription")|escapejs }}' : ('Attempt Pack · ' + g.attempts_left + '/' + g.attempts_allowed + ' left')"></span>
+              <p class="text-xs text-muted2 mt-2">
+                {% trans "Source:" %} <b class="uppercase" x-text="g.source"></b>
+                <span x-show="g.expires_at"> · {% trans "Expires:" %} <span x-text="fmtDate(g.expires_at)"></span></span>
+              </p>
+              <p class="text-xs text-muted mt-0.5"
+                 x-text="(g.exam_types && g.exam_types.length) ? ('Exams: ' + g.exam_types.join(', ')) : '{{ _("Covers all exams & premium quizzes")|escapejs }}'"></p>
+            </div>
+            <a href="/exams/practice/" class="al-btn al-btn-secondary al-btn-sm shrink-0">{% trans "Practise" %}</a>
+          </div>
+        </template>
+      </div>
+    </template>
+    <p x-show="!loading && !grants.length" class="text-xs text-muted">{% trans "No active paid subscriptions or redeemed voucher grants yet." %}</p>
+  </section>
+
+  <!-- Order History & Receipts -->
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <h2 class="text-base font-bold text-text mb-3">{% trans "Order History & Receipts" %}</h2>
+    <template x-if="orders.length">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead>
+            <tr class="text-start text-xs text-muted border-b border-border">
+              <th class="py-2 pe-3 text-start">{% trans "Reference" %}</th>
+              <th class="py-2 pe-3 text-start">{% trans "Plan" %}</th>
+              <th class="py-2 pe-3 text-start">{% trans "Amount" %}</th>
+              <th class="py-2 pe-3 text-start">{% trans "Gateway" %}</th>
+              <th class="py-2 pe-3 text-start">{% trans "Status" %}</th>
+              <th class="py-2 text-start">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="o in orders" :key="o.id">
+              <tr class="border-b border-border last:border-0">
+                <td class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
+                <td class="py-2.5 pe-3 font-semibold text-text" x-text="o.plan_name"></td>
+                <td class="py-2.5 pe-3" x-text="o.currency + ' ' + o.amount"></td>
+                <td class="py-2.5 pe-3 uppercase text-xs text-muted2" x-text="o.gateway"></td>
+                <td class="py-2.5 pe-3">
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold"
+                        :class="o.status === 'paid' ? 'bg-success-subtle text-green' : (o.status === 'awaiting_verification' ? 'bg-warning-subtle text-amber' : 'bg-surf2 text-muted2')"
+                        x-text="o.status"></span>
+                </td>
+                <td class="py-2.5 flex flex-wrap gap-2">
+                  <a :href="'/billing/return/' + o.reference + '/'" class="text-xs font-semibold text-sky underline">{% trans "Status" %}</a>
+                  <button type="button" x-show="o.status === 'paid'" @click="downloadReceipt(o)" class="text-xs font-semibold text-green underline">{% trans "PDF Receipt" %}</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </template>
+    <p x-show="!loading && !orders.length" class="text-xs text-muted">{% trans "No checkout orders yet." %}</p>
+  </section>
+</div>
+
+<script>
+function myBillingPage() {
+  const prefill = new URLSearchParams(location.search).get('code') || '';
+  return {
+    loading: true,
+    orders: [],
+    grants: [],
+    code: prefill,
+    redeeming: false,
+    redeemMsg: '',
+    redeemOk: false,
+    async init() {
+      await this.load();
+    },
+    async load() {
+      this.loading = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/billing/me/');
+        if (res && res.ok) {
+          const d = await res.json();
+          this.orders = d.orders || [];
+          this.grants = d.grants || [];
+        }
+      } catch {}
+      this.loading = false;
+    },
+    fmtDate(iso) {
+      try { return new Date(iso).toLocaleDateString(); } catch { return iso || ''; }
+    },
+    async redeem() {
+      this.redeeming = true;
+      this.redeemMsg = '';
+      try {
+        const res = await Auth.apiFetch('/api/v1/exam-bank/access/redeem/', {
+          method: 'POST',
+          body: JSON.stringify({ code: this.code.trim() }),
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.redeemOk = true;
+          this.redeemMsg = 'Code accepted! Your exam entitlement is active.';
+          this.code = '';
+          await this.load();
+        } else {
+          this.redeemOk = false;
+          this.redeemMsg = data.detail || 'Invalid or expired code.';
+        }
+      } catch {
+        this.redeemOk = false;
+        this.redeemMsg = 'Network error while redeeming code.';
+      } finally {
+        this.redeeming = false;
+      }
+    },
+    async downloadReceipt(o) {
+      const res = await Auth.apiFetch('/api/v1/billing/orders/' + o.id + '/receipt.pdf');
+      if (res && res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'PassMark-Receipt-' + o.reference + '.pdf';
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

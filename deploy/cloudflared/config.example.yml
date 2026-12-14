@@ -1,0 +1,27 @@
+# Cloudflare Tunnel config for PassMark "demo mode".
+# Copy to  %USERPROFILE%\.cloudflared\config.yml  (or pass with --config) and
+# replace <TUNNEL-UUID> + the hostnames to match deploy/modes/cloudflare.env.
+#
+#   cloudflared tunnel login
+#   cloudflared tunnel create passmark        # prints the UUID + creds file
+#   cloudflared tunnel route dns passmark meet.passmark.online
+#   cloudflared tunnel route dns passmark app.passmark.online
+#   cloudflared tunnel run passmark           # (or: set-mode.ps1 cloudflare starts it)
+
+tunnel: <TUNNEL-UUID>
+credentials-file: C:\Users\fenty\.cloudflared\<TUNNEL-UUID>.json
+
+ingress:
+  # Jitsi web (origin is the self-signed container on :8443 — skip its cert
+  # verification because Cloudflare is the trusted edge).
+  - hostname: meet.passmark.online
+    service: https://localhost:8443
+    originRequest:
+      noTLSVerify: true
+
+  # Django app (origin is plain HTTP on :8001).
+  - hostname: app.passmark.online
+    service: http://localhost:8001
+
+  # Required catch-all.
+  - service: http_status:404

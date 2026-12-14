@@ -1,0 +1,8 @@
+{% load i18n %}<div class="al-field">
+  <label class="al-field__label" for="cb-{{ name }}">{{ label }}</label>
+  <input id="cb-{{ name }}" name="{{ name }}" class="al-field__control" type="{{ type|default:'text' }}"
+         value="{{ value|default:'' }}" maxlength="{{ max }}" placeholder="{{ placeholder|default:'' }}"
+         {% if type == 'tel' %}inputmode="tel" autocomplete="off" dir="ltr"{% elif type == 'email' %}autocomplete="off" dir="ltr"{% endif %}
+         {% if error %}aria-invalid="true" aria-describedby="cb-{{ name }}-error"{% endif %}>
+  {% if error %}<p class="al-field__error" id="cb-{{ name }}-error" role="alert">{{ error }}</p>{% endif %}
+</div>

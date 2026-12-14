@@ -1,0 +1,906 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Free Examination Access Code & Scholarship Management" %} — PassMark Online{% endblock %}
+{% block nav_admin_exam_access_codes %}nav-active{% endblock %}
+
+{% block extra_css %}
+<style>
+  .xc-page { max-width: 1400px; margin: 0 auto; padding: 24px 16px; }
+  .xc-kpi-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 24px; }
+  .xc-kpi-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 10px; padding: 16px; transition: transform .15s ease, box-shadow .15s ease; }
+  .xc-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+  .xc-kpi-val { font-size: 1.75rem; font-weight: 800; line-height: 1.2; color: var(--t-text); }
+  .xc-kpi-lbl { font-size: .75rem; text-transform: uppercase; font-weight: 700; color: var(--t-muted); margin-top: 4px; }
+  .xc-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .xc-filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .xc-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.02); }
+  .xc-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .xc-table th { text-align: start; padding: 12px 14px; font-size: .6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--t-muted); border-bottom: 1px solid var(--t-border); background: var(--t-surf2); }
+  .xc-table td { padding: 12px 14px; border-bottom: 1px solid var(--t-border); vertical-align: middle; }
+  .xc-badge { display: inline-flex; align-items: center; gap: 4px; font-size: .6875rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--t-border2); white-space: nowrap; }
+  .xc-badge--active { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .xc-badge--deactivated { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+  .xc-badge--expired { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .xc-badge--revoked { background: #f1f5f9; color: #475569; border-color: #cbd5e1; text-decoration: line-through; }
+  .xc-badge--pending { background: #e0e7ff; color: #3730a3; border-color: #a5b4fc; }
+  .xc-badge--used { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+  .xc-bulk-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 8px; margin-bottom: 16px; }
+  .xc-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9375rem; font-weight: 700; background: var(--t-surf2); padding: 3px 6px; border-radius: 4px; border: 1px dashed var(--t-border2); display: inline-flex; align-items: center; gap: 6px; }
+  .xc-drawer { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: flex-end; background: rgba(0,0,0,.4); backdrop-filter: blur(2px); }
+  .xc-drawer-panel { width: 100%; max-width: 580px; background: var(--t-surface); height: 100%; box-shadow: -4px 0 24px rgba(0,0,0,.15); display: flex; flex-direction: column; }
+  .xc-dlg { border: 1px solid var(--t-border2); border-radius: 12px; padding: 24px; max-width: min(40rem, 95vw); width: 100%; background: var(--t-surface); color: var(--t-text); box-shadow: 0 10px 25px rgba(0,0,0,.1); }
+  .xc-dlg::backdrop { background: rgba(0,0,0,.5); }
+  @media (max-width: 640px) {
+    .xc-page { padding: 16px 12px; }
+    .xc-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .xc-kpi-card { padding: 12px 14px; }
+    .xc-kpi-val { font-size: 1.4rem; }
+    .xc-table.al-table-cards td { padding: 8px 0; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    #xc-print-area, #xc-print-area * { visibility: visible; }
+    #xc-print-area { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 10px; }
+    .no-print { display: none !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="accessCodeManager()" class="xc-page" data-testid="superadmin-access-codes">
+
+  <!-- Header -->
+  <div class="mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-text tracking-tight flex items-center gap-3">
+          <svg class="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+          {% trans "Free Access & Scholarship Code Management" %}
+        </h1>
+        <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mt-1">{% trans "Superadmin console for generating, governing, auditing, exporting, and tracking free exam and course scholarship access codes." %}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openExportModal()">
+          <svg class="w-4 h-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          {% trans "Export / Print" %}
+        </button>
+        <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="openCreateModal()">
+          <svg class="w-4 h-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          {% trans "Generate Codes" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard KPIs -->
+  <div class="xc-kpi-grid">
+    <div class="xc-kpi-card border-l-4 border-l-primary">
+      <div class="xc-kpi-val" x-text="analytics.total_codes || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Total Codes" %}</div>
+      <div class="text-xs text-muted mt-1" x-text="(analytics.exam_codes_count || 0) + ' Exam / ' + (analytics.scholarship_codes_count || 0) + ' Course'"></div>
+    </div>
+    <div class="xc-kpi-card border-l-4 border-l-emerald-500">
+      <div class="xc-kpi-val text-emerald-600" x-text="analytics.active_codes || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Active Codes" %}</div>
+    </div>
+    <div class="xc-kpi-card border-l-4 border-l-amber-500">
+      <div class="xc-kpi-val text-amber-600" x-text="analytics.deactivated_codes || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Deactivated (Paused)" %}</div>
+    </div>
+    <div class="xc-kpi-card border-l-4 border-l-rose-500">
+      <div class="xc-kpi-val text-rose-600" x-text="analytics.expired_codes || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Expired" %}</div>
+    </div>
+    <div class="xc-kpi-card border-l-4 border-l-blue-500">
+      <div class="xc-kpi-val text-blue-600" x-text="analytics.total_redemptions || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Total Redemptions" %}</div>
+    </div>
+    <div class="xc-kpi-card border-l-4 border-l-purple-500">
+      <div class="xc-kpi-val text-purple-600" x-text="analytics.expiring_soon || 0">0</div>
+      <div class="xc-kpi-lbl">{% trans "Expiring Soon (≤ 7d)" %}</div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="xc-bar">
+    <div class="xc-filter-row flex-1">
+      <div class="al-field min-w-[200px]" style="margin:0">
+        <input type="text" class="al-field__control text-sm" placeholder="{% trans 'Search code, label, hint…' %}" x-model="searchQuery" @input.debounce.300ms="loadCodes(1)">
+      </div>
+      <select class="al-field__control text-sm max-w-[170px]" x-model="filterCategory" @change="loadCodes(1)">
+        <option value="">{% trans "All Categories" %}</option>
+        <option value="exam">{% trans "Examination" %}</option>
+        <option value="course_scholarship">{% trans "Course Scholarship" %}</option>
+      </select>
+      <select class="al-field__control text-sm max-w-[150px]" x-model="filterStatus" @change="loadCodes(1)">
+        <option value="">{% trans "All Statuses" %}</option>
+        <option value="active">{% trans "Active" %}</option>
+        <option value="deactivated">{% trans "Deactivated" %}</option>
+        <option value="expired">{% trans "Expired" %}</option>
+        <option value="used_up">{% trans "Used Up" %}</option>
+        <option value="revoked">{% trans "Revoked" %}</option>
+      </select>
+      <select class="al-field__control text-sm max-w-[160px]" x-model="filterType" @change="loadCodes(1)">
+        <option value="">{% trans "All Types" %}</option>
+        <option value="unlimited_shared">{% trans "Unlimited Shared" %}</option>
+        <option value="unlimited_single">{% trans "Unlimited Single" %}</option>
+        <option value="limited">{% trans "Limited Use" %}</option>
+      </select>
+    </div>
+    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="loadCodes(1); loadAnalytics();" title="{% trans 'Refresh list' %}">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+    </button>
+  </div>
+
+  <!-- Bulk Actions Toolbar -->
+  <div class="xc-bulk-bar" x-show="selectedIds.length > 0" x-cloak>
+    <div class="flex items-center gap-2">
+      <span class="font-bold text-sm" x-text="selectedIds.length + ' {{ _("selected")|escapejs }}'"></span>
+      <button type="button" class="text-xs text-muted underline ml-2" @click="selectedIds = []">{% trans "Deselect All" %}</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="bulkAction('activate')">{% trans "Activate" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="bulkAction('deactivate')">{% trans "Deactivate" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="openBulkExtendModal()">{% trans "Extend Expiration" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="exportSelected('xlsx')">{% trans "Export Excel" %}</button>
+      <button type="button" class="al-btn al-btn-danger al-btn-sm text-xs" @click="bulkAction('revoke')">{% trans "Revoke" %}</button>
+    </div>
+  </div>
+
+  <!-- Codes Table -->
+  <div class="xc-card">
+    <div style="overflow-x:auto">
+      <table class="xc-table al-table-cards">
+        <thead>
+          <tr>
+            <th style="width:36px"><input type="checkbox" @change="toggleSelectAll($event.target.checked)"></th>
+            <th>{% trans "Code" %}</th>
+            <th>{% trans "Category & Type" %}</th>
+            <th>{% trans "Label & Restrictions" %}</th>
+            <th>{% trans "Redemptions" %}</th>
+            <th>{% trans "Expires" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th class="text-end">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-if="loading">
+            <tr><td colspan="8" class="text-center py-8 text-muted">{% trans "Loading codes…" %}</td></tr>
+          </template>
+          <template x-if="!loading && codes.length === 0">
+            <tr><td colspan="8" class="text-center py-8 text-muted">{% trans "No codes found matching your criteria." %}</td></tr>
+          </template>
+          <template x-for="c in codes" :key="c.id">
+            <tr :class="{'is-selected is-active bg-surf2/40': selectedIds.includes(c.id)}">
+              <td data-label="{% trans 'Select' %}"><input type="checkbox" :value="c.id" x-model="selectedIds"></td>
+              <td data-label="{% trans 'Access Code' %}">
+                <div class="flex items-center gap-1.5">
+                  <span class="xc-code-box" x-text="revealedCodes[c.id] || ('•••••-••' + c.code_hint)"></span>
+                  <button type="button" class="text-muted hover:text-text p-1" x-show="revealedCodes[c.id]" @click="copyCode(c)" title="{% trans 'Copy code' %}" aria-label="{% trans 'Copy code' %}">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  </button>
+                </div>
+              </td>
+              <td data-label="{% trans 'Category / Type' %}">
+                <div>
+                  <span class="xc-badge" :class="c.code_category === 'exam' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'" x-text="c.code_category === 'exam' ? '{{ _("Exam")|escapejs }}' : '{{ _("Scholarship")|escapejs }}'"></span>
+                </div>
+                <div class="text-xs text-muted mt-0.5" x-text="formatCodeType(c.code_type)"></div>
+              </td>
+              <td data-label="{% trans 'Label & Scope' %}">
+                <div class="font-semibold text-text" x-text="c.label || '—'"></div>
+                <div class="text-xs text-muted">
+                  <template x-if="c.code_category === 'exam'">
+                    <span x-text="(c.exam_types && c.exam_types.length ? c.exam_types.join(', ') : 'All Exams') + (c.subjects && c.subjects.length ? ' (' + c.subjects.join(', ') + ')' : '')"></span>
+                  </template>
+                  <template x-if="c.code_category === 'course_scholarship'">
+                    <span x-text="formatCourseScope(c.applies_to_courses)"></span>
+                  </template>
+                </div>
+              </td>
+              <td data-label="{% trans 'Redemptions' %}">
+                <div class="font-bold" x-text="c.redemptions + ' / ' + (c.max_redemptions !== null ? c.max_redemptions : '∞')"></div>
+                <div class="text-xs text-muted" x-text="c.attempts_per_redemption ? c.attempts_per_redemption + ' att/person' : 'Unlimited attempts'"></div>
+              </td>
+              <td data-label="{% trans 'Expires' %}">
+                <div class="text-xs font-medium" x-text="c.expires_at ? formatDate(c.expires_at) : '{{ _("Never")|escapejs }}'"></div>
+                <template x-if="c.starts_at">
+                  <div class="text-[11px] text-muted" x-text="'From ' + formatDate(c.starts_at)"></div>
+                </template>
+              </td>
+              <td data-label="{% trans 'Status' %}">
+                <span class="xc-badge" :class="getStatusBadgeClass(c.status)" x-text="formatStatus(c.status)"></span>
+                <template x-if="c.deactivate_reason">
+                  <div class="text-[11px] text-muted truncate max-w-[140px]" :title="c.deactivate_reason" x-text="c.deactivate_reason"></div>
+                </template>
+              </td>
+              <td class="text-end" data-label="{% trans 'Actions' %}">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openHistory(c)" title="{% trans 'View usage history' %}">
+                    <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  </button>
+                  <template x-if="c.status === 'active'">
+                    <button type="button" class="al-btn al-btn-ghost al-btn-sm text-amber-600" @click="toggleActive(c, false)" title="{% trans 'Deactivate' %}">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </button>
+                  </template>
+                  <template x-if="c.status === 'deactivated'">
+                    <button type="button" class="al-btn al-btn-ghost al-btn-sm text-emerald-600" @click="toggleActive(c, true)" title="{% trans 'Reactivate' %}">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </button>
+                  </template>
+                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openExtend(c)" title="{% trans 'Extend validity' %}">
+                    <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                  </button>
+                  <template x-if="c.status !== 'revoked'">
+                    <button type="button" class="al-btn al-btn-ghost al-btn-sm text-rose-600" @click="openRevoke(c)" title="{% trans 'Revoke code' %}">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                  </template>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="p-3 border-t border-border flex items-center justify-between text-xs text-muted" x-show="totalCount > 0">
+      <span x-text="'Showing page ' + page + ' of ' + totalPages + ' (' + totalCount + ' total codes)'"></span>
+      <div class="flex gap-1">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page <= 1" @click="loadCodes(page - 1)">{% trans "Previous" %}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page >= totalPages" @click="loadCodes(page + 1)">{% trans "Next" %}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Code Modal -->
+  <dialog id="xc-gen-modal" class="xc-dlg">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold text-text">{% trans "Generate Access Codes" %}</h2>
+      <button type="button" class="text-muted hover:text-text" @click="closeModal('xc-gen-modal')">✕</button>
+    </div>
+
+    <form @submit.prevent="submitCreate()">
+      <div class="space-y-4">
+        <!-- Category Selector -->
+        <div class="al-field">
+          <label class="al-field__label">{% trans "Code Purpose / Category" %}</label>
+          <div class="grid grid-cols-2 gap-3 mt-1">
+            <label class="flex items-center gap-2 p-3 border rounded-lg cursor-pointer" :class="form.code_category === 'exam' ? 'border-primary bg-primary/5' : 'border-border'">
+              <input type="radio" value="exam" x-model="form.code_category" class="sr-only">
+              <div>
+                <b class="block text-sm">{% trans "Examination Code" %}</b>
+                <span class="text-xs text-muted">{% trans "Unlocks standard WAEC/BECE/NPSE exams" %}</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-3 border rounded-lg cursor-pointer" :class="form.code_category === 'course_scholarship' ? 'border-primary bg-primary/5' : 'border-border'">
+              <input type="radio" value="course_scholarship" x-model="form.code_category" class="sr-only">
+              <div>
+                <b class="block text-sm">{% trans "Course Scholarship Code" %}</b>
+                <span class="text-xs text-muted">{% trans "100% free enrollment for courses & professional courses" %}</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Mode: Single vs Bulk -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="al-field">
+            <label class="al-field__label" for="xg-count">{% trans "Number of Codes" %}</label>
+            <input id="xg-count" type="number" min="1" max="500" class="al-field__control" x-model.number="form.count" required>
+            <p class="al-field__hint">{% trans "Enter 1 for single code, or up to 500 for bulk batch." %}</p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="xg-type">{% trans "Usage Model" %}</label>
+            <select id="xg-type" class="al-field__control" x-model="form.code_type">
+              <option value="limited">{% trans "Limited Use (set usage numbers)" %}</option>
+              <option value="unlimited_shared">{% trans "Unlimited Shared-Use (all people, unlimited)" %}</option>
+              <option value="unlimited_single">{% trans "Unlimited Single-User (one person, unlimited attempts)" %}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="xg-label">{% trans "Label / Description" %}</label>
+          <input id="xg-label" class="al-field__control" placeholder="{% trans 'e.g. National Exam Sponsorship 2026' %}" x-model="form.label">
+        </div>
+
+        <!-- Exam Specific Controls -->
+        <div x-show="form.code_category === 'exam'" class="space-y-3">
+          <div class="al-field">
+            <label class="al-field__label">{% trans "Exam Types Covered" %}</label>
+            <div class="flex gap-4 mt-1">
+              <label class="inline-flex items-center gap-2"><input type="checkbox" value="WASSCE" x-model="form.exam_types"> <span>WASSCE</span></label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" value="BECE" x-model="form.exam_types"> <span>BECE</span></label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" value="NPSE" x-model="form.exam_types"> <span>NPSE</span></label>
+            </div>
+            <p class="al-field__hint">{% trans "Leave empty to cover all examination types." %}</p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="xg-subj">{% trans "Subject Restrictions (comma-separated, optional)" %}</label>
+            <input id="xg-subj" class="al-field__control" placeholder="Mathematics, English Language" x-model="form.subjects">
+          </div>
+        </div>
+
+        <!-- Course Scholarship Specific Controls -->
+        <div x-show="form.code_category === 'course_scholarship'" class="space-y-3">
+          <div class="al-field">
+            <label class="al-field__label" for="xg-course-scope">{% trans "Course Scope" %}</label>
+            <select id="xg-course-scope" class="al-field__control" x-model="form.applies_to_courses">
+              <option value="all">{% trans "All Courses & Professional Courses" %}</option>
+              <option value="professional_only">{% trans "Professional Courses Only" %}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Numerical Limits (when limited) -->
+        <div class="grid grid-cols-2 gap-4" x-show="form.code_type === 'limited'">
+          <div class="al-field">
+            <label class="al-field__label" for="xg-max-red">{% trans "Max People Who Can Redeem" %}</label>
+            <input id="xg-max-red" type="number" min="1" class="al-field__control" x-model.number="form.max_redemptions">
+          </div>
+          <div class="al-field" x-show="form.code_category === 'exam'">
+            <label class="al-field__label" for="xg-att">{% trans "Exam Attempts per Person" %}</label>
+            <input id="xg-att" type="number" min="1" class="al-field__control" x-model.number="form.attempts_per_redemption">
+            <p class="al-field__hint">{% trans "Blank = unlimited attempts." %}</p>
+          </div>
+        </div>
+
+        <!-- Dates -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="al-field">
+            <label class="al-field__label" for="xg-starts">{% trans "Activation Date (optional)" %}</label>
+            <input id="xg-starts" type="datetime-local" class="al-field__control" x-model="form.starts_at">
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="xg-exp">{% trans "Expiration Date (optional)" %}</label>
+            <input id="xg-exp" type="datetime-local" class="al-field__control" x-model="form.expires_at">
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" class="al-btn al-btn-secondary" @click="closeModal('xc-gen-modal')">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary" :disabled="creating">
+          <span x-text="creating ? '{{ _("Generating…")|escapejs }}' : '{{ _("Generate")|escapejs }}'"></span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Usage History Drawer -->
+  <div class="xc-drawer" x-show="drawerOpen" x-cloak @click.self="drawerOpen = false">
+    <div class="xc-drawer-panel p-6 overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-border pb-4 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-text">{% trans "Redemption & Usage History" %}</h2>
+          <p class="text-xs text-muted" x-text="selectedCode ? (selectedCode.label || ('Code •••••-••' + selectedCode.code_hint)) : ''"></p>
+        </div>
+        <button type="button" class="text-muted hover:text-text p-1 text-lg" @click="drawerOpen = false">✕</button>
+      </div>
+
+      <template x-if="historyLoading">
+        <p class="text-center py-8 text-muted">{% trans "Loading history…" %}</p>
+      </template>
+
+      <template x-if="!historyLoading && redemptions.length === 0">
+        <div class="text-center py-12 text-muted">
+          <p class="font-semibold">{% trans "No redemptions yet" %}</p>
+          <p class="text-xs mt-1">{% trans "When learners or visitors redeem this access code, their records will appear here." %}</p>
+        </div>
+      </template>
+
+      <div class="space-y-3" x-show="!historyLoading && redemptions.length > 0">
+        <template x-for="(g, idx) in redemptions" :key="idx">
+          <div class="p-3 border border-border rounded-lg bg-surf2/30">
+            <div class="flex justify-between items-start">
+              <div>
+                <b class="text-sm text-text" x-text="g.holder_label || '{{ _("Visitor")|escapejs }}'"></b>
+                <span class="text-xs text-muted block" x-text="g.email || ''"></span>
+              </div>
+              <span class="text-xs text-muted" x-text="formatDate(g.redeemed_at)"></span>
+            </div>
+            <div class="mt-2 text-xs flex flex-wrap gap-2 text-muted">
+              <span><b>{% trans "Attempts Used:" %}</b> <span x-text="g.attempts_used + '/' + (g.attempts_allowed || '∞')"></span></span>
+              <template x-if="g.exam_types && g.exam_types.length">
+                <span><b>{% trans "Exams:" %}</b> <span x-text="g.exam_types.join(', ')"></span></span>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extend Expiration Modal -->
+  <dialog id="xc-extend-modal" class="xc-dlg">
+    <h3 class="text-lg font-bold mb-3">{% trans "Extend Code Validity" %}</h3>
+    <form @submit.prevent="submitExtend()">
+      <div class="al-field mb-4">
+        <label class="al-field__label" for="xe-date">{% trans "New Expiration Date" %}</label>
+        <input id="xe-date" type="datetime-local" class="al-field__control" x-model="extendDate" required>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closeModal('xc-extend-modal')">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Save Extension" %}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Export Options Modal -->
+  <dialog id="xc-export-modal" class="xc-dlg">
+    <h3 class="text-lg font-bold mb-3">{% trans "Export & Print Access Codes" %}</h3>
+    <p class="text-xs text-muted mb-4">{% trans "Download reports with the official PassMark Online branding. Full codes are not stored, so these list each code by its last three characters. Print vouchers right after generating codes." %}</p>
+    <div class="grid grid-cols-2 gap-3 mb-6">
+      <button type="button" class="p-4 border rounded-lg text-start hover:border-primary" @click="downloadExport('pdf', 'report')">
+        <b class="block text-sm">{% trans "PDF Executive Report" %}</b>
+        <span class="text-xs text-muted">{% trans "Formatted summary with logo and analytics table" %}</span>
+      </button>
+      <button type="button" class="p-4 border rounded-lg text-start hover:border-primary" @click="downloadExport('xlsx')">
+        <b class="block text-sm">{% trans "Excel Spreadsheet (.xlsx)" %}</b>
+        <span class="text-xs text-muted">{% trans "Complete dataset for spreadsheet management" %}</span>
+      </button>
+      <button type="button" class="p-4 border rounded-lg text-start hover:border-primary" @click="downloadExport('csv')">
+        <b class="block text-sm">{% trans "CSV File" %}</b>
+        <span class="text-xs text-muted">{% trans "Standard UTF-8 comma-separated file" %}</span>
+      </button>
+    </div>
+    <div class="flex justify-end">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closeModal('xc-export-modal')">{% trans "Close" %}</button>
+    </div>
+  </dialog>
+
+  <!-- New codes: shown once -->
+  <dialog id="xc-new-modal" class="xc-dlg" aria-labelledby="xc-new-title" @cancel.prevent="closeNewCodes()">
+    <h3 id="xc-new-title" class="text-lg font-bold mb-2" x-text="newCodesTitle()"></h3>
+    <p class="text-sm mb-4 p-3 rounded-lg border border-border bg-surf2" role="note">
+      {% trans "Copy, print or download these codes now. For security only a fingerprint of each code is kept, so they cannot be shown again after you close this window." %}
+    </p>
+    <ul class="mb-4 max-h-64 overflow-y-auto space-y-1.5">
+      <template x-for="n in newCodes" :key="n.id">
+        <li class="flex items-center justify-between gap-2">
+          <span class="xc-code-box" x-text="n.code"></span>
+          <span class="text-xs text-muted truncate" x-text="n.label || ''"></span>
+        </li>
+      </template>
+    </ul>
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="downloadNew('pdf')" :disabled="newBusy">{% trans "Print vouchers (PDF)" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="copyAllNew()">{% trans "Copy all" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="downloadNew('xlsx')" :disabled="newBusy">{% trans "Excel" %}</button>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="downloadNew('csv')" :disabled="newBusy">{% trans "CSV" %}</button>
+    </div>
+    <div class="flex justify-end">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closeNewCodes()">{% trans "Done" %}</button>
+    </div>
+  </dialog>
+
+</div>
+
+<script>
+function accessCodeManager() {
+  return {
+    codes: [],
+    loading: false,
+    analytics: {},
+    page: 1,
+    totalPages: 1,
+    totalCount: 0,
+    searchQuery: '',
+    filterCategory: '',
+    filterStatus: '',
+    filterType: '',
+    selectedIds: [],
+    // Codes generated on this page visit: the only place a full code exists
+    // after creation (the server keeps a hash). Gone on reload.
+    revealedCodes: {},
+    newCodes: [],
+    newBusy: false,
+
+    // Creation form
+    creating: false,
+    form: {
+      count: 1,
+      code_category: 'exam',
+      code_type: 'limited',
+      label: '',
+      max_redemptions: 1,
+      attempts_per_redemption: 1,
+      exam_types: [],
+      subjects: '',
+      applies_to_courses: 'all',
+      starts_at: '',
+      expires_at: '',
+    },
+
+    // Drawer & Modals
+    drawerOpen: false,
+    historyLoading: false,
+    selectedCode: null,
+    redemptions: [],
+    extendCodeId: null,
+    extendDate: '',
+
+    init() {
+      this.loadCodes(1);
+      this.loadAnalytics();
+    },
+
+    async loadCodes(p = 1) {
+      this.loading = true;
+      this.page = p;
+      try {
+        const params = new URLSearchParams({
+          page: p,
+          q: this.searchQuery,
+          category: this.filterCategory,
+          status: this.filterStatus,
+          type: this.filterType,
+        });
+        const res = await fetch(`/api/v1/exam-bank/codes/?${params.toString()}`);
+        if (res.ok) {
+          const d = await res.json();
+          this.codes = d.results || [];
+          this.totalCount = d.count || 0;
+          this.totalPages = Math.ceil(this.totalCount / (d.page_size || 25)) || 1;
+        }
+      } catch (err) {
+        console.error('Failed to load codes', err);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadAnalytics() {
+      try {
+        const res = await fetch('/api/v1/exam-bank/codes/analytics/');
+        if (res.ok) {
+          this.analytics = await res.json();
+        }
+      } catch (err) {
+        console.error('Failed to load analytics', err);
+      }
+    },
+
+    toggleSelectAll(checked) {
+      this.selectedIds = checked ? this.codes.map(c => c.id) : [];
+    },
+
+    formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    },
+
+    formatStatus(st) {
+      const map = {
+        active: '{{ _("Active")|escapejs }}',
+        deactivated: '{{ _("Deactivated")|escapejs }}',
+        expired: '{{ _("Expired")|escapejs }}',
+        used_up: '{{ _("Used Up")|escapejs }}',
+        revoked: '{{ _("Revoked")|escapejs }}',
+        pending_activation: '{{ _("Pending Start")|escapejs }}'
+      };
+      return map[st] || st;
+    },
+
+    getStatusBadgeClass(st) {
+      const map = {
+        active: 'xc-badge--active',
+        deactivated: 'xc-badge--deactivated',
+        expired: 'xc-badge--expired',
+        used_up: 'xc-badge--used',
+        revoked: 'xc-badge--revoked',
+        pending_activation: 'xc-badge--pending'
+      };
+      return map[st] || '';
+    },
+
+    formatCodeType(t) {
+      const map = {
+        unlimited_shared: '{{ _("Unlimited Shared")|escapejs }}',
+        unlimited_single: '{{ _("Unlimited Single-User")|escapejs }}',
+        limited: '{{ _("Limited Use")|escapejs }}'
+      };
+      return map[t] || t;
+    },
+
+    formatCourseScope(s) {
+      const map = {
+        all: '{{ _("All Courses & Professional Courses")|escapejs }}',
+        professional_only: '{{ _("Professional Courses Only")|escapejs }}',
+        specific: '{{ _("Specific Courses")|escapejs }}'
+      };
+      return map[s] || s;
+    },
+
+    copyCode(c) {
+      const text = this.revealedCodes[c.id];
+      if (text && navigator.clipboard) navigator.clipboard.writeText(text);
+    },
+
+    newCodesTitle() {
+      const n = this.newCodes.length;
+      return interpolate(ngettext('%s new code', '%s new codes', n), [n]);
+    },
+
+    copyAllNew() {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(this.newCodes.map(n => n.code).join('\n'));
+    },
+
+    async downloadNew(fmt) {
+      if (!this.newCodes.length) return;
+      this.newBusy = true;
+      try {
+        const res = await fetch('/api/v1/exam-bank/codes/print-new/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify({ codes: this.newCodes.map(n => n.code), format: fmt })
+        });
+        if (!res.ok) { AlDialog.apiError(await res.json().catch(() => null)); return; }
+        const blob = await res.blob();
+        const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = m ? m[1] : 'passmark-codes.' + fmt;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      } catch (err) {
+        AlDialog.apiError(null);
+      } finally {
+        this.newBusy = false;
+      }
+    },
+
+    async closeNewCodes() {
+      const r = await AlDialog.confirm({ icon: 'warning',
+        title: '{{ _("Close without saving?")|escapejs }}',
+        text: '{{ _("These codes will not be shown again. Make sure you have copied, printed or downloaded them.")|escapejs }}',
+        confirmText: '{{ _("Close")|escapejs }}',
+        danger: true,
+      });
+      if (!r.isConfirmed) return;
+      this.newCodes = [];
+      this.closeModal('xc-new-modal');
+    },
+
+    openCreateModal() {
+      this.form = {
+        count: 1,
+        code_category: 'exam',
+        code_type: 'limited',
+        label: '',
+        max_redemptions: 1,
+        attempts_per_redemption: 1,
+        exam_types: [],
+        subjects: '',
+        applies_to_courses: 'all',
+        starts_at: '',
+        expires_at: '',
+      };
+      document.getElementById('xc-gen-modal').showModal();
+    },
+
+    closeModal(id) {
+      document.getElementById(id).close();
+    },
+
+    async submitCreate() {
+      this.creating = true;
+      try {
+        const payload = {
+          count: this.form.count,
+          code_category: this.form.code_category,
+          code_type: this.form.code_type,
+          label: this.form.label,
+          max_redemptions: this.form.code_type === 'unlimited_shared' ? null : this.form.max_redemptions,
+          attempts_per_redemption: this.form.attempts_per_redemption,
+          exam_types: this.form.exam_types,
+          subjects: this.form.subjects ? this.form.subjects.split(',').map(s => s.trim()).filter(Boolean) : [],
+          applies_to_courses: this.form.applies_to_courses,
+          starts_at: this.form.starts_at || null,
+          expires_at: this.form.expires_at || null,
+        };
+
+        const endpoint = this.form.count > 1 ? '/api/v1/exam-bank/codes/bulk-create/' : '/api/v1/exam-bank/codes/';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          const body = await res.json();
+          const made = Array.isArray(body.codes) ? body.codes : [body];
+          this.newCodes = made.filter(c => c.code).map(c => ({ id: c.id, code: c.code, label: c.label }));
+          this.newCodes.forEach(n => { this.revealedCodes[n.id] = n.code; });
+          this.closeModal('xc-gen-modal');
+          await this.loadCodes(1);
+          await this.loadAnalytics();
+          document.getElementById('xc-new-modal').showModal();
+        } else {
+          const err = await res.json();
+          alert('Error: ' + (err.detail || JSON.stringify(err)));
+        }
+      } catch (err) {
+        console.error(err);
+        alert('Network error while generating codes.');
+      } finally {
+        this.creating = false;
+      }
+    },
+
+    async toggleActive(c, activate) {
+      const actionName = activate ? 'reactivate' : 'deactivate';
+      const promptText = activate ? '{{ _("Reactivate this code?")|escapejs }}' : '{{ _("Reason for deactivation (optional):")|escapejs }}';
+      let reason = '';
+      if (!activate) {
+        reason = prompt(promptText, '');
+        if (reason === null) return;
+      }
+
+      try {
+        const res = await fetch(`/api/v1/exam-bank/codes/${c.id}/${actionName}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify({ reason })
+        });
+        if (res.ok) {
+          await this.loadCodes(this.page);
+          await this.loadAnalytics();
+        } else {
+          const err = await res.json();
+          alert('Failed: ' + (err.detail || JSON.stringify(err)));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    },
+
+    openExtend(c) {
+      this.extendCodeId = c.id;
+      this.extendDate = '';
+      document.getElementById('xc-extend-modal').showModal();
+    },
+
+    async submitExtend() {
+      if (!this.extendDate || !this.extendCodeId) return;
+      try {
+        const res = await fetch(`/api/v1/exam-bank/codes/${this.extendCodeId}/extend/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify({ expires_at: this.extendDate })
+        });
+        if (res.ok) {
+          this.closeModal('xc-extend-modal');
+          await this.loadCodes(this.page);
+          await this.loadAnalytics();
+        } else {
+          const err = await res.json();
+          alert('Failed: ' + (err.detail || JSON.stringify(err)));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    },
+
+    async openRevoke(c) {
+      const reason = prompt('{{ _("Reason for revoking this code (mandatory):")|escapejs }}', '');
+      if (!reason) return;
+      const revokeGrants = confirm('{{ _("Also revoke active exam grants made from this code?")|escapejs }}');
+
+      try {
+        const res = await fetch(`/api/v1/exam-bank/codes/${c.id}/revoke/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify({ reason, revoke_grants: revokeGrants })
+        });
+        if (res.ok) {
+          await this.loadCodes(this.page);
+          await this.loadAnalytics();
+        } else {
+          const err = await res.json();
+          alert('Failed: ' + (err.detail || JSON.stringify(err)));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    },
+
+    async bulkAction(act) {
+      if (this.selectedIds.length === 0) return;
+      let reason = '';
+      if (act === 'deactivate' || act === 'revoke') {
+        reason = prompt('{{ _("Reason for bulk action:")|escapejs }}', '');
+        if (act === 'revoke' && !reason) return;
+      }
+
+      try {
+        const res = await fetch('/api/v1/exam-bank/codes/bulk-action/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+          body: JSON.stringify({ action: act, code_ids: this.selectedIds, reason })
+        });
+        if (res.ok) {
+          this.selectedIds = [];
+          await this.loadCodes(this.page);
+          await this.loadAnalytics();
+        } else {
+          const err = await res.json();
+          alert('Failed: ' + (err.detail || JSON.stringify(err)));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    },
+
+    openBulkExtendModal() {
+      const dt = prompt('{{ _("Enter new expiration date (YYYY-MM-DDTHH:MM):")|escapejs }}');
+      if (!dt) return;
+      fetch('/api/v1/exam-bank/codes/bulk-action/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({ action: 'extend', code_ids: this.selectedIds, expires_at: dt })
+      }).then(() => {
+        this.selectedIds = [];
+        this.loadCodes(this.page);
+        this.loadAnalytics();
+      });
+    },
+
+    async openHistory(c) {
+      this.selectedCode = c;
+      this.drawerOpen = true;
+      this.historyLoading = true;
+      this.redemptions = [];
+      try {
+        const res = await fetch(`/api/v1/exam-bank/codes/${c.id}/redemptions/`);
+        if (res.ok) {
+          const d = await res.json();
+          this.redemptions = d.results || [];
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        this.historyLoading = false;
+      }
+    },
+
+    openExportModal() {
+      document.getElementById('xc-export-modal').showModal();
+    },
+
+    downloadExport(fmt, viewMode = 'report') {
+      const params = new URLSearchParams({
+        fmt: fmt,
+        view: viewMode,
+        category: this.filterCategory,
+        status: this.filterStatus,
+        type: this.filterType,
+        q: this.searchQuery,
+      });
+      window.location.href = `/api/v1/exam-bank/codes/export/?${params.toString()}`;
+      this.closeModal('xc-export-modal');
+    },
+
+    exportSelected(fmt, viewMode = 'report') {
+      if (this.selectedIds.length === 0) return;
+      const params = new URLSearchParams({
+        fmt: fmt,
+        view: viewMode,
+        code_ids: this.selectedIds.join(','),
+      });
+      window.location.href = `/api/v1/exam-bank/codes/export/?${params.toString()}`;
+    }
+  };
+}
+
+function getCsrfToken() {
+  const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+  return cookie ? cookie.split('=')[1] : '';
+}
+</script>
+{% endblock %}

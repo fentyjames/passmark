@@ -1,0 +1,12 @@
+# Local server additions on top of requirements.txt
+-r requirements.txt
+
+# ASGI server for WebSocket support (Django Channels)
+daphne>=4.0.0
+
+# Object storage (MinIO via S3-compatible API)
+django-storages>=1.14.0
+boto3>=1.34.0
+
+# Prometheus metrics endpoint
+django-prometheus>=2.4,<2.5

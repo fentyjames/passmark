@@ -1,0 +1,930 @@
+{% extends "base.html" %}
+{% load i18n al_i18n %}
+{% block title %}{% trans "System configuration" %} — PassMark Online{% endblock %}
+{% block nav_admin_system_config %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Saved." as t_saved %}
+{% trans "Check the highlighted fields." as t_invalid %}
+{% trans "Couldn't save. Check your connection to the server and try again." as t_save_failed %}
+{% trans "Server default: %(value)s" as t_default %}
+{% trans "Changed on this page" as t_overridden %}
+{% trans "On" as t_on %}
+{% trans "Off" as t_off %}
+{% trans "(empty)" as t_empty %}
+{% trans "Set in the server configuration (%(env)s). Change it there." as t_secret_env %}
+{% trans "Saved, ends in …%(hint)s" as t_secret_stored_hint %}
+{% trans "Saved" as t_secret_stored %}
+{% trans "Saved, but it can't be decrypted (the encryption key changed). Save it again." as t_secret_unreadable %}
+{% trans "Not set" as t_secret_none %}
+{% trans "Save key" as t_save_key %}
+{% trans "Replace key" as t_replace_key %}
+{% trans "Remove this key?" as t_remove_title %}
+{% trans "Anything that uses it stops working until a new key is saved. This is recorded in the audit log." as t_remove_text %}
+{% trans "Remove key" as t_remove_confirm %}
+{% trans "Keep it" as t_keep %}
+{% trans "Key saved. It won't be shown again." as t_key_saved %}
+{% trans "Key removed." as t_key_removed %}
+{% trans "SMS API key" as t_secret_sms_api_key %}
+{% trans "Delivery-report webhook secret" as t_secret_sms_webhook_secret %}
+{% trans "SMTP password" as t_secret_email_password %}
+{% trans "OpenAI API key" as t_secret_ai_openai_api_key %}
+{% trans "Anthropic API key" as t_secret_ai_anthropic_api_key %}
+{% trans "Gemini API key" as t_secret_ai_gemini_api_key %}
+{% trans "Send a test SMS?" as t_sms_test_title %}
+{% trans "One real message goes to this number through the configured gateway. Gateways usually charge per message." as t_sms_test_text %}
+{% trans "Send test" as t_send_test %}
+{% trans "Cancel" as t_cancel %}
+{% trans "Sent — the gateway accepted the message." as t_sms_ok %}
+{% trans "The email was handed to the mail server." as t_email_ok %}
+{% trans "Connected. The key works." as t_ai_ok %}
+{% trans "Connected, but the model “%(model)s” isn't in this account's model list. Check the model name." as t_ai_model_missing %}
+{% trans "Ollama is reachable: %(count)s local models installed." as t_ollama_ok %}
+{% trans "Failed: %(reason)s" as t_failed %}
+{% trans "Testing…" as t_testing %}
+{% trans "Turned off on this server" as t_err_online_disabled %}
+{% trans "no API key is saved" as t_err_no_api_key %}
+{% trans "the provider rejected the key" as t_err_auth_failed %}
+{% trans "the address or model wasn't found" as t_err_not_found %}
+{% trans "the provider's rate limit or quota was reached (check billing)" as t_err_rate_limited %}
+{% trans "the provider had an error" as t_err_provider_error %}
+{% trans "the server answered with a redirect" as t_err_redirected %}
+{% trans "the provider refused the request" as t_err_bad_request %}
+{% trans "no answer in time" as t_err_timeout %}
+{% trans "the server can't reach the internet or the address" as t_err_network %}
+{% trans "the answer couldn't be read" as t_err_bad_response %}
+{% trans "the address points into a private network" as t_err_blocked_address %}
+{% trans "the host name couldn't be resolved" as t_err_dns_failed %}
+{% trans "Ollama isn't reachable" as t_err_unreachable %}
+{% trans "SMS sending is off — choose a gateway first" as t_err_sms_disabled %}
+{% trans "Email sending is off" as t_err_email_disabled %}
+{% trans "the mail server rejected the user name or password" as t_err_auth_failed_mail %}
+{% trans "the mail server couldn't be reached" as t_err_connect_failed %}
+{% trans "the mail server refused the recipient" as t_err_recipient_refused %}
+{% trans "the mail server refused the sender address" as t_err_sender_refused %}
+{% trans "the mail server refused the message" as t_err_rejected %}
+{% trans "the hourly SMS limit was reached" as t_err_rate_limited_sms %}
+{% trans "it couldn't be sent" as t_err_failed %}
+{% trans "Local (Ollama on this server)" as t_p_ollama %}
+{% trans "OpenAI" as t_p_openai %}
+{% trans "Anthropic Claude" as t_p_anthropic %}
+{% trans "Google Gemini" as t_p_gemini %}
+{% trans "No fallback" as t_p_none %}
+{% trans "None yet" as t_no_backups %}
+{% trans "Couldn't save the change" as t_error_title %}
+{% trans "No backup in the last 7 days" as t_backup_stale %}
+{% trans "Recent backup found" as t_backup_ok %}
+{% trans "a dedicated key (CONFIG_ENCRYPTION_KEY)" as t_key_dedicated %}
+{% trans "a key derived from SECRET_KEY" as t_key_derived %}
+{% trans "Gateway timeout (seconds)" as t_lbl_timeout %}
+{% trans "Retries per message" as t_lbl_max_attempts %}
+{% trans "Per number, per hour" as t_lbl_per_recipient_per_hour %}
+{% trans "All numbers, per hour" as t_lbl_global_per_hour %}
+{% trans "Remove" as t_remove %}
+{% i18n_script "sysconfig-i18n" saved=t_saved invalid=t_invalid save_failed=t_save_failed default=t_default overridden=t_overridden on=t_on off=t_off empty=t_empty secret_env=t_secret_env secret_stored_hint=t_secret_stored_hint secret_stored=t_secret_stored secret_unreadable=t_secret_unreadable secret_none=t_secret_none save_key=t_save_key replace_key=t_replace_key remove_title=t_remove_title remove_text=t_remove_text remove_confirm=t_remove_confirm keep=t_keep key_saved=t_key_saved key_removed=t_key_removed secret_sms_api_key=t_secret_sms_api_key secret_sms_webhook_secret=t_secret_sms_webhook_secret secret_email_password=t_secret_email_password secret_ai_openai_api_key=t_secret_ai_openai_api_key secret_ai_anthropic_api_key=t_secret_ai_anthropic_api_key secret_ai_gemini_api_key=t_secret_ai_gemini_api_key sms_test_title=t_sms_test_title sms_test_text=t_sms_test_text send_test=t_send_test cancel=t_cancel sms_ok=t_sms_ok email_ok=t_email_ok ai_ok=t_ai_ok ai_model_missing=t_ai_model_missing ollama_ok=t_ollama_ok failed=t_failed testing=t_testing err_online_disabled=t_err_online_disabled err_no_api_key=t_err_no_api_key err_auth_failed=t_err_auth_failed err_not_found=t_err_not_found err_rate_limited=t_err_rate_limited err_provider_error=t_err_provider_error err_redirected=t_err_redirected err_bad_request=t_err_bad_request err_timeout=t_err_timeout err_network=t_err_network err_bad_response=t_err_bad_response err_blocked_address=t_err_blocked_address err_dns_failed=t_err_dns_failed err_unreachable=t_err_unreachable err_sms_disabled=t_err_sms_disabled err_email_disabled=t_err_email_disabled err_auth_failed_mail=t_err_auth_failed_mail err_connect_failed=t_err_connect_failed err_recipient_refused=t_err_recipient_refused err_sender_refused=t_err_sender_refused err_rejected=t_err_rejected err_rate_limited_sms=t_err_rate_limited_sms err_failed=t_err_failed p_ollama=t_p_ollama p_openai=t_p_openai p_anthropic=t_p_anthropic p_gemini=t_p_gemini p_none=t_p_none no_backups=t_no_backups error_title=t_error_title backup_stale=t_backup_stale backup_ok=t_backup_ok key_dedicated=t_key_dedicated key_derived=t_key_derived lbl_timeout=t_lbl_timeout lbl_max_attempts=t_lbl_max_attempts lbl_per_recipient_per_hour=t_lbl_per_recipient_per_hour lbl_global_per_hour=t_lbl_global_per_hour remove=t_remove %}
+
+<style>
+  .al-cfg-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+                   gap: 20px; align-items: start; max-width: 1280px; }
+  .al-cfg-layout > * { min-width: 0; margin: 0; }
+  .al-cfg-wide { grid-column: 1 / -1; }
+  .al-cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 20px; }
+  .al-cfg-grid .al-field, .al-cfg-stack .al-field { margin-bottom: 14px; }
+  .al-cfg-sub { border-top: 1px solid var(--t-border); margin-top: 20px; padding-top: 16px; }
+  .al-cfg-sub h3 { font-size: .9rem; font-weight: 600; margin: 0 0 8px; }
+  .al-cfg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .al-cfg-row .al-field__control { flex: 1 1 14rem; min-width: 0; }
+  .al-cfg-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .875rem; cursor: pointer; }
+  .al-cfg-check--next { margin-inline-start: 16px; }
+  .al-cfg-check input { width: 18px; height: 18px; accent-color: var(--t-primary); }
+  .al-cfg-status { font-size: .8rem; color: var(--t-muted); margin-top: 6px; }
+  .al-cfg-status--bad { color: var(--t-error); }
+  .al-cfg-status--ok { color: var(--t-success); }
+  .al-cfg-note { font-size: .8rem; color: var(--t-muted); border-inline-start: 3px solid var(--t-border2);
+                 padding: 6px 10px; margin-top: 12px; background: var(--t-surf2); border-radius: var(--r-control); }
+  .al-cfg-note--warn { border-inline-start-color: var(--t-warning); }
+  .al-cfg-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 16px; }
+  .al-cfg-provider { border: 1px solid var(--t-border); border-radius: var(--r-card); padding: 16px; min-width: 0; }
+  .al-cfg-provider[aria-disabled="true"] { opacity: .75; }
+  .al-cfg-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: .875rem; margin: 0; }
+  .al-cfg-dl dt { color: var(--t-muted); }
+  .al-cfg-dl dd { margin: 0; overflow-wrap: anywhere; }
+  .al-cfg-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; margin-top: 6px;
+                 border: 1px solid var(--t-border); border-radius: var(--r-control); background: var(--t-surf2);
+                 font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; }
+  .al-cfg-pill { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: .75rem; font-weight: 600;
+                 border: 1px solid currentColor; }
+  .al-cfg-pill--ok { color: var(--t-success); }
+  .al-cfg-pill--warn { color: var(--t-warning); }
+  .al-cfg-pill--bad { color: var(--t-error); }
+  .al-cfg-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; margin-top: 8px; }
+  .al-cfg-links a { color: var(--t-primary); text-decoration: underline; min-height: 24px; display: inline-flex; align-items: center; }
+</style>
+
+<div class="al-page pt-2.5 sm:pt-3 pb-8"
+     x-data="Object.assign(systemConfig(), { i18n: JSON.parse((document.getElementById('sysconfig-i18n') || {}).textContent || '{}') })">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "System configuration" %}</h1>
+        <p class="al-page-head__desc">{% trans "SMS, email and AI provider settings for the whole platform. Keys and passwords stay on the server: once saved they are never shown again, only whether one is set. Every change is recorded in the audit log." %}</p>
+      </div>
+    </div>
+  </header>
+
+  <div x-show="loading" class="h-48 bg-surface border border-border rounded-2xl animate-pulse mt-6" aria-hidden="true"></div>
+
+  <div x-show="!loading && denied" x-cloak class="text-center py-20">
+    <h2 class="font-display font-semibold text-lg mb-2">{% trans "Not available for your account" %}</h2>
+    <p class="text-muted2 text-sm max-w-sm mx-auto">{% trans "System configuration is limited to super admins and platform administrators a super admin has given this permission." %}</p>
+  </div>
+
+  <div x-show="!loading && !denied && loadError" x-cloak role="alert"
+       class="rounded-2xl border border-border bg-surface p-6 text-sm mt-6">
+    {% trans "Couldn't load the configuration. Check your connection to the server and reload the page." %}
+  </div>
+
+  <div x-show="ready" x-cloak class="al-cfg-layout mt-6">
+
+    <!-- ───────────── SMS ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-sms-title">
+      <h2 id="cfg-sms-title" class="font-display font-semibold text-base">{% trans "SMS & notifications" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Verification codes and notices are queued and sent by the background worker, so messages wait safely while the server is offline." %}
+        <a href="/admin-tools/sms/" class="text-primary underline">{% trans "Delivery log" %}</a></p>
+
+      <form class="mt-5" @submit.prevent="save('sms')" novalidate>
+        <div class="al-cfg-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="sms-backend">{% trans "Gateway" %}</label>
+            <select id="sms-backend" class="al-field__control" x-model="forms.sms.backend" aria-describedby="sms-backend-hint">
+              <option value="disabled">{% trans "Off — don't send SMS" %}</option>
+              <option value="console">{% trans "Test mode — log only, nothing is sent" %}</option>
+              <option value="http">{% trans "HTTP / JSON gateway" %}</option>
+            </select>
+            <p class="al-field__hint" id="sms-backend-hint" x-text="hint('sms','backend')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.sms.backend" x-text="errors.sms.backend"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="sms-sender_id">{% trans "Sender ID" %}</label>
+            <input id="sms-sender_id" class="al-field__control" type="text" maxlength="16" x-model.trim="forms.sms.sender_id"
+                   :aria-invalid="!!errors.sms.sender_id" aria-describedby="sms-sender_id-hint" autocomplete="off">
+            <p class="al-field__hint" id="sms-sender_id-hint">{% trans "Up to 11 letters or digits, or a phone number." %} <span x-text="hint('sms','sender_id')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.sms.sender_id" x-text="errors.sms.sender_id"></p>
+          </div>
+        </div>
+        <div x-show="forms.sms.backend === 'http'">
+          <div class="al-field mb-3">
+            <label class="al-field__label" for="sms-http_url">{% trans "Gateway URL" %}</label>
+            <input id="sms-http_url" class="al-field__control" type="url" inputmode="url" spellcheck="false" autocomplete="off"
+                   placeholder="https://sms.example.com/api/send" x-model.trim="forms.sms.http_url"
+                   :aria-invalid="!!errors.sms.http_url" aria-describedby="sms-http_url-hint">
+            <p class="al-field__hint" id="sms-http_url-hint">{% trans "HTTPS only. A gateway on the school network must first be listed in CONFIG_ALLOWED_PRIVATE_HOSTS in the server .env." %} <span x-text="hint('sms','http_url')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.sms.http_url" x-text="errors.sms.http_url"></p>
+          </div>
+          <div class="al-field mb-3">
+            <label class="al-field__label" for="sms-auth_header">{% trans "API key header" %}</label>
+            <input id="sms-auth_header" class="al-field__control" type="text" spellcheck="false" autocomplete="off"
+                   x-model.trim="forms.sms.auth_header" :aria-invalid="!!errors.sms.auth_header" aria-describedby="sms-auth_header-hint">
+            <p class="al-field__hint" id="sms-auth_header-hint" x-text="hint('sms','auth_header')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.sms.auth_header" x-text="errors.sms.auth_header"></p>
+          </div>
+        </div>
+        <div class="al-cfg-grid">
+          <template x-for="f in smsNumbers" :key="f.name">
+            <div class="al-field">
+              <label class="al-field__label" :for="'sms-' + f.name" x-text="i18n['lbl_' + f.name]"></label>
+              <input :id="'sms-' + f.name" class="al-field__control" type="number" inputmode="numeric" :min="f.min" :max="f.max"
+                     x-model.number="forms.sms[f.name]" :aria-invalid="!!errors.sms[f.name]" :aria-describedby="'sms-' + f.name + '-hint'">
+              <p class="al-field__hint" :id="'sms-' + f.name + '-hint'" x-text="hint('sms', f.name)"></p>
+              <p class="al-field__error" role="alert" x-show="errors.sms[f.name]" x-text="errors.sms[f.name]"></p>
+            </div>
+          </template>
+        </div>
+        <label class="al-cfg-check"><input type="checkbox" x-model="forms.sms.require_verified">
+          {% trans "Only text verified phone numbers" %}</label>
+        <div class="al-cfg-row mt-3">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.sms || !dirty('sms')">{% trans "Save SMS settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.sms && 'al-cfg-status--bad'" aria-live="polite" x-text="status.sms"></span>
+        </div>
+      </form>
+
+      <div class="al-cfg-sub">
+        <h3>{% trans "Keys" %}</h3>
+        <template x-for="name in groups.sms" :key="name">{% include "admin_tools/_secret_field.html" %}</template>
+      </div>
+
+      <div class="al-cfg-sub">
+        <h3><label for="sms-test-phone">{% trans "Send a test SMS" %}</label></h3>
+        <div class="al-cfg-row">
+          <input id="sms-test-phone" class="al-field__control" type="tel" inputmode="tel" autocomplete="off"
+                 placeholder="+232 76 123456" x-model.trim="tests.sms.input" aria-describedby="sms-test-status">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="tests.sms.busy || !tests.sms.input"
+                  @click="testSms($event.currentTarget)">{% trans "Send test" %}</button>
+        </div>
+        <p id="sms-test-status" class="al-cfg-status" :class="tests.sms.cls" aria-live="polite" x-text="tests.sms.msg"></p>
+      </div>
+    </section>
+
+    <!-- ───────────── Email ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-email-title">
+      <h2 id="cfg-email-title" class="font-display font-semibold text-base">{% trans "Email (SMTP)" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Used for password-reset links and welcome messages. On a network with no internet, point it at a mail relay on the school network or leave it in test mode." %}</p>
+      <form class="mt-5" @submit.prevent="save('email')" novalidate>
+        <div class="al-cfg-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="email-backend">{% trans "Sending" %}</label>
+            <select id="email-backend" class="al-field__control" x-model="forms.email.backend" aria-describedby="email-backend-hint">
+              <option value="server" x-show="saved.email.backend && saved.email.backend.default === 'server'" disabled>{% trans "As set in the server configuration" %}</option>
+              <option value="smtp">{% trans "SMTP server" %}</option>
+              <option value="console">{% trans "Test mode — print to the server log" %}</option>
+              <option value="disabled">{% trans "Off — don't send email" %}</option>
+            </select>
+            <p class="al-field__hint" id="email-backend-hint" x-text="hint('email','backend')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.backend" x-text="errors.email.backend"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="email-from_email">{% trans "From address" %}</label>
+            <input id="email-from_email" class="al-field__control" type="text" autocomplete="off" spellcheck="false"
+                   x-model.trim="forms.email.from_email" :aria-invalid="!!errors.email.from_email" aria-describedby="email-from_email-hint">
+            <p class="al-field__hint" id="email-from_email-hint" x-text="hint('email','from_email')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.from_email" x-text="errors.email.from_email"></p>
+          </div>
+        </div>
+        <div x-show="forms.email.backend === 'smtp'" class="al-cfg-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="email-host">{% trans "SMTP host" %}</label>
+            <input id="email-host" class="al-field__control" type="text" autocomplete="off" spellcheck="false"
+                   x-model.trim="forms.email.host" :aria-invalid="!!errors.email.host" aria-describedby="email-host-hint">
+            <p class="al-field__hint" id="email-host-hint" x-text="hint('email','host')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.host" x-text="errors.email.host"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="email-port">{% trans "Port" %}</label>
+            <select id="email-port" class="al-field__control" x-model.number="forms.email.port" aria-describedby="email-port-hint">
+              <option :value="587">587 (STARTTLS)</option>
+              <option :value="465">465 (SSL/TLS)</option>
+              <option :value="25">25</option>
+              <option :value="2525">2525</option>
+            </select>
+            <p class="al-field__hint" id="email-port-hint" x-text="hint('email','port')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.port" x-text="errors.email.port"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="email-username">{% trans "User name" %}</label>
+            <input id="email-username" class="al-field__control" type="text" autocomplete="off" spellcheck="false"
+                   x-model.trim="forms.email.username" :aria-invalid="!!errors.email.username" aria-describedby="email-username-hint">
+            <p class="al-field__hint" id="email-username-hint" x-text="hint('email','username')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.username" x-text="errors.email.username"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="email-timeout">{% trans "Timeout (seconds)" %}</label>
+            <input id="email-timeout" class="al-field__control" type="number" min="5" max="120" inputmode="numeric"
+                   x-model.number="forms.email.timeout" :aria-invalid="!!errors.email.timeout" aria-describedby="email-timeout-hint">
+            <p class="al-field__hint" id="email-timeout-hint" x-text="hint('email','timeout')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.email.timeout" x-text="errors.email.timeout"></p>
+          </div>
+          <div class="al-cfg-wide">
+            <label class="al-cfg-check"><input type="checkbox" x-model="forms.email.use_tls">{% trans "Use STARTTLS (port 587)" %}</label>
+            <label class="al-cfg-check al-cfg-check--next"><input type="checkbox" x-model="forms.email.use_ssl">{% trans "Use SSL/TLS (port 465)" %}</label>
+            <p class="al-field__error" role="alert" x-show="errors.email.use_ssl" x-text="errors.email.use_ssl"></p>
+          </div>
+        </div>
+        <div class="al-cfg-row mt-3">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.email || !dirty('email')">{% trans "Save email settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.email && 'al-cfg-status--bad'" aria-live="polite" x-text="status.email"></span>
+        </div>
+      </form>
+
+      <div class="al-cfg-sub">
+        <h3>{% trans "Password" %}</h3>
+        <template x-for="name in groups.email" :key="name">{% include "admin_tools/_secret_field.html" %}</template>
+      </div>
+
+      <div class="al-cfg-sub">
+        <h3><label for="email-test-to">{% trans "Send a test email" %}</label></h3>
+        <div class="al-cfg-row">
+          <input id="email-test-to" class="al-field__control" type="email" autocomplete="off" spellcheck="false"
+                 x-model.trim="tests.email.input" aria-describedby="email-test-status">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="tests.email.busy || !tests.email.input"
+                  @click="testEmail()">{% trans "Send test" %}</button>
+        </div>
+        <p id="email-test-status" class="al-cfg-status" :class="tests.email.cls" aria-live="polite" x-text="tests.email.msg"></p>
+      </div>
+    </section>
+
+    <!-- ───────────── Courses ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-courses-title">
+      <h2 id="cfg-courses-title" class="font-display font-semibold text-base">{% trans "Courses" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Who approves a teacher's request to make a course public, professional or paid." %}</p>
+
+      <form class="mt-5" @submit.prevent="save('courses')" novalidate>
+        <div class="al-cfg-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="courses-approval_public">{% trans "Public courses" %}</label>
+            <select id="courses-approval_public" class="al-field__control" x-model="forms.courses.approval_public" aria-describedby="courses-approval_public-hint">
+              <option value="none">{% trans "No approval" %}</option>
+              <option value="institution_admin">{% trans "Institution admin" %}</option>
+              <option value="platform">{% trans "Platform staff" %}</option>
+            </select>
+            <p class="al-field__hint" id="courses-approval_public-hint">{% trans "Who approves courses open to everyone." %} <span x-text="hint('courses','approval_public')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.courses.approval_public" x-text="errors.courses.approval_public"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="courses-approval_professional">{% trans "Professional courses" %}</label>
+            <select id="courses-approval_professional" class="al-field__control" x-model="forms.courses.approval_professional" aria-describedby="courses-approval_professional-hint">
+              <option value="none">{% trans "No approval" %}</option>
+              <option value="institution_admin">{% trans "Institution admin" %}</option>
+              <option value="platform">{% trans "Platform staff" %}</option>
+            </select>
+            <p class="al-field__hint" id="courses-approval_professional-hint">{% trans "Who approves courses listed as professional." %} <span x-text="hint('courses','approval_professional')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.courses.approval_professional" x-text="errors.courses.approval_professional"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="courses-approval_paid">{% trans "Paid courses" %}</label>
+            <select id="courses-approval_paid" class="al-field__control" x-model="forms.courses.approval_paid" aria-describedby="courses-approval_paid-hint">
+              <option value="none">{% trans "No approval" %}</option>
+              <option value="institution_admin">{% trans "Institution admin" %}</option>
+              <option value="platform">{% trans "Platform staff" %}</option>
+            </select>
+            <p class="al-field__hint" id="courses-approval_paid-hint">{% trans "Who approves a teacher charging a price." %} <span x-text="hint('courses','approval_paid')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.courses.approval_paid" x-text="errors.courses.approval_paid"></p>
+          </div>
+        </div>
+        <div class="al-field">
+          <label class="al-cfg-check"><input type="checkbox" x-model="forms.courses.teacher_pricing" aria-describedby="courses-teacher_pricing-hint">
+            {% trans "Teachers may request prices" %}</label>
+          <p class="al-field__hint" id="courses-teacher_pricing-hint">{% trans "When off, only platform staff can set a price." %} <span x-text="hint('courses','teacher_pricing')"></span></p>
+          <p class="al-field__error" role="alert" x-show="errors.courses.teacher_pricing" x-text="errors.courses.teacher_pricing"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-cfg-check"><input type="checkbox" x-model="forms.courses.independent_classes" aria-describedby="courses-independent_classes-hint">
+            {% trans "Independent teachers may run classes" %}</label>
+          <p class="al-field__hint" id="courses-independent_classes-hint">{% trans "When off, teachers without an institution cannot run classes." %} <span x-text="hint('courses','independent_classes')"></span></p>
+          <p class="al-field__error" role="alert" x-show="errors.courses.independent_classes" x-text="errors.courses.independent_classes"></p>
+        </div>
+        <div class="al-cfg-row mt-3">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.courses || !dirty('courses')">{% trans "Save course settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.courses && 'al-cfg-status--bad'" aria-live="polite" x-text="status.courses"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- ───────────── Exam simulator ───────────── -->
+    <section class="al-cfg-wide bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-exams-title">
+      <h2 id="cfg-exams-title" class="font-display font-semibold text-base">{% trans "Exam simulator" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Free exams, timing and the price of exam access on the exam practice pages. Official exam times are set per paper, not here." %}</p>
+
+      <form class="mt-5" @submit.prevent="save('exams')" novalidate>
+        <div class="al-cfg-grid">
+          {% trans "Free exams per verified visitor" as l_vfe %}{% trans "Standard exams a visitor may sit free after confirming a phone or email." as h_vfe %}
+          {% trans "Free exams per registered student" as l_rfe %}{% trans "For signed-in students without an institution (shared with their visitor record)." as h_rfe %}
+          {% trans "Seconds per question: WASSCE" as l_spw %}{% trans "Used to estimate a time when no approved paper time exists." as h_sp %}
+          {% trans "Seconds per question: BECE" as l_spb %}
+          {% trans "Seconds per question: NPSE" as l_spn %}
+          {% trans "Shortest exam (minutes)" as l_min %}{% trans "No estimated exam is shorter than this." as h_min %}
+          {% trans "Exams per purchase" as l_epp %}{% trans "How many standard exams one paid bundle unlocks." as h_epp %}
+          {% trans "Days a purchase stays valid" as l_pvd %}{% trans "After this, unused exams in a bundle expire." as h_pvd %}
+          {% trans "Grace after time is up (seconds)" as l_gs %}{% trans "Late answers within this many seconds still count (slow networks)." as h_gs %}
+          {% include "admin_tools/_exam_number_field.html" with name="visitor_free_exams" label=l_vfe help=h_vfe lo=0 hi=20 %}
+          {% include "admin_tools/_exam_number_field.html" with name="registered_free_exams" label=l_rfe help=h_rfe lo=0 hi=20 %}
+          {% include "admin_tools/_exam_number_field.html" with name="seconds_per_question_wassce" label=l_spw help=h_sp lo=10 hi=600 %}
+          {% include "admin_tools/_exam_number_field.html" with name="seconds_per_question_bece" label=l_spb help=h_sp lo=10 hi=600 %}
+          {% include "admin_tools/_exam_number_field.html" with name="seconds_per_question_npse" label=l_spn help=h_sp lo=10 hi=600 %}
+          {% include "admin_tools/_exam_number_field.html" with name="min_minutes" label=l_min help=h_min lo=1 hi=120 %}
+          {% include "admin_tools/_exam_number_field.html" with name="exams_per_purchase" label=l_epp help=h_epp lo=1 hi=100 %}
+          {% include "admin_tools/_exam_number_field.html" with name="purchase_valid_days" label=l_pvd help=h_pvd lo=1 hi=730 %}
+          {% include "admin_tools/_exam_number_field.html" with name="grace_seconds" label=l_gs help=h_gs lo=0 hi=120 %}
+          <div class="al-field">
+            <label class="al-field__label" for="exams-visitor_verification">{% trans "Visitor verification" %}</label>
+            <select id="exams-visitor_verification" class="al-field__control" x-model="forms.exams.visitor_verification" aria-describedby="exams-visitor_verification-hint">
+              <option value="phone_or_email">{% trans "Phone or email" %}</option>
+              <option value="phone">{% trans "Phone only" %}</option>
+              <option value="email">{% trans "Email only" %}</option>
+            </select>
+            <p class="al-field__hint" id="exams-visitor_verification-hint">{% trans "How a visitor confirms who they are before a free exam." %} <span x-text="hint('exams','visitor_verification')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.visitor_verification" x-text="errors.exams.visitor_verification"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="exams-institution_default">{% trans "Institutions without an exam policy" %}</label>
+            <select id="exams-institution_default" class="al-field__control" x-model="forms.exams.institution_default" aria-describedby="exams-institution_default-hint">
+              <option value="unlimited">{% trans "Unlimited exams" %}</option>
+              <option value="none">{% trans "No exams included" %}</option>
+            </select>
+            <p class="al-field__hint" id="exams-institution_default-hint">{% trans "What students of an institution get when it has no exam policy of its own." %} <span x-text="hint('exams','institution_default')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.institution_default" x-text="errors.exams.institution_default"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="exams-warn_minutes">{% trans "Time warnings (minutes left)" %}</label>
+            <input id="exams-warn_minutes" class="al-field__control" type="text" inputmode="numeric" autocomplete="off"
+                   x-model.trim="forms.exams.warn_minutes" aria-describedby="exams-warn_minutes-hint">
+            <p class="al-field__hint" id="exams-warn_minutes-hint">{% trans "Comma-separated, e.g. 30,10,5." %} <span x-text="hint('exams','warn_minutes')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.warn_minutes" x-text="errors.exams.warn_minutes"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="exams-exam_price">{% trans "Exam access price" %}</label>
+            <input id="exams-exam_price" class="al-field__control" type="text" inputmode="decimal" autocomplete="off"
+                   x-model.trim="forms.exams.exam_price" aria-describedby="exams-exam_price-hint">
+            <p class="al-field__hint" id="exams-exam_price-hint">{% trans "Price of one exam bundle. 0 means exam access is not for sale." %} <span x-text="hint('exams','exam_price')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.exam_price" x-text="errors.exams.exam_price"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="exams-exam_currency">{% trans "Currency" %}</label>
+            <input id="exams-exam_currency" class="al-field__control" type="text" maxlength="3" autocomplete="off"
+                   x-model.trim="forms.exams.exam_currency" aria-describedby="exams-exam_currency-hint">
+            <p class="al-field__hint" id="exams-exam_currency-hint">{% trans "Three-letter code, e.g. SLE." %} <span x-text="hint('exams','exam_currency')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.exam_currency" x-text="errors.exams.exam_currency"></p>
+          </div>
+        </div>
+        <div class="al-cfg-row mt-3">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.exams || !dirty('exams')">{% trans "Save exam settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.exams && 'al-cfg-status--bad'" aria-live="polite" x-text="status.exams"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- ───────────── AI providers ───────────── -->
+    <section class="al-cfg-wide bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-ai-title">
+      <h2 id="cfg-ai-title" class="font-display font-semibold text-base">{% trans "AI models" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "The AI tutor runs on this server with Ollama by default, and nothing leaves the school network. Online providers can answer tutor chat instead, with the local model as the fallback." %}
+        <a href="/admin-tools/security/" class="text-primary underline">{% trans "Local model, limits and on/off switch: Security settings" %}</a></p>
+
+      <div x-show="!data.online_ai_allowed" class="al-cfg-note">
+        <strong>{% trans "Online providers are switched off on this server." %}</strong>
+        {% trans "Every AI request stays on the local Ollama server. To allow online providers, a server administrator adds this line to the server .env and restarts:" %}
+        <code class="al-cfg-code">AI_ONLINE_PROVIDERS_ALLOWED=true</code>
+      </div>
+      <div x-show="data.online_ai_allowed" class="al-cfg-note al-cfg-note--warn">
+        {% trans "When an online provider answers, the student's question, the earlier messages in that chat and the tutor's instructions are sent to that company over the internet. Answers grounded in course documents (RAG), summaries, quizzes, explanations and translations still run locally. Tell your school community before switching this on." %}
+      </div>
+
+      <form class="mt-5" @submit.prevent="save('ai_providers')" novalidate>
+        <div class="al-cfg-grid">
+          <div class="al-field">
+            <label class="al-field__label" for="ai-default_provider">{% trans "Default provider" %}</label>
+            <select id="ai-default_provider" class="al-field__control" x-model="forms.ai_providers.default_provider"
+                    :disabled="!data.online_ai_allowed" :aria-invalid="!!errors.ai_providers.default_provider" aria-describedby="ai-default_provider-hint">
+              <template x-for="p in providers" :key="p"><option :value="p" x-text="i18n['p_' + p]"></option></template>
+            </select>
+            <p class="al-field__hint" id="ai-default_provider-hint" x-text="hint('ai_providers','default_provider')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_providers.default_provider" x-text="errors.ai_providers.default_provider"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ai-fallback_provider">{% trans "Fallback when it fails" %}</label>
+            <select id="ai-fallback_provider" class="al-field__control" x-model="forms.ai_providers.fallback_provider"
+                    :disabled="!data.online_ai_allowed" :aria-invalid="!!errors.ai_providers.fallback_provider" aria-describedby="ai-fallback_provider-hint">
+              <template x-for="p in providers.concat(['none'])" :key="p"><option :value="p" x-text="i18n['p_' + p]"></option></template>
+            </select>
+            <p class="al-field__hint" id="ai-fallback_provider-hint" x-text="hint('ai_providers','fallback_provider')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_providers.fallback_provider" x-text="errors.ai_providers.fallback_provider"></p>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ai-online_timeout">{% trans "Online timeout (seconds)" %}</label>
+            <input id="ai-online_timeout" class="al-field__control" type="number" min="5" max="120" inputmode="numeric"
+                   :disabled="!data.online_ai_allowed" x-model.number="forms.ai_providers.online_timeout"
+                   :aria-invalid="!!errors.ai_providers.online_timeout" aria-describedby="ai-online_timeout-hint">
+            <p class="al-field__hint" id="ai-online_timeout-hint" x-text="hint('ai_providers','online_timeout')"></p>
+            <p class="al-field__error" role="alert" x-show="errors.ai_providers.online_timeout" x-text="errors.ai_providers.online_timeout"></p>
+          </div>
+        </div>
+        <p class="text-sm"><span class="text-muted">{% trans "Answering now:" %}</span>
+          <strong x-text="i18n['p_' + (data.effective_ai || {}).default_provider]"></strong>
+          <span class="text-muted">· {% trans "fallback:" %}</span>
+          <span x-text="i18n['p_' + (data.effective_ai || {}).fallback_provider]"></span></p>
+        <p class="al-cfg-status"><span>{% trans "Local Ollama:" %}</span> <span :class="tests.ollama.cls" x-text="tests.ollama.msg"></span></p>
+
+        <div class="al-cfg-providers">
+          <template x-for="p in onlineProviders" :key="p">
+            <fieldset class="al-cfg-provider" :aria-disabled="!data.online_ai_allowed ? 'true' : 'false'">
+              <legend class="font-semibold text-sm px-1" x-text="i18n['p_' + p]"></legend>
+              <label class="al-cfg-check"><input type="checkbox" x-model="forms.ai_providers[p + '_enabled']" :disabled="!data.online_ai_allowed">
+                {% trans "Allow this provider" %}</label>
+              <p class="al-field__error" role="alert" x-show="errors.ai_providers[p + '_enabled']" x-text="errors.ai_providers[p + '_enabled']"></p>
+              <div class="al-cfg-stack mt-2">
+                <div class="al-field">
+                  <label class="al-field__label" :for="'ai-' + p + '_model'">{% trans "Model" %}</label>
+                  <input :id="'ai-' + p + '_model'" class="al-field__control" type="text" spellcheck="false" autocomplete="off"
+                         :disabled="!data.online_ai_allowed" x-model.trim="forms.ai_providers[p + '_model']"
+                         :aria-invalid="!!errors.ai_providers[p + '_model']" :aria-describedby="'ai-' + p + '_model-hint'">
+                  <p class="al-field__hint" :id="'ai-' + p + '_model-hint'" x-text="hint('ai_providers', p + '_model')"></p>
+                  <p class="al-field__error" role="alert" x-show="errors.ai_providers[p + '_model']" x-text="errors.ai_providers[p + '_model']"></p>
+                </div>
+                <div class="al-field">
+                  <label class="al-field__label" :for="'ai-' + p + '_base_url'">{% trans "API base URL" %}</label>
+                  <input :id="'ai-' + p + '_base_url'" class="al-field__control" type="url" spellcheck="false" autocomplete="off"
+                         :disabled="!data.online_ai_allowed" x-model.trim="forms.ai_providers[p + '_base_url']"
+                         :aria-invalid="!!errors.ai_providers[p + '_base_url']" :aria-describedby="'ai-' + p + '_base_url-hint'">
+                  <p class="al-field__hint" :id="'ai-' + p + '_base_url-hint'" x-text="hint('ai_providers', p + '_base_url')"></p>
+                  <p class="al-field__error" role="alert" x-show="errors.ai_providers[p + '_base_url']" x-text="errors.ai_providers[p + '_base_url']"></p>
+                </div>
+              </div>
+              <div class="al-cfg-links">
+                <a :href="links[p].signup" target="_blank" rel="noopener noreferrer">{% trans "Create an account" %}</a>
+                <a :href="links[p].keys" target="_blank" rel="noopener noreferrer">{% trans "Get an API key" %}</a>
+                <a :href="links[p].pricing" target="_blank" rel="noopener noreferrer">{% trans "Pricing" %}</a>
+              </div>
+            </fieldset>
+          </template>
+        </div>
+        <p class="al-cfg-note">{% trans "Signing up with an email address does not connect anything. Each provider needs an API key created in its developer console, and API use is usually billed separately from chat subscriptions such as ChatGPT Plus, Claude Pro or Gemini Advanced. Paste the key below; the server only uses it for tutor chat and for the connection test, which lists your models and costs nothing." %}</p>
+
+        <div class="al-cfg-row mt-4">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.ai_providers || !dirty('ai_providers') || !data.online_ai_allowed">{% trans "Save AI settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.ai_providers && 'al-cfg-status--bad'" aria-live="polite" x-text="status.ai_providers"></span>
+        </div>
+      </form>
+
+      <div class="al-cfg-sub">
+        <h3>{% trans "API keys" %}</h3>
+        <template x-for="name in groups.ai" :key="name">{% include "admin_tools/_secret_field.html" %}</template>
+        <div class="al-cfg-row mt-2">
+          <template x-for="p in onlineProviders" :key="p">
+            <button type="button" class="al-btn al-btn-ghost al-btn-sm" :disabled="!data.online_ai_allowed || tests[p].busy"
+                    @click="testProvider(p)"><span>{% trans "Test" %}</span>&nbsp;<span x-text="i18n['p_' + p]"></span></button>
+          </template>
+        </div>
+        <template x-for="p in onlineProviders" :key="p">
+          <p class="al-cfg-status" :class="tests[p].cls" aria-live="polite" x-show="tests[p].msg"
+             x-text="i18n['p_' + p] + ': ' + tests[p].msg"></p>
+        </template>
+      </div>
+    </section>
+
+    <!-- ───────────── Storage ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-storage-title">
+      <h2 id="cfg-storage-title" class="font-display font-semibold text-base">{% trans "Storage" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Read-only. Storage locations are set in the server configuration." %}</p>
+      <dl class="al-cfg-dl mt-4">
+        <dt>{% trans "Media folder" %}</dt>
+        <dd><span class="al-cfg-pill" :class="data.storage.media_root_exists ? 'al-cfg-pill--ok' : 'al-cfg-pill--bad'"
+                  x-text="data.storage.media_root_exists ? i18n.on : i18n.off"></span></dd>
+        <dt>{% trans "Free disk space" %}</dt>
+        <dd x-text="data.storage.disk_free == null ? '—' : bytes(data.storage.disk_free) + ' / ' + bytes(data.storage.disk_total)"></dd>
+        <dt>{% trans "Largest upload" %}</dt>
+        <dd x-text="data.storage.max_upload_mb + ' MB'"></dd>
+        <dt>{% trans "Files served by nginx" %}</dt>
+        <dd x-text="fmt(data.storage.x_accel_redirect)"></dd>
+        <dt>{% trans "Private payment evidence folder" %}</dt>
+        <dd x-text="fmt(data.storage.finance_private_root)"></dd>
+        <dt>{% trans "Private registration documents folder" %}</dt>
+        <dd x-text="fmt(data.storage.registration_private_root)"></dd>
+      </dl>
+    </section>
+
+    <!-- ───────────── Backups ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-backup-title">
+      <h2 id="cfg-backup-title" class="font-display font-semibold text-base">{% trans "Backups" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Checksum-verified archives of the database and uploaded files. They never contain keys, passwords or the .env file." %}</p>
+      <p class="mt-3">
+        <span class="al-cfg-pill" :class="data.backups.stale ? 'al-cfg-pill--warn' : 'al-cfg-pill--ok'"
+              x-text="data.backups.stale ? i18n.backup_stale : i18n.backup_ok"></span>
+      </p>
+      <ul class="mt-3 text-sm" x-show="data.backups.count">
+        <template x-for="b in data.backups.recent" :key="b.name">
+          <li class="py-1"><span x-text="new Date(b.created_at).toLocaleString()"></span> · <span class="text-muted" x-text="bytes(b.size)"></span></li>
+        </template>
+      </ul>
+      <p class="text-sm text-muted mt-3" x-show="!data.backups.count" x-text="i18n.no_backups"></p>
+      <p class="text-sm mt-3">{% trans "Run on the server (schedule it nightly and copy the archive off the machine):" %}</p>
+      <code class="al-cfg-code">python manage.py backup_platform
+python manage.py restore_platform &lt;archive&gt; --verify-only</code>
+    </section>
+
+    <!-- ───────────── Social media links ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6 al-cfg-wide" aria-labelledby="cfg-social-title">
+      <div class="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h2 id="cfg-social-title" class="font-display font-semibold text-base">{% trans "Social media links" %}</h2>
+          <p class="text-sm text-muted mt-1">{% trans "Public profiles shown in the footer across the site. Leave any field empty to keep that link inactive." %}</p>
+        </div>
+        <button type="button" class="al-btn al-btn-primary" :disabled="busy.social_media || !dirty('social_media')"
+                @click="save('social_media')">
+          <span x-show="!busy.social_media">{% trans "Save changes" %}</span>
+          <span x-show="busy.social_media" x-cloak>{% trans "Saving…" %}</span>
+        </button>
+      </div>
+
+      <div class="al-cfg-grid mt-4">
+        <div class="al-field">
+          <label class="al-field__label" for="cfg-sm-facebook">Facebook</label>
+          <input id="cfg-sm-facebook" type="url" class="al-field__control"
+                 placeholder="https://facebook.com/your-page"
+                 x-model="forms.social_media.facebook"
+                 :class="{ 'is-invalid': errors.social_media && errors.social_media.facebook }">
+          <p class="al-field__hint" x-show="errors.social_media && errors.social_media.facebook" x-text="errors.social_media.facebook"></p>
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="cfg-sm-x">X (Twitter)</label>
+          <input id="cfg-sm-x" type="url" class="al-field__control"
+                 placeholder="https://x.com/your-handle"
+                 x-model="forms.social_media.x"
+                 :class="{ 'is-invalid': errors.social_media && errors.social_media.x }">
+          <p class="al-field__hint" x-show="errors.social_media && errors.social_media.x" x-text="errors.social_media.x"></p>
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="cfg-sm-linkedin">LinkedIn</label>
+          <input id="cfg-sm-linkedin" type="url" class="al-field__control"
+                 placeholder="https://linkedin.com/company/your-company"
+                 x-model="forms.social_media.linkedin"
+                 :class="{ 'is-invalid': errors.social_media && errors.social_media.linkedin }">
+          <p class="al-field__hint" x-show="errors.social_media && errors.social_media.linkedin" x-text="errors.social_media.linkedin"></p>
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="cfg-sm-telegram">Telegram</label>
+          <input id="cfg-sm-telegram" type="url" class="al-field__control"
+                 placeholder="https://t.me/your-channel"
+                 x-model="forms.social_media.telegram"
+                 :class="{ 'is-invalid': errors.social_media && errors.social_media.telegram }">
+          <p class="al-field__hint" x-show="errors.social_media && errors.social_media.telegram" x-text="errors.social_media.telegram"></p>
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="cfg-sm-whatsapp">WhatsApp</label>
+          <input id="cfg-sm-whatsapp" type="url" class="al-field__control"
+                 placeholder="https://wa.me/your-number"
+                 x-model="forms.social_media.whatsapp"
+                 :class="{ 'is-invalid': errors.social_media && errors.social_media.whatsapp }">
+          <p class="al-field__hint" x-show="errors.social_media && errors.social_media.whatsapp" x-text="errors.social_media.whatsapp"></p>
+        </div>
+      </div>
+
+      <p class="al-cfg-status" :class="statusBad.social_media ? 'al-cfg-status--bad' : 'al-cfg-status--ok'"
+         x-show="status.social_media" x-text="status.social_media" role="status"></p>
+    </section>
+
+    <!-- ───────────── Security & integrations ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-sec-title">
+      <h2 id="cfg-sec-title" class="font-display font-semibold text-base">{% trans "Security & integrations" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Upload scanning, the local AI model, meetings, live streams and sign-in sessions are managed in Security settings." %}
+        <a href="/admin-tools/security/" class="text-primary underline">{% trans "Open Security settings" %}</a></p>
+      <dl class="al-cfg-dl mt-4">
+        <dt>{% trans "Saved keys are encrypted with" %}</dt>
+        <dd x-text="data.dedicated_encryption_key ? i18n.key_dedicated : i18n.key_derived"></dd>
+        <dt>{% trans "Upload virus scanning" %}</dt>
+        <dd x-text="data.integrations.upload_scanning === 'disabled' ? i18n.off : i18n.on"></dd>
+        <dt>{% trans "Debug mode" %}</dt>
+        <dd><span class="al-cfg-pill" :class="data.integrations.debug ? 'al-cfg-pill--warn' : 'al-cfg-pill--ok'" x-text="fmt(data.integrations.debug)"></span></dd>
+        <dt>{% trans "HTTPS-only cookies" %}</dt>
+        <dd x-text="fmt(data.integrations.secure_cookies)"></dd>
+        <dt>{% trans "Separate audit-log key" %}</dt>
+        <dd x-text="fmt(data.integrations.audit_chain_secret_dedicated)"></dd>
+        <dt>{% trans "Error reporting (Sentry)" %}</dt>
+        <dd x-text="fmt(data.integrations.sentry)"></dd>
+        <dt>{% trans "Jitsi room tokens secret" %}</dt>
+        <dd x-text="fmt(data.integrations.jitsi_secret)"></dd>
+        <dt>{% trans "Live-stream webhook secret" %}</dt>
+        <dd x-text="fmt(data.integrations.livestream_webhook_secret)"></dd>
+      </dl>
+    </section>
+
+    <!-- ───────────── Trusted Partners ───────────── -->
+    <section class="bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-partners-title">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h2 id="cfg-partners-title" class="font-display font-semibold text-base">{% trans "Trusted Partners & Affiliates" %}</h2>
+          <p class="text-sm text-muted mt-1">{% trans "Configure official partner logos, external links, descriptions, and homepage display visibility." %}</p>
+        </div>
+        <a href="/admin-tools/partners/" class="al-btn al-btn-sm al-btn-primary shrink-0" style="padding:6px 14px;border-radius:6px;font-size:0.8rem;">{% trans "Manage Partners →" %}</a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  function systemConfig() {
+    const SECTIONS = ['sms', 'email', 'ai_providers', 'courses', 'exams', 'social_media'];
+    const ONLINE = ['openai', 'anthropic', 'gemini'];
+    const blank = () => Object.fromEntries(SECTIONS.map(s => [s, {}]));
+    const testState = () => ({ busy: false, msg: '', cls: '', input: '' });
+    return {
+      i18n: {},
+      loading: true, denied: false, loadError: false, ready: false,
+      data: { storage: {}, backups: {}, integrations: {}, secrets: {}, effective_ai: {} },
+      saved: blank(), forms: blank(), errors: blank(),
+      status: { sms: '', email: '', ai_providers: '', courses: '', exams: '', social_media: '' },
+      statusBad: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false },
+      busy: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false },
+      providers: ['ollama'].concat(ONLINE),
+      onlineProviders: ONLINE,
+      groups: { sms: ['sms.api_key', 'sms.webhook_secret'], email: ['email.password'],
+                ai: ONLINE.map(p => 'ai.' + p + '.api_key') },
+      secrets: {}, secretInput: {}, secretBusy: {}, secretErr: {}, secretMsg: {},
+      tests: { sms: testState(), email: testState(), ollama: testState(),
+               openai: testState(), anthropic: testState(), gemini: testState() },
+      links: {
+        openai: { signup: 'https://platform.openai.com/signup', keys: 'https://platform.openai.com/api-keys',
+                  pricing: 'https://openai.com/api/pricing/' },
+        anthropic: { signup: 'https://console.anthropic.com/', keys: 'https://console.anthropic.com/settings/keys',
+                     pricing: 'https://www.anthropic.com/pricing#api' },
+        gemini: { signup: 'https://aistudio.google.com/', keys: 'https://aistudio.google.com/app/apikey',
+                  pricing: 'https://ai.google.dev/pricing' },
+      },
+      smsNumbers: [
+        { name: 'timeout', min: 1, max: 60 },
+        { name: 'max_attempts', min: 1, max: 10 },
+        { name: 'per_recipient_per_hour', min: 1, max: 100 },
+        { name: 'global_per_hour', min: 1, max: 100000 },
+      ],
+
+      async init() {
+        let res;
+        try { res = await Auth.apiFetch('/api/v1/platform-config/'); } catch (e) { res = null; }
+        this.loading = false;
+        if (res && (res.status === 403 || res.status === 401)) { this.denied = true; return; }
+        if (!res || !res.ok) { this.loadError = true; return; }
+        this.applyAll(await res.json());
+        this.ready = true;
+        this.testOllama();
+      },
+      applyAll(body) {
+        this.data = body;
+        SECTIONS.forEach(s => this.apply(s, body.sections[s]));
+        this.secrets = body.secrets;
+        for (const name of Object.keys(body.secrets)) {   // define every key up front (Alpine dynamic keys)
+          if (!(name in this.secretInput)) {
+            this.secretInput[name] = ''; this.secretBusy[name] = false;
+            this.secretErr[name] = ''; this.secretMsg[name] = '';
+          }
+        }
+      },
+      apply(section, body) {
+        this.saved[section] = body;
+        this.forms[section] = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v.value]));
+        this.errors[section] = {};
+      },
+      async reload() {
+        try {
+          const res = await Auth.apiFetch('/api/v1/platform-config/');
+          if (res && res.ok) this.applyAll(await res.json());
+        } catch (e) { /* keep what we have */ }
+      },
+      fmt(v) {
+        if (v === true) return this.i18n.on;
+        if (v === false) return this.i18n.off;
+        if (v === '' || v == null) return this.i18n.empty;
+        return String(v);
+      },
+      bytes(n) {
+        if (n == null) return '—';
+        const gb = n / (1024 ** 3);
+        return gb >= 1 ? gb.toFixed(1) + ' GB' : (n / (1024 ** 2)).toFixed(0) + ' MB';
+      },
+      hint(section, field) {
+        const f = (this.saved[section] || {})[field];
+        if (!f) return '';
+        const text = interpolate(this.i18n.default || '%(value)s', { value: this.fmt(f.default) }, true);
+        return f.overridden ? this.i18n.overridden + ' · ' + text : text;
+      },
+      changes(section) {
+        const out = {};
+        for (const [k, v] of Object.entries(this.forms[section] || {})) {
+          if (String(v) !== String(this.saved[section][k].value)) out[k] = v;
+        }
+        return out;
+      },
+      dirty(section) { return Object.keys(this.changes(section)).length > 0; },
+      async save(section) {
+        const data = this.changes(section);
+        if (!Object.keys(data).length) return;
+        this.busy[section] = true;
+        this.status[section] = '';
+        this.statusBad[section] = false;
+        try {
+          const res = await Auth.apiFetch('/api/v1/platform-config/sections/' + section + '/',
+                                          { method: 'PUT', body: JSON.stringify(data) });
+          const body = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            this.apply(section, body);
+            this.status[section] = this.i18n.saved;
+            if (section === 'ai_providers') this.reload();
+          } else if (res && res.status === 400) {
+            const fe = body.field_errors || body;
+            this.errors[section] = Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+            this.status[section] = this.i18n.invalid;
+            this.statusBad[section] = true;
+            AlDialog.apiError(body);
+          } else {
+            this.status[section] = this.i18n.save_failed;
+            this.statusBad[section] = true;
+            AlDialog.apiError(res ? body : null);
+          }
+        } catch (e) {
+          this.status[section] = this.i18n.save_failed;
+          this.statusBad[section] = true;
+          AlDialog.apiError(null);
+        } finally {
+          this.busy[section] = false;
+        }
+      },
+
+      // ── secrets: write-only ──
+      sid(name) { return name.replace(/\./g, '_'); },
+      secretState(name) {
+        const s = this.secrets[name] || {};
+        if (s.source === 'env') return interpolate(this.i18n.secret_env, { env: s.env_var }, true);
+        if (s.source === 'stored' && !s.readable) return this.i18n.secret_unreadable;
+        if (s.source === 'stored') return s.hint ? interpolate(this.i18n.secret_stored_hint, { hint: s.hint }, true) : this.i18n.secret_stored;
+        return this.i18n.secret_none;
+      },
+      async saveSecret(name) {
+        const value = this.secretInput[name];
+        if (!value) return;
+        this.secretBusy[name] = true;
+        this.secretErr[name] = '';
+        this.secretMsg[name] = '';
+        try {
+          const res = await Auth.apiFetch('/api/v1/platform-config/secrets/' + name + '/',
+                                          { method: 'PUT', body: JSON.stringify({ value }) });
+          const body = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            this.secrets[name] = body;
+            this.secretMsg[name] = this.i18n.key_saved;
+          } else {
+            const fe = body.field_errors || body;
+            const err = fe.value || fe.detail;
+            this.secretErr[name] = (Array.isArray(err) ? err[0] : err) || this.i18n.save_failed;
+          }
+        } catch (e) {
+          this.secretErr[name] = this.i18n.save_failed;
+        } finally {
+          this.secretInput[name] = '';      // never keep a typed key around
+          this.secretBusy[name] = false;
+        }
+      },
+      async removeSecret(name, btn) {
+        const r = await AlDialog.confirm({ icon: 'warning', danger: true, title: this.i18n.remove_title,
+                                           text: this.i18n.remove_text, confirmText: this.i18n.remove_confirm,
+                                           cancelText: this.i18n.keep, returnFocus: btn });
+        if (!r.isConfirmed) return;
+        this.secretBusy[name] = true;
+        try {
+          const res = await Auth.apiFetch('/api/v1/platform-config/secrets/' + name + '/', { method: 'DELETE' });
+          if (res && res.ok) {
+            this.secrets[name] = await res.json();
+            this.secretMsg[name] = this.i18n.key_removed;
+          } else {
+            this.secretErr[name] = this.i18n.save_failed;
+          }
+        } catch (e) {
+          this.secretErr[name] = this.i18n.save_failed;
+        } finally {
+          this.secretBusy[name] = false;
+        }
+      },
+
+      // ── connection tests ──
+      reason(code, kind) {
+        const c = String(code || 'failed');
+        if (kind === 'mail' && c === 'auth_failed') return this.i18n.err_auth_failed_mail;
+        if (kind === 'sms' && c === 'rate_limited') return this.i18n.err_rate_limited_sms;
+        return this.i18n['err_' + c] || c;
+      },
+      async runTest(key, url, body, onOk, kind) {
+        const t = this.tests[key];
+        t.busy = true; t.msg = this.i18n.testing; t.cls = '';
+        try {
+          const res = await Auth.apiFetch(url, { method: 'POST', body: JSON.stringify(body || {}) });
+          const data = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.status === 400) {
+            const fe = data.field_errors || data;
+            const first = Object.values(fe)[0];
+            t.msg = Array.isArray(first) ? first[0] : String(first || this.i18n.save_failed);
+            t.cls = 'al-cfg-status--bad';
+          } else if (data.ok) {
+            t.msg = onOk(data); t.cls = 'al-cfg-status--ok';
+          } else {
+            t.msg = interpolate(this.i18n.failed, { reason: this.reason(data.error, kind) }, true);
+            t.cls = 'al-cfg-status--bad';
+          }
+        } catch (e) {
+          t.msg = this.i18n.save_failed; t.cls = 'al-cfg-status--bad';
+        } finally {
+          t.busy = false;
+        }
+      },
+      async testSms(btn) {
+        const r = await AlDialog.confirm({ icon: 'question', title: this.i18n.sms_test_title, text: this.i18n.sms_test_text,
+                                           confirmText: this.i18n.send_test, cancelText: this.i18n.cancel, returnFocus: btn });
+        if (!r.isConfirmed) return;
+        await this.runTest('sms', '/api/v1/platform-config/test/sms/', { phone: this.tests.sms.input },
+                           () => this.i18n.sms_ok, 'sms');
+      },
+      testEmail() {
+        return this.runTest('email', '/api/v1/platform-config/test/email/', { to: this.tests.email.input },
+                            () => this.i18n.email_ok, 'mail');
+      },
+      testOllama() {
+        return this.runTest('ollama', '/api/v1/platform-config/test/ollama/', {},
+                            d => interpolate(this.i18n.ollama_ok, { count: d.models.length }, true));
+      },
+      testProvider(p) {
+        const model = this.forms.ai_providers[p + '_model'];
+        return this.runTest(p, '/api/v1/platform-config/test/' + p + '/', {},
+                            d => d.model_listed ? this.i18n.ai_ok : interpolate(this.i18n.ai_model_missing, { model }, true));
+      },
+    };
+  }
+</script>
+{% endblock %}

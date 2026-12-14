@@ -1,0 +1,17 @@
+{% comment %}
+Page header — one <h1> plus an optional one-line description.
+Usage:  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+`title` is required (caller passes a {% trans … as %} variable, not `_()` —
+`_()` inside a template tag is not extractable); `description` is optional.
+A page that also needs a primary action / status row composes its header
+inline with the .al-page-head* classes (defined in base.html). See
+docs/superpowers/specs/2026-09-05-ui-slice-1-tokens-layout-nav-design.md §4.
+{% endcomment %}
+<header class="al-page-head">
+  <div class="al-page-head__row">
+    <div class="al-page-head__lead">
+      <h1 class="al-page-head__title">{{ title }}</h1>
+      {% if description %}<p class="al-page-head__desc text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">{{ description }}</p>{% endif %}
+    </div>
+  </div>
+</header>

@@ -1,0 +1,101 @@
+# =====================================================================
+# PassMark Online — MediaMTX Configuration
+# Handles RTMP ingest from remote teacher → HLS/WebRTC for local students
+# =====================================================================
+
+# Logging
+logLevel: info
+logDestinations: [stdout]
+
+# ─────────────────────────────────────────────────────────────
+# AUTH — Django decides every action (apps/livestreams/views.py:mediamtx_auth)
+#   publish: user=publisher, pass=<LiveStream.publish_token> (teacher/OBS only)
+#   read:    ?token=<signed playback token> issued by /api/v1/live/join-session/
+#   api / metrics / pprof / playback: denied (nothing is excluded below)
+# Override the hook URL per environment with MTX_AUTHHTTPADDRESS.
+# ─────────────────────────────────────────────────────────────
+authMethod: http
+authHTTPAddress: http://django:8000/api/v1/livestreams/mediamtx/auth/
+authHTTPExclude: []
+
+# API for stream management (every request is still authorized via the hook,
+# which denies it — nothing in Django uses the MediaMTX API)
+api: yes
+apiAddress: :9997
+
+# Metrics
+metrics: yes
+metricsAddress: :9998
+
+# ─────────────────────────────────────────────────────────────
+# RTMP — teacher streams from OBS/phone to this port
+# Stream URL format: rtmp://passmark.local:1935/<stream_key>
+# ─────────────────────────────────────────────────────────────
+rtmp: yes
+rtmpAddress: :1935
+rtmpEncryption: "no"   # string enum in 1.9.x, not a YAML bool
+
+# ─────────────────────────────────────────────────────────────
+# HLS — students watch via browser (no app needed)
+# Playback URL: http://passmark.local/hls/<stream_key>/index.m3u8
+# ─────────────────────────────────────────────────────────────
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+hlsSegmentDuration: 2s      # 2-second segments = low latency
+hlsSegmentMaxSize: 50MB
+hlsPartDuration: 200ms      # LL-HLS for near-realtime playback
+hlsAllowOrigin: "*"
+hlsSegmentCount: 10         # Keep 10 segments in memory
+
+# ─────────────────────────────────────────────────────────────
+# WebRTC — disabled. The player is HLS-only (LL-HLS, ~2-4 s latency);
+# interactive classes use Jitsi. Re-enabling needs a WHEP player that
+# sends the playback token, and the ICE UDP port published in compose.
+# ─────────────────────────────────────────────────────────────
+webrtc: no
+
+# ─────────────────────────────────────────────────────────────
+# Recording — every stream auto-saved to disk
+# Teacher's live class becomes a replayable video lesson
+# ─────────────────────────────────────────────────────────────
+# In MediaMTX 1.9.x recording settings are per-path, so they live under
+# pathDefaults. The extension (.mp4, fmp4 format) is appended automatically.
+pathDefaults:
+  record: yes
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordSegmentDuration: 1h   # Split recordings hourly
+
+# ─────────────────────────────────────────────────────────────
+# PATHS — per-stream configuration
+# ─────────────────────────────────────────────────────────────
+paths:
+  # Catch-all: any stream key is accepted
+  "~^.+$":
+    # Publish/read are authorized by the authHTTPAddress hook above.
+    source: publisher
+
+    # Notify Django when stream starts/ends (status webhooks). Commands run via
+    # /bin/sh, so the container's LIVESTREAM_WEBHOOK_SECRET / PASSMARK_DJANGO_URL
+    # env vars expand here; the secret must match Django's setting.
+    runOnReady: >
+      curl -s -X POST ${PASSMARK_DJANGO_URL:-http://django:8000}/api/v1/livestreams/webhook/stream-started/
+      -H "Content-Type: application/json"
+      -H "X-Livestream-Webhook-Secret: $LIVESTREAM_WEBHOOK_SECRET"
+      -d "{\"stream_key\": \"$MTX_PATH\", \"event\": \"started\"}" || true
+    runOnReadyRestart: no
+
+    runOnNotReady: >
+      curl -s -X POST ${PASSMARK_DJANGO_URL:-http://django:8000}/api/v1/livestreams/webhook/stream-ended/
+      -H "Content-Type: application/json"
+      -H "X-Livestream-Webhook-Secret: $LIVESTREAM_WEBHOOK_SECRET"
+      -d "{\"stream_key\": \"$MTX_PATH\", \"event\": \"ended\"}" || true
+
+    # Register each finished recording segment so Django can serve it
+    # (signed URLs, apps/livestreams/recordings.py). Django only trusts the
+    # trailing "<stream_key>/<file>.mp4" of MTX_SEGMENT_PATH.
+    runOnRecordSegmentComplete: >
+      curl -s -X POST ${PASSMARK_DJANGO_URL:-http://django:8000}/api/v1/livestreams/webhook/recording-complete/
+      -H "Content-Type: application/json"
+      -H "X-Livestream-Webhook-Secret: $LIVESTREAM_WEBHOOK_SECRET"
+      -d "{\"stream_key\": \"$MTX_PATH\", \"event\": \"recording_complete\", \"segment_path\": \"$MTX_SEGMENT_PATH\", \"duration\": \"$MTX_SEGMENT_DURATION\"}" || true

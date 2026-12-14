@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # PassMark Django app (django-prometheus exposes /metrics)
+  - job_name: passmark-web
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['web:8000']
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

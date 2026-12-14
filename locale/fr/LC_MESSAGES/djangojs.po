@@ -1,0 +1,1283 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PassMark Online\n"
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#, fuzzy
+msgid "Online"
+msgstr "En ligne"
+
+#, fuzzy
+msgid "Offline"
+msgstr "Hors ligne"
+
+#, fuzzy
+msgid "Syncing"
+msgstr "Synchronisation"
+
+#, fuzzy
+msgid "Syncing…"
+msgstr "Synchronisation en cours..."
+
+#, fuzzy
+msgid "Offline — cached data"
+msgstr "Hors ligne — données en cache"
+
+#, fuzzy
+msgid "Data synchronized"
+msgstr "Données synchronisées"
+
+#, fuzzy
+msgid "All data synchronized"
+msgstr "Toutes les données synchronisées"
+
+#, fuzzy
+msgid "Light"
+msgstr "Lumière"
+
+#, fuzzy
+msgid "Dark"
+msgstr "Sombre"
+
+#, fuzzy
+msgid "High Contrast"
+msgstr "Contraste élevé"
+
+#, fuzzy
+msgid "Children"
+msgstr "Enfants"
+
+#, fuzzy
+msgid "Elderly"
+msgstr "Aîné"
+
+#, fuzzy
+msgid "Blueberry"
+msgstr "Blueberry"
+
+#, fuzzy
+msgid "Ocean"
+msgstr "océan"
+
+#, fuzzy
+msgid "Jungle"
+msgstr "Forêt"
+
+#, fuzzy
+msgid "Sunshine"
+msgstr "Jour d'ensoleillement"
+
+#, fuzzy
+msgid "Bubblegum"
+msgstr "Gomme à bulles"
+
+#, fuzzy
+msgid "Galaxy"
+msgstr "Galaxie"
+
+#, fuzzy
+msgid "Savanna"
+msgstr "Savane"
+
+#, fuzzy
+msgid "Emerald"
+msgstr "Émeraude"
+
+#, fuzzy
+msgid "Switched to %s"
+msgstr "Basculé vers %s"
+
+#, fuzzy
+msgid "Back online — syncing"
+msgstr "Revenir en ligne — Synchronisation"
+
+#, fuzzy
+msgid "You are offline — cached content is available"
+msgstr "Vous êtes hors ligne — le contenu mis en cache est disponible"
+
+#, fuzzy
+msgid "Signing in..."
+msgstr "Connexion en cours..."
+
+#, fuzzy
+msgid "Sign in"
+msgstr "Se connecter"
+
+#, fuzzy
+msgid "Invalid credentials. Please try again."
+msgstr "Identifiants invalides. Veuillez essayer à nouveau."
+
+#, fuzzy
+msgid "Network error. Please check your connection."
+msgstr "Erreur réseau. Veuillez vérifier votre connexion."
+
+#, fuzzy
+msgid "Creating account..."
+msgstr "Création de compte..."
+
+#, fuzzy
+msgid "Create account"
+msgstr "Créer un compte"
+
+#, fuzzy
+msgid "Registration failed."
+msgstr "Échec de l'enregistrement."
+
+#, fuzzy
+msgid "Weak"
+msgstr "Faible"
+
+#, fuzzy
+msgid "Fair"
+msgstr "Équitable"
+
+#, fuzzy
+msgid "Good"
+msgstr "Bon"
+
+#, fuzzy
+msgid "Strong"
+msgstr "Fort"
+
+#, fuzzy
+msgid "%s change pending"
+msgid_plural "%s changes pending"
+msgstr[0] "%s en attente de changement"
+msgstr[1] "%s modifications en attente"
+
+#, fuzzy
+msgid "Connected"
+msgstr "Connecté"
+
+#, fuzzy
+msgid "Syncing data…"
+msgstr "Synchronisation des données…"
+
+#, fuzzy
+msgid "Expand"
+msgstr "Développer"
+
+#, fuzzy
+msgid "Minimize"
+msgstr "Minimiser"
+
+#, fuzzy
+msgid "Restore"
+msgstr "Restaurer"
+
+#, fuzzy
+msgid "Maximize"
+msgstr "Maximiser"
+
+#, fuzzy
+msgid "You"
+msgstr "Vous"
+
+#, fuzzy
+msgid "Stop"
+msgstr "Arrêter"
+
+#, fuzzy
+msgid "Read aloud"
+msgstr "Lire à haute voix"
+
+#, fuzzy
+msgid "Read"
+msgstr "Lire"
+
+#, fuzzy
+msgid "Record a voice message"
+msgstr "Enregistrez un message vocal"
+
+#, fuzzy
+msgid "Voice input not supported here"
+msgstr "L'entrée vocale n'est pas supportée ici"
+
+#, fuzzy
+msgid "Python kernel: on standby"
+msgstr "Python kernel : en attente"
+
+#, fuzzy
+msgid "Starting Python…"
+msgstr "Démarrage de Python…"
+
+#, fuzzy
+msgid "Python ready"
+msgstr "Prêt à Python"
+
+#, fuzzy
+msgid "Running…"
+msgstr "En cours..."
+
+#, fuzzy
+msgid "Kernel unavailable"
+msgstr "No kernel disponible"
+
+#, fuzzy
+msgid "Kernel restarted — variables cleared."
+msgstr "Le noyau a redémarré — les variables ont été effacées."
+
+#, fuzzy
+msgid "Could not grade — run the cell again."
+msgstr "Impossible d'évaluer — exécutez la cellule à nouveau."
+
+#, fuzzy
+msgid "Data Science"
+msgstr "Science des données"
+
+#, fuzzy
+msgid "Machine Learning"
+msgstr "Apprentissage Automatique"
+
+#, fuzzy
+msgid "NLP"
+msgstr "NLP"
+
+#, fuzzy
+msgid "Installing %(pkg)s…"
+msgstr "Installation de %(pkg)s…"
+
+#, fuzzy
+msgid "Preparing %(env)s environment (%(pkgs)s)…"
+msgstr "Préparation de l'environnement %(env)s (%(pkgs)s)…"
+
+#, fuzzy
+msgid "Loading dataset “%(name)s”…"
+msgstr "Chargement du jeu de données « %(name)s »..."
+
+#, fuzzy
+msgid "Public"
+msgstr "Publique"
+
+#, fuzzy
+msgid "Private"
+msgstr "Privé"
+
+#, fuzzy
+msgid "Course"
+msgstr "Cours"
+
+#, fuzzy
+msgid "Choose a course first"
+msgstr "Choisissez un cours d'abord"
+
+#, fuzzy
+msgid "Sharing updated"
+msgstr "Partage mis à jour"
+
+#, fuzzy
+msgid "Could not update sharing"
+msgstr "Impossible de mettre à jour le partage"
+
+#, fuzzy
+msgid "Forked — this copy is yours"
+msgstr "Forké — cette copie est la vôtre"
+
+#, fuzzy
+msgid "Could not fork notebook"
+msgstr "Impossible de créer un notebook"
+
+#, fuzzy
+msgid "just now"
+msgstr "Il y a juste maintenant"
+
+#, fuzzy
+msgid "now"
+msgstr "maintenant"
+
+#, fuzzy
+msgid "%(n)sm ago"
+msgstr "Il y a %(n)sm"
+
+#, fuzzy
+msgid "%(n)sh ago"
+msgstr "Il y a %(n)s heures"
+
+#, fuzzy
+msgid "%(n)sd ago"
+msgstr "Il y a %(n)sd"
+
+#, fuzzy
+msgid "%(n)smo ago"
+msgstr "Il y a %(n)smo"
+
+#, fuzzy
+msgid "%(n)sy ago"
+msgstr "Il y a %(n)s"
+
+#, fuzzy
+msgid "Version labeled"
+msgstr "Version étiquetée"
+
+#, fuzzy
+msgid "Label removed"
+msgstr "Étiquette supprimée"
+
+#, fuzzy
+msgid "Could not save label"
+msgstr "Impossible de sauvegarder le libellé"
+
+#, fuzzy
+msgid "Could not load version"
+msgstr "Impossible de charger la version"
+
+#, fuzzy
+msgid "Restore this version?"
+msgstr "Restaurer cette version ?"
+
+#, fuzzy
+msgid ""
+"You have UNSAVED edits — they will be lost. Only the last saved state is "
+"kept in history."
+msgstr ""
+"Vous avez des modifications non enregistrées — elles seront perdues. "
+"Seulement l'état enregistré le plus récent est conservé dans l'historique."
+
+#, fuzzy
+msgid "Your current saved state stays in history, so this can be undone."
+msgstr ""
+"Votre état enregistré actuel reste dans l'historique, donc cela peut être "
+"annulé."
+
+#, fuzzy
+msgid "Restored — previous state saved to history"
+msgstr "Restauré — état précédent enregistré dans l'historique"
+
+#, fuzzy
+msgid "Could not restore version"
+msgstr "Impossible de restaurer la version"
+
+#, fuzzy
+msgid "Pick a course and a due date"
+msgstr "Choisissez un cours et une date d'échéance"
+
+#, fuzzy
+msgid "Assignment published"
+msgstr "Publication de l'affectation"
+
+#, fuzzy
+msgid "Could not publish"
+msgstr "Impossible de publier"
+
+#, fuzzy
+msgid "Assignment not found"
+msgstr "Affectation non trouvée"
+
+#, fuzzy
+msgid "Could not start grading — try again"
+msgstr "Impossible de démarrer l'évaluation — essayez à nouveau"
+
+#, fuzzy
+msgid "Grading failed — try again"
+msgstr "Échec de notation — réessayer"
+
+#, fuzzy
+msgid "Submit assignment?"
+msgstr "Soumettre l'assignation?"
+
+#, fuzzy
+msgid ""
+"Your notebook and checkpoint results will be graded and recorded. You can "
+"resubmit while the assignment is open."
+msgstr ""
+"Vos notes et résultats de pointage seront évalués et enregistrés. Vous "
+"pouvez resoumettre pendant que l'attribution est ouverte."
+
+#, fuzzy
+msgid "Submit"
+msgstr "Soumettre"
+
+#, fuzzy
+msgid "Submitted — score %(score)s (%(earned)s/%(possible)s pts)"
+msgstr "Soumis — score %(score)s (%(earned)s/%(possible)s pts)"
+
+#, fuzzy
+msgid "Could not load submission"
+msgstr "Impossible de charger la soumission"
+
+#, fuzzy
+msgid "%(title)s (submission)"
+msgstr "%(title)s (soumission)"
+
+#, fuzzy
+msgid "Cell %(n)s"
+msgstr "Cellule %(n)s"
+
+#, fuzzy
+msgid "removed cell"
+msgstr "cell supprimée"
+
+#, fuzzy
+msgid "Could not post comment"
+msgstr "Impossible de publier le commentaire"
+
+#, fuzzy
+msgid "Could not post reply"
+msgstr "Impossible de publier la réponse"
+
+#, fuzzy
+msgid "Could not update thread"
+msgstr "Impossible de mettre à jour le fil de discussion"
+
+#, fuzzy
+msgid "Delete this comment?"
+msgstr "Supprimer ce commentaire ?"
+
+#, fuzzy
+msgid "Replies are removed with it."
+msgstr "Les réponses sont supprimées avec."
+
+#, fuzzy
+msgid "Could not delete comment"
+msgstr "Impossible de supprimer le commentaire"
+
+#, fuzzy
+msgid "Untitled notebook"
+msgstr "Cahier non nommé"
+
+#, fuzzy
+msgid "Working offline — notebook will not be saved to server"
+msgstr "Travail hors ligne — le cahier ne sera pas enregistré sur le serveur"
+
+#, fuzzy
+msgid "Notebook created from template"
+msgstr "Notebook créé à partir du modèle"
+
+#, fuzzy
+msgid "Delete this notebook?"
+msgstr "Supprimer ce cahier ?"
+
+#, fuzzy
+msgid "“%(name)s” will be permanently removed. This cannot be undone."
+msgstr "\"%(name)s\" sera définitivement supprimé. Cela ne peut pas être annulé."
+
+#, fuzzy
+msgid "Notebook deleted"
+msgstr "Notebook supprimé"
+
+#, fuzzy
+msgid "Could not delete notebook"
+msgstr "Ne peut pas supprimer le carnet"
+
+#, fuzzy
+msgid "Could not save notebook"
+msgstr "Impossible de sauvegarder le cahier"
+
+#, fuzzy
+msgid "Not a valid .ipynb file"
+msgstr "Ce n'est pas un fichier .ipynb valide"
+
+#, fuzzy
+msgid "Imported notebook"
+msgstr "Notebook importé"
+
+#, fuzzy
+msgid "Notebook imported"
+msgstr "Notebook importé"
+
+#, fuzzy
+msgid "Imported (offline) — not saved to server"
+msgstr "Importé ( hors ligne ) — non enregistré sur le serveur"
+
+#, fuzzy
+msgid "Code inserted into the notebook"
+msgstr "Code inséré dans le cahier"
+
+#, fuzzy
+msgid "Add a code cell first"
+msgstr "Ajoutez une cellule de code en premier"
+
+#, fuzzy
+msgid "Select a code cell to run"
+msgstr "Sélectionnez une cellule de code pour l'exécuter"
+
+#, fuzzy
+msgid "Select a cell first"
+msgstr "Sélectionnez une cellule d'abord"
+
+#, fuzzy
+msgid "Cell copied"
+msgstr "Cellule copiée"
+
+#, fuzzy
+msgid "Cell cut"
+msgstr "Cellule coupée"
+
+#, fuzzy
+msgid "Clipboard is empty"
+msgstr "Le presse-papiers est vide"
+
+#, fuzzy
+msgid "(empty cell)"
+msgstr "Cellule vide"
+
+#, fuzzy
+msgid "Renamed"
+msgstr "Renommé"
+
+#, fuzzy
+msgid "Could not rename"
+msgstr "Ne peut pas renommer"
+
+#, fuzzy
+msgid "Nothing to replace"
+msgstr "Rien à remplacer"
+
+#, fuzzy
+msgid "File ready at /data/%(name)s"
+msgstr "Fichier prêt à /data/%(name)s"
+
+#, fuzzy
+msgid "Could not load dataset"
+msgstr "Impossible de charger le jeu de données"
+
+#, fuzzy
+msgid "File is empty."
+msgstr "Le fichier est vide."
+
+#, fuzzy
+msgid "Only a header row found."
+msgstr "Une seule ligne d'en-tête trouvée."
+
+#, fuzzy
+msgid "Could not preview this file."
+msgstr "Impossible de prévisualiser ce fichier."
+
+#, fuzzy
+msgid "Preview not available for this file type — download to view."
+msgstr ""
+"Aperçu non disponible pour ce type de fichier — télécharger pour afficher."
+
+#, fuzzy
+msgid "Choose a file first"
+msgstr "Choisissez un fichier d'abord"
+
+#, fuzzy
+msgid "File uploaded"
+msgstr "Fichier téléchargé"
+
+#, fuzzy
+msgid "Upload failed"
+msgstr "Échec du téléchargement"
+
+#, fuzzy
+msgid "Delete this file?"
+msgstr "Supprimer ce fichier ?"
+
+#, fuzzy
+msgid "File deleted"
+msgstr "Fichier supprimé"
+
+#, fuzzy
+msgid "Could not delete file"
+msgstr "Impossible de supprimer le fichier"
+
+#, fuzzy
+msgid "Plain Python needs no extra download"
+msgstr "Python pur ne nécessite pas de téléchargement supplémentaire"
+
+#, fuzzy
+msgid "Offline cache unavailable (service worker not active)"
+msgstr "Cache hors ligne indisponible (service worker non actif)"
+
+#, fuzzy
+msgid "Caching…"
+msgstr "Mise en cache…"
+
+#, fuzzy
+msgid "Could not read package list"
+msgstr "Impossible de lire la liste des paquets"
+
+#, fuzzy
+msgid "Caching timed out — please try again"
+msgstr "Le cache a expiré — veuillez réessayer"
+
+#, fuzzy
+msgid "Available offline ✓"
+msgstr "Disponible hors ligne ✓"
+
+#, fuzzy
+msgid "Delete"
+msgstr "Supprimer"
+
+#, fuzzy
+msgid "Cancel"
+msgstr "Annuler"
+
+#, fuzzy
+msgid "%(n)s min ago"
+msgid_plural "%(n)s min ago"
+msgstr[0] "Il y a %(n)s min"
+msgstr[1] "Il y a %(n)s min"
+
+#, fuzzy
+msgid "%(n)s h ago"
+msgid_plural "%(n)s h ago"
+msgstr[0] "Il y a %(n)s h"
+msgstr[1] "Il y a %(n)s h"
+
+#, fuzzy
+msgid "Replaced %(n)s occurrence"
+msgid_plural "Replaced %(n)s occurrences"
+msgstr[0] "Remplacé %(n)s occurrence"
+msgstr[1] "Remplacé %(n)s occurrences"
+
+#, fuzzy
+msgid "%(n)s file failed to cache"
+msgid_plural "%(n)s files failed to cache"
+msgstr[0] "Le fichier %(n)s n'a pas pu être mis en cache"
+msgstr[1] "%(n)s fichiers n'ont pas pu être mis en cache"
+
+#, fuzzy
+msgid "%(used)s of %(total)s"
+msgstr "%(used)s de %(total)s"
+
+#, fuzzy
+msgid "%s card due"
+msgid_plural "%s cards due"
+msgstr[0] "Carte dûe %s"
+msgstr[1] "%s cartes à rendre"
+
+#, fuzzy
+msgid "%s-day streak"
+msgid_plural "%s-day streak"
+msgstr[0] "%s-jour de suite"
+msgstr[1] "%s-journee de suite"
+
+#, fuzzy
+msgid "%s student"
+msgid_plural "%s students"
+msgstr[0] "%s étudiant"
+msgstr[1] "%s étudiants"
+
+#, fuzzy
+msgid "%s minute ago"
+msgid_plural "%s minutes ago"
+msgstr[0] "Il y a %s minute"
+msgstr[1] "Il y a %s minutes"
+
+#, fuzzy
+msgid "%s hour ago"
+msgid_plural "%s hours ago"
+msgstr[0] "Il y a %s heure"
+msgstr[1] "Il y a %s heures"
+
+#, fuzzy
+msgid "%(n)s completion"
+msgid_plural "%(n)s completions"
+msgstr[0] "%(n)s terminaison"
+msgstr[1] "%(n)s complétions"
+
+#, fuzzy
+msgid "%s issue"
+msgid_plural "%s issues"
+msgstr[0] "%s problème"
+msgstr[1] "%s problèmes"
+
+#, fuzzy
+msgid "Avg. quiz score %s"
+msgstr "Score moyenne du quiz %s"
+
+#, fuzzy
+msgid "Score %s"
+msgstr "Score %s"
+
+#, fuzzy
+msgid "%(done)s / %(total)s lesson"
+msgid_plural "%(done)s / %(total)s lessons"
+msgstr[0] "%(done)s / %(total)s leçon"
+msgstr[1] "%(done)s / %(total)s leçons"
+
+#, fuzzy
+msgid "%s graded quiz to pass"
+msgid_plural "%s graded quizzes to pass"
+msgstr[0] "%s quiz noté à passer"
+msgstr[1] "%s quiz notés à passer"
+
+#, fuzzy
+msgid "%s assignment to submit"
+msgid_plural "%s assignments to submit"
+msgstr[0] "%s à soumettre"
+msgstr[1] "%s tâches à soumettre"
+
+#, fuzzy
+msgid "%s assignment awaiting grading"
+msgid_plural "%s assignments awaiting grading"
+msgstr[0] "%s affectation en attente de notation"
+msgstr[1] "%s devoirs en attente de notation"
+
+#, fuzzy
+msgid "Category: %s"
+msgstr "Catégorie: %s"
+
+#, fuzzy
+msgid "Category"
+msgstr "Catégorie"
+
+#, fuzzy
+msgid "Remove category filter: %s"
+msgstr "Supprimer le filtre de catégorie : %s"
+
+#, fuzzy
+msgid "%s course"
+msgid_plural "%s courses"
+msgstr[0] "%s cours"
+msgstr[1] "%s cours"
+
+#, fuzzy
+msgid "Video quality fixed at %s. Click to change it or switch back to Auto."
+msgstr ""
+"Qualité vidéo fixée à %s. Cliquez pour la modifier ou revenir en Auto."
+
+#, fuzzy
+msgid ""
+"Data Saver is on: lessons play audio only to save data. Click to change."
+msgstr ""
+"L'économiseur de données est activé : les leçons sont lues en audio "
+"uniquement pour économiser les données. Cliquez pour modifier."
+
+#, fuzzy
+msgid ""
+"Auto: your connection is %(quality)s, so lessons play in %(tier)s. Click to "
+"change."
+msgstr ""
+"Auto : votre connexion est %(quality)s, les leçons sont donc lues en "
+"%(tier)s. Cliquez pour modifier."
+
+#, fuzzy
+msgid ""
+"Auto: connection speed not measured yet, so lessons play in %s. Click to "
+"change."
+msgstr ""
+"Auto : vitesse de connexion pas encore mesurée, les leçons sont donc lues en"
+" %s. Cliquez pour modifier."
+
+#, fuzzy
+msgid "excellent"
+msgstr "excellente"
+
+#, fuzzy
+msgid "good"
+msgstr "bonne"
+
+#, fuzzy
+msgid "moderate"
+msgstr "moyenne"
+
+#, fuzzy
+msgid "poor"
+msgstr "faible"
+
+#, fuzzy
+msgid "very poor"
+msgstr "très faible"
+
+#, fuzzy
+msgid "offline"
+msgstr "hors ligne"
+
+#: static/js/i18n.js
+msgid "OK"
+msgstr "OK"
+
+#, fuzzy
+msgid "System"
+msgstr "Système"
+
+#, fuzzy
+msgid "Page %(page)s of %(pages)s · %(count)s record"
+msgid_plural "Page %(page)s of %(pages)s · %(count)s records"
+msgstr[0] "Page %(page)s sur %(pages)s · %(count)s enregistrement"
+msgstr[1] "Page %(page)s sur %(pages)s · %(count)s enregistrements"
+
+#, fuzzy
+msgid "%(n)s record"
+msgid_plural "%(n)s records"
+msgstr[0] "%(n)s enregistrement"
+msgstr[1] "%(n)s enregistrements"
+
+#, fuzzy
+msgid "%(n)s record · %(from)s – %(to)s"
+msgid_plural "%(n)s records · %(from)s – %(to)s"
+msgstr[0] "%(n)s enregistrement · %(from)s – %(to)s"
+msgstr[1] "%(n)s enregistrements · %(from)s – %(to)s"
+
+#, fuzzy
+msgid "Signed out on %s other device"
+msgid_plural "Signed out on %s other devices"
+msgstr[0] "Déconnecté sur %s autre appareil"
+msgstr[1] "Déconnecté sur %s autres appareils"
+
+#, fuzzy
+msgid "You're offline"
+msgstr "Vous êtes hors ligne"
+
+#, fuzzy
+msgid "Couldn't reach the server"
+msgstr "Impossible de joindre le serveur"
+
+#, fuzzy
+msgid "Check your connection and try again. Nothing was saved."
+msgstr "Vérifiez votre connexion et réessayez. Rien n'a été enregistré."
+
+#, fuzzy
+msgid "Please correct the details below and try again."
+msgstr "Corrigez les informations ci-dessous et réessayez."
+
+#, fuzzy
+msgid "Something went wrong. Please try again."
+msgstr "Une erreur s'est produite. Veuillez réessayer."
+
+#, fuzzy
+msgid "Couldn't save"
+msgstr "Échec de l'enregistrement"
+
+#, fuzzy
+msgid "Delete this resource permanently?"
+msgstr "Supprimer définitivement cette ressource ?"
+
+#, fuzzy
+msgid "%(done)s of %(total)s question"
+msgid_plural "%(done)s of %(total)s questions"
+msgstr[0] "%(done)s sur %(total)s question"
+msgstr[1] "%(done)s sur %(total)s questions"
+
+#, fuzzy
+msgid "%(n)s question saved to the bank"
+msgid_plural "%(n)s questions saved to the bank"
+msgstr[0] "%(n)s question enregistrée dans la banque"
+msgstr[1] "%(n)s questions enregistrées dans la banque"
+
+#, fuzzy
+msgid ""
+"Uploading a file needs a connection. Try again when you are back online."
+msgstr ""
+"Le téléchargement d'un fichier nécessite une connexion. Réessayez lorsque "
+"vous serez en ligne."
+
+#, fuzzy
+msgid "Could not submit your assignment."
+msgstr "Impossible de soumettre votre devoir."
+
+#, fuzzy
+msgid "Could not load the exam bank."
+msgstr "Impossible de charger le banc d'examen."
+
+#, fuzzy
+msgid "Import failed"
+msgstr "Importation échouée"
+
+#, fuzzy
+msgid "Upload and read"
+msgstr "Télécharger et lire"
+
+#, fuzzy
+msgid "Upload and read %s files"
+msgstr "Télécharger et lire %s fichiers"
+
+msgid "Uploading %s of %s…"
+msgstr ""
+
+msgid "%s of %s files uploaded."
+msgstr ""
+
+msgid "%s of %s generated…"
+msgstr ""
+
+msgid "Question %s"
+msgstr ""
+
+msgid "Question %s of %s"
+msgstr ""
+
+msgid "%s of %s answered"
+msgstr ""
+
+msgid "Stop the test?"
+msgstr ""
+
+msgid "Stop the test"
+msgstr ""
+
+msgid "Your answers in this test will be lost."
+msgstr ""
+
+msgid "%s question generated. Review it before publishing."
+msgid_plural "%s questions generated. Review them before publishing."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"%s question, %s minutes. Answer it as a student would, then finish to see "
+"the mark and the answer key."
+msgid_plural ""
+"%s questions, %s minutes. Answer them as a student would, then finish to see"
+" the marks and the answer key."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s question from this paper is left out of the test:"
+msgid_plural "%s questions from this paper are left out of the test:"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s question is not answered yet. It will be marked wrong."
+msgid_plural "%s questions are not answered yet. They will be marked wrong."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Marked: %s out of %s correct."
+msgstr ""
+
+msgid "%s and %s more"
+msgstr ""
+
+msgid "%s h %s min left"
+msgstr ""
+
+msgid "%s min %s s left"
+msgstr ""
+
+msgid "%s of %s"
+msgstr ""
+
+msgid "%s s left"
+msgstr ""
+
+msgid "%s uploaded"
+msgstr ""
+
+msgid "Cancel upload of %s"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Dismiss %s"
+msgstr ""
+
+msgid "Done · %s"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "Upload cancelled."
+msgstr ""
+
+msgid "Upload of %s cancelled"
+msgstr ""
+
+msgid "Upload of %s failed"
+msgstr ""
+
+msgid "Uploaded. Processing on the server…"
+msgstr ""
+
+msgid "Uploading %s"
+msgstr ""
+
+msgid "Uploading"
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+msgid "Uploads"
+msgstr ""
+
+msgid "Add at most 60 children at a time."
+msgstr ""
+
+msgid "Ask your teacher to reset your PIN."
+msgstr ""
+
+msgid "Checking..."
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Could not join"
+msgstr ""
+
+msgid ""
+"Could not reach the school server. Check your connection and try again."
+msgstr ""
+
+msgid "Join class"
+msgstr ""
+
+msgid "Joining is off"
+msgstr ""
+
+msgid "Joining is on"
+msgstr ""
+
+msgid "Joining..."
+msgstr ""
+
+msgid "No PIN accounts to reset."
+msgstr ""
+
+msgid "One child per line: first name, then last name. Up to 60 at a time."
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove this course?"
+msgstr ""
+
+msgid "Reset every PIN in this class?"
+msgstr ""
+
+msgid "Reset PINs"
+msgstr ""
+
+msgid "Reset this PIN?"
+msgstr ""
+
+msgid "The old PINs stop working and the children are signed out."
+msgstr ""
+
+msgid "Too many tries. Please wait a few minutes and try again."
+msgstr ""
+
+msgid "Turn down"
+msgstr ""
+
+msgid "Turn this child down?"
+msgstr ""
+
+msgid "Type the class code your teacher gave you."
+msgstr ""
+
+msgid "You are joining %(class)s at %(school)s."
+msgstr ""
+
+msgid "Class cards"
+msgstr ""
+
+msgid "Keep this card safe"
+msgstr ""
+
+msgid "PIN"
+msgstr ""
+
+msgid "Sign in at"
+msgstr ""
+
+msgid "Username"
+msgstr ""
+
+msgid "%s child ready to add."
+msgid_plural "%s children ready to add."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Change password"
+msgstr ""
+
+msgid "Could not submit request."
+msgstr ""
+
+msgid ""
+"If an account exists for that email, your school administrator has been "
+"notified on the hub."
+msgstr ""
+
+msgid "Invalid email or verification code."
+msgstr ""
+
+msgid "Request password reset"
+msgstr ""
+
+msgid "Resetting password..."
+msgstr ""
+
+msgid "Sending request..."
+msgstr ""
+
+msgid "The passwords do not match."
+msgstr ""
+
+msgid "Use a recovery code instead"
+msgstr ""
+
+msgid "Use your authenticator app instead"
+msgstr ""
+
+msgid "Your password has been changed. You can now sign in."
+msgstr ""
+
+#, fuzzy
+msgid "Restore %(name)s from the recycle bin?"
+msgstr "Restaurer %(name)s depuis la corbeille ?"
+
+msgid "Couldn't join the course"
+msgstr ""
+
+msgid "Course Catalogue"
+msgstr ""
+
+msgid "My enrolled courses"
+msgstr ""
+
+msgid "My completed courses"
+msgstr ""
+
+msgid "Withdraw from this course?"
+msgstr ""
+
+msgid ""
+"You will lose access to the lessons. Your progress is kept, so you can enrol"
+" again later and carry on."
+msgstr ""
+
+msgid ""
+"On a paid course your fee account stays open: the finance office decides any"
+" refund."
+msgstr ""
+
+msgid "Withdraw"
+msgstr ""
+
+msgid "Withdrawing…"
+msgstr ""
+
+msgid "Withdraw from course"
+msgstr ""
+
+msgid "Could not withdraw"
+msgstr ""
+
+msgid "You can finish and submit now."
+msgstr ""
+
+msgid "Page %s of %s"
+msgstr ""
+
+msgid "Scanning page %s of %s with OCR (slow)…"
+msgstr ""
+
+msgid "%s of %s done"
+msgstr ""
+
+msgid "Done: %s questions found, %s new drafts, %s already in the bank."
+msgstr ""
+
+msgid "Done: %s answered, %s skipped, %s not answered."
+msgstr ""
+
+msgid "Done: AI agrees on %s, disagrees on %s, %s skipped."
+msgstr ""
+
+msgid "Review history (%s entry)"
+msgid_plural "Review history (%s entries)"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s paper"
+msgid_plural "%s papers"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s past question"
+msgid_plural "%s past questions"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s past question · year %s"
+msgid_plural "%s past questions · year %s"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s past question · years %s–%s"
+msgid_plural "%s past questions · years %s–%s"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s AI practice question"
+msgid_plural "%s AI practice questions"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s · %s question"
+msgid_plural "%s · %s questions"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s minute left."
+msgid_plural "%s minutes left."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s minute"
+msgid_plural "%s minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s question in the bank"
+msgid_plural "%s questions in the bank"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Last read: %s question created"
+msgid_plural "Last read: %s questions created"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s question"
+msgid_plural "%s questions"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s exam"
+msgid_plural "%s exams"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s day"
+msgid_plural "%s days"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Resend the code in %s second"
+msgid_plural "Resend the code in %s seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s entry"
+msgid_plural "%s entries"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"The server could not sign you in just now. Please try again in a moment."
+msgstr ""
+
+#: static/js/i18n.js
+#, fuzzy, javascript-format
+msgid "Practice opens again in %s"
+msgstr "L'entraînement rouvre dans %s"
+
+#: static/js/i18n.js
+#, fuzzy, javascript-format
+msgid "%s paper left today"
+msgid_plural "%s papers left today"
+msgstr[0] "%s épreuve restante aujourd'hui"
+msgstr[1] "%s épreuves restantes aujourd'hui"
+
+#: static/js/i18n.js
+#, fuzzy, javascript-format
+msgid "Guests can practise %s paper a day."
+msgid_plural "Guests can practise %s papers a day."
+msgstr[0] "Les invités peuvent faire %s épreuve par jour."
+msgstr[1] "Les invités peuvent faire %s épreuves par jour."

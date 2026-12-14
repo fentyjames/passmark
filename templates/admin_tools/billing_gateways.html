@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Payment Gateways Configuration" %} — PassMark Online{% endblock %}
+{% block nav_admin_gateways %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="adminGatewaysConsole()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "PassMark Online Payment Gateways" %}</h1>
+        <p class="al-page-head__desc">{% trans "Manage encrypted credentials, sandbox/live modes, signed webhook endpoints, and live connection tests for Monime, Paystack, Flutterwave, Stripe, PayPal, Orange Money, Afrimoney, and Bank Transfer." %}</p>
+      </div>
+      <a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">&larr; {% trans "Orders & Plans" %}</a>
+    </div>
+  </header>
+
+  <!-- Public Base URL for Webhooks & Return Links -->
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <h2 class="text-sm font-bold text-text mb-1">{% trans "Public Return & Webhook Base URL" %}</h2>
+    <p class="text-xs text-muted2 mb-3">{% trans "HTTPS origin sent to Monime, Paystack, Flutterwave, Stripe, and PayPal for checkout return redirects and webhook URLs." %}</p>
+    <form @submit.prevent="saveSite()" class="flex flex-wrap gap-2">
+      <input type="url" aria-label="{% trans 'Public site address' %}" x-model="siteUrl" placeholder="https://passmark.online" class="al-field__control flex-1 min-w-[240px]" />
+      <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Save Base URL" %}</button>
+    </form>
+  </section>
+
+  <!-- Gateway Cards -->
+  <div class="space-y-4">
+    <template x-for="g in providers" :key="g.key">
+      <section class="bg-surface border border-border rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-extrabold text-text" x-text="g.label"></h2>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase"
+                    :class="g.enabled ? 'bg-success-subtle text-green' : 'bg-surf2 text-muted'"
+                    x-text="g.enabled ? '{{ _("Enabled")|escapejs }}' : '{{ _("Disabled")|escapejs }}'"></span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surf2 border border-border text-muted2"
+                    x-text="(g.currencies || []).join(' · ')"></span>
+            </div>
+            <p class="text-xs text-muted2 mt-0.5" x-text="g.public_subtitle"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <template x-if="g.has_modes">
+              <select :aria-label="g.label + ' — {{ _("mode")|escapejs }}'" x-model="g.mode" @change="saveMode(g)" class="al-field__control text-xs" style="min-height:34px;width:auto">
+                <option value="sandbox">Sandbox</option>
+                <option value="live">Live</option>
+              </select>
+            </template>
+            <button type="button" @click="testGateway(g)" class="al-btn al-btn-secondary al-btn-sm">{% trans "Test Connection" %}</button>
+            <button type="button" @click="toggleEnabled(g)" class="al-btn al-btn-sm"
+                    :class="g.enabled ? 'al-btn-ghost' : 'al-btn-primary'"
+                    x-text="g.enabled ? '{{ _("Disable")|escapejs }}' : '{{ _("Enable Live")|escapejs }}'"></button>
+          </div>
+        </div>
+
+        <template x-if="g.webhook_urls && g.webhook_urls[g.mode || 'live']">
+          <div class="p-3 rounded-xl bg-surf2 border border-border text-xs">
+            <span class="font-bold text-muted uppercase">{% trans "Signed Webhook URL:" %}</span>
+            <code class="ms-2 font-mono text-text select-all" x-text="g.webhook_urls[g.mode || 'live']"></code>
+          </div>
+        </template>
+
+        <!-- Plain & Secret Fields for Current Mode -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <template x-for="f in g.fields" :key="f.name">
+            <div class="al-field" x-show="f.kind !== 'multichoice'">
+              <label class="al-field__label">
+                <span x-text="f.label"></span>
+                <template x-if="f.secret && secretHint(g, f.name)">
+                  <span class="ms-1 text-[11px] text-green font-mono" x-text="'(Set ·•••' + secretHint(g, f.name) + ')'"></span>
+                </template>
+              </label>
+              <template x-if="f.kind === 'textarea'">
+                <textarea rows="3" class="al-field__control text-xs font-mono" :aria-label="f.label"
+                          :placeholder="f.placeholder"
+                          :value="plainVal(g, f)"
+                          @input="setDraft(g.key, f, $event.target.value)"></textarea>
+              </template>
+              <template x-if="f.kind !== 'textarea'">
+                <input :type="f.secret ? 'password' : 'text'" class="al-field__control text-xs" :aria-label="f.label"
+                       :placeholder="f.secret && secretSet(g, f.name) ? 'Leave blank to keep stored secret' : (f.placeholder || '')"
+                       :value="f.secret ? (drafts[g.key]?.secrets?.[f.name] || '') : plainVal(g, f)"
+                       @input="setDraft(g.key, f, $event.target.value)" autocomplete="off" />
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-2 border-t border-border">
+          <p class="text-xs" :class="messages[g.key]?.ok ? 'text-green' : 'text-error'" x-text="messages[g.key]?.text || ''"></p>
+          <button type="button" @click="saveGateway(g)" class="al-btn al-btn-primary al-btn-sm">{% trans "Save Credentials" %}</button>
+        </div>
+      </section>
+    </template>
+  </div>
+</div>
+
+<script>
+function adminGatewaysConsole() {
+  return {
+    providers: [],
+    siteUrl: '',
+    drafts: {},
+    messages: {},
+    async init() {
+      const res = await Auth.apiFetch('/api/v1/billing/admin/gateways/');
+      if (res && res.ok) {
+        const d = await res.json();
+        this.providers = d.providers || [];
+        this.siteUrl = (d.site && (d.site.stored || d.site.public_base_url)) || '';
+      }
+    },
+    plainVal(g, f) {
+      const d = this.drafts[g.key];
+      const scope = (!g.has_modes || f.scope === 'common') ? 'common' : (g.mode || 'live');
+      if (d && d[scope] && d[scope][f.name] !== undefined) return d[scope][f.name];
+      if (scope === 'common') return (g.common && g.common[f.name]) || '';
+      return (g.values && g.values[scope] && g.values[scope][f.name]) || '';
+    },
+    secretSet(g, name) {
+      const m = g.mode || 'live';
+      return !!(g.secrets && g.secrets[m] && g.secrets[m][name] && g.secrets[m][name].set);
+    },
+    secretHint(g, name) {
+      const m = g.mode || 'live';
+      return (g.secrets && g.secrets[m] && g.secrets[m][name] && g.secrets[m][name].hint) || '';
+    },
+    setDraft(key, f, val) {
+      if (!this.drafts[key]) this.drafts[key] = { common: {}, sandbox: {}, live: {}, secrets: {} };
+      const g = this.providers.find(p => p.key === key);
+      if (f.secret) {
+        this.drafts[key].secrets[f.name] = val;
+      } else {
+        const scope = (!g.has_modes || f.scope === 'common') ? 'common' : (g.mode || 'live');
+        this.drafts[key][scope][f.name] = val;
+      }
+    },
+    async saveSite() {
+      await Auth.apiFetch('/api/v1/billing/admin/gateways/', {
+        method: 'POST',
+        body: JSON.stringify({ provider: '_site', public_base_url: this.siteUrl }),
+      });
+      await this.init();
+    },
+    async saveGateway(g) {
+      const d = this.drafts[g.key] || {};
+      const m = g.mode || 'live';
+      const payload = { provider: g.key, mode: m };
+      if (d.common && Object.keys(d.common).length) payload.common = d.common;
+      if (g.has_modes && d[m] && Object.keys(d[m]).length) payload[m] = d[m];
+      if (d.secrets && Object.keys(d.secrets).length) payload.secrets = { [m]: d.secrets };
+      const res = await Auth.apiFetch('/api/v1/billing/admin/gateways/', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = res ? await res.json().catch(() => ({})) : {};
+      if (res && res.ok) {
+        this.providers = data.providers || this.providers;
+        this.drafts[g.key] = { common: {}, sandbox: {}, live: {}, secrets: {} };
+        this.messages[g.key] = { ok: true, text: 'Saved encrypted credentials.' };
+      } else {
+        this.messages[g.key] = { ok: false, text: data.detail || 'Save failed.' };
+      }
+    },
+    async saveMode(g) {
+      await Auth.apiFetch('/api/v1/billing/admin/gateways/', {
+        method: 'POST',
+        body: JSON.stringify({ provider: g.key, mode: g.mode }),
+      });
+    },
+    async testGateway(g) {
+      const m = g.mode || 'live';
+      const res = await Auth.apiFetch('/api/v1/billing/admin/gateways/' + g.key + '/test/', {
+        method: 'POST',
+        body: JSON.stringify({ mode: m }),
+      });
+      const d = res ? await res.json().catch(() => ({})) : {};
+      this.messages[g.key] = { ok: !!d.ok, text: d.message || d.detail || (d.ok ? 'Connection test passed!' : 'Connection test failed.') };
+      await this.init();
+    },
+    async toggleEnabled(g) {
+      const res = await Auth.apiFetch('/api/v1/billing/admin/gateways/', {
+        method: 'POST',
+        body: JSON.stringify({ provider: g.key, enabled: !g.enabled }),
+      });
+      const d = res ? await res.json().catch(() => ({})) : {};
+      if (res && res.ok) {
+        this.providers = d.providers || this.providers;
+        this.messages[g.key] = { ok: true, text: !g.enabled ? 'Enabled for live checkout.' : 'Gateway disabled.' };
+      } else {
+        this.messages[g.key] = { ok: false, text: d.detail || 'Cannot enable yet — test Live mode first.' };
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

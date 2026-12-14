@@ -1,0 +1,17 @@
+{% load i18n %}{% comment %}
+Under a price input: the new-leone reminder, an old-leone warning with a
+one-click fix, and the indicative US-dollar equivalent. Needs static/js/currency.js.
+  amount = Alpine expression of the price, cur = expression of the currency,
+  id = id for the hint (aria-describedby on the input).
+{% endcomment %}
+<div id="{{ id }}" class="text-xs text-muted2 mt-1 space-y-1" x-init="$store.fx && $store.fx.load()">
+  <p x-show="{{ cur }} === 'SLE'">{% trans "In new leones (since 2022: 1,000 old leones = 1 new leone)." %}</p>
+  <p x-show="$store.fx && $store.fx.looksOld({{ amount }}, {{ cur }})" x-cloak role="status" style="color:var(--t-warning)">
+    {% trans "This looks like old leones." %}
+    <button type="button" class="underline font-semibold" @click="{{ amount }} = $store.fx.toNew({{ amount }})">
+      {% trans "Use" %} <span x-text="$store.fx.toNew({{ amount }})"></span> SLE</button>
+  </p>
+  <p x-show="$store.fx && $store.fx.approx({{ amount }}, {{ cur }}, 'USD')" x-cloak>
+    ≈ <span x-text="$store.fx.approx({{ amount }}, {{ cur }}, 'USD')"></span>
+    <span>({% trans "indicative" %})</span></p>
+</div>

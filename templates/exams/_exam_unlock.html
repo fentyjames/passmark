@@ -1,0 +1,86 @@
+{% load i18n %}
+{# How to get access to a standard exam. State comes from examHall(): access (GET access/status/), #}
+{# redeem {code,busy,err,ok}, purchase {busy,res}. Shown only when access.allowed === false. #}
+<div class="xh-unlock" x-show="access && access.allowed === false" x-cloak data-testid="xh-unlock">
+  <div class="xh-note xh-note--warn" role="alert">
+    <p x-text="access && access.message ? access.message : T.notAllowed"></p>
+  </div>
+  <p class="xh-sub" x-show="access && access.free_left === 0 && access.signed_in === false && access.visitor" x-cloak>
+    {% trans "Each person gets one free exam. You have used yours." %}
+  </p>
+
+  <div class="xh-opt-card" x-show="hasOpt('verify_contact') && access && access.signed_in" x-cloak data-testid="xh-verify-contact">
+    <h3 class="text-sm font-bold">{% trans "Confirm your phone number or email" %}</h3>
+    <p class="xh-sub">{% trans "Your free exam starts after you confirm a phone number or email with a 6-digit code. Each phone number or email gives one free exam, shared with the free exam page." %}</p>
+    <form class="xh-code-form" @submit.prevent="vc.sent ? vcConfirm() : vcSend()" novalidate>
+      <div class="al-field">
+        <label class="al-field__label" for="xh-vc-contact">{% trans "Phone number or email" %}</label>
+        <input id="xh-vc-contact" class="al-field__control" type="text" x-model="vc.contact" autocomplete="tel email"
+               maxlength="254" :readonly="!!vc.sent" aria-describedby="xh-vc-msg">
+      </div>
+      <div class="al-field mt-2" x-show="vc.sent" x-cloak>
+        <label class="al-field__label" for="xh-vc-code">{% trans "6-digit code" %}</label>
+        <input id="xh-vc-code" class="al-field__control" type="text" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" x-model="vc.code" aria-describedby="xh-vc-msg">
+        <p class="al-field__hint" x-text="vc.sent"></p>
+      </div>
+      <label class="xh-sub mt-2" style="display:flex;gap:8px;align-items:flex-start" x-show="!vc.sent">
+        <input type="checkbox" x-model="vc.consent" style="margin-top:3px">
+        <span>{% trans "I agree that PassMark Online keeps a scrambled fingerprint and a masked form of this contact to count free exams. A phone number also stays in the outgoing text-message log." %}</span>
+      </label>
+      <p id="xh-vc-msg" class="al-field__error" role="alert" x-show="vc.err" x-text="vc.err" x-cloak></p>
+      <button type="submit" class="al-btn al-btn-secondary mt-2" :disabled="vc.busy" x-text="vc.sent ? '{% filter escapejs %}{{ _("Confirm code")|escapejs }}{% endfilter %}' : '{% filter escapejs %}{{ _("Send me a code")|escapejs }}{% endfilter %}'"></button>
+      <button type="button" class="al-btn al-btn-ghost mt-2" x-show="vc.sent" x-cloak @click="vc.sent = ''; vc.code = ''">{% trans "Change my details" %}</button>
+    </form>
+  </div>
+
+  <div class="xh-opt-card" x-show="hasOpt('code')" x-cloak>
+    <h3 class="text-sm font-bold">{% trans "Have an access code?" %}</h3>
+    <p class="xh-sub">{% trans "Your teacher, school or the exam team may have given you a code." %}</p>
+    <form class="xh-code-form" @submit.prevent="redeemCode($refs.redeemBtn)" novalidate>
+      <div class="al-field">
+        <label class="al-field__label" for="xh-redeem-code">{% trans "Access code" %}</label>
+        <input id="xh-redeem-code" class="al-field__control" type="text" x-model="redeem.code" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" maxlength="20" aria-describedby="xh-redeem-msg"
+               :aria-invalid="redeem.err ? 'true' : 'false'">
+        <p id="xh-redeem-msg" class="al-field__error" role="alert" x-show="redeem.err" x-text="redeem.err" x-cloak></p>
+        <p class="al-field__hint" x-show="redeem.ok" x-text="redeem.ok" x-cloak style="color:var(--t-success)"></p>
+      </div>
+      <button type="submit" x-ref="redeemBtn" class="al-btn al-btn-secondary" :disabled="redeem.busy || !redeem.code.trim()">{% trans "Use code" %}</button>
+    </form>
+  </div>
+
+  <div class="xh-opt-card" x-show="hasOpt('purchase')" x-cloak>
+    <h3 class="text-sm font-bold">{% trans "Buy exam access" %}</h3>
+    <p class="xh-sub" x-text="T.purchaseTerms(access)"></p>
+    <template x-if="access && access.signed_in">
+      <div>
+        <p class="xh-sub" x-show="!purchaseInfo">{% trans "We open a fee account for you. You then pay it the normal way and a finance officer verifies the payment. Your access starts only after that, not when you press the button." %}</p>
+        <button type="button" class="al-btn al-btn-secondary mt-2" x-show="!purchaseInfo" :disabled="purchase.busy" @click="buyAccess($event.currentTarget)">{% trans "Start purchase" %}</button>
+        <div class="xh-note mt-2" x-show="purchaseInfo" x-cloak>
+          <p><b x-text="T.purchaseOpened(purchaseInfo)"></b></p>
+          <p class="mt-1">{% trans "Pay it on your finance page and report the payment there. Your exam access starts after a finance officer has verified the payment; it is not instant." %}</p>
+          <p class="mt-2">
+            <a class="al-btn al-btn-primary al-btn-sm" :href="(purchaseInfo && purchaseInfo.how_to_pay_url) || '/pricing/'">{% trans "Choose plan & pay online" %}</a>
+          </p>
+        </div>
+      </div>
+    </template>
+    <template x-if="access && !access.signed_in">
+      <p class="xh-sub mt-1">{% trans "Buying needs a free account so your payment and your exams stay together." %}
+        <a class="underline font-semibold" :href="signInUrl()">{% trans "Sign in or create an account" %}</a></p>
+    </template>
+  </div>
+
+  <div class="xh-opt-card" x-show="hasOpt('institution')" x-cloak>
+    <h3 class="text-sm font-bold">{% trans "Studying at a registered school?" %}</h3>
+    <p class="xh-sub">{% trans "Ask your school. Schools can give their students exam access, and you then sit exams free of charge." %}</p>
+  </div>
+
+  <div class="xh-opt-card" x-show="hasOpt('sign_in') && !(access && access.signed_in)" x-cloak>
+    <h3 class="text-sm font-bold">{% trans "Sign in" %}</h3>
+    <p class="xh-sub">{% trans "Use your school account, or create a free account to keep your results and buy more exams." %}
+      <a class="underline font-semibold" :href="signInUrl()">{% trans "Sign in" %}</a> ·
+      <a class="underline font-semibold" href="/register/">{% trans "Create a free account" %}</a></p>
+  </div>
+</div>

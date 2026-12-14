@@ -1,0 +1,50 @@
+{# Styles the shared exam runner needs on a signed-out standalone page (it does not extend base.html):  #}
+{# tokens public_head.html lacks, .al-field / .al-seg (copied from base.html), and the few utilities    #}
+{# the runner markup uses, scoped under .xh so they cannot leak into the public header or footer.      #}
+<style>
+  :root, [data-theme="light"] { --t-warning: #9a4708; --t-warning-bg: #f7ede3; --t-error: #b91c1c; --t-error-bg: #fbeaea; --t-input-bg: #ffffff; }
+  [data-theme="dark"] { --t-warning: #fbbf24; --t-warning-bg: #241a10; --t-error: #f87171; --t-error-bg: #241414; --t-input-bg: #14181d; }
+  [data-theme="contrast"] { --t-warning: #fde047; --t-warning-bg: #000; --t-error: #fca5a5; --t-error-bg: #000; --t-input-bg: #000; }
+  body { background: var(--t-bg); color: var(--t-text); }
+  .al-field { margin-bottom: 16px; }
+  .al-field__label { display: block; font-size: .875rem; font-weight: 500; color: var(--t-muted2); margin-bottom: 6px; }
+  .al-field__control { width: 100%; padding: 9px 12px; background: var(--t-input-bg); color: var(--t-text); border: 1px solid var(--t-border2);
+                       border-radius: var(--r-control); font: inherit; font-size: .875rem; min-height: 40px; }
+  .al-field__control::placeholder { color: var(--t-muted); }
+  input:focus::placeholder, textarea:focus::placeholder,
+  input:active::placeholder, textarea:active::placeholder {
+    color: transparent !important;
+    opacity: 0 !important;
+  }
+  .al-field__hint { font-size: .75rem; color: var(--t-muted); margin-top: 4px; }
+  .al-field__error { font-size: .75rem; color: var(--t-error); margin-top: 4px; }
+  .al-field__control[aria-invalid="true"] { border-color: var(--t-error); }
+  *:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--t-primary); }
+  .al-btn-sm { padding: 6px 12px; min-height: 36px; font-size: .8125rem; }
+  .al-btn-block { display: flex; width: 100%; justify-content: center; }
+  .al-btn-danger { background: #b91c1c; color: #fff; border: 1px solid #b91c1c; }
+  .al-btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .al-seg { display: inline-flex; border: 1px solid var(--t-border2); border-radius: var(--r-control); background: var(--t-surface); }
+  .al-seg > label { display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; min-height: 40px; font-size: .875rem; font-weight: 500;
+                    color: var(--t-muted2); cursor: pointer; }
+  .al-seg > label:not(:first-of-type) { border-inline-start: 1px solid var(--t-border2); }
+  .al-seg > .al-seg__radio:checked + label { background: var(--t-primary); color: var(--t-on-primary); }
+  .al-seg > .al-seg__radio:focus-visible + label { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+  .al-seg__radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+  .al-seg--sm > label { font-size: .8125rem; padding: 6px 12px; min-height: 36px; }
+  [x-cloak] { display: none !important; }
+  .xh .mt-1 { margin-top: 4px; } .xh .mt-2 { margin-top: 8px; } .xh .mt-3 { margin-top: 12px; } .xh .mt-4 { margin-top: 16px; }
+  .xh .mb-2 { margin-bottom: 8px; } .xh .mb-3 { margin-bottom: 12px; }
+  .xh .ms-1 { margin-inline-start: 4px; } .xh .ms-2 { margin-inline-start: 8px; } .xh .ms-3 { margin-inline-start: 12px; }
+  .xh .space-y-2 > * + * { margin-top: 8px; } .xh .space-y-3 > * + * { margin-top: 12px; } .xh .space-y-4 > * + * { margin-top: 16px; }
+  .xh .text-xs { font-size: .75rem; } .xh .text-sm { font-size: .875rem; } .xh .text-base { font-size: 1rem; }
+  .xh .text-lg { font-size: 1.125rem; } .xh .text-4xl { font-size: 2.25rem; line-height: 1.1; }
+  .xh .font-semibold { font-weight: 600; } .xh .font-bold { font-weight: 700; } .xh .font-extrabold { font-weight: 800; } .xh .font-black { font-weight: 900; }
+  .xh .uppercase { text-transform: uppercase; } .xh .underline { text-decoration: underline; } .xh .block { display: block; }
+  .xh h1, .xh h2, .xh h3 { line-height: 1.25; }
+  .xh a { color: var(--t-primary); }
+  .xh a.al-btn-primary { color: var(--t-on-primary); }
+  .xh .hidden { display: none; } @media (min-width: 768px) { .xh .md\:block { display: block; } }
+  .xf-main { padding-block: 24px 56px; }
+</style>

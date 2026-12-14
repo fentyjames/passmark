@@ -1,0 +1,641 @@
+"""Checkout, webhook fulfillment, manual verification, receipt generation, and refund services."""
+import io
+import logging
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.utils import timezone
+
+from apps.accounts.audit_chain import record_admin_action
+from apps.exambank.models import ExamAccessGrant
+from . import gateway_config
+from .gateways import base as gw_base, registry
+from .gateways.base import GatewayError
+from .models import BillingReceipt, ExamOrder, ExamPlan, PaymentWebhookEvent
+
+logger = logging.getLogger(__name__)
+
+ALLOWED_EVIDENCE_MAGIC = (
+    (b'%PDF-', 'pdf'),
+    (b'\x89PNG\r\n\x1a\n', 'png'),
+    (b'\xff\xd8\xff', 'jpg'),
+    (b'RIFF', 'webp'),
+)
+EVIDENCE_CONTENT_TYPES = {'pdf': 'application/pdf', 'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}
+
+
+def evidence_kind(head: bytes) -> str:
+    """The evidence type read from the file's first bytes ('' if it is not an allowed type).
+    The uploader's filename and declared content type are never trusted."""
+    for sig, kind in ALLOWED_EVIDENCE_MAGIC:
+        if head.startswith(sig):
+            if kind == 'webp' and head[8:12] != b'WEBP':
+                return ''
+            return kind
+    return ''
+
+
+def can_verify_orders(user) -> bool:
+    return bool(
+        user
+        and user.is_authenticated
+        and user.is_active
+        and (getattr(user, 'role', '') in ('admin', 'superadmin') or user.is_superuser)
+        and getattr(user, 'organization_id', None) is None
+    )
+
+
+def _issue_receipt(order: ExamOrder) -> BillingReceipt:
+    existing = BillingReceipt.objects.filter(order=order).first()
+    if existing:
+        return existing
+    year = timezone.now().year
+    for _ in range(5):
+        suffix = uuid.uuid4().hex[:6].upper()
+        number = f'PMK-RCP-{year}-{suffix}'
+        try:
+            return BillingReceipt.objects.create(order=order, receipt_number=number)
+        except IntegrityError:
+            existing = BillingReceipt.objects.filter(order=order).first()
+            if existing:
+                return existing
+    raise RuntimeError('Could not allocate unique receipt number.')
+
+
+def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url=''):
+    """Create an ExamOrder and initiate online checkout or return manual instructions."""
+    if not user or not user.is_authenticated:
+        raise PermissionDenied('Sign in to purchase a subscription or exam pack.')
+    if not plan.is_active or plan.price <= Decimal('0'):
+        raise ValidationError('This plan is not currently open for purchase.')
+
+    gw = registry.get(gateway_key)
+    is_super = getattr(user, 'role', '') == 'superadmin' or user.is_superuser
+    mode = gateway_config.offered_mode(gateway_key, superadmin=is_super)
+    if not mode:
+        raise ValidationError('This payment method is not currently enabled.')
+
+    supported = gateway_config.currencies_for(gateway_key, mode)
+    if plan.currency.upper() not in supported:
+        raise ValidationError(f'{gw.public_title} does not accept {plan.currency}.')
+
+    order = ExamOrder.objects.create(
+        user=user,
+        organization=getattr(user, 'organization', None),
+        plan=plan,
+        amount=plan.price,
+        currency=plan.currency.upper(),
+        gateway=gateway_key,
+        gateway_mode=mode,
+        is_test=(mode == 'sandbox'),
+    )
+
+    if gw.kind == 'manual':
+        creds = gateway_config.credentials(gateway_key, mode)
+        info = {
+            'kind': 'manual',
+            'order_id': str(order.pk),
+            'reference': order.reference,
+            'amount': str(order.amount),
+            'currency': order.currency,
+            'gateway': gateway_key,
+            'title': gw.public_title,
+            'details': gw.public_details(creds),
+        }
+        return order, info
+
+    creds = gateway_config.credentials(gateway_key, mode)
+    return_url, cancel_url = gateway_config.return_urls(order, request=request, base_url=base_url)
+    checkout = gw.create_checkout(order, creds, mode, return_url=return_url, cancel_url=cancel_url)
+    order.provider_checkout_id = checkout.checkout_id
+    if checkout.subscription_id:
+        order.provider_subscription_id = checkout.subscription_id
+    order.save(update_fields=['provider_checkout_id', 'provider_subscription_id', 'updated_at'])
+
+    return order, {
+        'kind': 'online',
+        'order_id': str(order.pk),
+        'reference': order.reference,
+        'redirect_url': checkout.redirect_url,
+        'checkout_id': checkout.checkout_id,
+    }
+
+
+@transaction.atomic
+def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='', actor=None, request=None) -> ExamAccessGrant:
+    """Idempotently mark an order PAID, mint its ExamAccessGrant (stacking active subscriptions), and issue a receipt."""
+    locked = ExamOrder.objects.select_for_update().select_related('plan', 'user', 'grant').get(pk=order.pk)
+    if locked.grant_id and locked.status == ExamOrder.STATUS_PAID:
+        _issue_receipt(locked)
+        return locked.grant
+    if locked.status == ExamOrder.STATUS_REFUNDED:
+        # A provider can still report a refunded checkout as paid; never re-open it.
+        raise ValidationError('This order was refunded and cannot be paid again.')
+
+    now = timezone.now()
+    plan = locked.plan
+    plan_types = list(plan.exam_types or [])
+    plan_subjects = list(plan.subjects or [])
+
+    if plan.plan_kind == ExamPlan.KIND_SUBSCRIPTION:
+        attempts_allowed = None
+        # Stack renewal onto any currently active unlimited subscription with matching exam scope
+        active_subs = ExamAccessGrant.objects.filter(
+            user=locked.user,
+            attempts_allowed__isnull=True,
+            revoked_at__isnull=True,
+            expires_at__gt=now,
+        )
+        matching_ends = [
+            g.expires_at
+            for g in active_subs
+            if g.expires_at and list(g.exam_types or []) == plan_types
+        ]
+        starts_at = max([now, *matching_ends])
+        expires_at = starts_at + timedelta(days=int(plan.valid_days or 30))
+    else:
+        attempts_allowed = int(plan.attempts_count or 1)
+        starts_at = now
+        expires_at = now + timedelta(days=int(plan.valid_days or 90))
+
+    grant = locked.grant
+    if grant is None:
+        grant = ExamAccessGrant.objects.create(
+            user=locked.user,
+            source=ExamAccessGrant.SOURCE_PAYMENT,
+            attempts_allowed=attempts_allowed,
+            exam_types=plan_types,
+            subjects=plan_subjects,
+            starts_at=starts_at,
+            expires_at=expires_at,
+            granted_by=actor if getattr(actor, 'pk', None) else None,
+        )
+        from apps.exambank.services.access_codes import audit_grant
+        audit_grant(actor if getattr(actor, 'pk', None) else None, grant, request=request)
+
+    locked.grant = grant
+    locked.status = ExamOrder.STATUS_PAID
+    locked.paid_at = locked.paid_at or now
+    if transaction_id:
+        locked.provider_transaction_id = transaction_id[:160]
+    if subscription_id:
+        locked.provider_subscription_id = subscription_id[:160]
+    if actor and getattr(actor, 'pk', None):
+        locked.verified_by = actor
+        locked.verified_at = now
+    locked.save()
+
+    _issue_receipt(locked)
+    record_admin_action(
+        actor if getattr(actor, 'pk', None) else None,
+        'BILLING_ORDER_PAID',
+        'exam_order',
+        str(locked.pk),
+        after={
+            'reference': locked.reference,
+            'plan': plan.code,
+            'amount': str(locked.amount),
+            'currency': locked.currency,
+            'grant_id': str(grant.pk),
+        },
+        request=request,
+    )
+    return grant
+
+
+@transaction.atomic
+def refund_order(order: ExamOrder, *, actor=None, reason='', request=None) -> ExamOrder:
+    """Mark a paid order refunded and revoke its ExamAccessGrant."""
+    if actor is not None and not can_verify_orders(actor):
+        raise PermissionDenied('Only platform finance/admin staff can refund exam orders.')
+    locked = ExamOrder.objects.select_for_update().select_related('grant').get(pk=order.pk)
+    if locked.status == ExamOrder.STATUS_REFUNDED:
+        return locked  # already refunded: no second revoke or audit row
+    if locked.status != ExamOrder.STATUS_PAID:
+        raise ValidationError('Only a paid order can be refunded.')
+    now = timezone.now()
+    locked.status = ExamOrder.STATUS_REFUNDED
+    if reason:
+        locked.rejection_reason = reason[:300]
+    locked.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+
+    if locked.grant_id:
+        ExamAccessGrant.objects.filter(pk=locked.grant_id, revoked_at__isnull=True).update(
+            revoked_at=now,
+            attempts_allowed=F('attempts_used'),
+            updated_at=now,
+        )
+        record_admin_action(
+            actor if getattr(actor, 'pk', None) else None,
+            'EXAM_ACCESS_REVOKE',
+            'exam_access_grant',
+            str(locked.grant_id),
+            reason=reason or 'order refunded',
+            after={'order': locked.reference},
+            request=request,
+        )
+
+    record_admin_action(
+        actor if getattr(actor, 'pk', None) else None,
+        'BILLING_ORDER_REFUNDED',
+        'exam_order',
+        str(locked.pk),
+        reason=reason or 'order refunded',
+        after={'reference': locked.reference, 'status': locked.status},
+        request=request,
+    )
+    return locked
+
+
+def _locate_order(ev) -> ExamOrder | None:
+    if ev.checkout_id:
+        found = ExamOrder.objects.filter(provider_checkout_id=ev.checkout_id).first()
+        if found:
+            return found
+    if ev.reference:
+        found = ExamOrder.objects.filter(reference=ev.reference).first()
+        if found:
+            return found
+    for tid in ev.transaction_ids or ():
+        if tid:
+            found = ExamOrder.objects.filter(provider_transaction_id=tid).first()
+            if found:
+                return found
+    return None
+
+
+def _amounts_match(order: ExamOrder, state) -> bool:
+    if state.currency and state.currency.upper() != order.currency.upper():
+        return False
+    if state.amount is None:
+        return False
+    return Decimal(str(state.amount)) >= order.amount
+
+
+def process_webhook(provider_key: str, mode: str, raw_body: bytes, headers: dict, request=None) -> dict:
+    """Verify signature, deduplicate by (provider, event_id), validate amount/currency, and apply transition."""
+    gw = registry.get(provider_key)
+    creds = gateway_config.credentials(provider_key, mode)
+    parsed = gw.verify_webhook(raw_body, headers, creds, mode)
+    ev = gw.parse_event(parsed)
+    if ev is None or not ev.event_id:
+        return {'ok': True, 'ignored': True}
+
+    if PaymentWebhookEvent.objects.filter(provider=provider_key, event_id=ev.event_id).exists():
+        return {'ok': True, 'duplicate': True}
+
+    order = _locate_order(ev)
+    if order is None:
+        PaymentWebhookEvent.objects.create(
+            provider=provider_key,
+            mode=mode,
+            event_id=ev.event_id,
+            event_type=ev.event_type,
+            outcome='order_not_found',
+        )
+        return {'ok': True, 'outcome': 'order_not_found'}
+
+    state = gw.fetch_state(order, creds, mode) if ev.refetch else ev.payment
+    if state is None:
+        PaymentWebhookEvent.objects.create(
+            provider=provider_key,
+            mode=mode,
+            event_id=ev.event_id,
+            event_type=ev.event_type,
+            order=order,
+            outcome='no_state',
+        )
+        return {'ok': True, 'outcome': 'no_state'}
+
+    with transaction.atomic():
+        try:
+            hook_row = PaymentWebhookEvent.objects.create(
+                provider=provider_key,
+                mode=mode,
+                event_id=ev.event_id,
+                event_type=ev.event_type,
+                order=order,
+                outcome='processing',
+            )
+        except IntegrityError:
+            return {'ok': True, 'duplicate': True}
+
+        if state.state == gw_base.PAID and order.status == ExamOrder.STATUS_REFUNDED:
+            hook_row.outcome = 'ignored_refunded'
+            hook_row.save(update_fields=['outcome'])
+            return {'ok': True, 'outcome': 'ignored_refunded'}
+
+        if state.state == gw_base.PAID:
+            if not _amounts_match(order, state):
+                hook_row.outcome = 'amount_mismatch'
+                hook_row.detail = f'expected {order.currency} {order.amount}, got {state.currency} {state.amount}'[:300]
+                hook_row.save(update_fields=['outcome', 'detail'])
+                logger.warning('Billing webhook amount mismatch for %s: %s', order.reference, hook_row.detail)
+                return {'ok': True, 'outcome': 'amount_mismatch'}
+
+            fulfill_paid_order(
+                order,
+                transaction_id=state.transaction_id,
+                subscription_id=state.subscription_id,
+                request=request,
+            )
+            hook_row.outcome = 'paid'
+            hook_row.detail = state.detail[:300]
+            hook_row.save(update_fields=['outcome', 'detail'])
+            return {'ok': True, 'outcome': 'paid'}
+
+        if state.state == gw_base.REFUNDED:
+            if order.status not in (ExamOrder.STATUS_PAID, ExamOrder.STATUS_REFUNDED):
+                hook_row.outcome = 'ignored_refund_unpaid'
+                hook_row.save(update_fields=['outcome'])
+                return {'ok': True, 'outcome': 'ignored_refund_unpaid'}
+            refund_order(order, actor=None, reason='Provider refund event', request=request)
+            hook_row.outcome = 'refunded'
+            hook_row.save(update_fields=['outcome'])
+            return {'ok': True, 'outcome': 'refunded'}
+
+        if state.state in (gw_base.FAILED, gw_base.CANCELLED) and order.status == ExamOrder.STATUS_PENDING:
+            order.status = ExamOrder.STATUS_FAILED if state.state == gw_base.FAILED else ExamOrder.STATUS_CANCELLED
+            order.save(update_fields=['status', 'updated_at'])
+            hook_row.outcome = order.status
+            hook_row.save(update_fields=['outcome'])
+            return {'ok': True, 'outcome': order.status}
+
+        hook_row.outcome = state.state
+        hook_row.detail = state.detail[:300]
+        hook_row.save(update_fields=['outcome', 'detail'])
+        return {'ok': True, 'outcome': state.state}
+
+
+def refresh_order_from_provider(order: ExamOrder, *, params=None, request=None) -> ExamOrder:
+    """Server-to-server verification on browser return URL (never trusts query params directly)."""
+    if order.status in (ExamOrder.STATUS_PAID, ExamOrder.STATUS_REFUNDED):
+        return order
+    gw = registry.get(order.gateway)
+    if gw.kind != 'online':
+        return order
+    creds = gateway_config.credentials(order.gateway, order.gateway_mode)
+    state = gw.fetch_state(order, creds, order.gateway_mode, params=params)
+    if state.state == gw_base.PAID and _amounts_match(order, state):
+        fulfill_paid_order(
+            order,
+            transaction_id=state.transaction_id,
+            subscription_id=state.subscription_id,
+            request=request,
+        )
+        order.refresh_from_db()
+    elif state.state == gw_base.CANCELLED and order.status == ExamOrder.STATUS_PENDING:
+        order.status = ExamOrder.STATUS_CANCELLED
+        order.save(update_fields=['status', 'updated_at'])
+    return order
+
+
+def _validate_evidence_file(uploaded):
+    if uploaded is None:
+        return
+    if uploaded.size > 10 * 1024 * 1024:
+        raise ValidationError('Receipt file must be 10 MB or smaller.')
+    head = uploaded.read(16)
+    uploaded.seek(0)
+    kind = evidence_kind(head)
+    if not kind:
+        raise ValidationError('Upload a PDF, PNG, JPEG, or WEBP receipt.')
+    # Store under the detected type only: a "slip.html" holding PDF magic bytes becomes slip.pdf.
+    uploaded.name = f'evidence.{kind}'
+    return kind
+
+
+def submit_manual_proof(
+    order: ExamOrder,
+    *,
+    user,
+    payer_reference: str,
+    payer_phone: str = '',
+    evidence_file=None,
+) -> ExamOrder:
+    if order.user_id != user.pk:
+        raise PermissionDenied('You do not own this order.')
+    if order.status not in (ExamOrder.STATUS_PENDING, ExamOrder.STATUS_AWAITING_VERIFICATION):
+        raise ValidationError('This order can no longer accept payment proof.')
+    ref = (payer_reference or '').strip()
+    if len(ref) < 4:
+        raise ValidationError('Enter a valid transaction reference or receipt ID.')
+    _validate_evidence_file(evidence_file)
+
+    order.payer_reference = ref[:120]
+    order.payer_phone = (payer_phone or '').strip()[:32]
+    if evidence_file is not None:
+        order.evidence_file = evidence_file
+    order.status = ExamOrder.STATUS_AWAITING_VERIFICATION
+    order.save()
+    return order
+
+
+def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessGrant:
+    if not can_verify_orders(actor):
+        raise PermissionDenied('Only platform finance/admin staff can verify manual exam payments.')
+    if order.user_id == actor.pk and not actor.is_superuser:
+        raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
+    if order.status not in (ExamOrder.STATUS_AWAITING_VERIFICATION, ExamOrder.STATUS_PENDING):
+        raise ValidationError('Only pending or awaiting-verification orders can be verified.')
+    return fulfill_paid_order(
+        order,
+        transaction_id=order.payer_reference or f'MANUAL-{order.reference}',
+        actor=actor,
+        request=request,
+    )
+
+
+def reject_manual_order(order: ExamOrder, *, actor, reason: str, request=None) -> ExamOrder:
+    if not can_verify_orders(actor):
+        raise PermissionDenied('Only platform finance/admin staff can reject orders.')
+    clean_reason = (reason or '').strip()
+    if len(clean_reason) < 4:
+        raise ValidationError('Provide a brief rejection reason for the candidate.')
+    order.status = ExamOrder.STATUS_FAILED
+    order.rejection_reason = clean_reason[:300]
+    order.verified_by = actor
+    order.verified_at = timezone.now()
+    order.save(update_fields=['status', 'rejection_reason', 'verified_by', 'verified_at', 'updated_at'])
+    record_admin_action(
+        actor,
+        'BILLING_ORDER_REJECTED',
+        'exam_order',
+        str(order.pk),
+        reason=clean_reason,
+        after={'reference': order.reference, 'status': order.status},
+        request=request,
+    )
+    return order
+
+
+def generate_receipt_pdf(order: ExamOrder) -> bytes:
+    """Render an official PassMark Online PDF receipt via ReportLab."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas
+
+    receipt = _issue_receipt(order)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+
+    # Header banner
+    c.setFillColor(colors.HexColor('#0f172a'))
+    c.rect(0, h - 38 * mm, w, 38 * mm, stroke=0, fill=1)
+    c.setFillColor(colors.white)
+    c.setFont('Helvetica-Bold', 18)
+    c.drawString(20 * mm, h - 18 * mm, 'PassMark Online')
+    c.setFont('Helvetica', 10)
+    c.drawString(20 * mm, h - 26 * mm, 'Official Examination Subscription & Access Receipt')
+    c.setFont('Helvetica-Bold', 11)
+    c.drawRightString(w - 20 * mm, h - 18 * mm, f'Receipt: {receipt.receipt_number}')
+    c.setFont('Helvetica', 9)
+    c.drawRightString(w - 20 * mm, h - 26 * mm, f'Order Ref: {order.reference}')
+
+    # Details table
+    y = h - 55 * mm
+    rows = [
+        ('Candidate', order.user.get_full_name() or order.user.email),
+        ('Email', order.user.email),
+        ('Plan / Package', order.plan.name),
+        ('Plan Type', order.plan.get_plan_kind_display()),
+        ('Amount Paid', f'{order.currency} {order.amount:.2f}'),
+        ('Payment Method', order.gateway.replace('_', ' ').title()),
+        ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
+        ('Paid At', (order.paid_at or receipt.issued_at).strftime('%Y-%m-%d %H:%M UTC')),
+        ('Verification Token', receipt.verification_token),
+    ]
+    if order.grant:
+        allowance = (
+            'Unlimited Exams & Quizzes'
+            if order.grant.attempts_allowed is None
+            else f'{order.grant.attempts_allowed} Timed Exam Sittings'
+        )
+        rows.append(('Entitlement Granted', allowance))
+        if order.grant.expires_at:
+            rows.append(('Valid Until', order.grant.expires_at.strftime('%Y-%m-%d %H:%M UTC')))
+
+    for label, val in rows:
+        c.setFillColor(colors.HexColor('#475569'))
+        c.setFont('Helvetica-Bold', 10)
+        c.drawString(20 * mm, y, label)
+        c.setFillColor(colors.HexColor('#0f172a'))
+        c.setFont('Helvetica', 10)
+        c.drawString(75 * mm, y, str(val or '—'))
+        c.setStrokeColor(colors.HexColor('#e2e8f0'))
+        c.line(20 * mm, y - 3 * mm, w - 20 * mm, y - 3 * mm)
+        y -= 10 * mm
+
+    c.setFillColor(colors.HexColor('#64748b'))
+    c.setFont('Helvetica-Oblique', 9)
+    c.drawString(20 * mm, 20 * mm, 'PassMark Online — Sierra Leone & West Africa Examination Practice Platform')
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def seed_default_plans():
+    """Create starter West Africa plans across Sierra Leone (SLE), Nigeria (NGN), Ghana (GHS), and USD if empty."""
+    defaults = [
+        dict(
+            code='sl-monthly-unlimited',
+            name='Sierra Leone Monthly Unlimited Pass',
+            description='Unlimited WASSCE, BECE & NPSE timed mock exams, practice sets, quizzes, and PDF reports for 30 days.',
+            plan_kind=ExamPlan.KIND_SUBSCRIPTION,
+            billing_interval=ExamPlan.INTERVAL_MONTHLY,
+            valid_days=30,
+            attempts_count=None,
+            price=Decimal('120.00'),
+            currency='SLE',
+            country_focus='SL',
+            exam_types=['WASSCE', 'BECE', 'NPSE'],
+            is_featured=True,
+            sort_order=1,
+        ),
+        dict(
+            code='sl-exam-pack-5',
+            name='Sierra Leone 5-Exam Attempt Pack',
+            description='5 official-duration timed CBT mock exam sittings (WASSCE, BECE, or NPSE), valid for 90 days.',
+            plan_kind=ExamPlan.KIND_PACK,
+            billing_interval=ExamPlan.INTERVAL_ONE_TIME,
+            valid_days=90,
+            attempts_count=5,
+            price=Decimal('45.00'),
+            currency='SLE',
+            country_focus='SL',
+            exam_types=['WASSCE', 'BECE', 'NPSE'],
+            is_featured=False,
+            sort_order=2,
+        ),
+        dict(
+            code='ng-monthly-unlimited',
+            name='Nigeria Monthly WASSCE / JAMB / NECO Pass',
+            description='Unlimited JAMB UTME, WASSCE & NECO timed CBT mocks, topic quizzes, and performance analytics.',
+            plan_kind=ExamPlan.KIND_SUBSCRIPTION,
+            billing_interval=ExamPlan.INTERVAL_MONTHLY,
+            valid_days=30,
+            attempts_count=None,
+            price=Decimal('4500.00'),
+            currency='NGN',
+            country_focus='NG',
+            exam_types=['WASSCE', 'JAMB', 'NECO', 'BECE'],
+            is_featured=True,
+            sort_order=3,
+        ),
+        dict(
+            code='ng-jamb-pack-10',
+            name='Nigeria JAMB & SSCE 10-Exam Pack',
+            description='10 timed CBT mock exams across JAMB UTME, WASSCE & NECO, valid for 90 days.',
+            plan_kind=ExamPlan.KIND_PACK,
+            billing_interval=ExamPlan.INTERVAL_ONE_TIME,
+            valid_days=90,
+            attempts_count=10,
+            price=Decimal('2500.00'),
+            currency='NGN',
+            country_focus='NG',
+            exam_types=['JAMB', 'WASSCE', 'NECO'],
+            is_featured=False,
+            sort_order=4,
+        ),
+        dict(
+            code='gh-monthly-unlimited',
+            name='Ghana Monthly WASSCE & BECE Pass',
+            description='Unlimited Ghana WASSCE & BECE timed mock sittings, quizzes, and weak-topic analytics.',
+            plan_kind=ExamPlan.KIND_SUBSCRIPTION,
+            billing_interval=ExamPlan.INTERVAL_MONTHLY,
+            valid_days=30,
+            attempts_count=None,
+            price=Decimal('55.00'),
+            currency='GHS',
+            country_focus='GH',
+            exam_types=['WASSCE', 'BECE'],
+            is_featured=True,
+            sort_order=5,
+        ),
+        dict(
+            code='wa-termly-all-access',
+            name='West Africa Termly All-Access Pass (90 Days)',
+            description='90 days of unlimited WASSCE, BECE, NPSE, JAMB & NECO mocks, quizzes, and downloadable reports.',
+            plan_kind=ExamPlan.KIND_SUBSCRIPTION,
+            billing_interval=ExamPlan.INTERVAL_TERMLY,
+            valid_days=90,
+            attempts_count=None,
+            price=Decimal('15.00'),
+            currency='USD',
+            country_focus='WA',
+            exam_types=[],
+            is_featured=True,
+            sort_order=6,
+        ),
+    ]
+    created = 0
+    for item in defaults:
+        _, was_created = ExamPlan.objects.get_or_create(code=item['code'], defaults=item)
+        created += int(was_created)
+    return created

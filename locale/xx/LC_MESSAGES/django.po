@@ -1,0 +1,453 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-06-21 17:16+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: xx\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: .\apps\accounts\admin.py:19
+msgid "Personal info"
+msgstr "[Ṕéŕśóńáł íńƒó ·····]"
+
+#: .\apps\accounts\admin.py:20
+msgid "Identity Verification"
+msgstr "[Íđéńŧíŧý Ʋéŕíƒíćáŧíóń ········]"
+
+#: .\apps\accounts\admin.py:21
+msgid "Role & Status"
+msgstr "[Ŕółé & Śŧáŧúś ·····]"
+
+#: .\apps\accounts\admin.py:22
+msgid "Permissions"
+msgstr "[Ṕéŕmíśśíóńś ····]"
+
+#: .\apps\accounts\admin.py:23
+msgid "Security"
+msgstr "[Śéćúŕíŧý ···]"
+
+#: .\apps\accounts\admin.py:24
+msgid "Preferences"
+msgstr "[Ṕŕéƒéŕéńćéś ····]"
+
+#: .\apps\accounts\admin.py:25
+msgid "Offline Sync"
+msgstr "[Óƒƒłíńé Śýńć ·····]"
+
+#: .\apps\accounts\admin.py:26
+msgid "Important dates"
+msgstr "[Ímṕóŕŧáńŧ đáŧéś ······]"
+
+#: .\apps\accounts\managers.py:13
+msgid "The Email field must be set"
+msgstr "[Ŧħé Émáíł ƒíéłđ múśŧ ƀé śéŧ ···········]"
+
+#: .\apps\accounts\managers.py:33
+msgid "Superuser must have is_staff=True."
+msgstr "[Śúṕéŕúśéŕ múśŧ ħáʋé íś_śŧáƒƒ=Ŧŕúé. ··············]"
+
+#: .\apps\accounts\managers.py:35
+msgid "Superuser must have is_superuser=True."
+msgstr "[Śúṕéŕúśéŕ múśŧ ħáʋé íś_śúṕéŕúśéŕ=Ŧŕúé. ···············]"
+
+#: .\apps\accounts\models.py:71
+msgid "Guest"
+msgstr "[Ǵúéśŧ ··]"
+
+#: .\apps\accounts\models.py:72 .\templates\accounts\register.html:62
+msgid "Student"
+msgstr "[Śŧúđéńŧ ···]"
+
+#: .\apps\accounts\models.py:73 .\templates\accounts\register.html:64
+msgid "Parent"
+msgstr "[Ṕáŕéńŧ ··]"
+
+#: .\apps\accounts\models.py:74
+msgid "Auditor"
+msgstr "[Áúđíŧóŕ ···]"
+
+#: .\apps\accounts\models.py:75 .\templates\accounts\register.html:63
+msgid "Teacher"
+msgstr "[Ŧéáćħéŕ ···]"
+
+#: .\apps\accounts\models.py:76
+msgid "Admin"
+msgstr "[Áđmíń ··]"
+
+#: .\apps\accounts\models.py:77
+msgid "Super Admin"
+msgstr "[Śúṕéŕ Áđmíń ····]"
+
+#: .\apps\accounts\models.py:87 .\apps\accounts\models.py:423
+msgid "Pending"
+msgstr "[Ṕéńđíńǵ ···]"
+
+#: .\apps\accounts\models.py:88
+msgid "Active"
+msgstr "[Áćŧíʋé ··]"
+
+#: .\apps\accounts\models.py:89
+msgid "Suspended"
+msgstr "[Śúśṕéńđéđ ····]"
+
+#: .\apps\accounts\models.py:90
+msgid "Inactive"
+msgstr "[Íńáćŧíʋé ···]"
+
+#: .\apps\accounts\models.py:94
+msgid "email address"
+msgstr "[émáíł áđđŕéśś ·····]"
+
+#: .\apps\accounts\models.py:97
+msgid "first name"
+msgstr "[ƒíŕśŧ ńámé ····]"
+
+#: .\apps\accounts\models.py:98
+msgid "last name"
+msgstr "[łáśŧ ńámé ····]"
+
+#: .\apps\accounts\models.py:100
+msgid "phone number"
+msgstr "[ṕħóńé ńúmƀéŕ ·····]"
+
+#: .\apps\accounts\models.py:103
+msgid "Enter a valid phone number."
+msgstr "[Éńŧéŕ á ʋáłíđ ṕħóńé ńúmƀéŕ. ···········]"
+
+#: .\apps\accounts\models.py:105
+msgid "avatar"
+msgstr "[áʋáŧáŕ ··]"
+
+#: .\apps\accounts\models.py:106
+msgid "bio"
+msgstr "[ƀíó ·]"
+
+#: .\apps\accounts\models.py:107
+msgid "address"
+msgstr "[áđđŕéśś ···]"
+
+#: .\apps\accounts\models.py:111
+msgid "national ID / passport number"
+msgstr "[ńáŧíóńáł ÍĐ / ṕáśśṕóŕŧ ńúmƀéŕ ············]"
+
+#: .\apps\accounts\models.py:114
+msgid "ID document"
+msgstr "[ÍĐ đóćúméńŧ ····]"
+
+#: .\apps\accounts\models.py:115
+msgid "Upload National ID, passport, or ID card (PDF or image)."
+msgstr ""
+"[Úṕłóáđ Ńáŧíóńáł ÍĐ, ṕáśśṕóŕŧ, óŕ ÍĐ ćáŕđ (ṔĐƑ óŕ ímáǵé). "
+"······················]"
+
+#: .\apps\accounts\models.py:119
+msgid "role"
+msgstr "[ŕółé ··]"
+
+#: .\apps\accounts\models.py:120
+msgid "status"
+msgstr "[śŧáŧúś ··]"
+
+#: .\apps\accounts\models.py:132
+msgid "staff status"
+msgstr "[śŧáƒƒ śŧáŧúś ·····]"
+
+#: .\apps\accounts\models.py:133
+msgid "active"
+msgstr "[áćŧíʋé ··]"
+
+#: .\apps\accounts\models.py:134
+msgid "superuser status"
+msgstr "[śúṕéŕúśéŕ śŧáŧúś ······]"
+
+#: .\apps\accounts\models.py:142
+msgid "date joined"
+msgstr "[đáŧé ĵóíńéđ ····]"
+
+#: .\apps\accounts\models.py:166
+msgid "user"
+msgstr "[úśéŕ ··]"
+
+#: .\apps\accounts\models.py:167
+msgid "users"
+msgstr "[úśéŕś ··]"
+
+#: .\apps\accounts\models.py:424
+msgid "Approved"
+msgstr "[Áṕṕŕóʋéđ ···]"
+
+#: .\apps\accounts\models.py:425
+msgid "Rejected"
+msgstr "[Ŕéĵéćŧéđ ···]"
+
+#: .\apps\accounts\models.py:431
+msgid "The parent/guardian account."
+msgstr "[Ŧħé ṕáŕéńŧ/ǵúáŕđíáń áććóúńŧ. ···········]"
+
+#: .\apps\accounts\models.py:435
+msgid "The child/student account."
+msgstr "[Ŧħé ćħíłđ/śŧúđéńŧ áććóúńŧ. ··········]"
+
+#: .\config\settings\base.py:173
+msgid "English"
+msgstr "[Éńǵłíśħ ···]"
+
+#: .\config\settings\base.py:174
+msgid "Krio"
+msgstr "[Ķŕíó ··]"
+
+#: .\config\settings\base.py:175
+msgid "French"
+msgstr "[Ƒŕéńćħ ··]"
+
+#: .\config\settings\base.py:176
+msgid "Arabic"
+msgstr "[Áŕáƀíć ··]"
+
+#: .\templates\accounts\auth_base.html:118 .\templates\base.html:1175
+msgid "Encrypted connection"
+msgstr "[Éńćŕýṕŧéđ ćóńńéćŧíóń ········]"
+
+#: .\templates\accounts\auth_base.html:121
+msgid "Offline-First Educational Cloud Â· Sierra Leone"
+msgstr "[Óƒƒłíńé-Ƒíŕśŧ Éđúćáŧíóńáł Ćłóúđ Â· Śíéŕŕá Łéóńé ···················]"
+
+#: .\templates\accounts\login.html:3
+msgid "Sign In"
+msgstr "[Śíǵń Íń ···]"
+
+#: .\templates\accounts\login.html:8
+msgid "Welcome back"
+msgstr "[Ẃéłćómé ƀáćķ ·····]"
+
+#: .\templates\accounts\login.html:9
+msgid "Sign in to continue learning"
+msgstr "[Śíǵń íń ŧó ćóńŧíńúé łéáŕńíńǵ ···········]"
+
+#: .\templates\accounts\login.html:24 .\templates\accounts\register.html:49
+msgid "Email address"
+msgstr "[Émáíł áđđŕéśś ·····]"
+
+#: .\templates\accounts\login.html:34 .\templates\accounts\register.html:70
+msgid "Password"
+msgstr "[Ṕáśśẃóŕđ ···]"
+
+#: .\templates\accounts\login.html:35
+msgid "Forgot password?"
+msgstr "[Ƒóŕǵóŧ ṕáśśẃóŕđ? ······]"
+
+#: .\templates\accounts\login.html:63
+msgid "Don't have an account?"
+msgstr "[Đóń'ŧ ħáʋé áń áććóúńŧ? ·········]"
+
+#: .\templates\accounts\login.html:64
+msgid "Create one"
+msgstr "[Ćŕéáŧé óńé ····]"
+
+#: .\templates\accounts\register.html:3
+msgid "Create Account"
+msgstr "[Ćŕéáŧé Áććóúńŧ ······]"
+
+#: .\templates\accounts\register.html:8
+msgid "Create your account"
+msgstr "[Ćŕéáŧé ýóúŕ áććóúńŧ ········]"
+
+#: .\templates\accounts\register.html:9
+msgid "Join PassMark Online â free, forever"
+msgstr "[Ĵóíń Áƒŕíłúméń ÉđúĆłóúđ â ƒŕéé, ƒóŕéʋéŕ ················]"
+
+#: .\templates\accounts\register.html:25
+msgid "Account created! Redirecting to dashboard..."
+msgstr "[Áććóúńŧ ćŕéáŧéđ! Ŕéđíŕéćŧíńǵ ŧó đáśħƀóáŕđ... ··················]"
+
+#: .\templates\accounts\register.html:32
+msgid "First name"
+msgstr "[Ƒíŕśŧ ńámé ····]"
+
+#: .\templates\accounts\register.html:39
+msgid "Last name"
+msgstr "[Łáśŧ ńámé ····]"
+
+#: .\templates\accounts\register.html:58
+msgid "I am aâ¦"
+msgstr "[Í ám áâ¦ ····]"
+
+#: .\templates\accounts\register.html:73
+msgid "Min. 8 characters"
+msgstr "[Míń. 8 ćħáŕáćŧéŕś ·······]"
+
+#: .\templates\accounts\register.html:103
+msgid "Already have an account?"
+msgstr "[Áłŕéáđý ħáʋé áń áććóúńŧ? ··········]"
+
+#: .\templates\accounts\register.html:104
+msgid "Sign in"
+msgstr "[Śíǵń íń ···]"
+
+#: .\templates\base.html:783
+msgid "Skip to main content"
+msgstr "[Śķíṕ ŧó máíń ćóńŧéńŧ ········]"
+
+#: .\templates\base.html:810
+msgid "Search (Ctrl+K)"
+msgstr "[Śéáŕćħ (Ćŧŕł+Ķ) ······]"
+
+#: .\templates\base.html:814
+msgid "Search courses, pages, actionsâ¦"
+msgstr "[Śéáŕćħ ćóúŕśéś, ṕáǵéś, áćŧíóńśâ¦ ·············]"
+
+#: .\templates\base.html:840
+msgid "Theme & display"
+msgstr "[Ŧħémé & đíśṕłáý ······]"
+
+#: .\templates\base.html:840
+msgid "Display settings"
+msgstr "[Đíśṕłáý śéŧŧíńǵś ······]"
+
+#: .\templates\base.html:851
+msgid "Theme"
+msgstr "[Ŧħémé ··]"
+
+#: .\templates\base.html:862
+msgid "Accessibility"
+msgstr "[Áććéśśíƀíłíŧý ·····]"
+
+#: .\templates\base.html:874
+msgid "Children colours"
+msgstr "[Ćħíłđŕéń ćółóúŕś ······]"
+
+#: .\templates\base.html:925 .\templates\base.html:1099
+#: .\templates\base.html:1102
+msgid "Profile"
+msgstr "[Ṕŕóƒíłé ···]"
+
+#: .\templates\base.html:928 .\templates\base.html:1116
+#: .\templates\base.html:1119
+msgid "Administration"
+msgstr "[Áđmíńíśŧŕáŧíóń ······]"
+
+#: .\templates\base.html:932
+msgid "Sign out"
+msgstr "[Śíǵń óúŧ ···]"
+
+#: .\templates\base.html:961
+msgid "Organization"
+msgstr "[Óŕǵáńíźáŧíóń ·····]"
+
+#: .\templates\base.html:983
+msgid "Searchâ¦"
+msgstr "[Śéáŕćħâ¦ ····]"
+
+#: .\templates\base.html:992
+msgid "Overview"
+msgstr "[Óʋéŕʋíéẃ ···]"
+
+#: .\templates\base.html:994 .\templates\base.html:997
+msgid "Dashboard"
+msgstr "[Đáśħƀóáŕđ ····]"
+
+#: .\templates\base.html:1000 .\templates\base.html:1003
+msgid "Notifications"
+msgstr "[Ńóŧíƒíćáŧíóńś ·····]"
+
+#: .\templates\base.html:1012 .\templates\base.html:1013
+#: .\templates\base.html:1016
+msgid "Teaching"
+msgstr "[Ŧéáćħíńǵ ···]"
+
+#: .\templates\base.html:1022
+msgid "Learning"
+msgstr "[Łéáŕńíńǵ ···]"
+
+#: .\templates\base.html:1024 .\templates\base.html:1027
+msgid "Courses"
+msgstr "[Ćóúŕśéś ···]"
+
+#: .\templates\base.html:1030 .\templates\base.html:1033
+msgid "Library"
+msgstr "[Łíƀŕáŕý ···]"
+
+#: .\templates\base.html:1036 .\templates\base.html:1039
+msgid "Tutoring"
+msgstr "[Ŧúŧóŕíńǵ ···]"
+
+#: .\templates\base.html:1042 .\templates\base.html:1045
+msgid "Code Labs"
+msgstr "[Ćóđé Łáƀś ····]"
+
+#: .\templates\base.html:1049
+msgid "Collaboration"
+msgstr "[Ćółłáƀóŕáŧíóń ·····]"
+
+#: .\templates\base.html:1051 .\templates\base.html:1054
+msgid "Chat"
+msgstr "[Ćħáŧ ··]"
+
+#: .\templates\base.html:1057 .\templates\base.html:1060
+msgid "Meetings"
+msgstr "[Mééŧíńǵś ···]"
+
+#: .\templates\base.html:1063 .\templates\base.html:1066
+msgid "Live Sessions"
+msgstr "[Łíʋé Śéśśíóńś ·····]"
+
+#: .\templates\base.html:1069 .\templates\base.html:1072
+msgid "Polls"
+msgstr "[Ṕółłś ··]"
+
+#: .\templates\base.html:1076
+msgid "Records"
+msgstr "[Ŕéćóŕđś ···]"
+
+#: .\templates\base.html:1078 .\templates\base.html:1081
+msgid "Attendance"
+msgstr "[Áŧŧéńđáńćé ····]"
+
+#: .\templates\base.html:1084 .\templates\base.html:1087
+msgid "Calendar"
+msgstr "[Ćáłéńđáŕ ···]"
+
+#: .\templates\base.html:1090 .\templates\base.html:1093
+msgid "Certificates"
+msgstr "[Ćéŕŧíƒíćáŧéś ·····]"
+
+#: .\templates\base.html:1097
+msgid "Settings"
+msgstr "[Śéŧŧíńǵś ···]"
+
+#: .\templates\base.html:1107 .\templates\base.html:1110
+msgid "Audit log"
+msgstr "[Áúđíŧ łóǵ ····]"
+
+#: .\templates\base.html:1129
+msgid "Downloads"
+msgstr "[Đóẃńłóáđś ····]"
+
+#: .\templates\base.html:1173
+msgid "All traffic is encrypted in transit"
+msgstr "[Áłł ŧŕáƒƒíć íś éńćŕýṕŧéđ íń ŧŕáńśíŧ ··············]"
+
+#: .\templates\base.html:1179
+msgid "All systems operational"
+msgstr "[Áłł śýśŧémś óṕéŕáŧíóńáł ·········]"
+
+#: .\templates\partials\language_switcher.html:11
+#: .\templates\partials\language_switcher.html:21
+msgid "Language"
+msgstr "[Łáńǵúáǵé ···]"
+
+#: .\templates\partials\language_switcher.html:11
+msgid "Change language"
+msgstr "[Ćħáńǵé łáńǵúáǵé ······]"

@@ -1,0 +1,16 @@
+{% load al_icons %}{# Shortcut tiles. Context: links (from {% quick_links "<set>" as links %}), optional ql_title, ql_id. #}
+{% if links %}
+<section class="al-qlinks-card"{% if ql_id %} aria-labelledby="{{ ql_id }}"{% endif %}>
+  {% if ql_title %}<h2 class="al-qlinks-card__title"{% if ql_id %} id="{{ ql_id }}"{% endif %}>{{ ql_title }}</h2>{% endif %}
+  <ul class="al-qlinks" role="list">
+    {% for l in links %}
+    <li{% if l.gated %} class="al-role-gated" data-roles="{{ l.roles }}"{% endif %}>
+      <a href="{{ l.href }}" class="al-qlink{% if request.path == l.href %} is-current{% endif %}"{% if request.path == l.href %} aria-current="page"{% endif %}>
+        <span class="al-qlink__ico">{% al_icon l.icon %}</span>
+        <span class="al-qlink__label">{{ l.label }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

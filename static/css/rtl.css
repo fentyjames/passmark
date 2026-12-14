@@ -1,0 +1,77 @@
+/*
+ * RTL layout overrides — loaded only for right-to-left languages (Arabic).
+ * base.html gates this file behind {% if LANGUAGE_BIDI %}.
+ *
+ * The desktop shell is a CSS grid (`var(--rail-col) 1fr var(--ctx-col)`), which
+ * already reverses column order under dir="rtl" — the sidebar lands on the right
+ * and the context column on the left automatically. What CSS grid does NOT flip
+ * is anything positioned with physical left/right or directional box-shadows.
+ * Those targeted fixes live here. Scope is the global chrome + key pages.
+ */
+
+/* ── Sidebar: border sits on the inline-start (left edge in RTL) ── */
+[dir="rtl"] #al-sidebar {
+  border-right: none;
+  border-left: 1px solid var(--t-border);
+}
+
+/* Active nav accent bar moves to the inline-start edge */
+[dir="rtl"] .al-nav-link.active,
+[dir="rtl"] .al-nav-link.nav-active {
+  box-shadow: inset -2px 0 0 var(--t-primary);
+}
+
+/* ── Mobile sidebar drawer slides in from the right ── */
+@media (max-width: 1023px) {
+  [dir="rtl"] #al-sidebar {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+  [dir="rtl"].mobile-sidebar-open #al-sidebar { transform: translateX(0); }
+}
+
+/* ── Right context panel becomes the LEFT context panel ── */
+[dir="rtl"] #al-context {
+  right: auto;
+  left: 0;
+  border-left: none;
+  border-right: 1px solid var(--t-border);
+  transform: translateX(-100%);
+}
+[dir="rtl"].context-open #al-context { transform: translateX(0); }
+
+/* ── Floating action button (＋ → AI/Chat/Help) moves to the inline-start ── */
+[dir="rtl"] #al-float { right: auto; left: 16px; }
+@media (min-width: 1280px) {
+  [dir="rtl"].context-open #al-float { left: calc(var(--context-w) + 16px); right: auto; }
+}
+
+/* ── Skip link anchors to the inline-start ── */
+[dir="rtl"] .skip-link { left: auto; right: 8px; }
+
+/* ── Dropdown menus (theme, avatar, language, org) align to inline-start ── */
+[dir="rtl"] .menu-pop.right-0 { right: auto; left: 0; }
+
+/* ── Toast/top-of-page popups: keep centred (translateX already symmetric) ── */
+
+/* Numerals and code stay LTR even inside RTL prose for readability */
+[dir="rtl"] code, [dir="rtl"] kbd, [dir="rtl"] .pal-kbd, [dir="rtl"] .font-mono {
+  direction: ltr;
+  unicode-bidi: embed;
+}
+
+/* ── Directional icons/glyphs: chevrons, disclosure/prev-next arrows, "→" ── *
+ * Templates tag anything that must point the other way in RTL with `.al-mirror`
+ * (see docs/rtl_guide.md). `inline-block` is required for `transform` to take
+ * on the bare "→"/"←" text spans; it is a no-op for the <svg> cases. */
+[dir="rtl"] .al-mirror {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* Progress-bar fills that are a block child growing by `width:%` already start
+ * from the inline-start edge (right, in RTL) — no rule needed. Absolutely-
+ * positioned scrubber fills (.vc-fill/.vc-buf) have no explicit inset, so they
+ * take their static position and also flip. Only add rules here if a fill is
+ * pinned with a physical `left:0`. */

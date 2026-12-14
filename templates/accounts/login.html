@@ -1,0 +1,872 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Sign In" %} — PassMark Online{% endblock %}
+
+{% block content %}
+{# Scoped rules (tokens only) so the page needs no new Tailwind utilities. #}
+<style>
+  .lg-alt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--t-border); }
+  .lg-alt__lead { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--t-muted); text-align: center; margin: 0 0 4px; }
+  @media (max-width: 360px) { .lg-alt { grid-template-columns: 1fr; } }
+  /* Browser security / school certificate box inside the card */
+  .lg-cert { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 12px 14px;
+    background: var(--t-surf2); border: 1px solid var(--t-border); border-radius: var(--r-card); }
+  .lg-cert > svg { width: 20px; height: 20px; color: var(--t-primary); flex-shrink: 0; margin-top: 2px; }
+  .lg-cert__title { font-size: 0.8125rem; font-weight: 700; color: var(--t-text); margin: 0; }
+  .lg-cert__text { font-size: 0.75rem; line-height: 1.5; color: var(--t-muted2); margin: 2px 0 8px; }
+  .lg-cert__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Help: a floating button on the right that opens a popup above it */
+  .lg-help-fab { position: fixed; z-index: 40; inset-inline-end: 16px; bottom: 16px; box-shadow: var(--elev-2); }
+  .lg-help { position: fixed; z-index: 41; inset-inline-end: 16px; bottom: 72px;
+    width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow-y: auto;
+    background: var(--t-surface); border: 1px solid var(--t-border2); border-radius: var(--r-card); box-shadow: var(--elev-3); }
+  [data-theme="contrast"] .lg-help, [data-theme="contrast"] .lg-help-fab { box-shadow: none; }
+  /* room below the page so the floating button never covers the last links on a phone */
+  @media (max-width: 640px) { html body { padding-bottom: 76px; } }
+  .lg-help__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 16px;
+    background: var(--t-surface); border-bottom: 1px solid var(--t-border); }
+  .lg-help__head > svg { width: 18px; height: 18px; color: var(--t-primary); flex-shrink: 0; }
+  .lg-help__head h2 { flex: 1; font-size: 0.9375rem; font-weight: 700; color: var(--t-text); margin: 0; }
+  .lg-help__close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+    border: 0; background: transparent; color: var(--t-muted2); border-radius: var(--r-control); cursor: pointer; }
+  .lg-help__close:hover { background: var(--t-surf2); color: var(--t-text); }
+  .lg-help__close svg { width: 16px; height: 16px; }
+  .lg-help details + details { border-top: 1px solid var(--t-border); }
+  .lg-help summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 16px;
+    font-size: 0.875rem; font-weight: 600; color: var(--t-text); cursor: pointer; list-style: none; }
+  .lg-help summary::-webkit-details-marker { display: none; }
+  .lg-help summary:hover { background: var(--t-surf2); }
+  .lg-help summary svg { width: 14px; height: 14px; color: var(--t-muted); flex-shrink: 0; transition: transform .15s ease; }
+  .lg-help details[open] summary svg { transform: rotate(180deg); }
+  .lg-help__body { padding: 0 16px 14px; font-size: 0.8125rem; line-height: 1.55; color: var(--t-muted2); }
+  .lg-help__body a, .lg-help__links a { color: var(--t-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .lg-help__links { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-top: 1px solid var(--t-border); font-size: 0.8125rem; }
+  .lg-help__links a { display: inline-flex; align-items: center; min-height: 32px; }
+  @media (prefers-reduced-motion: reduce) { .lg-help summary svg { transition: none; } }
+  html[data-motion="reduce"] .lg-help summary svg { transition: none; }
+
+  /* Replicated Vertical Floating Action Dock (from design.png with Theme Tokens) */
+  .al-action-dock {
+    position: fixed;
+    z-index: 42;
+    inset-inline-end: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 5px;
+    width: 44px;
+    border-radius: 9999px;
+    background: var(--t-surface);
+    border: 1px solid var(--t-border2);
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.06);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease, opacity 0.2s ease;
+    user-select: none;
+  }
+  [data-theme="dark"] .al-action-dock {
+    background: rgba(27, 32, 38, 0.88);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  [data-theme="contrast"] .al-action-dock {
+    background: #000000;
+    border: 2px solid #ffffff;
+    box-shadow: none;
+  }
+  .al-action-dock__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    background: transparent;
+    border: none;
+    color: var(--t-muted2);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  }
+  .al-action-dock__btn:hover {
+    color: var(--t-primary);
+    background: var(--t-surf2);
+    transform: scale(1.08);
+  }
+  .al-action-dock__btn:active {
+    transform: scale(0.95);
+  }
+  .al-action-dock__btn.is-active {
+    color: var(--t-primary);
+  }
+  .al-action-dock__div {
+    width: 20px;
+    height: 1px;
+    background: var(--t-border);
+    margin: 3px 0;
+    opacity: 0.8;
+  }
+  .al-action-dock__pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--t-muted2);
+    padding: 3px 0 1px;
+    line-height: 1;
+    text-align: center;
+    letter-spacing: -0.02em;
+    user-select: none;
+  }
+  .al-action-dock__toast {
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--t-surface);
+    border: 1px solid var(--t-border2);
+    color: var(--t-text);
+    box-shadow: var(--elev-2);
+    pointer-events: none;
+    z-index: 50;
+  }
+  [dir="rtl"] .al-action-dock__toast {
+    right: auto;
+    left: calc(100% + 10px);
+  }
+  /* Phones: the vertical dock sat over the email/password fields. It becomes
+     a short horizontal bar on the bottom-left, beside the Help button, in the
+     space the page already keeps free below the card. */
+  @media (max-width: 640px) {
+    .al-action-dock {
+      top: auto;
+      bottom: 16px;
+      inset-inline-end: auto;
+      inset-inline-start: 16px;
+      transform: none;
+      flex-direction: row;
+      width: auto;
+      height: 44px;
+      padding: 4px 6px;
+      gap: 2px;
+    }
+    .al-action-dock__btn { width: 36px; height: 36px; }
+    .al-action-dock__div { width: 1px; height: 20px; margin: 0 3px; }
+    .al-action-dock__pct { display: none; }
+    .al-action-dock__toast { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); transform: none; }
+    [dir="rtl"] .al-action-dock__toast { left: auto; right: 0; }
+  }
+  /* Very narrow phones: X and Telegram go; "Share link" opens the phone's own
+     share sheet, which offers both. */
+  @media (max-width: 380px) {
+    .al-action-dock__btn--social { display: none; }
+  }
+</style>
+<div x-data="loginForm()" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
+  <div x-show="stage === 'login'">
+  <div class="mb-6 text-center">
+    <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Welcome back" %}</h1>
+    <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto">{% trans "Sign in to continue your WASSCE, BECE, NPSE, JAMB & NECO exam practice, quizzes, and performance reports." %}</p>
+  </div>
+
+  <!-- Info / success notice -->
+  <div x-show="notice" x-cloak x-transition
+       class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+       style="background:var(--t-success-bg); border:1px solid var(--t-success); color:var(--t-success)"
+       role="status">
+    <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/></svg>
+    <span x-text="notice"></span>
+  </div>
+
+  <!-- Error alert -->
+  <div x-show="error" x-cloak x-transition
+       class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+       style="background:var(--t-error-bg); border:1px solid var(--t-error); color:var(--t-error)"
+       role="alert">
+    <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span x-text="error"></span>
+  </div>
+
+  {# .al-field carries the 16px vertical rhythm, so the form drops space-y-4. #}
+  <form @submit.prevent="submit()">
+    <!-- Email -->
+    {% trans "Email or username" as t_email %}
+    {% trans "Pupils: use the username and 6-digit PIN on your class card." as t_email_hint %}
+    {% include "partials/form_field.html" with id="login-email" label=t_email type="text" required=True autocomplete="username" xmodel="email" placeholder="you@example.com" hint=t_email_hint %}
+
+    <!-- Password -->
+    <div class="al-field">
+      {# items-baseline, not items-center: .al-field__label keeps its 6px margin-bottom, which would push "Password" ~3px above the link. #}
+      <div class="flex items-baseline justify-between">
+        <label for="login-password" class="al-field__label">{% trans "Password" %}</label>
+        <button type="button" @click="openForgot()" class="text-xs text-sky hover:text-sky/80 transition-colors">{% trans "Forgot password?" %}</button>
+      </div>
+      <div class="relative">
+        <input id="login-password" name="password" :type="showPw ? 'text' : 'password'" x-model="password" required autocomplete="current-password"
+               placeholder="••••••••"
+               class="al-field__control pr-10" />
+        {% trans "Show password" as t_show_pw %}{% trans "Hide password" as t_hide_pw %}
+        <button type="button" @click="showPw = !showPw"
+                :aria-label="showPw ? '{{ t_hide_pw|escapejs }}' : '{{ t_show_pw|escapejs }}'"
+                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-muted2 transition-colors">
+          <svg x-show="!showPw" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg x-show="showPw" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Remember password / device session -->
+    <div class="flex items-start gap-2.5 mb-4">
+      <input id="login-remember" type="checkbox" x-model="rememberMe"
+             aria-describedby="login-remember-hint"
+             class="mt-0.5 rounded border-border text-sky" />
+      <div class="text-xs leading-snug">
+        <label for="login-remember" class="font-medium text-text cursor-pointer select-none">{% trans "Remember password on this device" %}</label>
+        <p id="login-remember-hint" class="text-muted2 mt-0.5">{% trans "Uncheck on shared school or lab computers." %}</p>
+      </div>
+    </div>
+
+    <!-- Submit -->
+    <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2">
+      <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+      </svg>
+      <span x-text="loading ? gettext('Signing in...') : gettext('Sign in')"></span>
+    </button>
+  </form>
+
+  <div class="lg-alt">
+    <p class="lg-alt__lead">{% trans "Don't have an account?" %}</p>
+    <a href="/register/" class="al-btn al-btn-secondary">{% trans "Create account" %}</a>
+    <a href="/exams/free/" class="al-btn al-btn-secondary">{% trans "Try free mock exam" %}</a>
+  </div>
+  </div><!-- /stage login -->
+
+  <!-- Stage: Forgot password -->
+  <div x-show="stage === 'forgot'" x-cloak>
+    <div class="mb-6 text-center">
+      <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Reset your password" %}</h1>
+      <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto">{% trans "Enter your registered email address or username to receive a password reset link." %}</p>
+    </div>
+
+    <div x-show="error" x-cloak x-transition
+         class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+         style="background:var(--t-error-bg); border:1px solid var(--t-error); color:var(--t-error)"
+         role="alert">
+      <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="error"></span>
+    </div>
+
+    <div x-show="forgotSent" x-cloak role="status"
+         class="mb-5 px-4 py-3 rounded-xl text-sm"
+         style="background:var(--t-success-bg); border:1px solid var(--t-success); color:var(--t-success)">
+      <p x-text="forgotSent"></p>
+    </div>
+
+    <form x-show="!forgotSent" @submit.prevent="submitForgotRequest()">
+      <div class="al-field">
+        <label for="forgot-email" class="al-field__label">{% trans "Email or username" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-email" type="text" x-model="email" required aria-required="true" autocomplete="username" autocapitalize="none"
+               placeholder="you@example.com" class="al-field__control" />
+      </div>
+
+      <div class="al-field">
+        <label for="forgot-note" class="al-field__label">{% trans "Note for your administrator (optional)" %}</label>
+        <input id="forgot-note" type="text" x-model="forgotNote" maxlength="200" autocomplete="off"
+               placeholder="{% trans 'e.g. Class / Student ID or lab room' %}"
+               aria-describedby="forgot-note-hint" class="al-field__control" />
+        <p id="forgot-note-hint" class="al-field__hint">{% trans "Optional note for your school or platform administrator." %}</p>
+      </div>
+
+      <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2">
+        <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+        <span x-text="loading ? gettext('Sending request...') : gettext('Request password reset')"></span>
+      </button>
+    </form>
+
+    <div class="text-center text-sm text-muted mt-5 space-y-2">
+      <div>
+        <button type="button" class="text-sky hover:text-sky/80 font-medium transition-colors"
+                @click="openForgotMfa()">{% trans "Have a 2FA authenticator or recovery code? Reset immediately" %}</button>
+      </div>
+      <div>
+        <button type="button" class="text-muted hover:text-muted2 transition-colors"
+                @click="backToLogin()">{% trans "Back to sign in" %}</button>
+      </div>
+    </div>
+  </div><!-- /stage forgot -->
+
+  <!-- Stage: Self-service reset via 2FA / Recovery Code -->
+  <div x-show="stage === 'forgot_mfa'" x-cloak>
+    <div class="mb-6 text-center">
+      <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Reset with two-factor code" %}</h1>
+      <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto" x-show="!forgotUseRecovery">{% trans "Verify your email and 6-digit authenticator code to set a new password immediately." %}</p>
+      <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto" x-show="forgotUseRecovery" x-cloak>{% trans "Verify your email and one of your single-use recovery codes to set a new password immediately." %}</p>
+    </div>
+
+    <div x-show="error" x-cloak x-transition
+         class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+         style="background:var(--t-error-bg); border:1px solid var(--t-error); color:var(--t-error)"
+         role="alert">
+      <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span x-text="error"></span>
+    </div>
+
+    <form @submit.prevent="submitForgotMfa()">
+      <div class="al-field">
+        <label for="forgot-mfa-email" class="al-field__label">{% trans "Email address" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-mfa-email" type="email" x-model="email" required aria-required="true" autocomplete="email"
+               placeholder="you@example.com" class="al-field__control" />
+      </div>
+
+      <div class="al-field" x-show="!forgotUseRecovery">
+        <label for="forgot-mfa-otp" class="al-field__label">{% trans "Authentication code" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-mfa-otp" type="text" x-model="forgotOtp" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" pattern="[0-9]*" placeholder="123456" class="al-field__control" />
+      </div>
+
+      <div class="al-field" x-show="forgotUseRecovery" x-cloak>
+        <label for="forgot-mfa-recovery" class="al-field__label">{% trans "Recovery code" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-mfa-recovery" type="text" x-model="forgotRecoveryCode" autocomplete="one-time-code"
+               placeholder="a1b2c-d3e4f" class="al-field__control" />
+      </div>
+
+      <div class="al-field">
+        <label for="forgot-mfa-pw1" class="al-field__label">{% trans "New password" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-mfa-pw1" :type="showPw ? 'text' : 'password'" x-model="forgotPw1" required aria-required="true"
+               minlength="8" autocomplete="new-password" aria-describedby="forgot-mfa-pw-hint" class="al-field__control" />
+        <p id="forgot-mfa-pw-hint" class="al-field__hint">{% trans "At least 8 characters. Avoid common words and your name." %}</p>
+      </div>
+
+      <div class="al-field">
+        <label for="forgot-mfa-pw2" class="al-field__label">{% trans "Confirm new password" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="forgot-mfa-pw2" :type="showPw ? 'text' : 'password'" x-model="forgotPw2" required aria-required="true"
+               minlength="8" autocomplete="new-password" class="al-field__control" />
+      </div>
+
+      <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2">
+        <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+        <span x-text="loading ? gettext('Resetting password...') : gettext('Change password')"></span>
+      </button>
+    </form>
+
+    <div class="text-center text-sm text-muted mt-5 space-y-1.5">
+      <div>
+        <button type="button" class="text-sky hover:text-sky/80 font-medium transition-colors"
+                @click="forgotUseRecovery = !forgotUseRecovery; error = ''"
+                x-text="forgotUseRecovery ? gettext('Use your authenticator app instead') : gettext('Use a recovery code instead')"></button>
+      </div>
+      <div>
+        <button type="button" class="text-muted hover:text-muted2 transition-colors"
+                @click="openForgot()">{% trans "Request a reset from your school administrator instead" %}</button>
+      </div>
+      <div>
+        <button type="button" class="text-muted hover:text-muted2 transition-colors"
+                @click="backToLogin()">{% trans "Back to sign in" %}</button>
+      </div>
+    </div>
+  </div><!-- /stage forgot_mfa -->
+
+  {% include "accounts/_mfa_challenge.html" %}
+</div>
+{% endblock %}
+
+{% block overlays %}
+<div x-data="{ open: false }" @keydown.escape.window="if (open) { open = false; $refs.fab.focus() }"
+     @click.window="if (open && !$el.contains($event.target)) open = false">
+  <button type="button" class="al-btn al-btn-secondary lg-help-fab" x-ref="fab"
+          aria-haspopup="dialog" aria-controls="lg-help" :aria-expanded="open ? 'true' : 'false'"
+          @click="open = !open; if (open) $nextTick(() => $refs.close.focus())">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.1 9a3 3 0 015.8 1c0 2-3 2.5-3 4M12 17h.01"/></svg>
+    {% trans "Help" %}
+  </button>
+  <section class="lg-help" id="lg-help" role="dialog" aria-labelledby="lg-help-title" x-show="open" x-cloak>
+  <div class="lg-help__head">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.1 9a3 3 0 015.8 1c0 2-3 2.5-3 4M12 17h.01"/></svg>
+    <h2 id="lg-help-title">{% trans "Help with signing in" %}</h2>
+    <button type="button" class="lg-help__close" x-ref="close" aria-label="{% trans 'Close help' %}"
+            @click="open = false; $refs.fab.focus()">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <details>
+    <summary>{% trans "What do I sign in with?" %}<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="lg-help__body">{% trans "Teachers, parents and older students use their email address and password. Pupils who joined with a class code use the username and 6-digit PIN printed on their class card." %}</div>
+  </details>
+  <details>
+    <summary>{% trans "I forgot my password or PIN" %}<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="lg-help__body">{% trans "Choose Forgot password? above the password box. Your school administrator is told and gives you a single-use reset link. For a forgotten PIN, ask your class teacher to reset it." %}</div>
+  </details>
+  <details>
+    <summary>{% trans "My account is locked" %}<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="lg-help__body">{% trans "After five wrong tries an account is locked for a short time to keep it safe: 15 minutes for a PIN, 30 minutes for a password. Wait and try again, or ask your teacher or administrator to unlock it." %}</div>
+  </details>
+  <details>
+    <summary>{% trans "I am new here" %}<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="lg-help__body">
+      {% trans "Students and parents can create an account straight away. Teachers and schools apply first and can use everything once the application is approved." %}
+      <a href="/register/">{% trans "Create account" %}</a>
+    </div>
+  </details>
+  <details>
+    <summary>{% trans "Using a shared computer?" %}<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="lg-help__body">{% trans "Untick Remember password on this device before you sign in, and sign out when you finish so the next person cannot open your account." %}</div>
+  </details>
+  <div class="lg-help__links">
+    <a href="/">{% trans "Home" %}</a>
+    <a href="/exams/practice/">{% trans "CBT Exam Hall" %}</a>
+    <a href="/pricing/">{% trans "Plans & Pricing" %}</a>
+  </div>
+</section>
+</div>
+
+<!-- Vertical Floating Action Dock -->
+<aside class="al-action-dock" x-data="loginActionDock()" aria-label="{% trans 'Quick Actions' %}">
+  <!-- 1. X (Twitter) -->
+  <button type="button" class="al-action-dock__btn al-action-dock__btn--social" @click="shareX()"
+          data-tip="{% trans 'Share on X' %}" aria-label="{% trans 'Share on X' %}" title="{% trans 'Share on X' %}">
+    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+    </svg>
+  </button>
+
+  <!-- 2. Telegram -->
+  <button type="button" class="al-action-dock__btn al-action-dock__btn--social" @click="shareTelegram()"
+          data-tip="{% trans 'Share on Telegram' %}" aria-label="{% trans 'Share on Telegram' %}" title="{% trans 'Share on Telegram' %}">
+    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m20.665 3.717-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l-.313 4.674c.458 0 .66-.21.916-.457l2.199-2.138 4.574 3.379c.844.464 1.45.224 1.66-.782l3-14.13c.308-1.233-.473-1.794-1.212-1.453z"/>
+    </svg>
+  </button>
+
+  <!-- 3. Share Link -->
+  <button type="button" class="al-action-dock__btn" @click="shareLink()"
+          data-tip="{% trans 'Share link' %}" aria-label="{% trans 'Share link' %}" title="{% trans 'Share link' %}">
+    <svg class="w-3.5 h-3.5 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+    </svg>
+  </button>
+
+  <!-- Divider 1 -->
+  <div class="al-action-dock__div" aria-hidden="true"></div>
+
+  <!-- 4. Theme Switcher (Sun / Moon) -->
+  <button type="button" class="al-action-dock__btn" @click="toggleTheme()"
+          :data-tip="isDark ? '{{ _("Switch to Light Mode")|escapejs }}' : '{{ _("Switch to Dark Mode")|escapejs }}'"
+          :aria-label="isDark ? '{{ _("Switch to Light Mode")|escapejs }}' : '{{ _("Switch to Dark Mode")|escapejs }}'"
+          :title="isDark ? '{{ _("Switch to Light Mode")|escapejs }}' : '{{ _("Switch to Dark Mode")|escapejs }}'">
+    <!-- Sun icon (shown in Dark mode) -->
+    <svg x-show="isDark" class="w-3.5 h-3.5 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="5"/>
+      <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+      <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+    </svg>
+    <!-- Moon icon (shown in Light mode) -->
+    <svg x-show="!isDark" x-cloak class="w-3.5 h-3.5 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+    </svg>
+  </button>
+
+  <!-- Divider 2 -->
+  <div class="al-action-dock__div" aria-hidden="true"></div>
+
+  <!-- 5. Bookmark -->
+  <button type="button" class="al-action-dock__btn" :class="{ 'is-active': isBookmarked }" @click="toggleBookmark()"
+          :data-tip="isBookmarked ? '{{ _("Remove bookmark")|escapejs }}' : '{{ _("Bookmark page")|escapejs }}'"
+          :aria-label="isBookmarked ? '{{ _("Remove bookmark")|escapejs }}' : '{{ _("Bookmark page")|escapejs }}'"
+          :title="isBookmarked ? '{{ _("Remove bookmark")|escapejs }}' : '{{ _("Bookmark page")|escapejs }}'">
+    <svg class="w-3.5 h-3.5 stroke-current" :class="isBookmarked ? 'fill-primary' : 'fill-none'" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+    </svg>
+  </button>
+
+  <!-- 6. Scroll Percentage -->
+  <div class="al-action-dock__pct" x-text="scrollPct + '%'" aria-label="{% trans 'Scroll position' %}">93%</div>
+
+  <!-- 7. Back to Top Chevron Up -->
+  <button type="button" class="al-action-dock__btn" @click="scrollToTop()"
+          data-tip="{% trans 'Back to top' %}" aria-label="{% trans 'Scroll to top' %}" title="{% trans 'Scroll to top' %}">
+    <svg class="w-3.5 h-3.5 fill-none stroke-current" viewBox="0 0 24 24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 15l-6-6-6 6"/>
+    </svg>
+  </button>
+
+  <!-- Interactive Feedback Toast -->
+  <div x-show="toastVisible" x-cloak x-transition
+       class="al-action-dock__toast" x-text="toastMsg" role="status"></div>
+</aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Redirect if already logged in (only when user navigated directly to login, NOT when redirected here via ?next=)
+  const initialNext = new URLSearchParams(window.location.search).get('next');
+  if (!initialNext && Auth.isLoggedIn()) {
+    const loopKey = 'al_login_redir_ts';
+    const lastRedir = parseInt(sessionStorage.getItem(loopKey) || '0', 10);
+    const now = Date.now();
+    // Guard against infinite reload/redirect loops if dashboard or another page bounces user back here
+    if (now - lastRedir > 5000) {
+      sessionStorage.setItem(loopKey, String(now));
+      const t = Auth.getToken();
+      if (t) {
+        document.cookie = 'al_access=' + encodeURIComponent(t) + '; path=/; SameSite=Lax';
+      }
+      window.location.href = '/dashboard/';
+    } else {
+      // Loop detected: clear stale credentials and stay on login page
+      Auth.clear();
+      sessionStorage.removeItem(loopKey);
+    }
+  }
+
+  // Where to go after sign-in. Only a path on this site is accepted: "//host",
+  // "/\host", "https://host" and "javascript:" are refused (open redirect, audit F-01).
+  // The check runs on the URL the browser would actually load, after it strips
+  // tabs/newlines and turns "\" into "/", so encoded tricks resolve first.
+  function alServerError() {
+    return gettext('The server could not sign you in just now. Please try again in a moment.');
+  }
+
+  function alSafeNext(raw) {
+    if (!raw || raw.charAt(0) !== '/') return null;
+    let u;
+    try { u = new URL(raw, window.location.origin); } catch { return null; }
+    if (u.origin !== window.location.origin) return null;
+    const out = u.pathname + u.search + u.hash;
+    if (!/^\/(?![\/\\])/.test(out)) return null;
+    if (u.pathname === '/login' || u.pathname.startsWith('/login/')) return null;
+    return out;
+  }
+
+  function loginForm() {
+    let savedEmail = '';
+    let savedRemember = true;
+    try {
+      savedEmail = localStorage.getItem('al-remember-email') || '';
+      savedRemember = localStorage.getItem('al-remember-me') !== '0';
+    } catch {}
+    return {
+      email: savedEmail,
+      password: '',
+      rememberMe: savedRemember,
+      showPw: false,
+      loading: false,
+      error: '',
+      notice: new URLSearchParams(window.location.search).get('deleted') === '1'
+        ? gettext('Your account has been deleted successfully.')
+        : '',
+      stage: 'login',
+      mfaToken: '',
+      otp: '',
+      recoveryCode: '',
+      useRecovery: false,
+      mfaI18n: {},
+      forgotNote: '',
+      forgotSent: '',
+      forgotOtp: '',
+      forgotRecoveryCode: '',
+      forgotUseRecovery: false,
+      forgotPw1: '',
+      forgotPw2: '',
+
+      persistRememberedCredentials() {
+        try {
+          if (this.rememberMe && this.email) {
+            localStorage.setItem('al-remember-email', this.email.trim());
+            localStorage.setItem('al-remember-me', '1');
+            if (window.PasswordCredential && navigator.credentials && navigator.credentials.store && this.password) {
+              const cred = new window.PasswordCredential({ id: this.email.trim(), password: this.password });
+              navigator.credentials.store(cred).catch(() => {});
+            }
+          } else {
+            localStorage.removeItem('al-remember-email');
+            localStorage.setItem('al-remember-me', '0');
+          }
+        } catch {}
+      },
+
+      openForgot() {
+        this.stage = 'forgot';
+        this.error = '';
+        this.notice = '';
+        this.forgotSent = '';
+      },
+
+      openForgotMfa() {
+        this.stage = 'forgot_mfa';
+        this.error = '';
+        this.notice = '';
+        this.forgotOtp = '';
+        this.forgotRecoveryCode = '';
+        this.forgotPw1 = '';
+        this.forgotPw2 = '';
+      },
+
+      backToLogin() {
+        this.stage = 'login'; this.error = ''; this.otp = '';
+        this.recoveryCode = ''; this.useRecovery = false; this.mfaToken = '';
+        this.forgotSent = ''; this.forgotOtp = ''; this.forgotRecoveryCode = '';
+        this.forgotPw1 = ''; this.forgotPw2 = '';
+      },
+
+      async submitForgotRequest() {
+        this.error = ''; this.forgotSent = '';
+        if (this.email && this.email.indexOf('@') === -1) {
+          this.error = gettext('Ask your teacher to reset your PIN.');
+          return;
+        }
+        this.loading = true;
+        try {
+          const res = await fetch('/api/v1/auth/password-reset/request/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: this.email, note: this.forgotNote }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const fe = data.field_errors || data;
+            this.error = (fe && fe.email) ? [].concat(fe.email).join(' ') : (data.detail || gettext('Could not submit request.'));
+            return;
+          }
+          this.forgotSent = data.detail || gettext('If an account exists for that email, your school administrator has been notified on the hub.');
+          this.forgotNote = '';
+        } catch {
+          this.error = gettext('Network error. Please check your connection.');
+        } finally {
+          this.loading = false;
+        }
+      },
+
+      async submitForgotMfa() {
+        this.error = '';
+        if (this.forgotPw1 !== this.forgotPw2) {
+          this.error = gettext('The passwords do not match.');
+          return;
+        }
+        this.loading = true;
+        try {
+          const body = {
+            email: this.email,
+            new_password: this.forgotPw1,
+            new_password_confirm: this.forgotPw2,
+          };
+          if (this.forgotUseRecovery) {
+            body.recovery_code = this.forgotRecoveryCode;
+          } else {
+            body.otp = this.forgotOtp;
+          }
+          const res = await fetch('/api/v1/auth/password-reset/mfa/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const fe = data.field_errors || data;
+            this.error = (fe && fe.new_password)
+              ? [].concat(fe.new_password).join(' ')
+              : (data.detail || gettext('Invalid email or verification code.'));
+            return;
+          }
+          this.password = '';
+          this.backToLogin();
+          this.notice = data.detail || gettext('Your password has been changed. You can now sign in.');
+        } catch {
+          this.error = gettext('Network error. Please check your connection.');
+        } finally {
+          this.loading = false;
+        }
+      },
+
+      async verifyMfa() {
+        this.loading = true; this.error = '';
+        try {
+          const body = this.useRecovery
+            ? { mfa_token: this.mfaToken, recovery_code: this.recoveryCode }
+            : { mfa_token: this.mfaToken, otp: this.otp };
+          const res = await fetch('/api/v1/auth/mfa/verify/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status >= 500) { this.error = alServerError(); return; }
+          if (!res.ok) {
+            this.error = data.detail || this.mfaI18n.invalidCode;
+            return;
+          }
+          this.persistRememberedCredentials();
+          Auth.setTokens(data.access, data.refresh);
+          const userRes = await fetch('/api/v1/users/me/', {
+            headers: { 'Authorization': 'Bearer ' + data.access }
+          });
+          if (userRes.ok) Auth.setUser(await userRes.json());
+          window.location.href = alSafeNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard/?resume=1';
+        } catch {
+          this.error = gettext('Network error. Please check your connection.');
+        } finally {
+          this.loading = false;
+        }
+      },
+
+      async submit() {
+        this.loading = true;
+        this.error = '';
+        this.notice = '';
+        try {
+          const res = await fetch('/api/v1/auth/login/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: this.email,
+              password: this.password,
+              remember_me: this.rememberMe,
+              device_token: Auth.deviceToken(),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          // A 5xx is the server, not the user's connection (audit F-05).
+          if (res.status >= 500) { this.error = alServerError(); return; }
+          if (res.ok && data.mfa_required) {
+            this.mfaToken = data.mfa_token;
+            this.error = '';
+            this.stage = 'challenge';
+            return;
+          }
+          if (!res.ok) {
+            this.error = data.detail || data.non_field_errors?.[0] || gettext('Invalid credentials. Please try again.');
+            return;
+          }
+          this.persistRememberedCredentials();
+          Auth.setTokens(data.access, data.refresh);
+          // Fetch user profile
+          const userRes = await fetch('/api/v1/users/me/', {
+            headers: { 'Authorization': 'Bearer ' + data.access }
+          });
+          if (userRes.ok) Auth.setUser(await userRes.json());
+          window.location.href = alSafeNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard/?resume=1';
+        } catch {
+          this.error = gettext('Network error. Please check your connection.');
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
+  }
+
+  function loginActionDock() {
+    return {
+      isDark: false,
+      isBookmarked: false,
+      scrollPct: 100,
+      toastVisible: false,
+      toastMsg: '',
+      toastTimeout: null,
+
+      init() {
+        const theme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('al-theme') || 'light';
+        this.isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        try {
+          this.isBookmarked = localStorage.getItem('al-bookmarked-login') === '1';
+        } catch (e) {}
+        this.updateScroll();
+        window.addEventListener('scroll', () => this.updateScroll(), { passive: true });
+        window.addEventListener('resize', () => this.updateScroll(), { passive: true });
+      },
+
+      updateScroll() {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        if (scrollable <= 0) {
+          this.scrollPct = 100;
+        } else {
+          this.scrollPct = Math.min(100, Math.max(0, Math.round((window.scrollY / scrollable) * 100)));
+        }
+      },
+
+      shareX() {
+        const url = encodeURIComponent(window.location.href);
+        const text = encodeURIComponent('PassMark Online - Sign in to access courses, classes and school records.');
+        window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener,noreferrer,width=550,height=420');
+      },
+
+      shareTelegram() {
+        const url = encodeURIComponent(window.location.href);
+        const text = encodeURIComponent('PassMark Online - Sign in to access courses, classes and school records.');
+        window.open(`https://t.me/share/url?url=${url}&text=${text}`, '_blank', 'noopener,noreferrer');
+      },
+
+      async shareLink() {
+        const shareData = {
+          title: 'PassMark Online',
+          text: 'Sign in to PassMark Online',
+          url: window.location.href,
+        };
+        if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+          try {
+            await navigator.share(shareData);
+            return;
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          this.showToast(window.gettext ? gettext('Link copied to clipboard!') : 'Link copied to clipboard!');
+        } catch (e) {
+          this.showToast(window.gettext ? gettext('Link ready to share') : 'Link ready to share');
+        }
+      },
+
+      toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        this.isDark = next === 'dark';
+        try { localStorage.setItem('al-theme', next); } catch (e) {}
+        document.documentElement.setAttribute('data-theme', next);
+        this.showToast(this.isDark ? (window.gettext ? gettext('Dark theme activated') : 'Dark theme activated') : (window.gettext ? gettext('Light theme activated') : 'Light theme activated'));
+      },
+
+      toggleBookmark() {
+        this.isBookmarked = !this.isBookmarked;
+        try {
+          localStorage.setItem('al-bookmarked-login', this.isBookmarked ? '1' : '0');
+        } catch (e) {}
+        const bookmarkedMsg = window.gettext ? gettext('Page bookmarked! (Press Ctrl+D to save in browser)') : 'Page bookmarked! (Press Ctrl+D to save in browser)';
+        const removedMsg = window.gettext ? gettext('Bookmark removed') : 'Bookmark removed';
+        this.showToast(this.isBookmarked ? bookmarkedMsg : removedMsg);
+      },
+
+      scrollToTop() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      showToast(msg) {
+        this.toastMsg = msg;
+        this.toastVisible = true;
+        clearTimeout(this.toastTimeout);
+        this.toastTimeout = setTimeout(() => {
+          this.toastVisible = false;
+        }, 2200);
+      }
+    };
+  }
+</script>
+{% endblock %}

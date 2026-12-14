@@ -1,0 +1,8 @@
+{# One numeric field of the Exam simulator section on system_config.html. #}
+<div class="al-field">
+  <label class="al-field__label" for="exams-{{ name }}">{{ label }}</label>
+  <input id="exams-{{ name }}" class="al-field__control" type="number" inputmode="numeric" min="{{ lo }}" max="{{ hi }}"
+         x-model.number="forms.exams.{{ name }}" aria-describedby="exams-{{ name }}-hint">
+  <p class="al-field__hint" id="exams-{{ name }}-hint">{{ help }} <span x-text="hint('exams','{{ name }}')"></span></p>
+  <p class="al-field__error" role="alert" x-show="errors.exams.{{ name }}" x-text="errors.exams.{{ name }}"></p>
+</div>

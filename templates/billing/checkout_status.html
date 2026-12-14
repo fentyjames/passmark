@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{% block title %}{% trans "Order Status" %} {{ order.reference }} — PassMark Online{% endblock %}
+{% block nav_billing %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 max-w-2xl mx-auto space-y-6" x-data="checkoutStatusPage()">
+  <section class="bg-surface border border-border rounded-2xl p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div>
+        <p class="text-xs font-mono text-muted">{{ order.reference }}</p>
+        <h1 class="text-xl font-extrabold text-text mt-0.5">{{ order.plan.name }}</h1>
+      </div>
+      <span class="px-3 py-1 rounded-full text-xs font-bold uppercase
+        {% if order.status == 'paid' %}bg-success-subtle text-green
+        {% elif order.status == 'awaiting_verification' %}bg-warning-subtle text-amber
+        {% elif order.status == 'failed' or order.status == 'cancelled' or order.status == 'refunded' %}bg-error-subtle text-error
+        {% else %}bg-surf2 text-muted2{% endif %}">
+        {{ order.get_status_display }}
+      </span>
+    </div>
+
+    <dl class="grid grid-cols-2 gap-3 text-sm">
+      <div>
+        <dt class="text-xs text-muted">{% trans "Amount" %}</dt>
+        <dd class="font-bold text-text">{{ order.currency }} {{ order.amount }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs text-muted">{% trans "Payment Gateway" %}</dt>
+        <dd class="font-semibold text-text uppercase">{{ order.gateway }}</dd>
+      </div>
+    </dl>
+
+    {% if order.status == 'paid' %}
+    <div class="p-4 rounded-xl bg-success-subtle border border-green/30 text-sm text-text space-y-2">
+      <p class="font-bold text-green">{% trans "Payment verified! Your PassMark Online exam access is active." %}</p>
+      <p class="text-xs text-muted2">{% trans "Your entitlement was minted after server-to-server payment confirmation." %}</p>
+      <div class="flex flex-wrap gap-2 pt-2">
+        <a href="/exams/practice/" class="al-btn al-btn-primary al-btn-sm">{% trans "Go to CBT Exam Hall" %}</a>
+        <a href="/quizzes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Take Premium Quizzes" %}</a>
+        {% if request.user.is_authenticated %}
+        <a href="/api/v1/billing/orders/{{ order.id }}/receipt.pdf" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download PDF Receipt" %}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% elif order.gateway == 'orange_money' or order.gateway == 'afrimoney' or order.gateway == 'bank_transfer' %}
+    <div class="p-4 rounded-xl bg-surf2 border border-border space-y-3">
+      <h2 class="text-sm font-bold text-text">{% trans "Submit Mobile Money / Bank Transfer Reference" %}</h2>
+      <p class="text-xs text-muted2">
+        {% if order.status == 'awaiting_verification' %}
+          {% trans "Your payment reference has been received and is awaiting finance verification. You can update the reference or upload a receipt screenshot below if needed." %}
+        {% else %}
+          {% trans "Complete your transfer for the exact order amount, then submit your transaction ID / SMS reference and optional receipt image below." %}
+        {% endif %}
+      </p>
+      {% if request.user.is_authenticated %}
+      <form @submit.prevent="submitProof()" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="al-field">
+            <label for="chk-ref" class="al-field__label">{% trans "Transaction Reference / ID" %}</label>
+            <input id="chk-ref" type="text" x-model="payerReference" required class="al-field__control" placeholder="e.g. OM261212.1430.A8821" />
+          </div>
+          <div class="al-field">
+            <label for="chk-phone" class="al-field__label">{% trans "Payer Phone Number" %}</label>
+            <input id="chk-phone" type="tel" x-model="payerPhone" class="al-field__control" placeholder="e.g. +232 76 123456" />
+          </div>
+        </div>
+        <div class="al-field">
+          <label for="chk-file" class="al-field__label">{% trans "Payment Slip / Screenshot (optional PNG, JPG, PDF)" %}</label>
+          <input id="chk-file" type="file" x-ref="fileInput" accept="image/png,image/jpeg,image/webp,application/pdf" class="al-field__control" />
+        </div>
+        <p x-show="msg" x-cloak class="text-xs font-semibold" :class="ok ? 'text-green' : 'text-error'" x-text="msg"></p>
+        <button type="submit" :disabled="submitting" class="al-btn al-btn-primary al-btn-sm">
+          <span x-text="submitting ? '{{ _("Submitting…")|escapejs }}' : '{{ _("Submit Payment Proof")|escapejs }}'"></span>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% else %}
+    <div class="p-4 rounded-xl bg-surf2 border border-border text-sm space-y-2">
+      {% if cancelled %}
+      <p class="font-bold text-error">{% trans "Checkout was cancelled before payment completed." %}</p>
+      {% else %}
+      <p class="font-semibold text-text">{% trans "Awaiting confirmed payment notification from gateway." %}</p>
+      <p class="text-xs text-muted2">{% trans "PassMark Online never grants paid access from browser URLs alone — access activates automatically as soon as the signed webhook or server verification completes." %}</p>
+      {% endif %}
+      <div class="flex flex-wrap gap-2 pt-2">
+        <button type="button" onclick="window.location.reload()" class="al-btn al-btn-secondary al-btn-sm">{% trans "Refresh Status" %}</button>
+        <a href="/pricing/" class="al-btn al-btn-ghost al-btn-sm">{% trans "Back to Plans" %}</a>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+function checkoutStatusPage() {
+  return {
+    payerReference: '{{ order.payer_reference|escapejs }}',
+    payerPhone: '{{ order.payer_phone|escapejs }}',
+    submitting: false,
+    msg: '',
+    ok: false,
+    async submitProof() {
+      this.submitting = true;
+      this.msg = '';
+      try {
+        const fd = new FormData();
+        fd.append('payer_reference', this.payerReference);
+        fd.append('payer_phone', this.payerPhone);
+        const f = this.$refs.fileInput && this.$refs.fileInput.files[0];
+        if (f) fd.append('evidence_file', f);
+        const res = await Auth.apiFetch('/api/v1/billing/orders/{{ order.id }}/proof/', {
+          method: 'POST',
+          body: fd,
+          progress: false,
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.ok = true;
+          this.msg = 'Payment proof submitted! Status is now awaiting admin verification.';
+        } else {
+          this.ok = false;
+          this.msg = data.detail || 'Could not submit payment proof.';
+        }
+      } catch {
+        this.ok = false;
+        this.msg = 'Network error while uploading proof.';
+      } finally {
+        this.submitting = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,698 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Institutional Roles & Permissions" %} — PassMark Online{% endblock %}
+{% block nav_admin_roles %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Institutional Roles & Granular ABAC" as t_title %}
+{% trans "Configure custom institutional roles, assign scoped permissions (Campus, Department, Class Arm), and manage temporary administrative delegations." as t_desc %}
+
+<div x-data="rolesAdmin()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <!-- KPI Overview -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Roles Configured" %}</div>
+      <div class="text-2xl font-bold text-text" x-text="roles.length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Role Templates" %}</div>
+      <div class="text-2xl font-bold text-sky" x-text="roles.filter(r => r.is_system_template).length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Active User Assignments" %}</div>
+      <div class="text-2xl font-bold text-success" x-text="assignments.filter(a => a.is_active).length">0</div>
+    </div>
+    <div class="al-card p-4">
+      <div class="text-xs uppercase font-medium text-muted mb-1">{% trans "Temporary Delegations" %}</div>
+      <div class="text-2xl font-bold text-warning" x-text="tempPermissions.length">0</div>
+    </div>
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div role="tablist" aria-label="{% trans 'Role management tabs' %}" class="flex items-center gap-1.5 border-b border-border mb-6 overflow-x-auto pb-1 scrollbar-none flex-nowrap sm:flex-wrap">
+    <button type="button" role="tab" @click="tab = 'roles'"
+            :aria-selected="tab === 'roles' ? 'true' : 'false'"
+            :tabindex="tab === 'roles' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'roles' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Roles & Templates" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'roles' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="roles.length"></span>
+    </button>
+    <button type="button" role="tab" @click="tab = 'assignments'"
+            :aria-selected="tab === 'assignments' ? 'true' : 'false'"
+            :tabindex="tab === 'assignments' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'assignments' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Scoped User Assignments" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'assignments' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="assignments.length"></span>
+    </button>
+    <button type="button" role="tab" @click="tab = 'temporary'"
+            :aria-selected="tab === 'temporary' ? 'true' : 'false'"
+            :tabindex="tab === 'temporary' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'temporary' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Temporary Delegations" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'temporary' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="tempPermissions.length"></span>
+    </button>
+    <button type="button" role="tab" @click="tab = 'escalations'"
+            :aria-selected="tab === 'escalations' ? 'true' : 'false'"
+            :tabindex="tab === 'escalations' ? 0 : -1"
+            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm -mb-px border-b-2 font-medium rounded-t-control transition-all duration-150 whitespace-nowrap"
+            :class="tab === 'escalations' ? 'border-sky text-sky font-semibold bg-sky/5 shadow-xs' : 'border-transparent text-muted2 hover:text-text hover:bg-surf2/80'">
+      <span>{% trans "Escalation Requests" %}</span>
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+            :class="tab === 'escalations' ? 'bg-sky/15 text-sky' : 'bg-surf2 text-muted2 border border-border/60'"
+            x-text="escalations.length"></span>
+    </button>
+  </div>
+
+  <!-- TAB 1: Roles & Templates -->
+  <div x-show="tab === 'roles'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <input type="search" x-model="searchRole" placeholder="{% trans 'Search role name...' %}"
+             class="al-field__control text-sm py-1.5 px-3 rounded-lg border border-border w-64">
+      <div class="flex gap-2">
+        <button type="button" @click="openCreateRoleModal()" class="al-btn al-btn-primary al-btn-sm inline-flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>{% trans "Create Custom Role" %}</span>
+        </button>
+      </div>
+    </div>
+
+    <div x-show="loadingRoles" class="p-8 text-center text-muted">{% trans "Loading institutional roles..." %}</div>
+
+    <div x-show="!loadingRoles && filteredRoles().length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No roles found matching search." %}
+    </div>
+
+    <div x-show="!loadingRoles && filteredRoles().length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <template x-for="r in filteredRoles()" :key="r.id">
+        <div class="al-card p-5 flex flex-col justify-between hover:border-sky/40 transition-colors">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 class="font-bold text-text text-base" x-text="r.name"></h3>
+                <span class="inline-block text-xs font-mono px-2 py-0.5 rounded bg-surf2 border border-border text-muted" x-text="r.code"></span>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                    :class="r.is_system_template ? 'bg-sky/10 text-sky' : 'bg-success/10 text-success'"
+                    x-text="r.is_system_template ? '{{ _("Standard Template")|escapejs }}' : '{{ _("Custom Role")|escapejs }}'"></span>
+            </div>
+            <p class="text-xs text-muted2 mb-3" x-text="r.description || '{{ _("No description provided.")|escapejs }}'"></p>
+            <div class="text-xs text-muted space-y-1 mb-2">
+              <div class="flex items-center justify-between">
+                <span>{% trans "Assigned Permissions:" %}</span>
+                <span class="font-bold text-text" x-text="(r.permissions_list || []).length"></span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span>{% trans "Applies at Hierarchy:" %}</span>
+                <span class="font-mono text-text" x-text="r.hierarchy_level || 'institution'"></span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-border flex items-center justify-between text-xs">
+            <span class="text-muted" x-text="r.is_active ? '✅ {{ _("Active")|escapejs }}' : '❌ {{ _("Disabled")|escapejs }}'"></span>
+            <button type="button" @click="openAssignModalForRole(r)" class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5">
+              {% trans "Assign Users" %}
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- TAB 2: Scoped User Assignments -->
+  <div x-show="tab === 'assignments'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-sm text-muted">
+        {% trans "Granular institutional role assignments with scope boundaries (Campus, Department, Class Arm)." %}
+      </div>
+      <button type="button" @click="showAssignModal = true" class="al-btn al-btn-primary al-btn-sm">
+        {% trans "Assign User Role" %}
+      </button>
+    </div>
+
+    <div x-show="assignments.length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No role assignments recorded yet." %}
+    </div>
+
+    <div x-show="assignments.length > 0" class="al-card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead class="bg-surf2 border-b border-border text-xs text-muted uppercase font-semibold text-left">
+            <tr>
+              <th class="p-3">{% trans "User" %}</th>
+              <th class="p-3">{% trans "Institutional Role" %}</th>
+              <th class="p-3">{% trans "Scope Type" %}</th>
+              <th class="p-3">{% trans "Scope Boundary" %}</th>
+              <th class="p-3">{% trans "Status" %}</th>
+              <th class="p-3 text-right">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <template x-for="a in assignments" :key="a.id">
+              <tr class="hover:bg-surf2/40">
+                <td class="p-3 font-medium text-text" data-label="{% trans 'User' %}">
+                  <div x-text="a.user_email || a.user"></div>
+                </td>
+                <td class="p-3" data-label="{% trans 'Role' %}">
+                  <span class="font-bold text-text" x-text="a.role_name || a.role"></span>
+                </td>
+                <td class="p-3 text-xs uppercase font-mono text-muted2" data-label="{% trans 'Scope Type' %}" x-text="a.scope_type"></td>
+                <td class="p-3 text-xs font-mono text-muted" data-label="{% trans 'Scope Boundary' %}" x-text="a.scope_label || a.scope_id || '{{ _("All Organization")|escapejs }}'"></td>
+                <td class="p-3" data-label="{% trans 'Status' %}">
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                        :class="a.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
+                        x-text="a.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Revoked")|escapejs }}'"></span>
+                </td>
+                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
+                  <button type="button" @click="toggleAssignment(a)" class="al-btn al-btn-sm py-1 px-2.5 text-xs"
+                          :class="a.is_active ? 'bg-error/10 hover:bg-error/20 text-error' : 'bg-success/10 hover:bg-success/20 text-success'"
+                          x-text="a.is_active ? '{{ _("Revoke")|escapejs }}' : '{{ _("Restore")|escapejs }}'"></button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Temporary Delegations -->
+  <div x-show="tab === 'temporary'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-sm text-muted">
+        {% trans "Time-bound permission grants with automated expiration and administrative justification." %}
+      </div>
+      <button type="button" @click="showTempModal = true" class="al-btn al-btn-primary al-btn-sm">
+        {% trans "New Delegation" %}
+      </button>
+    </div>
+
+    <div x-show="tempPermissions.length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No active temporary delegations." %}
+    </div>
+
+    <div x-show="tempPermissions.length > 0" class="al-card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead class="bg-surf2 border-b border-border text-xs text-muted uppercase font-semibold text-left">
+            <tr>
+              <th class="p-3">{% trans "User" %}</th>
+              <th class="p-3">{% trans "Permission Code" %}</th>
+              <th class="p-3">{% trans "Expires At" %}</th>
+              <th class="p-3">{% trans "Justification" %}</th>
+              <th class="p-3 text-right">{% trans "Action" %}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <template x-for="tp in tempPermissions" :key="tp.id">
+              <tr class="hover:bg-surf2/40">
+                <td class="p-3 font-medium text-text" data-label="{% trans 'User' %}" x-text="tp.user_email || tp.user"></td>
+                <td class="p-3 font-mono text-xs text-sky font-bold" data-label="{% trans 'Permission' %}" x-text="tp.permission_codename"></td>
+                <td class="p-3 text-xs text-warning" data-label="{% trans 'Expires' %}" x-text="fmtWhen(tp.expires_at)"></td>
+                <td class="p-3 text-xs text-muted2" data-label="{% trans 'Justification' %}" x-text="tp.justification"></td>
+                <td class="p-3 text-right" data-label="{% trans 'Action' %}">
+                  <button type="button" @click="revokeTempPermission(tp.id)" class="al-btn al-btn-sm bg-error/15 text-error py-1 px-2.5 text-xs">
+                    {% trans "Revoke" %}
+                  </button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: Escalation Requests -->
+  <div x-show="tab === 'escalations'" x-cloak>
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mb-3">
+        {% trans "Review controlled privilege escalation requests submitted by staff members." %}
+      </div>
+      <button type="button" @click="loadEscalations()" class="al-btn al-btn-secondary al-btn-sm">
+        {% trans "Refresh Queue" %}
+      </button>
+    </div>
+
+    <div x-show="escalations.length === 0" class="al-card p-8 text-center text-muted">
+      {% trans "No pending permission escalation requests." %}
+    </div>
+
+    <div x-show="escalations.length > 0" class="al-card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead class="bg-surf2 border-b border-border text-xs text-muted uppercase font-semibold text-left">
+            <tr>
+              <th class="p-3">{% trans "Requester" %}</th>
+              <th class="p-3">{% trans "Requested Permission" %}</th>
+              <th class="p-3">{% trans "Target Scope" %}</th>
+              <th class="p-3">{% trans "Duration" %}</th>
+              <th class="p-3">{% trans "Justification" %}</th>
+              <th class="p-3">{% trans "Status" %}</th>
+              <th class="p-3 text-right">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <template x-for="esc in escalations" :key="esc.id">
+              <tr class="hover:bg-surf2/40">
+                <td class="p-3 font-medium text-text" data-label="{% trans 'Requester' %}" x-text="esc.user_email || esc.user"></td>
+                <td class="p-3 font-mono text-xs text-sky font-bold" data-label="{% trans 'Permission' %}" x-text="esc.requested_permission || esc.requested_role_name"></td>
+                <td class="p-3 text-xs uppercase font-mono text-muted" data-label="{% trans 'Scope' %}" x-text="esc.scope_type"></td>
+                <td class="p-3 text-xs text-muted" data-label="{% trans 'Duration' %}" x-text="esc.duration_hours + ' hrs'"></td>
+                <td class="p-3 text-xs text-muted2 max-w-xs" data-label="{% trans 'Justification' %}" x-text="esc.justification"></td>
+                <td class="p-3" data-label="{% trans 'Status' %}">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-medium"
+                        :class="{
+                          'bg-warning/10 text-warning': esc.status === 'pending',
+                          'bg-success/10 text-success': esc.status === 'approved',
+                          'bg-error/10 text-error': esc.status === 'rejected'
+                        }"
+                        x-text="esc.status"></span>
+                </td>
+                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
+                  <div class="inline-flex gap-1.5" x-show="esc.status === 'pending'">
+                    <button type="button" @click="resolveEscalation(esc.id, 'approve')" class="al-btn al-btn-sm bg-success/15 hover:bg-success/25 text-success py-1 px-2.5 text-xs">
+                      {% trans "Approve" %}
+                    </button>
+                    <button type="button" @click="resolveEscalation(esc.id, 'reject')" class="al-btn al-btn-sm bg-error/15 hover:bg-error/25 text-error py-1 px-2.5 text-xs">
+                      {% trans "Reject" %}
+                    </button>
+                  </div>
+                  <span x-show="esc.status !== 'pending'" class="text-xs text-muted">{% trans "Processed" %}</span>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create Custom Role -->
+  <div x-show="showRoleModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-xl" @click.away="showRoleModal = false">
+      <h2 class="text-lg font-bold text-text mb-4">{% trans "Create Institutional Role" %}</h2>
+      <form @submit.prevent="saveRole()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-roleform-name" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Role Name *" %}</label>
+            <input id="f-roleform-name" type="text" x-model="roleForm.name" required placeholder="e.g. Guidance Counselor" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-roleform-code" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Code *" %}</label>
+            <input id="f-roleform-code" type="text" x-model="roleForm.code" required placeholder="e.g. COUNSELOR" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-roleform-hierarchy-level" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Hierarchy Level" %}</label>
+            <select id="f-roleform-hierarchy-level" x-model="roleForm.hierarchy_level" class="al-field__control w-full text-sm">
+              <option value="institution">{% trans "Institution-Wide" %}</option>
+              <option value="campus">{% trans "Campus-Level" %}</option>
+              <option value="department">{% trans "Department-Level" %}</option>
+              <option value="class_arm">{% trans "Class Arm-Level" %}</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-roleform-description" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Description" %}</label>
+            <textarea id="f-roleform-description" x-model="roleForm.description" rows="2" class="al-field__control w-full text-sm"></textarea>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showRoleModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="savingRole">{% trans "Create Role" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Assign Role -->
+  <div x-show="showAssignModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-xl" @click.away="showAssignModal = false">
+      <h2 class="text-lg font-bold text-text mb-4">{% trans "Assign Institutional Role" %}</h2>
+      <form @submit.prevent="submitAssignment()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-assignform-user" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "User (Email or UUID) *" %}</label>
+            <input id="f-assignform-user" type="text" x-model="assignForm.user" required placeholder="User email or UUID" class="al-field__control w-full text-sm" @change="loadScopeOptions()">
+          </div>
+          <div>
+            <label for="f-assignform-role" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Role *" %}</label>
+            <select id="f-assignform-role" x-model="assignForm.role" required class="al-field__control w-full text-sm">
+              <option value="">{% trans "Select role..." %}</option>
+              <template x-for="r in roles" :key="r.id">
+                <option :value="r.id" x-text="r.name + ' (' + r.code + ')'"></option>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label for="f-assignform-scope-type" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Scope Type *" %}</label>
+            <select id="f-assignform-scope-type" x-model="assignForm.scope_type" required class="al-field__control w-full text-sm" @change="assignForm.scope_id = ''; loadScopeOptions()">
+              <option value="institution">{% trans "Entire Institution" %}</option>
+              <option value="campus">{% trans "Specific Campus" %}</option>
+              <option value="class_arm">{% trans "Specific Class Arm" %}</option>
+            </select>
+          </div>
+          <div x-show="assignForm.scope_type !== 'institution'">
+            <label for="f-assignform-scope-id" class="block text-xs font-semibold uppercase text-muted mb-1"
+                   x-text="assignForm.scope_type === 'campus' ? '{{ _("Campus *")|escapejs }}' : '{{ _("Class *")|escapejs }}'"></label>
+            <select id="f-assignform-scope-id" x-model="assignForm.scope_id" :required="assignForm.scope_type !== 'institution'"
+                    :disabled="scopeLoading" aria-describedby="f-assignform-scope-hint" class="al-field__control w-full text-sm">
+              <option value="" x-text="scopeLoading ? '{{ _("Loading…")|escapejs }}' : (assignForm.scope_type === 'campus' ? '{{ _("Choose a campus")|escapejs }}' : '{{ _("Choose a class")|escapejs }}')"></option>
+              <template x-for="o in currentScopeList()" :key="o.id">
+                <option :value="o.id" x-text="o.year ? (o.name + ' — ' + o.year + (o.campus ? ' · ' + o.campus : '')) : o.name"></option>
+              </template>
+            </select>
+            <p id="f-assignform-scope-hint" class="text-xs text-muted mt-1" x-text="scopeHint()"></p>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showAssignModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Assign Role" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Temporary Delegation -->
+  <div x-show="showTempModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-xl" @click.away="showTempModal = false">
+      <h2 class="text-lg font-bold text-text mb-4">{% trans "Grant Temporary Delegation" %}</h2>
+      <form @submit.prevent="submitTempPermission()">
+        <div class="space-y-4">
+          <div>
+            <label for="f-tempform-user" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "User (Email or UUID) *" %}</label>
+            <input id="f-tempform-user" type="text" x-model="tempForm.user" required placeholder="User email or UUID" class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-tempform-permission-codename" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Permission Code *" %}</label>
+            <select id="f-tempform-permission-codename" x-model="tempForm.permission_codename" required class="al-field__control w-full text-sm">
+              <option value="">{% trans "Choose a permission" %}</option>
+              <template x-for="g in permissionCatalog" :key="g.code">
+                <optgroup :label="g.name">
+                  <template x-for="p in g.permissions" :key="p.code">
+                    <option :value="p.code" x-text="p.label"></option>
+                  </template>
+                </optgroup>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label for="f-tempform-expires-at" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Valid Until Date & Time *" %}</label>
+            <input id="f-tempform-expires-at" type="datetime-local" x-model="tempForm.expires_at" required class="al-field__control w-full text-sm">
+          </div>
+          <div>
+            <label for="f-tempform-justification" class="block text-xs font-semibold uppercase text-muted mb-1">{% trans "Justification / Audit Note *" %}</label>
+            <textarea id="f-tempform-justification" x-model="tempForm.justification" required rows="2" placeholder="e.g. Covering for Registrar during leave" class="al-field__control w-full text-sm"></textarea>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" @click="showTempModal = false" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cancel" %}</button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Grant Permission" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function rolesAdmin() {
+  return {
+    tab: 'roles',
+    roles: [],
+    assignments: [],
+    tempPermissions: [],
+    escalations: [],
+    loadingRoles: true,
+    searchRole: '',
+    showRoleModal: false,
+    savingRole: false,
+    roleForm: { name: '', code: '', hierarchy_level: 'institution', description: '', is_template: false },
+    showAssignModal: false,
+    assignForm: { user: '', role: '', scope_type: 'institution', scope_id: '' },
+    scopeOptions: { campuses: [], class_arms: [] },
+    scopeLoading: false,
+    scopeError: '',
+    _scopeSeq: 0,
+    showTempModal: false,
+    tempForm: { user: '', permission_codename: '', expires_at: '', justification: '' },
+
+    init() {
+      this.loadRoles();
+      this.loadAssignments();
+      this.loadTempPermissions();
+      this.loadEscalations();
+      this.loadPermissionCatalog();
+    },
+
+    async loadEscalations() {
+      try {
+        const res = await fetch('/api/v1/permission-escalations/');
+        if (res.ok) {
+          const data = await res.json();
+          this.escalations = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load escalations', err);
+      }
+    },
+
+    async resolveEscalation(id, action) {
+      try {
+        const res = await fetch(`/api/v1/permission-escalations/${id}/${action}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() }
+        });
+        if (res.ok) {
+          this.loadEscalations();
+          this.loadTempPermissions();
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: `Failed to ${action} escalation` });
+        }
+      } catch (err) {
+        AlDialog.error(`Error trying to ${action} escalation`);
+      }
+    },
+
+    permissionCatalog: [],
+
+    fmtWhen(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleString(document.documentElement.lang || undefined,
+        { dateStyle: 'medium', timeStyle: 'short' });
+    },
+
+    async loadPermissionCatalog() {
+      try {
+        const res = await fetch('/api/v1/institutional-roles/permission_catalog/');
+        if (res.ok) this.permissionCatalog = await res.json();
+      } catch (err) {
+        console.error('Failed to load permission catalogue', err);
+      }
+    },
+
+    getCsrfToken() {
+      const match = document.cookie.match(/csrftoken=([^;]+)/);
+      return match ? match[1] : '';
+    },
+
+    async loadRoles() {
+      this.loadingRoles = true;
+      try {
+        const res = await fetch('/api/v1/institutional-roles/');
+        if (res.ok) {
+          const data = await res.json();
+          this.roles = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load roles', err);
+      } finally {
+        this.loadingRoles = false;
+      }
+    },
+
+    async loadAssignments() {
+      try {
+        const res = await fetch('/api/v1/role-assignments/');
+        if (res.ok) {
+          const data = await res.json();
+          this.assignments = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load role assignments', err);
+      }
+    },
+
+    async loadTempPermissions() {
+      try {
+        const res = await fetch('/api/v1/temporary-permissions/');
+        if (res.ok) {
+          const data = await res.json();
+          this.tempPermissions = Array.isArray(data) ? data : (data.results || []);
+        }
+      } catch (err) {
+        console.error('Failed to load temporary permissions', err);
+      }
+    },
+
+    filteredRoles() {
+      if (!this.searchRole) return this.roles;
+      const q = this.searchRole.toLowerCase();
+      return this.roles.filter(r => (r.name && r.name.toLowerCase().includes(q)) || (r.code && r.code.toLowerCase().includes(q)));
+    },
+
+    openCreateRoleModal() {
+      this.roleForm = { name: '', code: '', hierarchy_level: 'institution', description: '', is_template: false };
+      this.showRoleModal = true;
+    },
+
+    openAssignModalForRole(r) {
+      this.assignForm = { user: '', role: r.id, scope_type: 'institution', scope_id: '' };
+      this.showAssignModal = true;
+    },
+
+    // Campuses / classes of the person getting the role (else your own school).
+    async loadScopeOptions() {
+      if (this.assignForm.scope_type === 'institution') return;
+      const seq = ++this._scopeSeq;
+      this.scopeLoading = true;
+      this.scopeError = '';
+      try {
+        const q = this.assignForm.user ? '?user=' + encodeURIComponent(this.assignForm.user.trim()) : '';
+        const res = await fetch('/api/v1/role-assignments/scope-options/' + q);
+        if (seq !== this._scopeSeq) return;
+        if (res.ok) {
+          this.scopeOptions = await res.json();
+        } else {
+          this.scopeOptions = { campuses: [], class_arms: [] };
+          const body = await res.json().catch(() => null);
+          this.scopeError = (body && (body.user || body.detail)) ? String(body.user || body.detail) : '{{ _("Could not load campuses and classes.")|escapejs }}';
+        }
+        if (!this.currentScopeList().some(o => o.id === this.assignForm.scope_id)) this.assignForm.scope_id = '';
+      } catch (err) {
+        if (seq === this._scopeSeq) this.scopeError = '{{ _("Could not load campuses and classes.")|escapejs }}';
+      } finally {
+        if (seq === this._scopeSeq) this.scopeLoading = false;
+      }
+    },
+
+    currentScopeList() {
+      return (this.assignForm.scope_type === 'campus' ? this.scopeOptions.campuses : this.scopeOptions.class_arms) || [];
+    },
+
+    scopeHint() {
+      if (this.scopeError) return this.scopeError;
+      if (this.scopeLoading || this.currentScopeList().length) return '';
+      return this.assignForm.scope_type === 'campus'
+        ? '{{ _("This institution has no campuses yet. Add one under Campuses.")|escapejs }}'
+        : '{{ _("This institution has no classes yet.")|escapejs }}';
+    },
+
+    async saveRole() {
+      this.savingRole = true;
+      try {
+        const res = await fetch('/api/v1/institutional-roles/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(this.roleForm)
+        });
+        if (res.ok) {
+          this.showRoleModal = false;
+          this.loadRoles();
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Error creating role') });
+        }
+      } catch (err) {
+        AlDialog.error('Failed to save role');
+      } finally {
+        this.savingRole = false;
+      }
+    },
+
+    async submitAssignment() {
+      try {
+        const res = await fetch('/api/v1/role-assignments/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(this.assignForm)
+        });
+        if (res.ok) {
+          this.showAssignModal = false;
+          this.loadAssignments();
+          this.assignForm = { user: '', role: '', scope_type: 'institution', scope_id: '' };
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Failed to assign role') });
+        }
+      } catch (err) {
+        AlDialog.error('Network error submitting role assignment');
+      }
+    },
+
+    async toggleAssignment(a) {
+      try {
+        const res = await fetch(`/api/v1/role-assignments/${a.id}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify({ is_active: !a.is_active })
+        });
+        if (res.ok) {
+          this.loadAssignments();
+        }
+      } catch (err) {
+        AlDialog.error('Failed to update assignment status');
+      }
+    },
+
+    async submitTempPermission() {
+      try {
+        const res = await fetch('/api/v1/temporary-permissions/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrfToken() },
+          body: JSON.stringify(Object.assign({}, this.tempForm, {
+            // datetime-local has no zone: send the instant the admin meant.
+            expires_at: this.tempForm.expires_at ? new Date(this.tempForm.expires_at).toISOString() : ''
+          }))
+        });
+        if (res.ok) {
+          this.showTempModal = false;
+          this.loadTempPermissions();
+          this.tempForm = { user: '', permission_codename: '', expires_at: '', justification: '' };
+        } else {
+          const err = await res.json();
+          AlDialog.apiError(err, { title: gettext('Failed to grant temporary permission') });
+        }
+      } catch (err) {
+        AlDialog.error('Network error granting temporary permission');
+      }
+    },
+
+    async revokeTempPermission(id) {
+      if (!(await AlDialog.confirm({ icon: 'warning', title: 'Revoke this temporary delegation immediately?' })).isConfirmed) return;
+      try {
+        const res = await fetch(`/api/v1/temporary-permissions/${id}/revoke/`, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': this.getCsrfToken() }
+        });
+        if (res.ok) {
+          this.loadTempPermissions();
+        }
+      } catch (err) {
+        AlDialog.error('Failed to revoke temporary permission');
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+Django>=5.2,<5.3     # 5.2 LTS (security fixes to April 2028)
+djangorestframework>=3.14.0
+django-cors-headers>=4.3.0
+django-filter>=23.5
+django-extensions>=3.2.0
+django-debug-toolbar>=4.2.0
+django-environ>=0.11.0
+django-redis>=5.4.0
+celery>=5.3.0
+redis>=5.0.0
+
+# Authentication
+djangorestframework-simplejwt>=5.3.0
+PyJWT>=2.8.0
+pyotp>=2.9,<3        # RFC 6238 TOTP for account MFA
+cryptography>=42     # Fernet encryption of the TOTP secret at rest (already transitively installed)
+
+# Database
+psycopg2-binary>=2.9.9
+dj-database-url>=2.1.0
+
+# AI & Search
+sentence-transformers>=2.2.0
+chromadb>=0.4.0
+
+# File handling
+Pillow>=10.1.0
+reportlab>=4.0.0      # certificate PDF generation
+dnslib==0.9.25        # community-network DNS responder (manage.py lan_dns)
+qrcode>=7.4           # certificate verification QR codes
+python-magic>=0.4.27
+pymupdf>=1.24.0       # PDF→image rendering for the slide viewer
+python-pptx>=1.0.0    # slide text + speaker-notes extraction
+# NOTE: the PowerPoint slide viewer also needs LibreOffice (a SYSTEM package, not
+# pip-installable) for .pptx→PDF conversion. Install it on the host, e.g.:
+#   Windows: winget install TheDocumentFoundation.LibreOffice
+#   Debian/Ubuntu: apt-get install libreoffice
+# The path is auto-detected; override with the LIBREOFFICE_BIN env var if needed.
+
+# Validation & Utils
+ pydantic>=2.5.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+polib>=1.2.0          # build/compile gettext .po/.mo catalogs (i18n bootstrap)
+
+# Production
+gunicorn>=21.2.0
+uvicorn[standard]>=0.27.0  # ASGI worker for Channels/WebSockets
+whitenoise>=6.6.0
+
+# Testing
+pytest>=7.4.0
+pytest-django>=4.7.0
+factory-boy>=3.3.0
+
+# Documentation
+drf-spectacular>=0.27.0
+drf-yasg>=1.21.0  # ai_tutor/views.py swagger decorators
+
+# Async
+channels>=4.0.0
+channels-redis>=4.1.0
+daphne>=4.0.0  # ASGI server; provides the WebSocket-capable runserver in dev
+
+# Monitoring
+sentry-sdk>=1.39.0
+django-prometheus>=2.4,<2.5  # /metrics endpoint

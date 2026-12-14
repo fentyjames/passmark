@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{% block title %}{% trans "Exam Quizzes Hub" %} — PassMark Online{% endblock %}
+{% block nav_quizzes %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "PassMark Online Standalone Exam Quizzes" %}</h1>
+        <p class="al-page-head__desc">
+          {% trans "Topic-focused quizzes and rapid drills across WASSCE, BECE, NPSE, JAMB & NECO — supporting Multiple Choice, True/False, Short Answer, Fill-in-Blank, Matching, Essay, and Code questions." %}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/exams/practice/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Full CBT Simulator" %}</a>
+        {% if request.user.is_authenticated and request.user.role in 'teacher admin superadmin' %}
+        <a href="/teach/quizzes/" class="al-btn al-btn-primary al-btn-sm">{% trans "Author / Import Quiz" %}</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <!-- Filter Bar -->
+  <form method="get" class="bg-surface border border-border rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+    <div class="al-field" style="margin-bottom:0">
+      <label for="qz-exam" class="al-field__label">{% trans "Examination" %}</label>
+      <select id="qz-exam" name="exam_type" class="al-field__control">
+        <option value="">{% trans "All Examinations" %}</option>
+        <option value="WASSCE" {% if current_exam_type == 'WASSCE' %}selected{% endif %}>WASSCE</option>
+        <option value="BECE" {% if current_exam_type == 'BECE' %}selected{% endif %}>BECE</option>
+        <option value="NPSE" {% if current_exam_type == 'NPSE' %}selected{% endif %}>NPSE</option>
+        <option value="JAMB" {% if current_exam_type == 'JAMB' %}selected{% endif %}>JAMB / UTME</option>
+        <option value="NECO" {% if current_exam_type == 'NECO' %}selected{% endif %}>NECO</option>
+        <option value="CUSTOM" {% if current_exam_type == 'CUSTOM' %}selected{% endif %}>{% trans "Custom / School" %}</option>
+      </select>
+    </div>
+    <div class="al-field" style="margin-bottom:0">
+      <label for="qz-country" class="al-field__label">{% trans "Country / Board" %}</label>
+      <select id="qz-country" name="country" class="al-field__control">
+        <option value="">{% trans "All West Africa" %}</option>
+        <option value="WA" {% if current_country == 'WA' %}selected{% endif %}>{% trans "West Africa (WAEC)" %}</option>
+        <option value="SL" {% if current_country == 'SL' %}selected{% endif %}>{% trans "Sierra Leone (SL)" %}</option>
+        <option value="NG" {% if current_country == 'NG' %}selected{% endif %}>{% trans "Nigeria (NG)" %}</option>
+        <option value="GH" {% if current_country == 'GH' %}selected{% endif %}>{% trans "Ghana (GH)" %}</option>
+        <option value="INTL" {% if current_country == 'INTL' %}selected{% endif %}>{% trans "International" %}</option>
+      </select>
+    </div>
+    <div class="al-field" style="margin-bottom:0">
+      <label for="qz-subj" class="al-field__label">{% trans "Subject" %}</label>
+      <input id="qz-subj" name="subject" type="search" value="{{ current_subject }}" placeholder="e.g. Mathematics, Biology…" class="al-field__control" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="al-btn al-btn-primary">{% trans "Filter" %}</button>
+      {% if current_exam_type or current_country or current_subject %}
+      <a href="/quizzes/" class="al-btn al-btn-ghost">{% trans "Clear" %}</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <!-- Quiz Cards -->
+  {% if quizzes %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for q in quizzes %}
+    <article class="bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky/10 text-sky">{{ q.exam_type }} · {{ q.country }}</span>
+          {% if q.access_tier == 'premium' %}
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-warning-subtle text-amber">{% trans "Premium" %}</span>
+          {% else %}
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-success-subtle text-green">{% trans "Free" %}</span>
+          {% endif %}
+        </div>
+        <h2 class="text-base font-extrabold text-text">{{ q.title }}</h2>
+        <p class="text-xs text-muted mt-0.5">
+          {{ q.subject|default:_("General") }}{% if q.topic %} · {{ q.topic }}{% endif %}
+        </p>
+        {% if q.description %}
+        <p class="text-xs text-muted2 mt-2 line-clamp-2">{{ q.description }}</p>
+        {% endif %}
+        <div class="flex flex-wrap gap-3 text-xs text-muted mt-3 pt-3 border-t border-border">
+          <span><b>{{ q.question_count }}</b> {% trans "questions" %}</span>
+          {% if q.time_limit_minutes %}<span><b>{{ q.time_limit_minutes }}</b> {% trans "mins" %}</span>{% else %}<span>{% trans "Untimed" %}</span>{% endif %}
+          <span>{% trans "Pass:" %} <b>{{ q.passing_score }}%</b></span>
+        </div>
+      </div>
+      <div class="mt-4">
+        {% if request.user.is_authenticated %}
+        <a href="/quizzes/{{ q.id }}/" class="al-btn al-btn-primary al-btn-sm al-btn-block">{% trans "Start Quiz" %}</a>
+        {% else %}
+        <a href="/login/?next=/quizzes/{{ q.id }}/" class="al-btn al-btn-secondary al-btn-sm al-btn-block">{% trans "Sign in to Take Quiz" %}</a>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <section class="bg-surface border border-border rounded-2xl p-8 text-center space-y-3">
+    <p class="text-sm text-muted2">{% trans "No published standalone quizzes match your filters yet. Try the full CBT Exam Hall for instant past-paper practice!" %}</p>
+    <a href="/exams/practice/" class="al-btn al-btn-primary">{% trans "Open CBT Exam Hall" %}</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

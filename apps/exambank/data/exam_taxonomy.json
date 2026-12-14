@@ -1,0 +1,158 @@
+{
+  "_format": "subject -> {aliases: [words that identify the subject in a paper's header or file name], topics: {topic: {kw: [keywords], sub: {subtopic: [keywords]}}}}. Topic names match the strands in apps/curriculum/data/national_exam_questions.json so national and past-paper questions share topic filters. Keywords are matched as whole words, case-insensitively.",
+  "Mathematics": {
+    "aliases": ["mathematics", "maths", "math", "general mathematics", "core mathematics", "quantitative"],
+    "topics": {
+      "Number and Numeration": {"kw": ["base", "number base", "standard form", "significant figures", "decimal places", "prime", "factor", "multiple", "lcm", "hcf", "approximation", "binary", "rational", "surd"], "sub": {"Number Bases": ["base", "binary", "number base"], "Approximation": ["significant figures", "decimal places", "nearest", "approximate", "estimate"], "Surds": ["surd", "rationalise", "√"]}},
+      "Indices and Logarithms": {"kw": ["log", "logarithm", "indices", "index", "exponent", "power"], "sub": {"Logarithms": ["log", "logarithm"], "Indices": ["indices", "index", "exponent", "power"]}},
+      "Algebraic Processes": {"kw": ["solve", "equation", "quadratic", "simultaneous", "expand", "factorise", "factorize", "simplify", "inequality", "variation", "varies", "expression", "polynomial", "x²", "x^2"], "sub": {"Quadratic Equations": ["quadratic", "x²", "x^2", "roots"], "Simultaneous Equations": ["simultaneous"], "Variation": ["varies", "variation", "proportional"], "Inequalities": ["inequality", "inequalities"]}},
+      "Ratio and Proportion": {"kw": ["ratio", "proportion", "share", "percentage", "percent", "interest", "profit", "loss", "discount", "commission"], "sub": {"Percentages": ["percent", "percentage", "%"], "Interest": ["simple interest", "compound interest", "interest"], "Profit and Loss": ["profit", "loss", "discount"]}},
+      "Geometry and Mensuration": {"kw": ["angle", "triangle", "circle", "polygon", "area", "volume", "perimeter", "radius", "diameter", "cylinder", "cone", "sphere", "prism", "parallel", "chord", "tangent", "arc", "sector"], "sub": {"Circle Theorems": ["chord", "tangent", "arc", "cyclic"], "Mensuration": ["area", "volume", "surface area", "perimeter", "cylinder", "cone", "sphere"], "Angles and Polygons": ["angle", "polygon", "interior", "exterior"]}},
+      "Trigonometry": {"kw": ["sin", "cos", "tan", "sine", "cosine", "tangent ratio", "bearing", "elevation", "depression", "θ"], "sub": {"Bearings": ["bearing"], "Angles of Elevation": ["elevation", "depression"], "Trigonometric Ratios": ["sin", "cos", "tan"]}},
+      "Coordinate Geometry": {"kw": ["gradient", "slope", "midpoint", "coordinates", "straight line", "y-intercept", "graph of"], "sub": {}},
+      "Statistics and Probability": {"kw": ["mean", "median", "mode", "probability", "frequency", "histogram", "pie chart", "standard deviation", "range", "die", "dice", "random", "ogive"], "sub": {"Probability": ["probability", "die", "dice", "random", "coin"], "Measures of Central Tendency": ["mean", "median", "mode", "average"], "Statistical Graphs": ["histogram", "pie chart", "bar chart", "ogive"]}},
+      "Sets and Logic": {"kw": ["set", "sets", "venn", "union", "intersection", "subset", "complement", "logic", "statement"], "sub": {}},
+      "Fractions and Percentages": {"kw": ["fraction", "numerator", "denominator", "half", "quarter"], "sub": {}},
+      "Measurement": {"kw": ["metre", "meter", "kilogram", "litre", "centimetre", "kilometre", "gram", "hours", "minutes"], "sub": {}},
+      "Money": {"kw": ["leone", "leones", "le", "change", "cost", "price", "buy", "sell"], "sub": {}}
+    }
+  },
+  "English Language": {
+    "aliases": ["english", "english language", "language arts"],
+    "topics": {
+      "Lexis and Structure": {"kw": ["nearest in meaning", "opposite in meaning", "synonym", "antonym", "underlined word", "most appropriate", "fills the gap", "fill the gap"], "sub": {"Synonyms": ["nearest in meaning", "synonym"], "Antonyms": ["opposite in meaning", "antonym"]}},
+      "Grammar and Usage": {"kw": ["tense", "verb", "noun", "pronoun", "adjective", "adverb", "preposition", "conjunction", "concord", "agreement", "clause", "phrase", "passive", "active voice", "reported speech"], "sub": {"Concord": ["concord", "agreement"], "Tenses": ["tense"], "Parts of Speech": ["noun", "pronoun", "adjective", "adverb", "preposition", "conjunction"]}},
+      "Idioms": {"kw": ["idiom", "idiomatic", "expression", "proverb"], "sub": {}},
+      "Oral English": {"kw": ["stress", "stressed", "vowel", "consonant", "rhyme", "rhymes", "sound", "syllable", "pronounced", "phonetic"], "sub": {"Stress": ["stress", "stressed", "syllable"], "Vowels and Consonants": ["vowel", "consonant", "sound"]}},
+      "Comprehension": {"kw": ["passage", "according to the passage", "the writer", "the author", "read the following"], "sub": {}},
+      "Punctuation": {"kw": ["punctuation", "comma", "apostrophe", "full stop", "question mark"], "sub": {}},
+      "Spelling": {"kw": ["spelt", "spelled", "spelling", "correctly spelt"], "sub": {}},
+      "Literary Devices": {"kw": ["metaphor", "simile", "personification", "hyperbole", "alliteration", "irony", "figure of speech"], "sub": {}}
+    }
+  },
+  "Biology": {
+    "aliases": ["biology", "life science"],
+    "topics": {
+      "Cell Biology": {"kw": ["cell", "nucleus", "mitochondria", "chloroplast", "membrane", "osmosis", "diffusion", "organelle", "mitosis", "meiosis"], "sub": {"Cell Division": ["mitosis", "meiosis"], "Transport Across Membranes": ["osmosis", "diffusion", "active transport"]}},
+      "Nutrition": {"kw": ["photosynthesis", "enzyme", "digestion", "vitamin", "protein", "carbohydrate", "teeth", "alimentary"], "sub": {"Photosynthesis": ["photosynthesis", "chlorophyll"], "Digestion": ["digestion", "enzyme", "alimentary"]}},
+      "Respiration": {"kw": ["respiration", "aerobic", "anaerobic", "lungs", "breathing", "gaseous exchange"], "sub": {}},
+      "Transport Systems": {"kw": ["blood", "heart", "artery", "vein", "capillary", "xylem", "phloem", "transpiration"], "sub": {}},
+      "Excretion": {"kw": ["kidney", "excretion", "urine", "nephron", "sweat"], "sub": {}},
+      "Coordination": {"kw": ["hormone", "nervous", "neuron", "reflex", "brain", "eye", "ear", "auxin"], "sub": {}},
+      "Genetics": {"kw": ["gene", "allele", "dominant", "recessive", "chromosome", "heredity", "genotype", "phenotype", "dna", "mutation"], "sub": {}},
+      "Ecology": {"kw": ["ecosystem", "food chain", "food web", "habitat", "population", "producer", "consumer", "decomposer", "biome"], "sub": {}},
+      "Health and Disease": {"kw": ["malaria", "disease", "pathogen", "vaccine", "immunity", "parasite", "infection", "cholera", "ebola"], "sub": {}}
+    }
+  },
+  "Chemistry": {
+    "aliases": ["chemistry"],
+    "topics": {
+      "Atomic Structure": {"kw": ["proton", "neutron", "electron", "isotope", "atomic number", "mass number", "orbital", "electronic configuration"], "sub": {}},
+      "Periodic Table": {"kw": ["periodic", "group", "period", "halogen", "noble gas", "alkali metal"], "sub": {}},
+      "Chemical Bonding": {"kw": ["bond", "ionic", "covalent", "metallic bond", "electronegativity", "lone pair"], "sub": {}},
+      "Stoichiometry": {"kw": ["mole", "molar", "relative molecular mass", "empirical formula", "molecular formula", "avogadro", "balance", "equation"], "sub": {}},
+      "Acids, Bases and Salts": {"kw": ["acid", "base", "alkali", "salt", "ph", "neutralisation", "neutralization", "indicator", "titration"], "sub": {}},
+      "Redox Reactions": {"kw": ["oxidation", "reduction", "redox", "oxidising", "reducing agent", "oxidation number"], "sub": {}},
+      "Electrochemistry": {"kw": ["electrolysis", "electrode", "cathode", "anode", "electrolyte", "faraday"], "sub": {}},
+      "Rates of Reaction": {"kw": ["rate", "catalyst", "equilibrium", "le chatelier", "activation energy"], "sub": {}},
+      "Organic Chemistry": {"kw": ["alkane", "alkene", "alkyne", "alcohol", "ester", "hydrocarbon", "polymer", "carboxylic", "homologous", "isomer"], "sub": {}},
+      "Metals": {"kw": ["iron", "rust", "aluminium", "copper", "extraction", "alloy", "ore"], "sub": {}}
+    }
+  },
+  "Physics": {
+    "aliases": ["physics"],
+    "topics": {
+      "Measurement and Units": {"kw": ["unit", "si unit", "dimension", "vernier", "micrometer", "scalar", "vector"], "sub": {}},
+      "Motion": {"kw": ["velocity", "acceleration", "speed", "displacement", "newton", "momentum", "force", "projectile", "friction"], "sub": {}},
+      "Work, Energy and Power": {"kw": ["work", "energy", "power", "kinetic", "potential", "efficiency", "machine", "lever", "pulley"], "sub": {}},
+      "Pressure": {"kw": ["pressure", "density", "archimedes", "upthrust", "hydraulic", "barometer"], "sub": {}},
+      "Heat": {"kw": ["heat", "temperature", "thermal", "specific heat", "latent heat", "expansion", "conduction", "convection", "radiation"], "sub": {}},
+      "Waves": {"kw": ["wave", "frequency", "wavelength", "amplitude", "sound", "echo", "resonance"], "sub": {}},
+      "Light": {"kw": ["light", "reflection", "refraction", "lens", "mirror", "focal", "prism", "image"], "sub": {}},
+      "Current Electricity": {"kw": ["current", "voltage", "resistance", "ohm", "resistor", "circuit", "capacitor", "emf", "ammeter", "voltmeter"], "sub": {}},
+      "Atomic and Nuclear Physics": {"kw": ["radioactive", "half-life", "nuclear", "alpha", "beta", "gamma", "photoelectric", "fission", "fusion"], "sub": {}}
+    }
+  },
+  "Economics": {
+    "aliases": ["economics"],
+    "topics": {
+      "Basic Concepts": {"kw": ["scarcity", "choice", "opportunity cost", "scale of preference", "wants"], "sub": {}},
+      "Demand and Supply": {"kw": ["demand", "supply", "equilibrium price", "price control", "shortage", "surplus"], "sub": {}},
+      "Elasticity": {"kw": ["elasticity", "elastic", "inelastic"], "sub": {}},
+      "Production": {"kw": ["production", "division of labour", "returns", "costs", "output"], "sub": {}},
+      "Factors of Production": {"kw": ["land", "labour", "capital", "entrepreneur", "rent", "wages"], "sub": {}},
+      "Market Structures": {"kw": ["monopoly", "perfect competition", "oligopoly", "market"], "sub": {}},
+      "Money and Banking": {"kw": ["money", "bank", "central bank", "commercial bank", "credit", "cheque"], "sub": {}},
+      "National Income": {"kw": ["gdp", "gnp", "national income", "per capita"], "sub": {}},
+      "Inflation": {"kw": ["inflation", "deflation", "price level"], "sub": {}},
+      "Public Finance": {"kw": ["tax", "taxation", "budget", "government expenditure", "revenue"], "sub": {}}
+    }
+  },
+  "Government": {
+    "aliases": ["government", "civics"],
+    "topics": {
+      "Basic Concepts": {"kw": ["sovereignty", "power", "authority", "legitimacy", "state", "nation", "democracy", "rule of law"], "sub": {}},
+      "Systems of Government": {"kw": ["federal", "unitary", "confederal", "presidential", "parliamentary", "monarchy"], "sub": {}},
+      "Organs of Government": {"kw": ["legislature", "executive", "judiciary", "parliament", "separation of powers"], "sub": {}},
+      "Elections": {"kw": ["election", "electoral", "franchise", "vote", "constituency", "nec"], "sub": {}},
+      "Political Parties and Pressure Groups": {"kw": ["political party", "pressure group", "party system"], "sub": {}},
+      "Political Development of Sierra Leone": {"kw": ["sierra leone", "independence", "1961", "colonial", "protectorate", "constitution of sierra leone"], "sub": {}},
+      "International Organisations": {"kw": ["ecowas", "african union", "united nations", "commonwealth", "au", "un"], "sub": {}}
+    }
+  },
+  "Integrated Science": {
+    "aliases": ["integrated science", "basic science", "science"],
+    "topics": {
+      "Life and Living Processes": {"kw": ["living things", "plant", "animal", "photosynthesis", "reproduction", "germination"], "sub": {}},
+      "Human Body Systems": {"kw": ["heart", "lungs", "blood", "digestion", "skeleton", "teeth", "kidney"], "sub": {}},
+      "Health": {"kw": ["disease", "malaria", "hygiene", "vaccine", "nutrition", "balanced diet"], "sub": {}},
+      "Matter and Energy": {"kw": ["matter", "solid", "liquid", "gas", "state", "melting", "boiling"], "sub": {}},
+      "Separation of Mixtures": {"kw": ["filtration", "evaporation", "distillation", "mixture", "decantation"], "sub": {}},
+      "Forces and Machines": {"kw": ["force", "lever", "pulley", "machine", "friction", "gravity"], "sub": {}},
+      "Energy": {"kw": ["energy", "heat", "light", "electricity", "solar"], "sub": {}},
+      "Magnetism": {"kw": ["magnet", "magnetic", "pole", "compass"], "sub": {}},
+      "Earth and Space": {"kw": ["earth", "moon", "sun", "planet", "solar system", "rock", "soil", "weather"], "sub": {}}
+    }
+  },
+  "Social Studies": {
+    "aliases": ["social studies"],
+    "topics": {
+      "Family and Society": {"kw": ["family", "marriage", "kinship", "extended family", "society"], "sub": {}},
+      "Culture": {"kw": ["culture", "tradition", "custom", "secret society", "festival"], "sub": {}},
+      "Citizenship": {"kw": ["citizen", "rights", "duties", "responsibilities"], "sub": {}},
+      "Government": {"kw": ["government", "president", "parliament", "constitution", "chiefdom", "paramount chief"], "sub": {}},
+      "National Identity": {"kw": ["flag", "national anthem", "coat of arms", "independence"], "sub": {}},
+      "Environment": {"kw": ["environment", "pollution", "deforestation", "erosion", "conservation"], "sub": {}},
+      "Population": {"kw": ["population", "census", "migration", "urbanisation"], "sub": {}},
+      "Map Reading": {"kw": ["map", "scale", "compass", "latitude", "longitude", "contour"], "sub": {}},
+      "International Cooperation": {"kw": ["ecowas", "united nations", "african union", "mano river union"], "sub": {}}
+    }
+  },
+  "General Paper": {
+    "aliases": ["general paper", "verbal aptitude", "quantitative aptitude", "general knowledge"],
+    "topics": {
+      "General Knowledge": {"kw": ["capital", "president", "country", "district", "province"], "sub": {}},
+      "Health and Nutrition": {"kw": ["health", "food", "diet", "disease", "hygiene"], "sub": {}},
+      "Science": {"kw": ["plant", "animal", "water", "air", "sun"], "sub": {}},
+      "Social Studies": {"kw": ["family", "community", "chief", "culture"], "sub": {}}
+    }
+  },
+  "Literature in English": {
+    "aliases": ["literature", "literature in english"],
+    "topics": {
+      "Drama": {"kw": ["drama", "play", "act", "scene", "dramatist", "playwright"], "sub": {}},
+      "Prose": {"kw": ["novel", "prose", "narrator", "character", "plot"], "sub": {}},
+      "Poetry": {"kw": ["poem", "poet", "stanza", "rhyme", "metre", "persona"], "sub": {}},
+      "Literary Devices": {"kw": ["metaphor", "simile", "irony", "personification", "imagery"], "sub": {}}
+    }
+  },
+  "Geography": {
+    "aliases": ["geography"],
+    "topics": {
+      "Physical Geography": {"kw": ["rock", "river", "erosion", "weathering", "climate", "rainfall", "relief", "mountain"], "sub": {}},
+      "Map Reading": {"kw": ["map", "scale", "contour", "grid reference", "bearing"], "sub": {}},
+      "Human Geography": {"kw": ["population", "settlement", "migration", "urban", "industry", "agriculture", "transport"], "sub": {}},
+      "Regional Geography": {"kw": ["west africa", "sierra leone", "region"], "sub": {}}
+    }
+  }
+}

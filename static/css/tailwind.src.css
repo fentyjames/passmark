@@ -1,0 +1,6 @@
+/* Input for `npm run build:css` -> static/css/tailwind.css (committed).
+   Component CSS stays in animations.css / mobile.css / al-voicebar.css
+   and the base.html inline <style> block; nothing is added here. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

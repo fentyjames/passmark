@@ -1,0 +1,139 @@
+{% load i18n al_i18n %}
+<!-- ════════════════════════════════════════════════════════════════
+     Global inline PDF viewer — available on every page.
+     Open with AlPdf.open(url, title, {download, revoke}) or by clicking
+     any same-origin <a href="*.pdf"> (intercepted in pdf_viewer.js;
+     opt out with the download attribute or data-no-inline).
+════════════════════════════════════════════════════════════════ -->
+<style>
+  #alpdf { position: fixed; inset: 0; z-index: 480; pointer-events: none; }
+  #alpdf .alpdf-backdrop {
+    position: absolute; inset: 0; background: rgba(15, 23, 42, .55); pointer-events: auto;
+  }
+  #alpdf .alpdf-win {
+    pointer-events: auto; position: absolute; display: flex; flex-direction: column;
+    min-width: 300px; min-height: 240px;
+    background: var(--t-surface); border: 1px solid var(--t-border2); border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, .3); overflow: hidden;
+  }
+  /* overlay reading mode: large centered panel */
+  #alpdf.overlay .alpdf-win {
+    top: 3vh; left: 50%; transform: translateX(-50%);
+    width: min(980px, 94vw); height: 94vh;
+  }
+  /* pop-out reading mode: smaller draggable, user-resizable window */
+  #alpdf.pop .alpdf-win {
+    top: 7vh; inset-inline-end: 3vw; width: min(720px, 90vw); height: 76vh;
+    resize: both;
+  }
+  #alpdf .alpdf-win:fullscreen { width: 100%; height: 100%; border-radius: 0; resize: none; }
+  #alpdf .alpdf-bar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 8px 10px; border-bottom: 1px solid var(--t-border);
+    background: var(--t-surf2); user-select: none;
+  }
+  #alpdf.pop .alpdf-bar { cursor: move; }
+  #alpdf .alpdf-btn {
+    font-size: 11px; line-height: 1; padding: 5px 7px; border-radius: 6px;
+    border: 1px solid var(--t-border); color: var(--t-muted2); background: var(--t-surface);
+    cursor: pointer; white-space: nowrap;
+  }
+  #alpdf .alpdf-btn:hover { color: var(--t-text); border-color: var(--t-border2); }
+  #alpdf .alpdf-btn.on { color: #1d4ed8; border-color: rgba(29, 78, 216, .4); background: rgba(29, 78, 216, .08); }
+  #alpdf .alpdf-input {
+    width: 44px; font-size: 11px; text-align: center; padding: 4px 2px;
+    border: 1px solid var(--t-border); border-radius: 6px;
+    background: var(--t-surface); color: var(--t-text);
+  }
+  #alpdf .alpdf-search {
+    display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+    border-bottom: 1px solid var(--t-border); background: var(--t-surface);
+  }
+  #alpdf .alpdf-search input {
+    flex: 1; min-width: 0; font-size: 12px; padding: 5px 8px;
+    border: 1px solid var(--t-border); border-radius: 6px;
+    background: var(--t-surf2); color: var(--t-text);
+  }
+  #alpdf .alpdf-scroll {
+    flex: 1; min-height: 0; overflow: auto; background: var(--t-surf2); padding: 12px 0;
+  }
+  /* no max-width: zoomed pages overflow into the scroll area on purpose */
+  #alpdf .alpdf-scroll canvas {
+    display: block; margin: 0 auto 12px; box-shadow: 0 2px 10px rgba(15, 23, 42, .18);
+  }
+  #alpdf .alpdf-msg { padding: 40px 20px; text-align: center; font-size: 13px; color: var(--t-muted2); }
+  @media (max-width: 700px) {
+    #alpdf.overlay .alpdf-win, #alpdf.pop .alpdf-win {
+      inset: 0; width: 100%; height: 100%; top: 0; inset-inline-start: 0; inset-inline-end: auto;
+      transform: none; border-radius: 0; resize: none;
+    }
+  }
+</style>
+
+{% trans "PDF viewer:" as t_pdf_label %}
+{% trans "Expand to overlay" as t_pdf_expand %}
+{% trans "Pop out to a floating window" as t_pdf_popout %}
+{% trans "Find" as t_pdf_find %}
+{% trans "of" as t_pdf_of %}
+{% trans "No matches" as t_pdf_nomatches %}
+{% i18n_script "al-pdf-i18n" label=t_pdf_label expand=t_pdf_expand popout=t_pdf_popout find=t_pdf_find ofWord=t_pdf_of noMatches=t_pdf_nomatches %}
+
+<div id="alpdf" x-data="Object.assign(alPdfViewer(), { i18n: JSON.parse(document.getElementById('al-pdf-i18n').textContent) })" x-show="open" x-cloak :class="mode">
+  <div class="alpdf-backdrop" x-show="mode === 'overlay'" x-transition.opacity.duration.150ms @click="close()"></div>
+
+  <div class="alpdf-win anim-fade-in" x-ref="win" tabindex="-1" @keydown="onKey($event)"
+       role="dialog" aria-modal="true" :aria-label="i18n.label + ' ' + title">
+
+    <!-- toolbar -->
+    <header class="alpdf-bar" @pointerdown="startDrag($event)">
+      <p class="text-xs font-semibold flex-1 truncate min-w-[80px]" :title="title" x-text="title"></p>
+
+      <!-- page navigation -->
+      <button class="alpdf-btn al-mirror" @click="goPage(curPage - 1)" data-tip="{% trans 'Previous page' %}" aria-label="{% trans 'Previous page' %}">‹</button>
+      <input class="alpdf-input" type="text" inputmode="numeric" :value="curPage"
+             @change="goPage($event.target.value)" aria-label="{% trans 'Page number' %}" />
+      <span class="text-[10px] text-muted font-mono" x-text="'/ ' + numPages"></span>
+      <button class="alpdf-btn al-mirror" @click="goPage(curPage + 1)" data-tip="{% trans 'Next page' %}" aria-label="{% trans 'Next page' %}">›</button>
+
+      <!-- zoom -->
+      <button class="alpdf-btn" @click="zoomBy(1/1.2)" data-tip="{% trans 'Zoom out' %}" aria-label="{% trans 'Zoom out' %}">−</button>
+      <span class="text-[10px] text-muted font-mono w-9 text-center" x-text="Math.round(zoom * 100) + '%'"></span>
+      <button class="alpdf-btn" @click="zoomBy(1.2)" data-tip="{% trans 'Zoom in' %}" aria-label="{% trans 'Zoom in' %}">＋</button>
+      <button class="alpdf-btn" :class="fitWidth ? 'on' : ''" @click="fitToWidth()" data-tip="{% trans 'Fit to width' %}">{% trans "Fit" %}</button>
+
+      <!-- tools -->
+      <button class="alpdf-btn" :class="searchOpen ? 'on' : ''"
+              @click="searchOpen = !searchOpen; if (searchOpen) $nextTick(() => $refs.q.focus())"
+              data-tip="{% trans 'Search in document' %}" aria-label="{% trans 'Search' %}">⌕</button>
+      <button class="alpdf-btn" @click="togglePop()"
+              :data-tip="mode === 'pop' ? i18n.expand : i18n.popout"
+              x-text="mode === 'pop' ? '⤢' : '⧉'"></button>
+      <button class="alpdf-btn" @click="toggleFullscreen()" data-tip="{% trans 'Fullscreen' %}" aria-label="{% trans 'Fullscreen' %}">⛶</button>
+      <button class="alpdf-btn" @click="printPdf()" data-tip="{% trans 'Print PDF' %}" aria-label="{% trans 'Print' %}">🖨</button>
+      <a class="alpdf-btn" :href="downloadUrl || url" :download="fileName()" data-no-inline
+         data-tip="{% trans 'Download PDF' %}" aria-label="{% trans 'Download' %}">↓</a>
+      <button class="alpdf-btn" @click="close()" data-tip="{% trans 'Close (Esc)' %}" aria-label="{% trans 'Close' %}">✕</button>
+    </header>
+
+    <!-- search row -->
+    <div class="alpdf-search" x-show="searchOpen" x-cloak>
+      <input x-ref="q" type="search" placeholder="{% trans 'Search in document…' %}" x-model="q"
+             @keydown.enter.prevent="hits.length ? jumpHit(hitIdx + 1) : runSearch()" />
+      <button class="alpdf-btn" @click="runSearch()" x-text="searching ? '…' : i18n.find"></button>
+      <span class="text-[10px] text-muted font-mono whitespace-nowrap"
+            x-text="hits.length ? (hitIdx + 1) + ' ' + i18n.ofWord + ' ' + hits.length : (searched ? i18n.noMatches : '')"></span>
+      <button class="alpdf-btn" x-show="hits.length" @click="jumpHit(hitIdx - 1)" data-tip="{% trans 'Previous match' %}">↑</button>
+      <button class="alpdf-btn" x-show="hits.length" @click="jumpHit(hitIdx + 1)" data-tip="{% trans 'Next match' %}">↓</button>
+    </div>
+
+    <!-- pages -->
+    <div class="alpdf-scroll" x-ref="scroll">
+      <div class="alpdf-msg" x-show="loading">{% trans "Loading PDF…" %}</div>
+      <div class="alpdf-msg" x-show="failed" x-cloak>
+        {% trans "Could not display this PDF." %}
+        <a class="underline" :href="downloadUrl || url" :download="fileName()" data-no-inline>{% trans "Download it instead" %}</a>.
+      </div>
+      <div x-ref="pages"></div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,14 @@
+{% load i18n %}{% if as_template %}<template id="al-print-brand">{% endif %}<style>
+  .al-print-brand { display: none; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 0 0 14px; padding: 0 0 10px; border-bottom: 1px solid var(--t-border, #cbd5e1); }
+  .al-print-brand__logo { height: 48px; width: auto; max-width: 140px; object-fit: contain; }
+  .al-print-brand__name { flex: 1; text-align: center; font-weight: 700; font-size: 14px;
+    color: var(--t-text, #0f172a); }
+  .al-print-brand--screen, .al-print-brand--doc { display: flex; }
+  @media print { .al-print-brand { display: flex !important; } }
+</style>
+<div class="al-print-brand{% if screen %} al-print-brand--screen{% endif %}{% if as_template %} al-print-brand--doc{% endif %}">
+  <img class="al-print-brand__logo" src="{{ passmark_logo }}" alt="PassMark Online">
+  <span class="al-print-brand__name">{{ institution_name }}</span>
+  {% if institution_logo %}<img class="al-print-brand__logo" src="{{ institution_logo }}" alt="{{ institution_name }}">{% else %}<span class="al-print-brand__logo" aria-hidden="true"></span>{% endif %}
+</div>{% if as_template %}</template>{% endif %}

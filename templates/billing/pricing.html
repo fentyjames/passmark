@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{% block title %}{% trans "Plans, Attempt Packs & Pricing" %} — PassMark Online{% endblock %}
+{% block nav_pricing %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="pricingCatalog()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "PassMark Online Plans & Exam Attempt Packs" %}</h1>
+        <p class="al-page-head__desc">
+          {% trans "Unlock server-timed WASSCE, BECE, NPSE, JAMB & NECO mock exams, premium topic quizzes, and certified PDF readiness reports. Pay online via Monime, Paystack, Flutterwave, Stripe, PayPal, Mobile Money, or redeem a 10-character voucher code." %}
+        </p>
+      </div>
+      {% if request.user.is_authenticated %}
+      <a href="/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "My Subscriptions & Orders" %}</a>
+      {% else %}
+      <a href="/login/?next=/pricing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Sign in to Checkout" %}</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Currency & Plan Kind Filter Bar -->
+  <section class="bg-surface border border-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{% trans 'Currency selector' %}">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted me-1">{% trans "Currency:" %}</span>
+      <template x-for="c in ['ALL', 'SLE', 'NGN', 'GHS', 'USD']" :key="c">
+        <button type="button" @click="setCurrency(c)"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border transition"
+                :class="currency === c ? 'bg-sky text-white border-transparent' : 'bg-surf2 text-muted2 border-border hover:border-border2'"
+                x-text="c === 'ALL' ? '{{ _("All")|escapejs }}' : c"></button>
+      </template>
+    </div>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{% trans 'Plan type' %}">
+      <button type="button" @click="kind = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+              :class="kind === 'all' ? 'bg-sky text-white border-transparent' : 'bg-surf2 text-muted2 border-border'">{% trans "All Plans" %}</button>
+      <button type="button" @click="kind = 'subscription'" class="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+              :class="kind === 'subscription' ? 'bg-sky text-white border-transparent' : 'bg-surf2 text-muted2 border-border'">{% trans "Unlimited Subscriptions" %}</button>
+      <button type="button" @click="kind = 'pack'" class="px-3 py-1.5 rounded-lg text-xs font-semibold border"
+              :class="kind === 'pack' ? 'bg-sky text-white border-transparent' : 'bg-surf2 text-muted2 border-border'">{% trans "Attempt Packs" %}</button>
+    </div>
+  </section>
+
+  <!-- Plans Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <template x-for="p in filteredPlans" :key="p.id">
+      <article class="bg-surface rounded-2xl p-6 flex flex-col justify-between border"
+               :class="p.is_featured ? 'border-2' : 'border-border'"
+               :style="p.is_featured ? 'border-color: var(--t-primary)' : ''">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-surf2 border border-border text-muted2"
+                  x-text="p.plan_kind === 'subscription' ? '{{ _("Unlimited Subscription")|escapejs }}' : '{{ _("Attempt Pack")|escapejs }}'"></span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky/10 text-sky" x-text="p.country_focus"></span>
+          </div>
+          <h2 class="text-lg font-extrabold text-text" x-text="p.name"></h2>
+          <p class="text-3xl font-black text-text mt-2">
+            <span class="text-base font-bold text-muted" x-text="p.currency"></span>
+            <span x-text="p.price"></span>
+          </p>
+          <p class="text-xs text-muted mt-1" x-text="p.description || (p.plan_kind === 'subscription' ? ('Unlimited sittings for ' + p.valid_days + ' days') : (p.attempts_count + ' timed sittings · ' + p.valid_days + ' days'))"></p>
+
+          <ul class="mt-4 space-y-2 text-xs text-muted2 border-t border-border pt-4">
+            <li class="flex items-center gap-2">
+              <span class="text-green font-bold">&#10003;</span>
+              <span x-text="p.plan_kind === 'subscription' ? ('Unlimited timed CBT exams for ' + p.valid_days + ' days') : (p.attempts_count + ' server-timed exam & premium quiz sittings')"></span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-green font-bold">&#10003;</span>
+              <span x-text="(p.exam_types && p.exam_types.length) ? ('Covers: ' + p.exam_types.join(', ')) : '{{ _("All exams: WASSCE, BECE, NPSE, JAMB & NECO")|escapejs }}'"></span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-green font-bold">&#10003;</span>
+              <span>{% trans "PassMark Online certified PDF & Excel score transcripts" %}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-6">
+          <button type="button" @click="openCheckout(p)" class="al-btn al-btn-primary al-btn-block">
+            {% trans "Select & Pay" %}
+          </button>
+        </div>
+      </article>
+    </template>
+  </div>
+
+  <!-- Inline 10-Char Subscription / Scratch Code Redemption -->
+  <section class="bg-surface border border-border rounded-2xl p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+      <div>
+        <h2 class="text-base font-bold text-text">{% trans "Have a 10-Character Subscription or Voucher Code?" %}</h2>
+        <p class="text-xs text-muted2 mt-1">
+          {% trans "Enter your school, coaching center, or scratch-card code below to unlock your subscription or attempt pack immediately." %}
+        </p>
+      </div>
+      <form @submit.prevent="redeemCode()" class="flex flex-wrap gap-2">
+        <label for="pr-voucher-code" class="sr-only">{% trans "Voucher code" %}</label>
+        <input id="pr-voucher-code" type="text" x-model="voucherCode" maxlength="20" placeholder="PMK7X9K2M4"
+               class="al-field__control font-mono uppercase tracking-widest flex-1 min-w-[180px]" autocomplete="off" />
+        <button type="submit" :disabled="redeeming || !voucherCode.trim()" class="al-btn al-btn-secondary">
+          <span x-text="redeeming ? '{{ _("Redeeming…")|escapejs }}' : '{{ _("Redeem Code")|escapejs }}'"></span>
+        </button>
+        <p x-show="redeemMsg" x-cloak class="w-full text-xs font-semibold mt-1"
+           :class="redeemOk ? 'text-green' : 'text-error'" x-text="redeemMsg"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Checkout Gateway Selector Modal -->
+  <div x-show="selectedPlan" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+       role="dialog" aria-modal="true" aria-labelledby="pm-chk-title">
+    <div class="bg-surface border border-border2 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4" @click.outside="selectedPlan = null">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="pm-chk-title" class="text-lg font-extrabold text-text" x-text="selectedPlan ? selectedPlan.name : ''"></h2>
+          <p class="text-sm font-bold text-sky" x-text="selectedPlan ? (selectedPlan.currency + ' ' + selectedPlan.price) : ''"></p>
+        </div>
+        <button type="button" @click="selectedPlan = null" class="text-muted hover:text-text text-xl leading-none">&times;</button>
+      </div>
+
+      <template x-if="methodsForSelected.length">
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Choose Payment Method" %}</p>
+          <template x-for="m in methodsForSelected" :key="m.key">
+            <label class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition"
+                   :class="chosenGateway === m.key ? 'border-sky bg-surf2' : 'border-border hover:bg-surf2'">
+              <input type="radio" name="pm_gateway" :value="m.key" x-model="chosenGateway" class="mt-1" />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-bold text-text" x-text="m.title"></span>
+                  <span x-show="m.is_test" class="px-2 py-0.5 rounded text-[10px] font-bold bg-warning-subtle text-amber">SANDBOX</span>
+                </div>
+                <p class="text-xs text-muted2" x-text="m.subtitle"></p>
+              </div>
+            </label>
+          </template>
+        </div>
+      </template>
+
+      <template x-if="!methodsForSelected.length">
+        <div class="p-4 rounded-xl bg-surf2 border border-border text-xs text-muted2">
+          {% trans "Online checkout gateways for this currency are currently being configured by the platform administrator. You can still redeem a 10-character subscription or voucher code immediately below." %}
+        </div>
+      </template>
+
+      <p x-show="checkoutError" x-cloak class="text-xs text-error font-semibold" x-text="checkoutError" role="alert"></p>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-border">
+        <button type="button" @click="selectedPlan = null" class="al-btn al-btn-ghost al-btn-sm">{% trans "Cancel" %}</button>
+        <button type="button" x-show="methodsForSelected.length" :disabled="busy || !chosenGateway" @click="startCheckout()" class="al-btn al-btn-primary al-btn-sm">
+          <span x-text="busy ? '{{ _("Starting checkout…")|escapejs }}' : '{{ _("Continue to Payment")|escapejs }}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function pricingCatalog() {
+  const initialCur = (new URLSearchParams(location.search).get('currency') || 'ALL').toUpperCase();
+  return {
+    plans: [],
+    methods: [],
+    currency: ['ALL', 'SLE', 'NGN', 'GHS', 'USD'].includes(initialCur) ? initialCur : 'ALL',
+    kind: 'all',
+    selectedPlan: null,
+    chosenGateway: '',
+    busy: false,
+    checkoutError: '',
+    voucherCode: '',
+    redeeming: false,
+    redeemMsg: '',
+    redeemOk: false,
+    signedIn: {{ request.user.is_authenticated|yesno:"true,false" }},
+
+    async init() {
+      try {
+        const res = await fetch('/api/v1/billing/catalog/', { credentials: 'same-origin' });
+        if (res.ok) {
+          const d = await res.json();
+          this.plans = d.plans || [];
+          this.methods = d.payment_methods || [];
+        }
+      } catch {}
+    },
+    setCurrency(c) { this.currency = c; },
+    get filteredPlans() {
+      return this.plans.filter(p => {
+        if (this.currency !== 'ALL' && p.currency !== this.currency) return false;
+        if (this.kind !== 'all' && p.plan_kind !== this.kind) return false;
+        return true;
+      });
+    },
+    get methodsForSelected() {
+      if (!this.selectedPlan) return [];
+      return this.methods.filter(m => (m.currencies || []).includes(this.selectedPlan.currency));
+    },
+    openCheckout(plan) {
+      if (!this.signedIn && !Auth.isLoggedIn()) {
+        window.location.href = '/login/?next=' + encodeURIComponent('/pricing/?currency=' + plan.currency);
+        return;
+      }
+      this.selectedPlan = plan;
+      this.checkoutError = '';
+      const avail = this.methodsForSelected;
+      this.chosenGateway = avail.length ? avail[0].key : '';
+    },
+    async startCheckout() {
+      if (!this.selectedPlan || !this.chosenGateway) return;
+      this.busy = true;
+      this.checkoutError = '';
+      try {
+        const res = await Auth.apiFetch('/api/v1/billing/checkout/', {
+          method: 'POST',
+          body: JSON.stringify({ plan_id: this.selectedPlan.id, gateway: this.chosenGateway }),
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) {
+          this.checkoutError = data.detail || 'Could not start checkout.';
+          return;
+        }
+        if (data.checkout && data.checkout.redirect_url) {
+          window.location.href = data.checkout.redirect_url;
+          return;
+        }
+        if (data.order && data.order.reference) {
+          window.location.href = '/billing/return/' + encodeURIComponent(data.order.reference) + '/';
+        }
+      } catch {
+        this.checkoutError = 'Network error while starting checkout.';
+      } finally {
+        this.busy = false;
+      }
+    },
+    async redeemCode() {
+      if (!this.signedIn && !Auth.isLoggedIn()) {
+        window.location.href = '/login/?next=' + encodeURIComponent('/billing/?code=' + this.voucherCode.trim());
+        return;
+      }
+      this.redeeming = true;
+      this.redeemMsg = '';
+      try {
+        const res = await Auth.apiFetch('/api/v1/exam-bank/access/redeem/', {
+          method: 'POST',
+          body: JSON.stringify({ code: this.voucherCode.trim() }),
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.redeemOk = true;
+          this.redeemMsg = 'Code redeemed! Your exam access grant is now active.';
+          this.voucherCode = '';
+        } else {
+          this.redeemOk = false;
+          this.redeemMsg = data.detail || 'Invalid or expired access code.';
+        }
+      } catch {
+        this.redeemOk = false;
+        this.redeemMsg = 'Could not verify code right now.';
+      } finally {
+        this.redeeming = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

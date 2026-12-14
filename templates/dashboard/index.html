@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% load i18n al_icons %}
+{% block title %}{% trans "Dashboard" %} — PassMark Online{% endblock %}
+{% block nav_dashboard %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8 space-y-6">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">
+          {% blocktrans with name=request.user.first_name|default:request.user.display_identifier %}Welcome back, {{ name }}{% endblocktrans %}
+        </h1>
+        <p class="al-page-head__desc">
+          {% trans "PassMark Online — Your WASSCE, BECE, NPSE, JAMB & NECO examination workspace." %}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/exams/practice/" class="al-btn al-btn-primary al-btn-sm">{% trans "Start CBT Practice" %}</a>
+        <a href="/quizzes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Take a Quiz" %}</a>
+        <a href="/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Redeem Code / Billing" %}</a>
+      </div>
+    </div>
+  </header>
+
+  {% if active_exam %}
+  <section class="bg-surface border-2 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" style="border-color: var(--t-primary)">
+    <div>
+      <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky/10 text-sky mb-1">{% trans "Timed Sitting In Progress" %}</span>
+      <h2 class="text-base font-bold text-text">{{ active_exam.exam_type }} · {{ active_exam.subject }}</h2>
+      <p class="text-xs text-muted">{% trans "Your server-timed exam clock is running. Resume immediately where you left off." %}</p>
+    </div>
+    <a href="/exams/practice/?tier={{ active_exam.exam_type|urlencode }}&amp;subject={{ active_exam.subject|urlencode }}" class="al-btn al-btn-primary">
+      {% trans "Resume Timed Exam" %} &rarr;
+    </a>
+  </section>
+  {% endif %}
+
+  {% if admin_kpis %}
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-admin-h">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 id="dash-admin-h" class="font-semibold text-base text-text">{% trans "Platform Operations Overview" %}</h2>
+      <div class="flex flex-wrap gap-2">
+        <a href="/admin-tools/exam-bank/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Question Bank" %}</a>
+        <a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Billing & Verification" %}</a>
+        <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher Codes" %}</a>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Sittings Today" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ admin_kpis.sittings_today }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Active Subscriptions & Grants" %}</p>
+        <p class="text-2xl font-bold text-green mt-1">{{ admin_kpis.active_grants }}</p>
+      </div>
+      <a href="/admin-tools/billing/?status=awaiting_verification" class="bg-surf2 border border-border rounded-xl p-4 hover:border-border2 transition">
+        <p class="text-xs text-muted">{% trans "Pending Manual Payments" %}</p>
+        <p class="text-2xl font-bold mt-1 {% if admin_kpis.pending_verifications %}text-amber{% else %}text-text{% endif %}">{{ admin_kpis.pending_verifications }}</p>
+      </a>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Published Bank Items" %}</p>
+        <p class="text-2xl font-bold text-sky mt-1">{{ admin_kpis.published_questions }}</p>
+      </div>
+      <a href="/admin-tools/exam-bank/" class="bg-surf2 border border-border rounded-xl p-4 hover:border-border2 transition">
+        <p class="text-xs text-muted">{% trans "Draft Review Queue" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ admin_kpis.draft_questions }}</p>
+      </a>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if reviewer_kpis %}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="font-semibold text-base text-text">{% trans "Exam Reviewer Workspace" %}</h2>
+      <p class="text-xs text-muted mt-0.5">
+        {% blocktrans with drafts=reviewer_kpis.draft_queue pub=reviewer_kpis.published_total %}{{ drafts }} draft questions awaiting verification · {{ pub }} published in the live bank.{% endblocktrans %}
+      </p>
+    </div>
+    <a href="/admin-tools/exam-bank/" class="al-btn al-btn-primary al-btn-sm">{% trans "Open Question Bank Queue" %}</a>
+  </section>
+  {% endif %}
+
+  {% if teacher_kpis %}
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="font-semibold text-base text-text">{% trans "Teaching & Cohort Assessment" %}</h2>
+      <div class="flex flex-wrap gap-2">
+        <a href="/teach/quizzes/" class="al-btn al-btn-primary al-btn-sm">{% trans "Author or Grade Quizzes" %}</a>
+        <a href="/exams/reports/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Cohort Exam Reports" %}</a>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "My Published Quizzes" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ teacher_kpis.my_quizzes }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Active School Mocks" %}</p>
+        <p class="text-2xl font-bold text-sky mt-1">{{ teacher_kpis.org_mocks }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Quiz Submissions Awaiting Review" %}</p>
+        <p class="text-2xl font-bold text-amber mt-1">{{ teacher_kpis.pending_grading }}</p>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Candidate Performance & Entitlements -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "CBT Papers Completed" %}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ summary.total_attempts|default:0 }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "CBT Average Score" %}</p>
+      <p class="text-2xl font-bold text-sky mt-1">{{ summary.overall_average|default:0 }}%</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Quizzes Completed" %}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ summary.total_quiz_attempts|default:0 }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Active Exam Grants" %}</p>
+      <p class="text-2xl font-bold text-green mt-1">{{ active_grants|length }}</p>
+    </div>
+  </div>
+
+  <!-- Subscription / Access Grant Banner -->
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="font-semibold text-base text-text">{% trans "Exam Access & Subscription Status" %}</h2>
+      {% if active_grants %}
+      <p class="text-xs text-muted2 mt-1">
+        {% with g=active_grants.0 %}
+          {% if g.attempts_allowed == None %}
+            {% trans "Unlimited Time Subscription active" %}{% if g.expires_at %} · {% blocktrans with dt=g.expires_at|date:"j M Y" %}valid until {{ dt }}{% endblocktrans %}{% endif %}
+          {% else %}
+            {% blocktrans with left=g.attempts_left total=g.attempts_allowed %}Attempt Pack active: {{ left }} of {{ total }} timed exam sittings remaining{% endblocktrans %}
+          {% endif %}
+        {% endwith %}
+      </p>
+      {% else %}
+      <p class="text-xs text-muted2 mt-1">{% trans "Free study mode is unlocked. Upgrade to a subscription, attempt pack, or redeem a 10-character code for unlimited server-timed mock sittings & certified PDF transcripts." %}</p>
+      {% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/pricing/" class="al-btn al-btn-primary al-btn-sm">{% trans "View Plans & Packs" %}</a>
+      <a href="/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Redeem Code" %}</a>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Recent CBT Papers & Weak Topics -->
+    <section class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="font-semibold text-base text-text">{% trans "Recent CBT Practice & Mocks" %}</h2>
+        <a href="/reports/" class="text-xs font-semibold text-sky hover:underline">{% trans "Full report" %} &rarr;</a>
+      </div>
+      {% if recent_attempts %}
+      <ul class="divide-y divide-border">
+        {% for a in recent_attempts %}
+        <li class="py-2.5 flex items-center justify-between gap-3 text-sm">
+          <div class="min-w-0">
+            <p class="font-semibold text-text truncate">{{ a.exam_type }} · {{ a.subject }}</p>
+            <p class="text-xs text-muted">{{ a.submitted_at|date:"j M Y, H:i" }} · {% if a.mode == 'practice' %}{% trans "Study" %}{% else %}{% trans "Timed Exam" %}{% endif %}</p>
+          </div>
+          <div class="shrink-0 flex items-center gap-2">
+            <span class="font-bold {% if a.percentage >= 50 %}text-green{% else %}text-error{% endif %}">{{ a.percentage }}% ({{ a.grade }})</span>
+            <a href="/exams/progress/attempts/{{ a.id }}/" class="text-xs text-sky underline">{% trans "Review" %}</a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="py-6 text-center">
+        <p class="text-xs text-muted mb-3">{% trans "No CBT papers completed yet. Start a study drill or timed mock sitting!" %}</p>
+        <a href="/exams/practice/" class="al-btn al-btn-primary al-btn-sm">{% trans "Open CBT Simulator" %}</a>
+      </div>
+      {% endif %}
+
+      {% if weak_topics %}
+      <div class="mt-4 pt-4 border-t border-border">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-muted mb-2">{% trans "Focus Subjects to Revise" %}</h3>
+        <div class="flex flex-wrap gap-2">
+          {% for w in weak_topics %}
+          <a href="/exams/practice/?tier={{ w.exam_type|urlencode }}&amp;subject={{ w.subject|urlencode }}&amp;mode=practice"
+             class="px-3 py-1.5 rounded-lg bg-surf2 border border-border hover:border-border2 text-xs font-semibold text-text">
+            {{ w.exam_type }} {{ w.subject }} · <span class="{% if w.avg_pct >= 50 %}text-green{% else %}text-error{% endif %}">{{ w.avg_pct }}%</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Recent Standalone Quizzes -->
+    <section class="bg-surface border border-border rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="font-semibold text-base text-text">{% trans "Recent Standalone Quizzes" %}</h2>
+        <a href="/quizzes/" class="text-xs font-semibold text-sky hover:underline">{% trans "All quizzes" %} &rarr;</a>
+      </div>
+      {% if recent_quizzes %}
+      <ul class="divide-y divide-border">
+        {% for q in recent_quizzes %}
+        <li class="py-2.5 flex items-center justify-between gap-3 text-sm">
+          <div class="min-w-0">
+            <p class="font-semibold text-text truncate">{{ q.quiz_title }}</p>
+            <p class="text-xs text-muted">{{ q.exam_type }} · {{ q.subject }} · {{ q.submitted_at|date:"j M Y, H:i" }}</p>
+          </div>
+          <span class="shrink-0 font-bold {% if q.is_passed %}text-green{% else %}text-error{% endif %}">{{ q.percentage }}%</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="py-6 text-center">
+        <p class="text-xs text-muted mb-3">{% trans "Test your speed on topic-focused quizzes across WASSCE, BECE, NPSE, JAMB & NECO." %}</p>
+        <a href="/quizzes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Browse Exam Quizzes" %}</a>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  {% trans "Quick shortcuts" as ql_title %}{% quick_links "student" as links %}
+  {% include "partials/quick_links.html" with ql_id="dash-links-h" %}
+</div>
+{% endblock %}

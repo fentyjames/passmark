@@ -1,0 +1,66 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Waiting for your teacher" %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div id="jw" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40 text-center"
+     data-rejected="{% trans 'Your teacher turned down this request. Please ask your teacher.' %}">
+  <h1 class="font-display font-bold text-2xl text-text mb-2">{% trans "Waiting for your teacher" %}</h1>
+  <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mb-5 mx-auto">{% trans "Your teacher needs to let you into the class. This page checks by itself, so you can leave it open." %}</p>
+  <ul id="jw-classes" class="text-start text-sm text-text mb-5" aria-live="polite"></ul>
+  <p id="jw-msg" class="text-sm mb-5" role="status"></p>
+  <a href="/login/" id="jw-out" class="al-btn al-btn-secondary al-btn-block">{% trans "Sign out" %}</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var box = document.getElementById('jw');
+  var list = document.getElementById('jw-classes');
+  var msg = document.getElementById('jw-msg');
+  function toLogin() { window.location.href = '/login/'; }
+  document.getElementById('jw-out').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    var refresh = null, access = null;
+    try { refresh = localStorage.getItem('refresh_token'); access = Auth.getToken(); } catch (e) {}
+    function done() {
+      try { localStorage.removeItem('access_token'); localStorage.removeItem('refresh_token'); } catch (e) {}
+      document.cookie = 'al_access=; path=/; max-age=0; SameSite=Lax';
+      toLogin();
+    }
+    if (!refresh) { done(); return; }
+    // End the server session first (shared devices), then clear local state either way.
+    fetch('/api/v1/auth/logout/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + access },
+      body: JSON.stringify({ refresh: refresh })
+    }).then(done, done);
+  });
+  function check() {
+    var token = Auth.getToken();
+    if (!token) { toLogin(); return; }
+    fetch('/api/v1/join/status/', { headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (r) {
+        if (r.status === 401) { toLogin(); return null; }
+        return r.ok ? r.json() : null;
+      })
+      .then(function (d) {
+        if (!d) return;
+        if (!d.waiting) { window.location.href = '/dashboard/'; return; }
+        list.textContent = '';
+        d.classes.forEach(function (c) {
+          var li = document.createElement('li');
+          li.textContent = c.name;
+          list.appendChild(li);
+        });
+        var onlyRejected = d.classes.length && d.classes.every(function (c) { return c.status === 'rejected'; });
+        msg.textContent = onlyRejected ? box.dataset.rejected : '';
+      })
+      .catch(function () {});
+  }
+  check();
+  setInterval(check, 30000);
+})();
+</script>
+{% endblock %}

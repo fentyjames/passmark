@@ -1,0 +1,90 @@
+{% load i18n %}
+{# Shared exam-hall CSS (signed-in hall and the free exam page). #}
+<style>
+  .xh { width: 100%; max-width: none; margin-inline: 0; }
+  .al-page.xh {
+    padding-inline: clamp(12px, 1.5vw, 25px) !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .container.xh { max-width: 80rem; margin-inline: auto; padding: 16px 16px 48px; }
+  .xh-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 8px; padding: 16px; }
+  .xh-head h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; margin: 0; }
+  .xh-muted { color: var(--t-muted); }
+  .xh-sub { font-size: .8125rem; color: var(--t-muted2); margin-top: 4px; }
+  /* Small buttons and inline links in the hall still get a 44px touch target on phones. */
+  @media (pointer: coarse), (max-width: 640px) {
+    .xh .al-btn-sm { min-height: 44px; }
+    .xh .xh-sub a { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+  .xh-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .xh-row > .al-field { flex: 1 1 200px; margin-bottom: 0; }
+  .xh-grid2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 860px) { .xh-grid2 { grid-template-columns: 1fr 1fr; } }
+  .xh-run { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 1024px) { .xh-run { grid-template-columns: minmax(0, 1fr) 280px; } }
+  .xh-mode { display: inline-block; font-size: .6875rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+             padding: 2px 8px; border-radius: 999px; border: 1px solid var(--t-border2); color: var(--t-muted2); }
+  .xh-mode--exam { color: var(--t-primary); border-color: var(--t-primary); }
+  .xh-badge { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 700; padding: 3px 10px;
+              border-radius: 999px; background: var(--t-warning-bg); color: var(--t-warning); border: 1px solid var(--t-warning); }
+  .xh-badge--ok { background: var(--t-success-bg); color: var(--t-success); border-color: var(--t-success); }
+  .xh-note { font-size: .8125rem; padding: 10px 12px; border-radius: 6px; background: var(--t-surf2); border: 1px solid var(--t-border); color: var(--t-muted2); }
+  .xh-note--warn { background: var(--t-warning-bg); border-color: var(--t-warning); color: var(--t-warning); }
+  .xh-note--err { background: var(--t-error-bg); border-color: var(--t-error); color: var(--t-error); }
+  .xh-list { margin: 8px 0 0; padding-inline-start: 18px; font-size: .8125rem; color: var(--t-muted2); }
+  .xh-list li { margin-bottom: 4px; }
+  .xh-timer { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--t-border2);
+              font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; font-size: 1.0625rem; background: var(--t-surf2); color: var(--t-text); }
+  .xh-timer--low { background: var(--t-error-bg); border-color: var(--t-error); color: var(--t-error); }
+  .xh-bar { height: 6px; border-radius: 99px; background: var(--t-surf2); overflow: hidden; border: 1px solid var(--t-border); }
+  .xh-bar > span { display: block; height: 100%; background: var(--t-primary); transition: width .25s; }
+  .xh-q { font-size: 1.125rem; font-weight: 700; line-height: 1.45; margin: 4px 0 16px; color: var(--t-text); white-space: pre-line; }
+  .xh-q:focus { outline: none; }
+  .xh-opts { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+  .xh-opt { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 14px; border-radius: 8px;
+            border: 1px solid var(--t-border); background: var(--t-surface); cursor: pointer; }
+  .xh-opt:hover { background: var(--t-surf2); }
+  .xh-opt input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  .xh-opt:focus-within { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+  .xh-opt--sel { border-color: var(--t-primary); box-shadow: inset 0 0 0 1px var(--t-primary); }
+  .xh-opt--ok { border-color: var(--t-success); background: var(--t-success-bg); }
+  .xh-opt--bad { border-color: var(--t-error); background: var(--t-error-bg); }
+  .xh-opt--locked { cursor: default; }
+  .xh-opt__l { font-weight: 800; color: var(--t-muted); margin-inline-end: 6px; }
+  .xh-opt__tag { margin-inline-start: auto; font-size: .6875rem; font-weight: 800; white-space: nowrap; }
+  .xh-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-height: 18rem; overflow-y: auto; padding: 2px; }
+  .xh-nav button { min-height: 44px; min-width: 44px; border-radius: 6px; font-weight: 800; font-size: .8125rem; position: relative;
+                   border: 1px solid var(--t-border2); background: var(--t-surf2); color: var(--t-muted2); cursor: pointer; }
+  .xh-nav .is-ans { background: var(--t-primary); border-color: var(--t-primary); color: #fff; }
+  .xh-nav .is-ok { background: var(--t-success); border-color: var(--t-success); color: #fff; }
+  .xh-nav .is-bad { background: var(--t-error); border-color: var(--t-error); color: #fff; }
+  .xh-nav .is-cur { outline: 3px solid var(--t-text); outline-offset: 1px; }
+  .xh-nav .is-flag::after { content: ""; position: absolute; top: -3px; inset-inline-end: -3px; width: 11px; height: 11px; border-radius: 50%;
+                            background: var(--t-warning); border: 2px solid var(--t-surface); }
+  .xh-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--t-muted); margin-top: 12px; }
+  .xh-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-inline-end: 4px; border: 1px solid var(--t-border2); }
+  .xh-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--t-border); }
+  .xh-fb { margin-top: 16px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--t-border); background: var(--t-surf2); font-size: .875rem; }
+  .xh-fb--ok { background: var(--t-success-bg); border-color: var(--t-success); }
+  .xh-fb--bad { background: var(--t-error-bg); border-color: var(--t-error); }
+  .xh-stat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px; }
+  @media (min-width: 640px) { .xh-stat { grid-template-columns: repeat(4, 1fr); } }
+  .xh-stat > div { background: var(--t-surf2); border: 1px solid var(--t-border); border-radius: 8px; padding: 12px; }
+  .xh-stat b { display: block; font-size: 1.5rem; font-weight: 800; }
+  .xh-stat span { font-size: .6875rem; text-transform: uppercase; font-weight: 700; color: var(--t-muted); }
+  .xh-jump { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 6px;
+             border: 1px solid var(--t-border2); background: var(--t-surf2); font-weight: 800; cursor: pointer; color: var(--t-text); }
+  .xh-img { max-width: 100%; max-height: 20rem; height: auto; margin-bottom: 16px; border-radius: 6px; border: 1px solid var(--t-border); background: #fff; }
+  .xh .al-btn[disabled] { opacity: .55; cursor: not-allowed; }
+  @media (max-width: 480px) { .xh-actions .al-btn { flex: 1 1 100%; } }
+  @media (prefers-reduced-motion: reduce) { .xh-bar > span { transition: none; } }
+  .xh-basis { display: inline-block; font-size: .6875rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-inline-start: 6px;
+              border: 1px solid var(--t-border2); color: var(--t-muted2); }
+  .xh-basis--official { background: var(--t-success-bg); color: var(--t-success); border-color: var(--t-success); }
+  .xh-basis--recommended, .xh-basis--estimated { background: var(--t-warning-bg); color: var(--t-warning); border-color: var(--t-warning); }
+  .xh-unlock { display: grid; gap: 10px; }
+  .xh-opt-card { border: 1px solid var(--t-border); border-radius: 8px; padding: 12px; background: var(--t-surface); }
+  .xh-code-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 8px; }
+  .xh-code-form .al-field { flex: 1 1 180px; margin-bottom: 0; }
+</style>

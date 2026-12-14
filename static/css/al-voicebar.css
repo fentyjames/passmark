@@ -1,0 +1,216 @@
+/* ════════════════════════════════════════════════════════════════
+   PassMark chat composer — shared across every AI chat surface
+   (pop-out window, /ai-tutor/ page, context-panel Assistant tab).
+
+   Two states of one component:
+     .al-comp .al-comp-bar   — clean idle input pill (mic · text · send)
+     .al-comp .al-rec        — dark voice-recording bar (✓ · wave · timer · ✕)
+   Toggling .al-comp.recording cross-fades the pill out; the record bar
+   is shown via x-show so it cannot be tabbed into when hidden.
+════════════════════════════════════════════════════════════════ */
+
+.al-comp { position: relative; width: 100%; }
+
+/* ── idle input pill ──────────────────────────────────────────── */
+.al-comp-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: 16px;
+  padding: 5px 6px;
+  transition: border-color .2s, box-shadow .25s, opacity .26s ease, transform .3s ease;
+}
+.al-comp-bar:focus-within {
+  border-color: color-mix(in srgb, var(--t-primary) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-primary) 13%, transparent);
+}
+.al-comp.recording .al-comp-bar {
+  opacity: 0;
+  transform: scale(.985);
+  pointer-events: none;
+}
+
+.al-comp-mic,
+.al-comp-send {
+  flex: none;
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color .18s, background .2s, transform .15s ease, box-shadow .2s;
+}
+.al-comp-mic svg { width: 20px; height: 20px; }
+.al-comp-send svg { width: 18px; height: 18px; transition: transform .25s ease; }
+.al-comp-mic:active,
+.al-comp-send:active { transform: scale(.9); }
+.al-comp-mic:focus-visible,
+.al-comp-send:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+
+.al-comp-mic { background: transparent; color: var(--t-muted); }
+.al-comp-mic:hover,
+.al-comp-mic.is-on {
+  color: var(--t-primary);
+  background: color-mix(in srgb, var(--t-primary) 10%, transparent);
+}
+/* mic rendered but voice input unavailable (no SpeechRecognition, etc.) —
+   still clickable so a tap can explain WHY via .al-comp-note */
+.al-comp-mic.is-unsupported,
+.al-comp-mic:disabled {
+  color: color-mix(in srgb, var(--t-muted) 55%, transparent);
+  cursor: not-allowed;
+}
+.al-comp-mic.is-unsupported:hover,
+.al-comp-mic:disabled:hover {
+  color: color-mix(in srgb, var(--t-muted) 55%, transparent);
+  background: transparent;
+}
+
+.al-comp-send {
+  background: color-mix(in srgb, var(--t-text) 8%, transparent);
+  color: var(--t-muted);
+}
+.al-comp-send.ready {
+  background: linear-gradient(160deg, var(--t-primary), color-mix(in srgb, var(--t-primary) 72%, #000));
+  color: #fff;
+  box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--t-primary) 60%, transparent);
+}
+.al-comp-send.ready svg { transform: translateY(-1px); }
+.al-comp-send:disabled { cursor: not-allowed; }
+
+.al-comp-ta {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  color: var(--t-text);
+  line-height: 1.45;
+  padding: 9px 6px;
+  min-height: 22px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.al-comp-ta::placeholder { color: var(--t-muted); }
+.al-comp-ta:disabled { opacity: .6; }
+
+/* ── dark recording bar (overlays the pill) ───────────────────── */
+.al-rec {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: linear-gradient(165deg, #2c2d31, #232427);
+  border: 1px solid #3a3b40;
+  border-radius: 16px;
+  padding: 5px 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,.18), 0 16px 38px -14px rgba(0,0,0,.5);
+}
+/* standalone (not overlaying a pill) — e.g. the /chat/ voice recorder */
+.al-rec-inline {
+  position: static;
+  inset: auto;
+  width: 100%;
+  box-shadow: none;
+}
+
+.al-rec-btn {
+  flex: none;
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background .2s, color .2s, transform .15s ease;
+}
+.al-rec-btn svg { width: 18px; height: 18px; }
+.al-rec-btn:active { transform: scale(.88); }
+.al-rec-btn:focus-visible { outline: 2px solid #eceef1; outline-offset: 2px; }
+.al-rec-confirm { background: #3a3b40; color: #eceef1; }
+.al-rec-confirm:hover { background: #28c08a; color: #052b1e; }
+.al-rec-cancel { background: transparent; color: #9b9ea6; }
+.al-rec-cancel:hover { background: #45464c; color: #fff; }
+
+.al-rec-dot {
+  flex: none;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #ff5a5f;
+  animation: alRecBlink 1.4s ease infinite;
+}
+@keyframes alRecBlink {
+  0%   { box-shadow: 0 0 0 0 rgba(255,90,95,.55); opacity: 1; }
+  70%  { box-shadow: 0 0 0 7px rgba(255,90,95,0); opacity: .6; }
+  100% { box-shadow: 0 0 0 0 rgba(255,90,95,0); opacity: 1; }
+}
+
+.al-wave {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.al-wave i {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 4px;
+  height: var(--h, 3px);
+  background: #cfd3da;
+  border-radius: 3px;
+  transition: height .09s linear;
+}
+
+.al-rec-time {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #eceef1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .3px;
+  min-width: 38px;
+  text-align: center;
+}
+
+/* "Allow microphone…" shown in place of the timer while the permission
+   prompt is open (voiceState === 'requesting') */
+.al-rec-hint {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: #cfd3da;
+  white-space: nowrap;
+}
+.al-rec.is-requesting .al-rec-dot { animation: none; opacity: .45; box-shadow: none; }
+
+/* inline capability/permission notice under the pill (voiceErr) */
+.al-comp-note {
+  margin: 6px 4px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--t-muted);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-comp-bar, .al-comp-send.ready svg, .al-wave i { transition: none; }
+  .al-rec-dot { animation: none; }
+}
+
+/* touch devices — ≥44px targets for both products (AI composer + /chat/ bars) */
+@media (pointer: coarse) {
+  .al-comp-mic, .al-comp-send, .al-rec-btn { width: 44px; height: 44px; }
+  .al-rec { gap: 8px; padding: 5px 6px; }
+  .al-rec-time { min-width: 34px; }
+}

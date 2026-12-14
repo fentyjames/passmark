@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "SMS delivery" %} — PassMark Online{% endblock %}
+{% block nav_admin_sms %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "SMS delivery" as t_title %}
+{% trans "Text messages the platform has queued and what happened to each. “Accepted” means the gateway took the message; only a delivery report from the gateway marks it “Delivered”." as t_desc %}
+
+<div x-data="smsConsole()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <p x-show="denied" x-cloak class="text-sm text-muted2">{% trans "Your account does not have permission to view this page." %}</p>
+  <p x-show="error" x-cloak class="text-sm text-error mb-3" role="alert" x-text="error"></p>
+
+  <template x-if="config">
+    <section class="bg-surface border border-border rounded-2xl p-5 mb-4" aria-labelledby="sms-cfg">
+      <h2 id="sms-cfg" class="font-display font-semibold text-base mb-2">{% trans "Configuration" %}</h2>
+      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 text-sm">
+        <div><dt class="text-xs text-muted">{% trans "Sending" %}</dt>
+          <dd :class="config.enabled ? 'text-green' : 'text-error'" class="font-semibold"
+              x-text="config.enabled ? '{{ _('On')|escapejs }}' : '{{ _('Off')|escapejs }}'"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Backend" %}</dt><dd class="font-mono" x-text="config.backend"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Sender ID" %}</dt><dd x-text="config.sender_id || '—'"></dd></div>
+        <div x-show="config.gateway_configured !== null"><dt class="text-xs text-muted">{% trans "Gateway address set" %}</dt>
+          <dd x-text="config.gateway_configured ? yes : no"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Delivery reports" %}</dt><dd x-text="config.delivery_reports_configured ? yes : no"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Only verified numbers" %}</dt><dd x-text="config.require_verified_numbers ? yes : no"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Limit per number / hour" %}</dt><dd x-text="config.per_recipient_per_hour"></dd></div>
+        <div><dt class="text-xs text-muted">{% trans "Limit for all / hour" %}</dt><dd x-text="config.global_per_hour"></dd></div>
+      </dl>
+      <p class="text-xs text-muted mt-3">{% trans "Settings come from the server's environment (SMS_BACKEND, SMS_HTTP_URL, SMS_API_KEY, …). Keys are never shown here. See docs/registration.md." %}</p>
+    </section>
+  </template>
+
+  <form class="al-filters al-filters--inline" x-show="config" @submit.prevent="page = 1; load()">
+    <div class="al-field">
+      <label for="sms-st" class="al-field__label">{% trans "Status" %}</label>
+      <select id="sms-st" x-model="status" @change="page = 1; load()" class="al-field__control">
+        <option value="">{% trans "Any status" %}</option>
+        <template x-for="s in STATUSES" :key="s"><option :value="s" x-text="label(s) + (counts[s] ? ' (' + counts[s] + ')' : '')"></option></template>
+      </select>
+    </div>
+    <div class="al-field">
+      <label for="sms-pu" class="al-field__label">{% trans "Purpose" %}</label>
+      <select id="sms-pu" x-model="purpose" @change="page = 1; load()" class="al-field__control">
+        <option value="">{% trans "Any purpose" %}</option>
+        <template x-for="p in Object.keys(PURPOSES)" :key="p"><option :value="p" x-text="PURPOSES[p]"></option></template>
+      </select>
+    </div>
+    <div class="al-filters__actions">
+      <span class="al-filters__buttons">
+        <button type="button" class="al-btn al-btn-secondary" :disabled="!status && !purpose" @click="status = ''; purpose = ''; page = 1; load()">{% trans "Clear" %}</button>
+        <button type="submit" class="al-btn al-btn-primary" :disabled="loading">{% trans "Refresh" %}</button>
+      </span>
+    </div>
+  </form>
+
+  <p x-show="config && !loading && !rows.length" class="text-sm text-muted">{% trans "No messages." %}</p>
+  <div x-show="rows.length" class="bg-surface border border-border rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+            <th class="px-4 py-3 font-semibold text-start">{% trans "To" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Purpose" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Message" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Status" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Attempts" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Queued" %}</th>
+            <th class="px-4 py-3 font-semibold text-start"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="m in rows" :key="m.id">
+            <tr class="border-b border-border last:border-0 align-top">
+              <td class="px-4 py-3 font-mono text-xs" data-label="{% trans 'To' %}" x-text="m.phone"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Purpose' %}" x-text="PURPOSES[m.purpose] || m.purpose"></td>
+              <td class="px-4 py-3 text-muted2 al-col-lo" data-label="{% trans 'Message' %}" x-text="m.preview || '—'"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Status' %}">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border" :class="cls(m.status)" x-text="label(m.status)"></span>
+                <span class="block text-xs text-error mt-1" x-show="m.last_error" x-text="m.last_error"></span>
+                <span class="block text-xs text-muted mt-1" x-show="m.next_attempt_at">{% trans "Next try" %} <span x-text="when(m.next_attempt_at)"></span></span>
+              </td>
+              <td class="px-4 py-3 font-mono text-xs al-col-lo" data-label="{% trans 'Attempts' %}" x-text="m.attempts"></td>
+              <td class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" data-label="{% trans 'Queued' %}" x-text="when(m.created_at)"></td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" x-show="m.can_retry" class="al-btn al-btn-secondary al-btn-sm" :disabled="!!busy[m.id]" @click="act(m, 'retry')">{% trans "Retry" %}</button>
+                  <button type="button" x-show="m.can_cancel" class="al-btn al-btn-ghost al-btn-sm" :disabled="!!busy[m.id]" @click="act(m, 'cancel')">{% trans "Cancel" %}</button>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <nav class="flex items-center gap-2 mt-3 text-sm" aria-label="{% trans 'Pagination' %}" x-show="pages > 1">
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page <= 1" @click="page--; load()">{% trans "Previous" %}</button>
+    <span class="text-muted2"><span x-text="page"></span> / <span x-text="pages"></span></span>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page >= pages" @click="page++; load()">{% trans "Next" %}</button>
+  </nav>
+</div>
+
+<script>
+function smsConsole() {
+  const LABELS = {
+    queued: '{{ _("Queued")|escapejs }}', sending: '{{ _("Sending")|escapejs }}',
+    submitted: '{{ _("Submitted to gateway")|escapejs }}', accepted: '{{ _("Accepted by gateway")|escapejs }}',
+    delivered: '{{ _("Delivered")|escapejs }}', failed: '{{ _("Failed")|escapejs }}', cancelled: '{{ _("Cancelled")|escapejs }}',
+  };
+  return {
+    STATUSES: Object.keys(LABELS),
+    PURPOSES: {
+      verification: '{{ _("Phone verification")|escapejs }}', registration: '{{ _("Registration")|escapejs }}',
+      institution: '{{ _("Institution application")|escapejs }}', teacher: '{{ _("Teacher registration")|escapejs }}',
+      enrollment: '{{ _("Enrolment")|escapejs }}', guardian: '{{ _("Parent link")|escapejs }}',
+      announcement: '{{ _("Announcement")|escapejs }}',
+    },
+    yes: '{{ _("Yes")|escapejs }}', no: '{{ _("No")|escapejs }}',
+    config: null, counts: {}, rows: [], page: 1, pages: 1, status: '', purpose: '', loading: true, error: '', denied: false, busy: {},
+    async init() {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login/?next=/admin-tools/sms/'; return; }
+      await this.load();
+    },
+    label(s) { return LABELS[s] || s; },
+    cls(s) {
+      return ({ delivered: 'text-green border-green/30 bg-success-subtle', failed: 'text-error border-error/30 bg-error-subtle',
+                cancelled: 'text-muted2 border-border bg-surf2' })[s] || 'text-amber border-amber/30 bg-warning-subtle';
+    },
+    when(iso) {
+      if (!iso) return '';
+      try { return new Date(iso).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return iso; }
+    },
+    async load() {
+      this.loading = true; this.error = '';
+      const p = new URLSearchParams({ page: this.page });
+      if (this.status) p.set('status', this.status);
+      if (this.purpose) p.set('purpose', this.purpose);
+      try {
+        const r = await Auth.apiFetch('/api/v1/sms/messages/?' + p);
+        if (r && r.status === 403) { this.denied = true; this.loading = false; return; }
+        if (!r || !r.ok) throw new Error();
+        const d = await r.json();
+        this.rows = d.results || []; this.pages = d.pages || 1; this.config = d.config; this.counts = d.counts || {};
+      } catch (e) { this.error = '{{ _("Could not load messages. Check your connection.")|escapejs }}'; }
+      this.loading = false;
+    },
+    async act(m, op) {
+      this.busy = { ...this.busy, [m.id]: true };
+      try {
+        const r = await Auth.apiFetch('/api/v1/sms/messages/' + m.id + '/' + op + '/', { method: 'POST', body: '{}' });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) Object.assign(m, d); else this.error = d.detail || '{{ _("Action failed.")|escapejs }}';
+      } catch (e) { this.error = '{{ _("Could not load messages. Check your connection.")|escapejs }}'; }
+      this.busy = { ...this.busy, [m.id]: false };
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,927 @@
+{% extends "base.html" %}
+{% load i18n al_i18n al_levels %}
+{% block title %}{% trans "User profile" %} — PassMark Online{% endblock %}
+{% block nav_admin_users %}nav-active{% endblock %}
+{% block nav_admin_users_auditor %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "All users" as t_back %}
+{% trans "Access denied" as t_denied_title %}
+{% trans "This account does not exist or is outside your organisation." as t_denied_desc %}
+{% trans "Edit details" as t_edit %}
+{% trans "Activate" as t_activate %}
+{% trans "Restore" as t_restore %}
+{% trans "Suspend" as t_suspend %}
+{% trans "Reset password" as t_reset %}
+{% trans "Change role / organisation" as t_role_change %}
+{% trans "Anonymise" as t_anonymise %}
+{% trans "Delete" as t_delete %}
+{% trans "Report (CSV)" as t_report_csv %}
+{% trans "Report (Excel)" as t_report_xlsx %}
+{% trans "Report (PDF)" as t_report_pdf %}
+{% trans "Personal information" as t_personal %}
+{% trans "Account" as t_account %}
+{% trans "First name" as t_first %}
+{% trans "Last name" as t_last %}
+{% trans "Email" as t_email %}
+{% trans "Phone" as t_phone %}
+{% trans "Address" as t_address %}
+{% trans "National ID / passport" as t_nid %}
+{% trans "ID document on file" as t_iddoc %}
+{% trans "Bio" as t_bio %}
+{% class_level_groups as level_groups %}
+{% trans "Date of birth" as t_dob %}
+{% trans "Class level" as t_class_level %}
+{% trans "Not set" as t_not_set %}
+{% trans "Language" as t_lang %}
+{% trans "Time zone" as t_tz %}
+{% trans "Role" as t_role %}
+{% trans "Organisation" as t_org %}
+{% trans "Status" as t_status %}
+{% trans "Registered" as t_registered %}
+{% trans "Last sign-in" as t_last_login %}
+{% trans "Last sign-in IP" as t_last_ip %}
+{% trans "Failed sign-in attempts" as t_failed %}
+{% trans "Locked until" as t_locked %}
+{% trans "Two-factor authentication" as t_mfa %}
+{% trans "Last updated" as t_updated %}
+{% trans "Last offline sync" as t_sync %}
+{% trans "Save changes" as t_save %}
+{% trans "Cancel" as t_cancel %}
+{% trans "Reason (recorded in the audit log)" as t_reason %}
+{% trans "Type the account email to confirm" as t_confirm_email %}
+{% trans "Confirm" as t_confirm %}
+{% trans "Close" as t_close %}
+{% trans "Copy link" as t_copy %}
+{% trans "Overview" as t_tab_overview %}
+{% trans "Courses" as t_tab_courses %}
+{% trans "Assessments" as t_tab_assess %}
+{% trans "Attendance" as t_tab_att %}
+{% trans "Certificates" as t_tab_certs %}
+{% trans "History" as t_tab_history %}
+{% trans "Enrolments" as t_k_enr %}
+{% trans "Completed" as t_k_done %}
+{% trans "Avg progress" as t_k_prog %}
+{% trans "Avg quiz score" as t_k_quiz %}
+{% trans "Quiz pass rate" as t_k_pass %}
+{% trans "Avg assignment score" as t_k_asg %}
+{% trans "Attendance rate" as t_k_att %}
+{% trans "Course" as t_c_course %}
+{% trans "Progress" as t_c_progress %}
+{% trans "Enrolled" as t_c_enrolled %}
+{% trans "Quiz" as t_c_quiz %}
+{% trans "Assignment" as t_c_assignment %}
+{% trans "Score" as t_c_score %}
+{% trans "Passed" as t_c_passed %}
+{% trans "Submitted" as t_c_submitted %}
+{% trans "Session" as t_c_session %}
+{% trans "Date" as t_c_date %}
+{% trans "Certificate #" as t_c_number %}
+{% trans "Issued" as t_c_issued %}
+{% trans "Verify" as t_c_verify %}
+{% trans "When" as t_c_when %}
+{% trans "Action" as t_c_action %}
+{% trans "By" as t_c_by %}
+{% trans "Changes" as t_c_changes %}
+{% trans "Quizzes" as t_quizzes %}
+{% trans "Assignments" as t_assignments %}
+{% trans "Nothing recorded yet." as t_none %}
+{% trans "Load more" as t_more %}
+{% trans "Never" as t_ud0 %}
+{% trans "Yes" as t_ud1 %}
+{% trans "No" as t_ud2 %}
+{% trans "On" as t_ud3 %}
+{% trans "Off" as t_ud4 %}
+{% trans "late" as t_ud5 %}
+{% trans "No organisation" as t_ud6 %}
+{% trans "Inactive" as t_ud7 %}
+{% trans "Locked" as t_ud8 %}
+{% trans "Anonymised" as t_ud9 %}
+{% trans "Changes saved" as t_ud10 %}
+{% trans "Done" as t_ud11 %}
+{% trans "Action failed ({code})" as t_ud12 %}
+{% trans "Export failed" as t_ud13 %}
+{% trans "Link copied" as t_ud14 %}
+{% trans "Showing the latest {n}. Export the report for the full record." as t_ud15 %}
+{% trans "Activate account" as t_ud16 %}
+{% trans "Restore account" as t_ud17 %}
+{% trans "Suspend account" as t_ud18 %}
+{% trans "Issue password reset link" as t_ud19 %}
+{% trans "Change role or organisation" as t_ud20 %}
+{% trans "Anonymise account" as t_ud21 %}
+{% trans "Delete account" as t_ud22 %}
+{% trans "The user will be able to sign in." as t_ud23 %}
+{% trans "Clears the suspension and any sign-in lockout." as t_ud24 %}
+{% trans "The user is signed out everywhere and cannot sign in until restored." as t_ud25 %}
+{% trans "Creates a single-use link the user opens to choose a new password. It stops working once used, after they next sign in, or when it expires. Share it privately." as t_ud26 %}
+{% trans "Super Admin can only be granted outside the web console." as t_ud27 %}
+{% trans "Permanently erases this person's name, email, contact and identity details and closes the account. Course, assessment, attendance and certificate records are kept, attached to an anonymous account. This cannot be undone." as t_ud28 %}
+{% trans "Permanently deletes the account. Only possible when it has no academic records — otherwise anonymise it instead. This cannot be undone." as t_ud29 %}
+{% trans "Reset link (valid for {hours} hours):" as t_ud30 %}
+{% i18n_script "user-detail-i18n" never=t_ud0 yes=t_ud1 no=t_ud2 on=t_ud3 off=t_ud4 late=t_ud5 noOrg=t_ud6 statusInactive=t_ud7 statusLocked=t_ud8 statusAnonymised=t_ud9 saved=t_ud10 actionDone=t_ud11 actionFailed=t_ud12 exportFailed=t_ud13 copied=t_ud14 truncated=t_ud15 titleActivate=t_ud16 titleRestore=t_ud17 titleSuspend=t_ud18 titleReset=t_ud19 titleRole=t_ud20 titleAnonymise=t_ud21 titleDelete=t_ud22 descActivate=t_ud23 descRestore=t_ud24 descSuspend=t_ud25 descReset=t_ud26 descRole=t_ud27 descAnonymise=t_ud28 descDelete=t_ud29 resetReady=t_ud30 %}
+<script>window.USER_DETAIL_I18N = window.USER_DETAIL_I18N || JSON.parse(document.getElementById('user-detail-i18n').textContent);</script>
+
+<style>
+  #al-user-action-dialog { border: none; border-radius: var(--r-card); padding: 1.5rem; width: min(520px, 92vw);
+    background: var(--t-surface); color: var(--t-text); box-shadow: var(--elev-3); }
+  #al-user-action-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  .ud-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: var(--r-card); padding: 1rem; }
+  .ud-dl { display: grid; grid-template-columns: minmax(8rem, 40%) 1fr; gap: .35rem .75rem; font-size: .875rem; }
+  .ud-dl dt { color: var(--t-muted); }
+  .ud-dl dd { color: var(--t-text); overflow-wrap: anywhere; }
+  .ud-kpis { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .ud-kpi { border: 1px solid var(--t-border); border-radius: var(--r-card); padding: .6rem .8rem; }
+  .ud-kpi dt { font-size: .75rem; color: var(--t-muted); }
+  .ud-kpi dd { font-family: ui-monospace, monospace; font-weight: 600; font-size: 1.1rem; }
+  .ud-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+  .ud-tabs { display: flex; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--t-border); }
+  .ud-tab { padding: .6rem .9rem; min-height: 44px; font-size: .875rem; color: var(--t-muted2); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .ud-tab[aria-selected="true"] { color: var(--t-text); border-bottom-color: #1d4ed8; font-weight: 600; }
+  .ua-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid; white-space: nowrap; }
+</style>
+
+<div x-data="userDetailPage()" class="al-page pt-2.5 sm:pt-3 pb-8">
+  <a href="/admin-tools/users/" class="al-touch text-xs text-muted2 hover:text-sky font-mono flex items-center gap-1 mb-3 transition-colors">
+    <svg class="al-mirror w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 19l-7-7 7-7"/></svg>
+    {{ t_back }}
+  </a>
+
+  <div x-show="loading" class="space-y-3 animate-pulse" aria-hidden="true">
+    <div class="h-20 bg-surface rounded-2xl"></div><div class="h-40 bg-surface rounded-2xl"></div>
+  </div>
+
+  <div x-show="!loading && denied" x-cloak class="text-center py-20">
+    <h1 class="font-display font-semibold text-lg mb-2">{{ t_denied_title }}</h1>
+    <p class="text-muted2 text-sm max-w-sm mx-auto">{{ t_denied_desc }}</p>
+  </div>
+
+  <template x-if="!loading && !denied && u">
+    <div>
+      <!-- Header -->
+      <header class="flex flex-wrap items-start gap-4 mb-6">
+        <span class="al-avatar al-avatar-xl shrink-0" aria-hidden="true" :style="u.avatar ? '' : 'background:' + AlAvatar.colorFor(u.full_name || u.email)">
+          <template x-if="u.avatar"><img :src="u.avatar" alt=""></template>
+          <template x-if="!u.avatar"><span x-text="AlAvatar.initials(u.full_name || u.email)"></span></template>
+        </span>
+        <div class="min-w-0 flex-1">
+          <h1 class="font-display font-semibold text-xl text-text" x-text="u.full_name || u.email"></h1>
+          <p class="text-sm text-muted2" x-text="u.email"></p>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <span class="ua-badge bg-surf2 border-border text-muted2" x-text="alEnum('role', u.role)"></span>
+            <span class="ua-badge" :class="badgeClass()" x-text="statusText()"></span>
+            <span x-show="u.password_reset_requested_at" x-cloak class="ua-badge bg-amber/10 border-amber/20 text-amber">{% trans "Password reset requested" %}</span>
+            <span class="ua-badge bg-surf2 border-border text-muted2" x-text="u.organization ? u.organization.name : I.noOrg"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 w-full" role="group" aria-label="{{ t_account }}">
+          <a x-show="!u.anonymised" :href="'/chat/?to=' + u.id" class="al-btn al-btn-primary al-btn-sm">{% trans "Send message" %}</a>
+          <a x-show="u && u.role === 'student'" :href="'/admin-tools/id-cards/student/' + u.id + '/pdf/'" target="_blank" class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5" title="{% trans 'Print Student ID Card' %}">
+            <span>🖨️</span>
+            <span>{% trans "Print ID Card" %}</span>
+          </a>
+          <a x-show="u && ['teacher', 'admin', 'staff', 'superadmin'].includes(u.role)" :href="'/admin-tools/id-cards/staff/' + u.id + '/pdf/'" target="_blank" class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5" title="{% trans 'Print Staff ID Card' %}">
+            <span>🖨️</span>
+            <span>{% trans "Print Staff ID" %}</span>
+          </a>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="canMutate('edit')" @click="startEdit()">{{ t_edit }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="canMutate('lifecycle') && ['pending','inactive'].includes(u.status) && !u.anonymised" @click="openAction('activate', $event.currentTarget)">{{ t_activate }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="canMutate('lifecycle') && (u.status === 'suspended' || u.is_locked) && !u.anonymised" @click="openAction('restore', $event.currentTarget)">{{ t_restore }}</button>
+          <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="canMutate('lifecycle') && u.status !== 'suspended' && !u.anonymised" @click="openAction('suspend', $event.currentTarget)">{{ t_suspend }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="canMutate('lifecycle') && !u.anonymised" @click="openAction('reset', $event.currentTarget)">{{ t_reset }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="canMutate('manage_roles') && u.role !== 'superadmin' && !u.anonymised" @click="openAction('role', $event.currentTarget)">{{ t_role_change }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="can('export')" @click="downloadReport('csv')">{{ t_report_csv }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="can('export')" @click="downloadReport('xlsx')">{{ t_report_xlsx }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="can('export')" @click="downloadReport('pdf')">{{ t_report_pdf }}</button>
+          <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="canMutate('delete') && !u.anonymised" @click="openAction('anonymise', $event.currentTarget)">{{ t_anonymise }}</button>
+          <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="canMutate('delete')" @click="openAction('delete', $event.currentTarget)">{{ t_delete }}</button>
+        </div>
+      </header>
+
+      <!-- Pending password reset request banner -->
+      <div x-show="u.password_reset_requested_at" x-cloak role="status"
+           class="ud-card mb-6 flex flex-wrap items-center justify-between gap-3"
+           style="background:var(--t-warning-bg); border-color:var(--t-warning)">
+        <div class="text-sm">
+          <p class="font-semibold" style="color:var(--t-warning)">{% trans "Password reset requested on the hub" %}</p>
+          <p class="text-xs text-muted2 mt-0.5">
+            <span x-text="fmtDateTime(u.password_reset_requested_at)"></span>
+            <span x-show="u.password_reset_note" x-text="' · “' + u.password_reset_note + '”'"></span>
+          </p>
+        </div>
+        <button type="button" class="al-btn al-btn-primary al-btn-sm" x-show="canMutate('lifecycle') && !u.anonymised"
+                @click="openAction('reset', $event.currentTarget)">{{ t_reset }}</button>
+      </div>
+
+      <!-- Details / edit -->
+      <div class="ud-grid mb-6">
+        <section class="ud-card" aria-labelledby="ud-personal-h">
+          <h2 id="ud-personal-h" class="font-semibold text-sm mb-3">{{ t_personal }}</h2>
+          <dl class="ud-dl" x-show="!editing">
+            <dt>{{ t_first }}</dt><dd x-text="u.first_name || '—'"></dd>
+            <dt>{{ t_last }}</dt><dd x-text="u.last_name || '—'"></dd>
+            <dt>{{ t_email }}</dt><dd x-text="u.email"></dd>
+            <template x-if="can('view_sensitive')"><dt>{{ t_phone }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd x-text="u.phone || '—'"></dd></template>
+            <template x-if="can('view_sensitive')"><dt>{{ t_address }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd x-text="u.address || '—'"></dd></template>
+            <template x-if="can('view_sensitive')"><dt>{{ t_nid }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd x-text="u.national_id_number || '—'"></dd></template>
+            <template x-if="can('view_sensitive')"><dt>{{ t_iddoc }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd x-text="u.has_id_document ? I.yes : I.no"></dd></template>
+            <template x-if="can('view_sensitive')"><dt>{{ t_dob }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd x-text="u.date_of_birth ? (u.date_of_birth + (u.level && u.level.age != null ? ' (' + u.level.age + ')' : '')) : '—'"></dd></template>
+            <dt>{{ t_class_level }}</dt><dd x-text="(u.level && u.level.label) || '—'"></dd>
+            <dt>{{ t_lang }}</dt><dd x-text="alEnum('language', u.language)"></dd>
+            <dt>{{ t_tz }}</dt><dd x-text="u.timezone"></dd>
+            <dt>{{ t_bio }}</dt><dd x-text="u.bio || '—'"></dd>
+          </dl>
+
+          <form x-show="editing" x-cloak @submit.prevent="saveEdit()" novalidate>
+            <div class="al-field">
+              <label for="ud-first" class="al-field__label">{{ t_first }} <span class="al-field__req" aria-hidden="true">*</span></label>
+              <input id="ud-first" class="al-field__control" x-model="form.first_name" required aria-required="true" maxlength="150" autocomplete="off">
+            </div>
+            <div class="al-field">
+              <label for="ud-last" class="al-field__label">{{ t_last }} <span class="al-field__req" aria-hidden="true">*</span></label>
+              <input id="ud-last" class="al-field__control" x-model="form.last_name" required aria-required="true" maxlength="150" autocomplete="off">
+            </div>
+            <div class="al-field" x-show="!u.pin_login">
+              <label for="ud-email" class="al-field__label">{{ t_email }} <span class="al-field__req" aria-hidden="true">*</span></label>
+              <input id="ud-email" type="email" class="al-field__control" x-model="form.email" :required="!u.pin_login" :aria-required="!u.pin_login" autocomplete="off">
+            </div>
+            <template x-if="can('view_sensitive')">
+              <div>
+                <div class="al-field">
+                  <label for="ud-phone" class="al-field__label">{{ t_phone }}</label>
+                  <input id="ud-phone" type="tel" class="al-field__control" x-model="form.phone" maxlength="20" autocomplete="off">
+                </div>
+                <div class="al-field">
+                  <label for="ud-address" class="al-field__label">{{ t_address }}</label>
+                  <textarea id="ud-address" class="al-field__control" rows="2" x-model="form.address"></textarea>
+                </div>
+                <div class="al-field">
+                  <label for="ud-nid" class="al-field__label">{{ t_nid }}</label>
+                  <input id="ud-nid" class="al-field__control" x-model="form.national_id_number" maxlength="100" autocomplete="off">
+                </div>
+                <div class="al-field">
+                  <label for="ud-dob" class="al-field__label">{{ t_dob }}</label>
+                  <input id="ud-dob" type="date" class="al-field__control" x-model="form.date_of_birth" autocomplete="off">
+                </div>
+              </div>
+            </template>
+            <div class="al-field">
+              <label for="ud-class-level" class="al-field__label">{{ t_class_level }}</label>
+              <select id="ud-class-level" class="al-field__control" x-model="form.class_level">
+                <option value="">{{ t_not_set }}</option>
+                {% include "partials/class_level_options.html" %}
+              </select>
+            </div>
+            <div class="al-field">
+              <label for="ud-lang" class="al-field__label">{{ t_lang }}</label>
+              <select id="ud-lang" class="al-field__control" x-model="form.language">
+                <template x-for="l in ['en','kri','fr']" :key="l"><option :value="l" x-text="alEnum('language', l)"></option></template>
+              </select>
+            </div>
+            <div class="al-field">
+              <label for="ud-bio" class="al-field__label">{{ t_bio }}</label>
+              <textarea id="ud-bio" class="al-field__control" rows="2" x-model="form.bio"></textarea>
+            </div>
+            <div class="al-field">
+              <label for="ud-edit-reason" class="al-field__label">{{ t_reason }}</label>
+              <input id="ud-edit-reason" class="al-field__control" x-model="form.reason" maxlength="500" autocomplete="off">
+            </div>
+            <p class="al-field__error" role="alert" x-show="formError" x-text="formError"></p>
+            <div class="flex gap-2 justify-end">
+              <button type="button" class="al-btn al-btn-secondary" @click="editing = false">{{ t_cancel }}</button>
+              <button type="submit" class="al-btn al-btn-primary" :disabled="saving" x-ref="editSaveBtn">{{ t_save }}</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="ud-card" aria-labelledby="ud-account-h">
+          <h2 id="ud-account-h" class="font-semibold text-sm mb-3">{{ t_account }}</h2>
+          <dl class="ud-dl">
+            <dt>{{ t_role }}</dt><dd x-text="alEnum('role', u.role)"></dd>
+            <dt>{{ t_org }}</dt><dd x-text="u.organization ? u.organization.name : I.noOrg"></dd>
+            <dt>{{ t_status }}</dt><dd x-text="statusText()"></dd>
+            <dt>{{ t_registered }}</dt><dd x-text="fmtDateTime(u.date_joined)"></dd>
+            <dt>{{ t_last_login }}</dt><dd x-text="u.last_login ? fmtDateTime(u.last_login) : I.never"></dd>
+            <template x-if="can('view_sensitive')"><dt>{{ t_last_ip }}</dt></template>
+            <template x-if="can('view_sensitive')"><dd class="font-mono text-xs" x-text="u.last_login_ip || '—'"></dd></template>
+            <dt>{{ t_failed }}</dt><dd x-text="u.failed_login_attempts"></dd>
+            <dt>{{ t_locked }}</dt><dd x-text="u.is_locked ? fmtDateTime(u.locked_until) : '—'"></dd>
+            <dt>{{ t_mfa }}</dt><dd x-text="u.mfa_enabled ? I.on : I.off"></dd>
+            <dt>{{ t_sync }}</dt><dd x-text="u.last_sync_at ? fmtDateTime(u.last_sync_at) : '—'"></dd>
+            <dt>{{ t_updated }}</dt><dd x-text="fmtDateTime(u.updated_at)"></dd>
+          </dl>
+        </section>
+      </div>
+
+      {% trans "Sign-in sessions" as t_us_title %}
+      {% trans "Open Sessions & devices" as t_us_open %}
+      {% trans "Sign out everywhere" as t_us_all %}
+      {% trans "End session" as t_us_revoke %}
+      {% trans "No sign-ins recorded yet." as t_us_empty %}
+      {% trans "Reason (recorded in the audit log)" as t_us_reason %}
+      {% trans "Cancel" as t_us_cancel %}
+      {% trans "You're offline — revoking needs a connection to the server." as t_us_offline %}
+      {% trans "End this session?" as t_us_q1 %}
+      {% trans "Sign this person out everywhere?" as t_us_q2 %}
+      {% trans "Every active session ends at its next request, on every device." as t_us_q3 %}
+      {% trans "That device is signed out at its next request." as t_us_q4 %}
+      {% trans "Done" as t_us_done %}
+      {% trans "Action failed ({code})" as t_us_fail %}
+      {% trans "A reason of at least 3 characters is required." as t_us_reason_req %}
+      {% trans "Active" as t_us_s_active %}
+      {% trans "Ended" as t_us_s_revoked %}
+      {% trans "Revoked by an administrator" as t_usrv_Admin %}
+      {% trans "Signed out everywhere by an administrator" as t_usrv_AdminAll %}
+      {% trans "Device deactivated" as t_usrv_Device %}
+      {% trans "Too many active sessions" as t_usrv_Limit %}
+      {% trans "Signed out" as t_usrv_Logout %}
+      {% trans "Signed out from another device" as t_usrv_Other %}
+      {% trans "Password changed" as t_usrv_Password %}
+      {% trans "Account suspended" as t_usrv_Suspend %}
+      {% trans "Expired" as t_us_s_expired %}
+      {% trans "Signed out" as t_us_s_out %}
+      {% trans "Phone" as t_us_dt_mobile %}
+      {% trans "Tablet" as t_us_dt_tablet %}
+      {% trans "Computer" as t_us_dt_desktop %}
+      {% trans "Unknown device" as t_us_dt_unknown %}
+      {% i18n_script "user-sessions-i18n" endTitle=t_us_q1 allTitle=t_us_q2 allText=t_us_q3 endText=t_us_q4 done=t_us_done failed=t_us_fail reasonRequired=t_us_reason_req sActive=t_us_s_active sRevoked=t_us_s_revoked sExpired=t_us_s_expired sLoggedOut=t_us_s_out revokeLabel=t_us_revoke rvAdmin=t_usrv_Admin rvAdminAll=t_usrv_AdminAll rvDevice=t_usrv_Device rvLimit=t_usrv_Limit rvLogout=t_usrv_Logout rvOther=t_usrv_Other rvPassword=t_usrv_Password rvSuspend=t_usrv_Suspend allLabel=t_us_all dtMobile=t_us_dt_mobile dtTablet=t_us_dt_tablet dtDesktop=t_us_dt_desktop dtUnknown=t_us_dt_unknown %}
+      <section x-data="userSessionsPanel()" id="us-panel" tabindex="-1" x-show="ready" x-cloak class="ud-card mb-6" aria-labelledby="us-title">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 id="us-title" class="font-semibold text-sm">{{ t_us_title }}</h2>
+          <span class="flex gap-2">
+            <a :href="'/admin-tools/sessions/?tab=sessions&q=' + encodeURIComponent(userId)" class="al-btn al-btn-ghost al-btn-sm">{{ t_us_open }}</a>
+            <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="actions.revoke_all && sessions.some(s => s.status === 'active')"
+                    :disabled="!online" @click="ask('all', null, $event.currentTarget)">{{ t_us_all }}</button>
+          </span>
+        </div>
+        <p class="text-xs text-muted mb-2" role="status" x-show="!online">{{ t_us_offline }}</p>
+        <p class="text-sm text-muted2" x-show="sessions.length === 0">{{ t_us_empty }}</p>
+        <ul class="space-y-2" x-show="sessions.length > 0">
+          <template x-for="s in sessions" :key="s.id">
+            <li class="flex items-center justify-between gap-2 border-t border-border pt-2">
+              <span class="min-w-0">
+                <span class="text-sm" x-text="s.browser + ' · ' + s.os + ' · ' + deviceTypeLabel(s.device_type)"></span>
+                <span class="block text-xs text-muted" x-text="fmtTime(s.created_at) + ' → ' + fmtTime(s.last_activity_at)"></span>
+              </span>
+              <span class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold" :style="s.status === 'active' ? 'color:var(--t-success)' : 'color:var(--t-muted2)'">
+                  <span aria-hidden="true" x-text="s.status === 'active' ? '●' : '○'"></span>
+                  <span x-text="statusLabel(s.status)"></span>
+                </span>
+                <span class="text-xs text-muted" x-show="s.status === 'revoked' && revokeReasonLabel(s.revoke_reason)" x-text="revokeReasonLabel(s.revoke_reason)"></span>
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="s.actions.revoke"
+                        :disabled="!online" @click="ask('one', s, $event.currentTarget)"
+                        :aria-label="I.revokeLabel + ': ' + s.browser + ' · ' + s.os">{{ t_us_revoke }}</button>
+              </span>
+            </li>
+          </template>
+        </ul>
+        <dialog id="us-dialog" x-ref="dlg" @close="restoreFocus()"
+                style="border:none;border-radius:var(--r-card);padding:1.5rem;width:min(520px,92vw);background:var(--t-surface);color:var(--t-text);box-shadow:var(--elev-3)">
+          <form method="dialog" @submit.prevent="confirm()">
+            <h2 class="font-display font-semibold text-lg mb-2" x-text="kind === 'all' ? I.allTitle : I.endTitle"></h2>
+            <p class="text-sm text-muted2 mb-3" x-text="kind === 'all' ? I.allText : I.endText"></p>
+            <div class="al-field">
+              <label for="us-reason" class="al-field__label">{{ t_us_reason }} <span class="al-field__req" aria-hidden="true">*</span></label>
+              <input id="us-reason" type="text" class="al-field__control" x-model="reason" maxlength="500" minlength="3" required aria-required="true" x-ref="reason">
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+              <button type="button" class="al-btn al-btn-secondary" @click="$refs.dlg.close()">{{ t_us_cancel }}</button>
+              <button type="submit" class="al-btn al-btn-danger" :disabled="busy || !online" x-text="kind === 'all' ? I.allLabel : I.revokeLabel"></button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <!-- Academic tabs -->
+      <div class="ud-tabs" role="tablist" aria-label="{% trans "Academic record" %}" @keydown.right.prevent="moveTab(1)" @keydown.left.prevent="moveTab(-1)">
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-overview" aria-controls="ud-panel-overview"
+                :aria-selected="tab === 'overview' ? 'true' : 'false'" :tabindex="tab === 'overview' ? 0 : -1"
+                @click="selectTab('overview')">{{ t_tab_overview }}</button>
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-courses" aria-controls="ud-panel-courses"
+                :aria-selected="tab === 'courses' ? 'true' : 'false'" :tabindex="tab === 'courses' ? 0 : -1"
+                @click="selectTab('courses')">{{ t_tab_courses }}</button>
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-assess" aria-controls="ud-panel-assess"
+                :aria-selected="tab === 'assess' ? 'true' : 'false'" :tabindex="tab === 'assess' ? 0 : -1"
+                @click="selectTab('assess')">{{ t_tab_assess }}</button>
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-attendance" aria-controls="ud-panel-attendance"
+                :aria-selected="tab === 'attendance' ? 'true' : 'false'" :tabindex="tab === 'attendance' ? 0 : -1"
+                @click="selectTab('attendance')">{{ t_tab_att }}</button>
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-certs" aria-controls="ud-panel-certs"
+                :aria-selected="tab === 'certs' ? 'true' : 'false'" :tabindex="tab === 'certs' ? 0 : -1"
+                @click="selectTab('certs')">{{ t_tab_certs }}</button>
+        <button type="button" role="tab" class="ud-tab" id="ud-tab-history" aria-controls="ud-panel-history"
+                :aria-selected="tab === 'history' ? 'true' : 'false'" :tabindex="tab === 'history' ? 0 : -1"
+                @click="selectTab('history')">{{ t_tab_history }}</button>
+      </div>
+
+      <div class="pt-4">
+        <p class="text-xs text-muted mb-3" x-show="rec && truncated()" x-text="(I.truncated || '').replace('{n}', rec ? rec.limit : '')"></p>
+
+        <!-- Overview -->
+        <section role="tabpanel" id="ud-panel-overview" aria-labelledby="ud-tab-overview" x-show="tab === 'overview'" tabindex="0">
+          <dl class="ud-kpis" x-show="rec">
+            <div class="ud-kpi"><dt>{{ t_k_enr }}</dt><dd x-text="rec?.summary.enrollments ?? '—'"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_done }}</dt><dd x-text="rec?.summary.completed ?? '—'"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_prog }}</dt><dd x-text="pct(rec?.summary.avg_progress)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_quiz }}</dt><dd x-text="pct(rec?.summary.avg_quiz_percentage)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_pass }}</dt><dd x-text="pct(rec?.summary.quiz_pass_rate)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_asg }}</dt><dd x-text="pct(rec?.summary.avg_assignment_percentage)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_att }}</dt><dd x-text="pct(rec?.summary.attendance.rate)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_tab_certs }}</dt><dd x-text="rec?.summary.certificates ?? '—'"></dd></div>
+          </dl>
+        </section>
+
+        <!-- Courses -->
+        <section role="tabpanel" id="ud-panel-courses" aria-labelledby="ud-tab-courses" x-show="tab === 'courses'" x-cloak tabindex="0">
+          <p class="text-sm text-muted2" x-show="rec && !rec.enrollments.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.enrollments.length">
+            <table class="w-full text-sm al-table-cards">
+              <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+                <th scope="col" class="px-3 py-2">{{ t_c_course }}</th><th scope="col" class="px-3 py-2">{{ t_status }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_c_progress }}</th><th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_enrolled }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_k_done }}</th></tr></thead>
+              <tbody>
+                <template x-for="e in rec?.enrollments || []" :key="e.course_id">
+                  <tr class="border-b border-border last:border-0">
+                    <td data-label="{{ t_c_course }}" class="px-3 py-2"><a :href="'/courses/' + e.course_slug + '/'" class="hover:underline" x-text="e.course"></a></td>
+                    <td data-label="{{ t_status }}" class="px-3 py-2" x-text="alEnum('status', e.status)"></td>
+                    <td data-label="{{ t_c_progress }}" class="px-3 py-2">
+                      <div class="flex items-center gap-2"><progress max="100" :value="e.progress || 0" class="w-24" :aria-label="e.course"></progress><span class="font-mono text-xs" x-text="pct(e.progress)"></span></div>
+                    </td>
+                    <td data-label="{{ t_c_enrolled }}" class="px-3 py-2 text-xs text-muted al-col-lo" x-text="fmtDate(e.enrolled_at)"></td>
+                    <td data-label="{{ t_k_done }}" class="px-3 py-2 text-xs text-muted" x-text="e.completed_at ? fmtDate(e.completed_at) : '—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Assessments -->
+        <section role="tabpanel" id="ud-panel-assess" aria-labelledby="ud-tab-assess" x-show="tab === 'assess'" x-cloak tabindex="0">
+          <h3 class="font-semibold text-sm mb-2">{{ t_quizzes }}</h3>
+          <p class="text-sm text-muted2 mb-4" x-show="rec && !rec.quiz_attempts.length">{{ t_none }}</p>
+          <div class="overflow-x-auto mb-6" x-show="rec && rec.quiz_attempts.length">
+            <table class="w-full text-sm al-table-cards">
+              <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+                <th scope="col" class="px-3 py-2">{{ t_c_quiz }}</th><th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_course }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_c_score }}</th><th scope="col" class="px-3 py-2">{{ t_c_passed }}</th>
+                <th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_submitted }}</th></tr></thead>
+              <tbody>
+                <template x-for="(q, i) in rec?.quiz_attempts || []" :key="i">
+                  <tr class="border-b border-border last:border-0">
+                    <td data-label="{{ t_c_quiz }}" class="px-3 py-2" x-text="q.quiz"></td>
+                    <td data-label="{{ t_c_course }}" class="px-3 py-2 text-muted2 al-col-lo" x-text="q.course || '—'"></td>
+                    <td data-label="{{ t_c_score }}" class="px-3 py-2 font-mono text-xs" x-text="pct(q.percentage)"></td>
+                    <td data-label="{{ t_c_passed }}" class="px-3 py-2" x-text="q.passed === null ? '—' : (q.passed ? I.yes : I.no)"></td>
+                    <td data-label="{{ t_c_submitted }}" class="px-3 py-2 text-xs text-muted al-col-lo" x-text="fmtDate(q.submitted_at)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <h3 class="font-semibold text-sm mb-2">{{ t_assignments }}</h3>
+          <p class="text-sm text-muted2" x-show="rec && !rec.assignments.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.assignments.length">
+            <table class="w-full text-sm al-table-cards">
+              <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+                <th scope="col" class="px-3 py-2">{{ t_c_assignment }}</th><th scope="col" class="px-3 py-2">{{ t_status }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_c_score }}</th><th scope="col" class="px-3 py-2">{{ t_c_passed }}</th>
+                <th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_submitted }}</th></tr></thead>
+              <tbody>
+                <template x-for="(a, i) in rec?.assignments || []" :key="i">
+                  <tr class="border-b border-border last:border-0">
+                    <td data-label="{{ t_c_assignment }}" class="px-3 py-2"><span x-text="a.assignment"></span> <span class="text-xs text-muted" x-text="a.course ? '· ' + a.course : ''"></span></td>
+                    <td data-label="{{ t_status }}" class="px-3 py-2" x-text="alEnum('status', a.status) + (a.late ? ' (' + I.late + ')' : '')"></td>
+                    <td data-label="{{ t_c_score }}" class="px-3 py-2 font-mono text-xs" x-text="pct(a.percentage)"></td>
+                    <td data-label="{{ t_c_passed }}" class="px-3 py-2" x-text="a.passed === null ? '—' : (a.passed ? I.yes : I.no)"></td>
+                    <td data-label="{{ t_c_submitted }}" class="px-3 py-2 text-xs text-muted al-col-lo" x-text="fmtDate(a.submitted_at)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Attendance -->
+        <section role="tabpanel" id="ud-panel-attendance" aria-labelledby="ud-tab-attendance" x-show="tab === 'attendance'" x-cloak tabindex="0">
+          <p class="text-sm text-muted2" x-show="rec && !rec.attendance.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.attendance.length">
+            <table class="w-full text-sm al-table-cards">
+              <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+                <th scope="col" class="px-3 py-2">{{ t_c_session }}</th><th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_course }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_status }}</th><th scope="col" class="px-3 py-2">{{ t_c_date }}</th></tr></thead>
+              <tbody>
+                <template x-for="(r, i) in rec?.attendance || []" :key="i">
+                  <tr class="border-b border-border last:border-0">
+                    <td data-label="{{ t_c_session }}" class="px-3 py-2" x-text="r.session"></td>
+                    <td data-label="{{ t_c_course }}" class="px-3 py-2 text-muted2 al-col-lo" x-text="r.course || '—'"></td>
+                    <td data-label="{{ t_status }}" class="px-3 py-2" x-text="alEnum('status', r.status)"></td>
+                    <td data-label="{{ t_c_date }}" class="px-3 py-2 text-xs text-muted" x-text="fmtDate(r.scheduled_at)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Certificates -->
+        <section role="tabpanel" id="ud-panel-certs" aria-labelledby="ud-tab-certs" x-show="tab === 'certs'" x-cloak tabindex="0">
+          <p class="text-sm text-muted2" x-show="rec && !rec.certificates.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.certificates.length">
+            <table class="w-full text-sm al-table-cards">
+              <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+                <th scope="col" class="px-3 py-2">{{ t_c_number }}</th><th scope="col" class="px-3 py-2">{{ t_c_course }}</th>
+                <th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_issued }}</th><th scope="col" class="px-3 py-2">{{ t_status }}</th>
+                <th scope="col" class="px-3 py-2">{{ t_c_verify }}</th></tr></thead>
+              <tbody>
+                <template x-for="c in rec?.certificates || []" :key="c.id">
+                  <tr class="border-b border-border last:border-0">
+                    <td data-label="{{ t_c_number }}" class="px-3 py-2 font-mono text-xs" x-text="c.number"></td>
+                    <td data-label="{{ t_c_course }}" class="px-3 py-2" x-text="c.course"></td>
+                    <td data-label="{{ t_c_issued }}" class="px-3 py-2 text-xs text-muted al-col-lo" x-text="fmtDate(c.issue_date)"></td>
+                    <td data-label="{{ t_status }}" class="px-3 py-2" x-text="alEnum('status', c.state)"></td>
+                    <td data-label="{{ t_c_verify }}" class="px-3 py-2">
+                      <a class="al-btn al-btn-secondary al-btn-sm" target="_blank" rel="noopener" :href="'/certificates/verify/' + encodeURIComponent(c.verification_code) + '/'">{{ t_c_verify }}</a>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- History (audit trail for this account) -->
+        <section role="tabpanel" id="ud-panel-history" aria-labelledby="ud-tab-history" x-show="tab === 'history'" x-cloak tabindex="0">
+          <p class="text-sm text-muted2" x-show="historyLoaded && !history.length">{{ t_none }}</p>
+          <ol class="space-y-3" x-show="history.length">
+            <template x-for="h in history" :key="h.id">
+              <li class="ud-card">
+                <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                  <span class="font-semibold" x-text="actionText(h.action)"></span>
+                  <span class="text-muted2" x-text="h.actor || '—'"></span>
+                  <time class="text-xs text-muted ms-auto" :datetime="h.at" x-text="fmtDateTime(h.at)"></time>
+                </div>
+                <p class="text-sm mt-1" x-show="h.reason" x-text="'“' + h.reason + '”'"></p>
+                <ul class="text-xs text-muted2 mt-1 font-mono" x-show="h.after || h.before">
+                  <template x-for="k in diffKeys(h)" :key="k">
+                    <li><span x-text="k"></span>: <span x-text="fmtVal(h.before && h.before[k])"></span> → <span x-text="fmtVal(h.after && h.after[k])"></span></li>
+                  </template>
+                </ul>
+              </li>
+            </template>
+          </ol>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm mt-3" x-show="historyNext" @click="loadHistory(true)">{{ t_more }}</button>
+        </section>
+      </div>
+    </div>
+  </template>
+
+  <!-- Lifecycle dialog (one dialog, configured per action) -->
+  <dialog id="al-user-action-dialog" x-ref="actionDialog" @close="onActionClose()">
+    <form method="dialog" @submit.prevent="submitAction()">
+      <h2 class="font-display font-semibold text-lg mb-1" x-text="dlg.title"></h2>
+      <p class="text-sm text-muted2 mb-3" x-text="dlg.desc"></p>
+
+      <template x-if="dlg.resetUrl">
+        <div class="mb-2">
+          <p class="text-sm mb-1" x-text="(I.resetReady || '').replace('{hours}', dlg.resetHours)"></p>
+          <div class="flex gap-2">
+            <input type="text" readonly class="al-field__control font-mono text-xs flex-1" :value="dlg.resetUrl" aria-label="{{ t_reset }}" @focus="$event.target.select()">
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="copyReset()">{{ t_copy }}</button>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="dlg.action === 'role' && !dlg.done">
+        <div>
+          <div class="al-field">
+            <label for="ud-dlg-role" class="al-field__label">{{ t_role }}</label>
+            <select id="ud-dlg-role" class="al-field__control" x-model="dlg.role">
+              <template x-for="r in me.assignable_roles" :key="r"><option :value="r" x-text="alEnum('role', r)"></option></template>
+            </select>
+          </div>
+          <div class="al-field">
+            <label for="ud-dlg-org" class="al-field__label">{{ t_org }}</label>
+            <select id="ud-dlg-org" class="al-field__control" x-model="dlg.organization">
+              <option value="">{% trans "No organisation" %}</option>
+              <template x-for="o in orgs.filter(o => o.id)" :key="o.id"><option :value="o.id" x-text="o.name"></option></template>
+            </select>
+          </div>
+        </div>
+      </template>
+
+      <div class="al-field" x-show="dlg.needsReason && !dlg.done">
+        <label for="ud-dlg-reason" class="al-field__label">{{ t_reason }} <span class="al-field__req" aria-hidden="true" x-show="dlg.reasonRequired">*</span></label>
+        <input id="ud-dlg-reason" class="al-field__control" x-model="dlg.reason" maxlength="500" autocomplete="off"
+               x-ref="dlgReason" :aria-required="dlg.reasonRequired ? 'true' : 'false'">
+      </div>
+      <div class="al-field" x-show="dlg.needsEmail && !dlg.done">
+        <label for="ud-dlg-email" class="al-field__label">{{ t_confirm_email }} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <input id="ud-dlg-email" class="al-field__control" x-model="dlg.confirmEmail" autocomplete="off" aria-required="true" spellcheck="false">
+      </div>
+      <p class="al-field__error" role="alert" x-show="dlg.error" x-text="dlg.error"></p>
+
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" class="al-btn al-btn-secondary" @click="$refs.actionDialog.close()" x-text="dlg.done ? '{{ t_close|escapejs }}' : '{{ t_cancel|escapejs }}'"></button>
+        <button type="submit" x-ref="dlgSubmit" x-show="!dlg.done" :class="dlg.danger ? 'al-btn al-btn-danger' : 'al-btn al-btn-primary'"
+                :disabled="dlg.busy || !dlgValid()">{{ t_confirm }}</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function userDetailPage() {
+  const I = window.USER_DETAIL_I18N || {};
+  const LOCALE = document.documentElement.lang || undefined;
+  const ID = (location.pathname.match(/\/admin-tools\/users\/([0-9a-f-]{36})\//i) || [])[1];
+  const API = '/api/v1/user-admin/';
+  const toast = (msg) => window.dispatchEvent(new CustomEvent('al:toast', { detail: msg }));
+  const jsonPost = (body, method = 'POST') => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  // A refused request as an AlDialog (mounted inside the open <dialog>, if any).
+  const showError = async (res, returnFocus) => {
+    const d = res ? await res.json().catch(() => ({})) : null;
+    await AlDialog.apiError(d, { returnFocus });
+  };
+  const ACTIONS = {
+    activate:  { path: 'activate/',       reason: true,  reasonRequired: false },
+    restore:   { path: 'restore/',        reason: true,  reasonRequired: false },
+    suspend:   { path: 'suspend/',        reason: true,  reasonRequired: true, danger: true },
+    reset:     { path: 'reset-password/', reason: false },
+    role:      { path: 'change-role/',    reason: true,  reasonRequired: true },
+    anonymise: { path: 'anonymise/',      reason: true,  reasonRequired: true, email: true, danger: true },
+    delete:    { path: '',                reason: true,  reasonRequired: true, email: true, danger: true, method: 'DELETE' },
+  };
+  const TITLES = { activate: 'titleActivate', restore: 'titleRestore', suspend: 'titleSuspend', reset: 'titleReset',
+                   role: 'titleRole', anonymise: 'titleAnonymise', delete: 'titleDelete' };
+  const DESCS = { activate: 'descActivate', restore: 'descRestore', suspend: 'descSuspend', reset: 'descReset',
+                  role: 'descRole', anonymise: 'descAnonymise', delete: 'descDelete' };
+  return {
+    I, loading: true, denied: false, me: { capabilities: [], assignable_roles: [] }, u: null, rec: null, orgs: [],
+    editing: false, saving: false, form: {}, formError: '',
+    tab: 'overview',
+    tabs: ['overview', 'courses', 'assess', 'attendance', 'certs', 'history'],
+    history: [], historyNext: null, historyLoaded: false,
+    dlg: {}, dlgTrigger: null,
+
+    async init() {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login/'; return; }
+      if (!ID) { this.denied = true; this.loading = false; return; }
+      const [meRes, uRes, recRes] = await Promise.all([
+        Auth.apiFetch(API + 'me/'), Auth.apiFetch(API + ID + '/'), Auth.apiFetch(API + ID + '/academic/'),
+      ]);
+      if (!meRes || !meRes.ok || !uRes || !uRes.ok) { this.denied = true; this.loading = false; return; }
+      this.me = await meRes.json();
+      this.u = await uRes.json();
+      if (recRes && recRes.ok) this.rec = await recRes.json();
+      this.loading = false;
+      if (this.can('manage_roles')) {
+        const o = await Auth.apiFetch(API + 'organizations/');
+        if (o && o.ok) this.orgs = (await o.json()).results || [];
+      }
+    },
+
+    can(cap) { return (this.me.capabilities || []).includes(cap); },
+    // UI mirror of user_admin.check_can_mutate — the server re-checks everything.
+    canMutate(cap) {
+      if (!this.can(cap) || !this.u) return false;
+      const me = (typeof Auth !== 'undefined' && Auth.getUser()) || {};
+      if (me.id && String(me.id) === String(this.u.id)) return false;
+      if (this.me.role === 'superadmin') return true;
+      const lvl = { guest: 0, student: 1, parent: 2, auditor: 2, teacher: 3, admin: 4, superadmin: 5 };
+      return (lvl[this.u.role] ?? 9) < (lvl[this.me.role] ?? 0);
+    },
+
+    statusText() {
+      if (this.u.anonymised) return I.statusAnonymised;
+      if (this.u.is_locked) return I.statusLocked;
+      if (this.u.status === 'inactive') return I.statusInactive;
+      return window.alEnum('status', this.u.status);
+    },
+    badgeClass() {
+      if (this.u.anonymised) return 'bg-surf2 border-border text-muted2';
+      if (this.u.is_locked || this.u.status === 'suspended') return 'bg-red-500/10 border-red-500/20 text-red-600';
+      if (this.u.status === 'active') return 'bg-green/10 border-green/20 text-green';
+      return 'bg-amber/10 border-amber/20 text-amber';
+    },
+
+    // ── Tabs (WAI-ARIA tabs pattern: arrow keys move, roving tabindex) ──
+    selectTab(id) {
+      this.tab = id;
+      if (id === 'history' && !this.historyLoaded) this.loadHistory(false);
+    },
+    moveTab(dir) {
+      const i = this.tabs.indexOf(this.tab);
+      const next = this.tabs[(i + dir + this.tabs.length) % this.tabs.length];
+      this.selectTab(next);
+      this.$nextTick(() => document.getElementById('ud-tab-' + next)?.focus());
+    },
+    truncated() {
+      const r = this.rec, n = r.limit, s = r.summary;
+      return ['courses', 'assess', 'attendance', 'certs'].includes(this.tab) &&
+        (s.enrollments > n || s.quiz_attempts > n || s.assignment_submissions > n || s.attendance.total > n || s.certificates > n);
+    },
+    async loadHistory(more) {
+      const url = more && this.historyNext ? this.historyNext : API + ID + '/history/';
+      const res = await Auth.apiFetch(url);
+      if (res && res.ok) {
+        const d = await res.json();
+        this.history = more ? this.history.concat(d.results) : d.results;
+        this.historyNext = d.next;
+      }
+      this.historyLoaded = true;
+    },
+    actionText(a) { return String(a || '').replace(/^USER_/, '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()); },
+    diffKeys(h) { return Object.keys(Object.assign({}, h.before || {}, h.after || {})); },
+    fmtVal(v) { return v === undefined || v === null || v === '' ? '—' : String(v); },
+
+    // ── Edit ──
+    startEdit() {
+      const u = this.u;
+      this.form = { first_name: u.first_name, last_name: u.last_name, email: u.email, bio: u.bio || '',
+                    language: u.language || 'en', class_level: u.class_level || '', reason: '' };
+      if (this.can('view_sensitive')) Object.assign(this.form, { phone: u.phone || '', address: u.address || '', national_id_number: u.national_id_number || '', date_of_birth: u.date_of_birth || null });
+      this.formError = ''; this.editing = true;
+      this.$nextTick(() => document.getElementById('ud-first')?.focus());
+    },
+    async saveEdit() {
+      if (!this.form.first_name || !this.form.last_name || (!this.u.pin_login && !this.form.email)) return;
+      // A PIN child has no real email; never send the username back as one.
+      if (this.u.pin_login) delete this.form.email;
+      this.saving = true; this.formError = '';
+      try {
+        const body = Object.assign({}, this.form);
+        if ('date_of_birth' in body && !body.date_of_birth) body.date_of_birth = null;
+        const res = await Auth.apiFetch(API + ID + '/', jsonPost(body, 'PATCH'));
+        if (res && res.ok) { this.u = await res.json(); this.editing = false; toast(I.saved); }
+        else if (res) { this.saving = false; await showError(res, this.$refs.editSaveBtn); }
+      } catch { this.saving = false; showError(null, this.$refs.editSaveBtn); }
+      finally { this.saving = false; }
+    },
+
+    // ── Lifecycle dialog ──
+    openAction(action, trigger) {
+      const cfg = ACTIONS[action];
+      this.dlgTrigger = trigger;
+      this.dlg = {
+        action, title: I[TITLES[action]], desc: I[DESCS[action]], danger: !!cfg.danger,
+        needsReason: cfg.reason, reasonRequired: !!cfg.reasonRequired, needsEmail: !!cfg.email,
+        reason: '', confirmEmail: '', error: '', busy: false, done: false, resetUrl: '', resetHours: 0,
+        role: this.u.role, organization: this.u.organization ? this.u.organization.id : '',
+      };
+      this.$refs.actionDialog.showModal();
+      // After x-show has revealed the reason field (next frame), not before —
+      // otherwise the dialog's native autofocus lands on Cancel.
+      this.$nextTick(() => requestAnimationFrame(() =>
+        (cfg.reason ? this.$refs.dlgReason : this.$refs.actionDialog.querySelector('button[type=submit]'))?.focus()));
+    },
+    dlgValid() {
+      const d = this.dlg;
+      if (d.done) return false;
+      if (d.reasonRequired && (d.reason || '').trim().length < 3) return false;
+      if (d.needsEmail && (d.confirmEmail || '').trim().toLowerCase() !== (this.u.email || '').toLowerCase()) return false;
+      return true;
+    },
+    async submitAction() {
+      if (!this.dlgValid()) return;
+      const d = this.dlg, cfg = ACTIONS[d.action];
+      const body = { reason: d.reason };
+      if (cfg.email) body.confirm_email = d.confirmEmail;
+      if (d.action === 'role') { body.role = d.role; body.organization = d.organization || null; }
+      d.busy = true; d.error = '';
+      try {
+        const res = await Auth.apiFetch(API + ID + '/' + cfg.path, jsonPost(body, cfg.method || 'POST'));
+        if (!res) return;
+        if (!res.ok) { d.busy = false; await showError(res, this.$refs.dlgSubmit); return; }
+        if (d.action === 'delete') { toast(I.actionDone); window.location.href = '/admin-tools/users/'; return; }
+        const data = await res.json();
+        if (d.action === 'reset') {
+          d.resetUrl = data.reset_url; d.resetHours = Math.round((data.expires_in_seconds || 0) / 3600); d.done = true;
+          this.u.password_reset_requested_at = null; this.u.password_reset_note = '';
+          return;
+        }
+        this.u = data; d.done = true;
+        toast(I.actionDone);
+        this.$refs.actionDialog.close();
+        if (this.historyLoaded) this.loadHistory(false);
+      } catch { d.busy = false; showError(null, this.$refs.dlgSubmit); }
+      finally { d.busy = false; }
+    },
+    onActionClose() {
+      // A queued `close` from a previous open must not wipe a dialog that has
+      // since been reopened.
+      if (this.$refs.actionDialog.open) return;
+      this.dlg = {};
+      if (this.dlgTrigger) { this.dlgTrigger.focus(); this.dlgTrigger = null; }
+    },
+    async copyReset() {
+      try { await navigator.clipboard.writeText(this.dlg.resetUrl); toast(I.copied); } catch {}
+    },
+
+    async downloadReport(kind) {
+      const url = API + ID + '/report/?file=' + kind;
+      if (kind === 'pdf' && window.AlPdf && window.AlPdf.openAuth) {
+        const ok = await window.AlPdf.openAuth(url, (this.u && (this.u.full_name || this.u.email)) || 'Academic Report');
+        if (!ok) toast(I.exportFailed);
+        return;
+      }
+      try {
+        const res = await Auth.apiFetch(url);
+        if (!res || !res.ok) { toast(I.exportFailed); return; }
+        const blob = await res.blob();
+        const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = m ? m[1] : 'report.' + kind;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch { toast(I.exportFailed); }
+    },
+
+    pct(n) { return (n === undefined || n === null) ? '—' : Number(n).toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + '%'; },
+    fmtDate(d) {
+      if (!d) return '—';
+      try { return new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return d; }
+    },
+    fmtDateTime(d) {
+      if (!d) return '—';
+      try { return new Date(d).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return d; }
+    },
+  };
+}
+
+function userSessionsPanel() {
+  const I = JSON.parse(document.getElementById('user-sessions-i18n').textContent);
+  const LOCALE = document.documentElement.lang || undefined;
+  const ID = (location.pathname.match(/\/admin-tools\/users\/([0-9a-f-]{36})\//i) || [])[1];
+  const API = '/api/v1/session-admin/';
+  const toast = (msg) => window.dispatchEvent(new CustomEvent('al:toast', { detail: msg }));
+  return {
+    I, userId: ID || '', ready: false, online: navigator.onLine, sessions: [], actions: {},
+    kind: '', target: null, reason: '', busy: false, trigger: null,
+    async init() {
+      window.addEventListener('online', () => { this.online = true; });
+      window.addEventListener('offline', () => { this.online = false; });
+      await this.load();
+    },
+    async load() {
+      if (!ID) return;
+      const res = await Auth.apiFetch(API + 'users/' + ID + '/sessions/');
+      if (!res || !res.ok) { this.ready = false; return; }
+      const d = await res.json();
+      this.sessions = d.sessions || [];
+      this.actions = d.actions || {};
+      this.ready = true;
+    },
+    ask(kind, s, trigger) {
+      this.kind = kind; this.target = s; this.reason = ''; this.trigger = trigger;
+      this.$refs.dlg.showModal();
+      this.$nextTick(() => this.$refs.reason && this.$refs.reason.focus());
+    },
+    restoreFocus() {
+      const t = this.trigger;
+      this.trigger = null;
+      if (t && document.contains(t) && t.offsetParent !== null) t.focus();
+      else { const sec = document.getElementById("us-panel"); if (sec) sec.focus(); }
+    },
+    async confirm() {
+      if (this.reason.trim().length < 3) { toast(I.reasonRequired); return; }
+      const url = this.kind === 'all' ? `${API}users/${ID}/revoke-all/` : `${API}sessions/${this.target.id}/revoke/`;
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: this.reason.trim(), confirm: true }),
+        });
+        toast(res && res.ok ? I.done : await this.failMsg(res));
+        if (res && (res.ok || res.status === 409)) { await this.load(); this.$refs.dlg.close(); }
+      } catch { toast(I.failed.replace('{code}', '?')); }
+      finally { this.busy = false; }
+    },
+    async failMsg(res) {
+      let d = {};
+      if (res) { try { d = await res.json(); } catch { d = {}; } }
+      const fe = (d && d.field_errors) || {};
+      const one = (v) => (Array.isArray(v) ? v[0] : v);
+      const m = one(fe.detail) || one(fe.non_field_errors) || (typeof d.detail === 'string' && d.detail.indexOf('ErrorDetail(') < 0 && d.detail);
+      return (typeof m === 'string' && m) || I.failed.replace('{code}', res ? res.status : '?');
+    },
+    revokeReasonLabel(code) { return ({ admin: I.rvAdmin, admin_all: I.rvAdminAll, device_deactivated: I.rvDevice, concurrent_limit: I.rvLimit, user_logout: I.rvLogout, user_other_devices: I.rvOther, password_change: I.rvPassword, suspend: I.rvSuspend })[code] || ''; },
+    statusLabel(s) { return { active: I.sActive, revoked: I.sRevoked, expired: I.sExpired, logged_out: I.sLoggedOut }[s] || s; },
+    deviceTypeLabel(t) { return { mobile: I.dtMobile, tablet: I.dtTablet, desktop: I.dtDesktop }[t] || I.dtUnknown; },
+    fmtTime(d) {
+      if (!d) return '—';
+      try { return new Date(d).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+      catch { return d; }
+    },
+  };
+}
+</script>
+{% endblock %}

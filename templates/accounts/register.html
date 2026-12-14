@@ -1,0 +1,222 @@
+{% extends "accounts/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Create Account" %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div x-data="registerForm()" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
+  <div class="mb-6">
+    <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Create your account" %}</h1>
+    <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">{% trans "Join PassMark Online — practise WASSCE, BECE, NPSE, JAMB & NECO online" %}</p>
+  </div>
+
+  <!-- Error alert -->
+  <div x-show="error" x-cloak x-transition
+       class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+       style="background:var(--t-error-bg); border:1px solid var(--t-error); color:var(--t-error)"
+       role="alert">
+    <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span x-text="error"></span>
+  </div>
+
+  <!-- Success -->
+  <div x-show="success" x-cloak x-transition
+       class="mb-5 px-4 py-3 rounded-xl text-sm flex items-center gap-2"
+       style="background:var(--t-success-bg); border:1px solid var(--t-success); color:var(--t-success)">
+    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+    {% trans "Account created! Taking you to the next step…" %}
+  </div>
+
+  {# .al-field carries the 16px vertical rhythm, so the form drops space-y-4. #}
+  <form @submit.prevent="submit()">
+    <!-- Name row -->
+    {% trans "First name" as t_first_name %}
+    {% trans "Last name" as t_last_name %}
+    <div class="grid grid-cols-2 gap-3">
+      {% include "partials/form_field.html" with id="reg-first" label=t_first_name type="text" required=True autocomplete="given-name" xmodel="firstName" placeholder="Bockarie" %}
+      {% include "partials/form_field.html" with id="reg-last" label=t_last_name type="text" required=True autocomplete="family-name" xmodel="lastName" placeholder="Koroma" %}
+    </div>
+
+    <!-- Email -->
+    {% trans "Email address" as t_email %}
+    {% include "partials/form_field.html" with id="reg-email" label=t_email type="email" required=True autocomplete="email" xmodel="email" placeholder="you@example.com" %}
+
+    <!-- What the account is for. Teacher and institution accounts start without
+         extra rights; they are granted only when a reviewer approves the
+         application on the next page (apps/registrations). -->
+    <div class="al-field">
+      <label for="reg-role" class="al-field__label">{% trans "I am registering as…" %}</label>
+      <select id="reg-role" x-model="role" class="al-field__control" aria-describedby="reg-role-hint">
+        <option value="student">{% trans "A student" %}</option>
+        <option value="parent">{% trans "A parent or guardian" %}</option>
+        <option value="teacher">{% trans "A teacher (joining a school, or independent)" %}</option>
+        <option value="institution">{% trans "An institution's representative" %}</option>
+      </select>
+      <p id="reg-role-hint" class="al-field__hint" x-show="role === 'teacher' || role === 'institution'" x-cloak>
+        {% trans "After creating your account you will fill in an application. A reviewer checks it before teacher or institution features are switched on." %}
+      </p>
+    </div>
+
+    <!-- Phone numbers: optional. A number is "provided" now and only "verified"
+         later by an SMS code, where the server supports SMS. -->
+    {% trans "Your phone number (optional)" as t_phone %}
+    {% trans "Leave blank if you do not have your own phone." as t_phone_hint %}
+    {% include "partials/form_field.html" with id="reg-phone" label=t_phone type="tel" autocomplete="tel" xmodel="phone" placeholder="076 123456" hint=t_phone_hint %}
+
+    <template x-if="role === 'student'">
+      <fieldset class="al-field">
+        <legend class="al-field__label">{% trans "Parent or guardian contact (optional)" %}</legend>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="reg-gphone" class="sr-only">{% trans "Parent or guardian phone" %}</label>
+            <input id="reg-gphone" type="tel" x-model="guardianPhone" autocomplete="off" class="al-field__control"
+                   placeholder="{% trans 'Parent or guardian phone' %}">
+          </div>
+          <div>
+            <label for="reg-grel" class="sr-only">{% trans "Relationship" %}</label>
+            <select id="reg-grel" x-model="guardianRelationship" class="al-field__control">
+              <option value="">{% trans "Relationship…" %}</option>
+              <option value="mother">{% trans "Mother" %}</option>
+              <option value="father">{% trans "Father" %}</option>
+              <option value="guardian">{% trans "Guardian" %}</option>
+              <option value="grandparent">{% trans "Grandparent" %}</option>
+              <option value="sibling">{% trans "Older brother or sister" %}</option>
+              <option value="other">{% trans "Other" %}</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+    </template>
+
+    <div class="al-field" x-show="role === 'student'" x-cloak>
+      <label for="reg-pref" class="al-field__label">{% trans "Which number should we use to reach you?" %}</label>
+      <select id="reg-pref" x-model="preferredContact" class="al-field__control">
+        <option value="">{% trans "Choose…" %}</option>
+        <option value="self">{% trans "My own phone" %}</option>
+        <option value="guardian">{% trans "My parent's or guardian's phone" %}</option>
+        <option value="none">{% trans "No phone — contact me through my school" %}</option>
+      </select>
+    </div>
+
+    <label class="flex items-start gap-2 text-sm text-muted2 mb-4">
+      <input type="checkbox" x-model="smsOptIn" class="mt-1 accent-current">
+      <span>{% trans "Send me important updates by SMS (registration decisions, enrolment approvals). Standard SMS rules apply; you can switch this off in Settings." %}</span>
+    </label>
+
+    <!-- Password -->
+    <div class="al-field">
+      <label for="reg-password" class="al-field__label">{% trans "Password" %}</label>
+      <div class="relative">
+        <input id="reg-password" :type="showPw ? 'text' : 'password'" x-model="password" required autocomplete="new-password"
+               placeholder="{% trans 'Min. 8 characters' %}"
+               class="al-field__control pr-10" />
+        {% trans "Show password" as t_show_pw %}{% trans "Hide password" as t_hide_pw %}
+        <button type="button" @click="showPw = !showPw"
+                :aria-label="showPw ? '{{ t_hide_pw|escapejs }}' : '{{ t_show_pw|escapejs }}'"
+                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-muted2 transition-colors">
+          <svg x-show="!showPw" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg x-show="showPw" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
+      <!-- Password strength -->
+      <div class="mt-1.5 h-1 rounded-full bg-border overflow-hidden">
+        <div class="h-full rounded-full transition-all duration-300"
+             :class="pwStrengthColor" :style="'width:' + pwStrengthPct + '%'"></div>
+      </div>
+      <p class="text-xs text-muted mt-1" x-text="pwStrengthLabel"></p>
+    </div>
+
+    <!-- Submit -->
+    <button type="submit" :disabled="loading" x-ref="submitBtn" class="al-btn al-btn-primary al-btn-block mt-2">
+      <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+      </svg>
+      <span x-text="loading ? gettext('Creating account...') : gettext('Create account')"></span>
+    </button>
+  </form>
+
+  <p class="text-center text-sm text-muted mt-5">
+    {% trans "Already have an account?" %}
+    <a href="/login/" class="text-sky hover:text-sky/80 font-medium transition-colors">{% trans "Sign in" %}</a>
+  </p>
+  <p class="text-center text-xs text-muted mt-2">
+    <a href="/pricing/" class="text-sky hover:underline">{% trans "View Subscription Plans & Packs" %}</a> ·
+    <a href="/exams/free/" class="text-sky hover:underline">{% trans "Try Free Timed Mock" %}</a>
+  </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const REG_NEXT = { student: '/dashboard/', parent: '/dashboard/',
+                     teacher: '/dashboard/', institution: '/dashboard/' };
+  const REG_INTENT = new URLSearchParams(window.location.search).get('intent');
+  if (Auth.isLoggedIn()) {
+    window.location.href = (REG_INTENT && REG_NEXT[REG_INTENT] && REG_INTENT !== 'student') ? REG_NEXT[REG_INTENT] : '/dashboard/';
+  }
+
+  function registerForm() {
+    return {
+      firstName: '', lastName: '', email: '', password: '',
+      role: (REG_INTENT && REG_NEXT[REG_INTENT]) ? REG_INTENT : 'student',
+      phone: '', guardianPhone: '', guardianRelationship: '', preferredContact: '', smsOptIn: false,
+      showPw: false, loading: false, error: '', success: false,
+
+      get pwStrength() {
+        const p = this.password;
+        if (p.length === 0) return 0;
+        let s = 0;
+        if (p.length >= 8) s++;
+        if (/[A-Z]/.test(p)) s++;
+        if (/[0-9]/.test(p)) s++;
+        if (/[^A-Za-z0-9]/.test(p)) s++;
+        return s;
+      },
+      get pwStrengthPct() { return [0, 25, 50, 75, 100][this.pwStrength]; },
+      get pwStrengthColor() {
+        return ['bg-border', 'bg-red-500', 'bg-amber', 'bg-yellow-400', 'bg-green'][this.pwStrength];
+      },
+      get pwStrengthLabel() {
+        return ['', gettext('Weak'), gettext('Fair'), gettext('Good'), gettext('Strong')][this.pwStrength];
+      },
+
+      async submit() {
+        this.loading = true;
+        this.error = '';
+        try {
+          const res = await fetch('/api/v1/auth/register/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              first_name: this.firstName,
+              last_name: this.lastName,
+              email: this.email,
+              password: this.password,
+              intent: this.role,
+              phone: this.phone,
+              guardian_phone: this.role === 'student' ? this.guardianPhone : '',
+              guardian_relationship: this.role === 'student' ? this.guardianRelationship : '',
+              preferred_contact: this.role === 'student' ? this.preferredContact : (this.phone ? 'self' : ''),
+              sms_notifications: this.smsOptIn,
+              device_token: Auth.deviceToken(),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            AlDialog.apiError(data, { title: gettext('Registration failed.'), returnFocus: this.$refs.submitBtn });
+            return;
+          }
+          Auth.setTokens(data.access, data.refresh);
+          if (data.user) Auth.setUser(data.user);
+          this.success = true;
+          setTimeout(() => window.location.href = REG_NEXT[this.role] || '/dashboard/', 1200);
+        } catch {
+          AlDialog.apiError(null, { returnFocus: this.$refs.submitBtn });
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
+  }
+</script>
+{% endblock %}

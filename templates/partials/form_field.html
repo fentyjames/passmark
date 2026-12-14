@@ -1,0 +1,29 @@
+{% comment %}
+Form field — label above + control + optional hint / error slot.
+Plain inputs only (text/email/tel/url/number/password-without-toggle).
+Selects, file inputs, and password-with-visibility-toggle compose manually
+with the same .al-field* classes — see DESIGN_SYSTEM.md §5.
+
+with kwargs:
+  id           (required)  input id + label `for`
+  label        (required)  visible label text (pass a {% trans … as %} var)
+  type         optional, default "text"
+  required     optional bool → `required` + aria-required + a `*` marker
+  autocomplete optional
+  placeholder  optional
+  xmodel       optional → x-model="<value>"
+  hint         optional → <p id="{id}-hint" class="al-field__hint">
+  describedby  optional → aria-describedby="<value>"
+  error_xtext  optional → <p class="al-field__error" x-show/x-text role="alert">
+{% endcomment %}
+<div class="al-field">
+  <label for="{{ id }}" class="al-field__label">{{ label }}{% if required %} <span class="al-field__req" aria-hidden="true">*</span>{% endif %}</label>
+  <input id="{{ id }}" type="{{ type|default:'text' }}" class="al-field__control"
+         {% if required %}required aria-required="true"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+         {% if xmodel %}x-model="{{ xmodel }}"{% endif %}
+         {% if describedby %}aria-describedby="{{ describedby }}"{% elif hint %}aria-describedby="{{ id }}-hint"{% endif %} />
+  {% if hint %}<p id="{{ id }}-hint" class="al-field__hint">{{ hint }}</p>{% endif %}
+  {% if error_xtext %}<p class="al-field__error" x-show="{{ error_xtext }}" x-text="{{ error_xtext }}" role="alert"></p>{% endif %}
+</div>

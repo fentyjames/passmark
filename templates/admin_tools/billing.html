@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Billing, Plans & Manual Payment Verification" %} — PassMark Online{% endblock %}
+{% block nav_admin_billing %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="adminBillingConsole()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Billing, Plans & Verification Console" %}</h1>
+        <p class="al-page-head__desc">{% trans "Verify manual Mobile Money & Bank Transfer proofs, audit revenue across SLE/NGN/GHS/USD, process refunds, and manage subscription plans & attempt packs." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {% if request.user.is_superuser or request.user.role == 'superadmin' %}
+        <a href="/admin-tools/billing/gateways/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Configure Payment Gateways" %}</a>
+        {% endif %}
+        <button type="button" @click="showPlanForm = !showPlanForm" class="al-btn al-btn-primary al-btn-sm">{% trans "+ New Plan / Pack" %}</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Revenue KPIs -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Awaiting Manual Verification" %}</p>
+      <p class="text-2xl font-bold mt-1" :class="pendingCount > 0 ? 'text-amber' : 'text-text'" x-text="pendingCount"></p>
+    </div>
+    <template x-for="r in revenue" :key="r.currency">
+      <div class="bg-surface border border-border rounded-2xl p-4">
+        <p class="text-xs text-muted" x-text="r.currency + ' Paid Revenue (' + r.count + ' orders)'"></p>
+        <p class="text-2xl font-bold text-green mt-1" x-text="r.currency + ' ' + r.revenue"></p>
+      </div>
+    </template>
+  </div>
+
+  <!-- Create Plan Drawer -->
+  <section x-show="showPlanForm" x-cloak class="bg-surface border border-border2 rounded-2xl p-5 space-y-4">
+    <h2 class="text-base font-bold text-text">{% trans "Create Subscription Plan or Attempt Pack" %}</h2>
+    <form @submit.prevent="createPlan()" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-code">{% trans "Plan Code (slug)" %}</label>
+        <input id="admin_tools-billing-newPlan-code" type="text" x-model="newPlan.code" required class="al-field__control" placeholder="e.g. sl-termly-pass" />
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-name">{% trans "Display Name" %}</label>
+        <input id="admin_tools-billing-newPlan-name" type="text" x-model="newPlan.name" required class="al-field__control" placeholder="e.g. Sierra Leone Termly Unlimited" />
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-plan_kind">{% trans "Plan Kind" %}</label>
+        <select id="admin_tools-billing-newPlan-plan_kind" x-model="newPlan.plan_kind" class="al-field__control">
+          <option value="subscription">{% trans "Time Subscription (Unlimited)" %}</option>
+          <option value="pack">{% trans "Attempt Pack (Fixed Sittings)" %}</option>
+        </select>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-currency">{% trans "Currency" %}</label>
+        <select id="admin_tools-billing-newPlan-currency" x-model="newPlan.currency" class="al-field__control">
+          <option value="SLE">SLE</option>
+          <option value="NGN">NGN</option>
+          <option value="GHS">GHS</option>
+          <option value="USD">USD</option>
+        </select>
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-price">{% trans "Price" %}</label>
+        <input id="admin_tools-billing-newPlan-price" type="number" step="0.01" x-model="newPlan.price" required class="al-field__control" />
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-valid_days">{% trans "Valid Days" %}</label>
+        <input id="admin_tools-billing-newPlan-valid_days" type="number" x-model.number="newPlan.valid_days" required class="al-field__control" />
+      </div>
+      <div class="al-field" x-show="newPlan.plan_kind === 'pack'">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-attempts_count">{% trans "Attempts Count" %}</label>
+        <input id="admin_tools-billing-newPlan-attempts_count" type="number" x-model.number="newPlan.attempts_count" class="al-field__control" />
+      </div>
+      <div class="al-field">
+        <label class="al-field__label" for="admin_tools-billing-newPlan-country_focus">{% trans "Country Focus" %}</label>
+        <select id="admin_tools-billing-newPlan-country_focus" x-model="newPlan.country_focus" class="al-field__control">
+          <option value="WA">WA (West Africa)</option>
+          <option value="SL">SL (Sierra Leone)</option>
+          <option value="NG">NG (Nigeria)</option>
+          <option value="GH">GH (Ghana)</option>
+          <option value="INTL">INTL</option>
+        </select>
+      </div>
+      <div class="sm:col-span-3 flex justify-end gap-2">
+        <button type="button" @click="showPlanForm = false" class="al-btn al-btn-ghost al-btn-sm">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Save Plan" %}</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Orders & Manual Verification Queue -->
+  <section class="bg-surface border border-border rounded-2xl p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-base font-bold text-text">{% trans "Orders & Manual Payment Verification Queue" %}</h2>
+      <div class="flex flex-wrap gap-2">
+        <select aria-label="{% trans 'Filter by status' %}" x-model="filterStatus" @change="loadOrders()" class="al-field__control text-xs" style="min-height:34px;width:auto">
+          <option value="">{% trans "All statuses" %}</option>
+          <option value="awaiting_verification">{% trans "Awaiting verification" %}</option>
+          <option value="paid">{% trans "Paid" %}</option>
+          <option value="pending">{% trans "Pending" %}</option>
+          <option value="refunded">{% trans "Refunded" %}</option>
+        </select>
+        <input type="search" aria-label="{% trans 'Search orders' %}" x-model="searchQ" @keydown.enter.prevent="loadOrders()" placeholder="{% trans 'Reference, email, tx ID…' %}"
+               class="al-field__control text-xs" style="min-height:34px;width:210px" />
+        <button type="button" @click="loadOrders()" class="al-btn al-btn-secondary al-btn-sm">{% trans "Filter" %}</button>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-start text-xs text-muted border-b border-border">
+            <th class="py-2 pe-3 text-start">{% trans "Reference" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Candidate" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Plan" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Amount" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Gateway / Proof" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Status" %}</th>
+            <th class="py-2 text-start">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="o in orders" :key="o.id">
+            <tr class="border-b border-border last:border-0">
+              <td class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
+              <td class="py-2.5 pe-3 text-xs" x-text="o.user_email"></td>
+              <td class="py-2.5 pe-3 font-semibold text-xs" x-text="o.plan_name"></td>
+              <td class="py-2.5 pe-3 font-bold text-xs" x-text="o.currency + ' ' + o.amount"></td>
+              <td class="py-2.5 pe-3 text-xs">
+                <span class="uppercase font-semibold" x-text="o.gateway"></span>
+                <span x-show="o.payer_reference" class="block font-mono text-[11px] text-muted2" x-text="'Ref: ' + o.payer_reference"></span>
+                <a x-show="o.has_evidence" :href="'/api/v1/billing/admin/orders/' + o.id + '/evidence/'" target="_blank" class="text-[11px] text-sky underline">{% trans "View Slip" %}</a>
+              </td>
+              <td class="py-2.5 pe-3">
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold"
+                      :class="o.status === 'paid' ? 'bg-success-subtle text-green' : (o.status === 'awaiting_verification' ? 'bg-warning-subtle text-amber' : 'bg-surf2 text-muted2')"
+                      x-text="o.status"></span>
+              </td>
+              <td class="py-2.5 flex flex-wrap gap-1.5">
+                <button type="button" x-show="o.status === 'awaiting_verification' || (o.is_manual && o.status === 'pending')"
+                        @click="actOrder(o, 'verify')" class="al-btn al-btn-primary al-btn-sm">{% trans "Verify & Grant" %}</button>
+                <button type="button" x-show="o.status === 'awaiting_verification'"
+                        @click="actOrder(o, 'reject')" class="al-btn al-btn-secondary al-btn-sm">{% trans "Reject" %}</button>
+                <button type="button" x-show="o.status === 'paid'"
+                        @click="actOrder(o, 'refund')" class="al-btn al-btn-danger al-btn-sm">{% trans "Mark refunded & revoke" %}</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!orders.length" class="text-xs text-muted py-4 text-center">{% trans "No orders match the current filter." %}</p>
+    </div>
+  </section>
+
+  <!-- Active Plans Table -->
+  <section class="bg-surface border border-border rounded-2xl p-5">
+    <h2 class="text-base font-bold text-text mb-3">{% trans "Configured Subscription Plans & Attempt Packs" %}</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-start text-xs text-muted border-b border-border">
+            <th class="py-2 pe-3 text-start">{% trans "Code" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Name" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Kind" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Price" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Validity / Credits" %}</th>
+            <th class="py-2 text-start">{% trans "Market" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="p in plans" :key="p.id">
+            <tr class="border-b border-border last:border-0 text-xs">
+              <td class="py-2 pe-3 font-mono" x-text="p.code"></td>
+              <td class="py-2 pe-3 font-bold text-text" x-text="p.name"></td>
+              <td class="py-2 pe-3" x-text="p.plan_kind"></td>
+              <td class="py-2 pe-3 font-semibold" x-text="p.currency + ' ' + p.price"></td>
+              <td class="py-2 pe-3" x-text="p.plan_kind === 'subscription' ? (p.valid_days + ' days unlimited') : (p.attempts_count + ' sittings / ' + p.valid_days + 'd')"></td>
+              <td class="py-2" x-text="p.country_focus"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+function adminBillingConsole() {
+  const initSt = new URLSearchParams(location.search).get('status') || '';
+  return {
+    orders: [],
+    plans: [],
+    revenue: [],
+    pendingCount: 0,
+    filterStatus: initSt,
+    searchQ: '',
+    showPlanForm: false,
+    newPlan: { code: '', name: '', plan_kind: 'subscription', billing_interval: 'monthly', currency: 'SLE', price: '150.00', valid_days: 30, attempts_count: 10, country_focus: 'SL', is_active: true },
+    async init() {
+      await Promise.all([this.loadOrders(), this.loadPlans()]);
+    },
+    async loadOrders() {
+      const p = new URLSearchParams();
+      if (this.filterStatus) p.set('status', this.filterStatus);
+      if (this.searchQ.trim()) p.set('q', this.searchQ.trim());
+      const res = await Auth.apiFetch('/api/v1/billing/admin/orders/?' + p.toString());
+      if (res && res.ok) {
+        const d = await res.json();
+        this.orders = d.orders || [];
+        this.revenue = d.revenue_by_currency || [];
+        this.pendingCount = d.awaiting_verification_count || 0;
+      } else {
+        AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      }
+    },
+    async loadPlans() {
+      const res = await Auth.apiFetch('/api/v1/billing/plans/');
+      if (res && res.ok) {
+        const d = await res.json();
+        this.plans = d.results || d || [];
+      } else {
+        AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      }
+    },
+    async createPlan() {
+      const payload = Object.assign({}, this.newPlan);
+      if (payload.plan_kind === 'subscription') {
+        payload.attempts_count = null;
+      } else {
+        payload.billing_interval = 'one_time';
+      }
+      const res = await Auth.apiFetch('/api/v1/billing/plans/', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (res && res.ok) {
+        this.showPlanForm = false;
+        await this.loadPlans();
+      } else {
+        AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      }
+    },
+    async actOrder(o, action) {
+      let body = {};
+      if (action === 'reject' || action === 'refund') {
+        const reason = prompt('Enter reason for ' + action + ':', action === 'reject' ? 'Unverifiable reference' : 'Customer refund');
+        if (reason === null) return;
+        body = { reason };
+      }
+      const res = await Auth.apiFetch('/api/v1/billing/admin/orders/' + o.id + '/' + action + '/', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (res && res.ok) {
+        await this.loadOrders();
+      } else {
+        AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

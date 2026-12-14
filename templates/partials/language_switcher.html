@@ -1,0 +1,39 @@
+{% load i18n %}
+{% comment %}
+  Language switcher — POSTs to Django's set_language view (cookie/session based,
+  no URL prefixes). Native-script labels so each language is recognisable to its
+  own speakers. Returns the user to the page they were on (next = current path).
+{% endcomment %}
+{% get_current_language as CURRENT_LANG %}
+<div class="relative" x-data="{ open: false }">
+  <button @click="open = !open" @click.away="open = false" data-lang-switcher
+          class="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-surf2 transition-colors text-muted hover:text-text"
+          data-tip="{% trans 'Language' %}" aria-label="{% trans 'Change language' %}">
+    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/>
+    </svg>
+  </button>
+
+  <div x-show="open" x-cloak
+       class="menu-pop absolute right-0 mt-2 w-44 rounded-lg border border-border z-50 overflow-hidden"
+       style="background: var(--t-surface)">
+    <div class="px-3 py-2 border-b text-[11px] font-semibold uppercase tracking-wider"
+         style="border-color: var(--t-border); color: var(--t-muted)">{% trans "Language" %}</div>
+    {% for code, name in LANGUAGES %}{% if code != 'xx' %}
+    <form action="{% url 'set_language' %}" method="post" class="contents">
+      {% csrf_token %}
+      <input name="next" type="hidden" value="{{ request.path }}">
+      <input name="language" type="hidden" value="{{ code }}">
+      <button type="submit"
+              class="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left hover:bg-surf2 transition-colors"
+              style="color: var(--t-text);"
+              {% if code == 'ar' %}dir="rtl"{% endif %}>
+        <span class="flex-1 font-medium text-xs">{% include "partials/_lang_label.html" with code=code %}</span>
+        {% if code == CURRENT_LANG %}
+        <svg class="w-3 h-3" style="color: var(--t-primary)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+        {% endif %}
+      </button>
+    </form>
+    {% endif %}{% endfor %}
+  </div>
+</div>

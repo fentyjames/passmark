@@ -1,0 +1,645 @@
+{% extends "base.html" %}
+{% load i18n al_i18n %}
+{% block title %}{% trans "Users" %} — PassMark Online{% endblock %}
+{% block nav_admin_users %}nav-active{% endblock %}
+{% block nav_admin_users_auditor %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Users" as t_title %}
+{% trans "Accounts, academic records and account lifecycle across your organisation. Every change is recorded in the audit log." as t_desc %}
+
+{% trans "Search name or email…" as t_search_ph %}
+{% trans "Search users" as t_search_label %}
+{% trans "Role" as t_role %}
+{% trans "All roles" as t_role_all %}
+{% trans "Status" as t_status %}
+{% trans "All statuses" as t_status_all %}
+{% trans "Inactive" as t_status_inactive %}
+{% trans "Locked" as t_status_locked %}
+{% trans "Anonymised" as t_status_anonymised %}
+{% trans "Reset requested" as t_status_reset_req %}
+{% trans "Organisation" as t_org %}
+{% trans "All organisations" as t_org_all %}
+{% trans "No organisation" as t_org_none %}
+{% trans "Registered from" as t_joined_from %}
+{% trans "Registered to" as t_joined_to %}
+{% trans "Sign-in activity" as t_activity %}
+{% trans "Signed in within 30 days" as t_activity_active %}
+{% trans "Not signed in for 30 days" as t_activity_inactive %}
+{% trans "Never signed in" as t_activity_never %}
+{% trans "Sort by" as t_sort %}
+{% trans "Newest first" as t_sort_new %}
+{% trans "Oldest first" as t_sort_old %}
+{% trans "Name A–Z" as t_sort_name %}
+{% trans "Recent sign-in" as t_sort_login %}
+{% trans "Apply" as t_apply %}
+{% trans "Clear" as t_clear %}
+{% trans "Export CSV" as t_export_csv %}
+{% trans "Export Excel" as t_export_xlsx %}
+{% trans "Export PDF" as t_export_pdf %}
+{% trans "User" as t_col_user %}
+{% trans "Registered" as t_col_registered %}
+{% trans "Last sign-in" as t_col_login %}
+{% trans "Courses" as t_col_courses %}
+{% trans "Actions" as t_col_actions %}
+{% trans "View" as t_view %}
+{% trans "Select" as t_select %}
+{% trans "Select all on this page" as t_select_all %}
+{% trans "No users match your filters" as t_empty %}
+{% trans "Access denied" as t_denied_title %}
+{% trans "Your account does not have permission to view this page." as t_denied_desc %}
+{% trans "Previous" as t_prev %}
+{% trans "Next" as t_next %}
+{% trans "Total users" as t_k_total %}
+{% trans "Active" as t_k_active %}
+{% trans "Suspended" as t_k_suspended %}
+{% trans "New (30 days)" as t_k_new %}
+{% trans "Signed in (30 days)" as t_k_signed %}
+{% trans "Locked" as t_k_locked %}
+{% trans "Enrolments" as t_k_enr %}
+{% trans "Completion rate" as t_k_completion %}
+{% trans "Certificates" as t_k_certs %}
+{% trans "Organisation summary" as t_org_summary %}
+{% trans "Users" as t_c_users %}
+{% trans "Students" as t_c_students %}
+{% trans "Teachers" as t_c_teachers %}
+{% trans "Avg progress" as t_c_avg %}
+{% trans "Completed" as t_c_completed %}
+{% trans "Verify a certificate" as t_verify_title %}
+{% trans "Certificate number or verification code" as t_verify_label %}
+{% trans "Verify" as t_verify %}
+{% trans "Bulk action" as t_bulk %}
+{% trans "Activate" as t_bulk_activate %}
+{% trans "Suspend" as t_bulk_suspend %}
+{% trans "Restore" as t_bulk_restore %}
+{% trans "Reason (recorded in the audit log)" as t_reason %}
+{% trans "Cancel" as t_cancel %}
+{% trans "Confirm" as t_confirm %}
+{% trans "Confirm bulk action" as t_bulk_title %}
+{% trans "Close" as t_close %}
+{% trans "Page {page} of {pages} · {count} users" as t_ua0 %}
+{% trans "{n} selected" as t_ua1 %}
+{% trans "Apply “{action}” to {n} account(s)? Each account is checked individually; accounts you may not manage are skipped." as t_ua2 %}
+{% trans "{ok} succeeded, {failed} failed" as t_ua3 %}
+{% trans "Action failed ({code})" as t_ua4 %}
+{% trans "Export failed" as t_ua5 %}
+{% trans "Valid certificate — {name}, {course}" as t_ua6 %}
+{% trans "Not valid: {state}" as t_ua7 %}
+{% trans "No certificate matches that code." as t_ua8 %}
+{% trans "Never" as t_ua9 %}
+{% trans "View {name}" as t_ua10 %}
+{% trans "Select {name}" as t_ua11 %}
+{% trans "A reason is required to suspend." as t_ua12 %}
+{% trans "Message" as t_message %}
+{% trans "Message {name}" as t_message_aria %}
+{% trans "Message selected" as t_message_selected %}
+{% trans "Reset PIN" as t_reset_pin %}
+{% trans "Reset PIN for {name}" as t_reset_pin_aria %}
+{% trans "Make a new PIN for this child?" as t_reset_pin_q %}
+{% trans "{name}: the old PIN stops working and the child is signed out everywhere. The new PIN is shown once." as t_reset_pin_note %}
+{% trans "New PIN" as t_new_pin %}
+{% trans "Give this PIN to the child now. It is not shown again." as t_new_pin_note %}
+{% trans "Username" as t_username %}
+{% trans "PIN" as t_pin %}
+{% trans "Sign-in type" as t_signin_type %}
+{% trans "PIN children only" as t_signin_pin %}
+{% trans "Cancel" as t_cancel_btn %}
+{% i18n_script "users-admin-i18n" pageOf=t_ua0 selected=t_ua1 bulkConfirm=t_ua2 bulkDone=t_ua3 actionFailed=t_ua4 exportFailed=t_ua5 certValid=t_ua6 certInvalid=t_ua7 certNotFound=t_ua8 statusInactive=t_status_inactive statusLocked=t_status_locked statusAnonymised=t_status_anonymised statusResetReq=t_status_reset_req never=t_ua9 noOrg=t_org_none viewAria=t_ua10 selectAria=t_ua11 actActivate=t_bulk_activate actSuspend=t_bulk_suspend actRestore=t_bulk_restore reasonRequired=t_ua12 messageAria=t_message_aria resetPin=t_reset_pin resetPinAria=t_reset_pin_aria resetPinQ=t_reset_pin_q resetPinNote=t_reset_pin_note newPin=t_new_pin newPinNote=t_new_pin_note username=t_username pin=t_pin cancel=t_cancel_btn %}
+<script>window.USERS_ADMIN_I18N = window.USERS_ADMIN_I18N || JSON.parse(document.getElementById('users-admin-i18n').textContent);</script>
+
+<style>
+  #al-bulk-dialog { border: none; border-radius: var(--r-card); padding: 1.5rem; width: min(520px, 92vw);
+    background: var(--t-surface); color: var(--t-text); box-shadow: var(--elev-3); }
+  #al-bulk-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  .ua-kpi { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: var(--r-card); padding: .75rem .9rem; min-width: 0; }
+  .ua-kpi dt { font-size: .75rem; color: var(--t-muted); }
+  .ua-kpi dd { font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.25rem; font-weight: 600; color: var(--t-text); }
+  .ua-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid; white-space: nowrap; }
+</style>
+
+<div x-data="userAdminPage()" class="al-page pt-2.5 sm:pt-3 pb-8">
+
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <!-- Access denied -->
+  <div x-show="denied" x-cloak class="text-center py-20">
+    <h2 class="font-display font-semibold text-lg mb-2">{{ t_denied_title }}</h2>
+    <p class="text-muted2 text-sm max-w-sm mx-auto">{{ t_denied_desc }}</p>
+  </div>
+
+  <div x-show="!denied">
+    <!-- KPIs (one request) -->
+    <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6" aria-live="polite">
+      <div class="ua-kpi"><dt>{{ t_k_total }}</dt><dd x-text="fmt(stats.users?.total)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_active }}</dt><dd x-text="fmt(stats.by_status?.active)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_suspended }}</dt><dd x-text="fmt(stats.by_status?.suspended)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_new }}</dt><dd x-text="fmt(stats.users?.new_30d)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_signed }}</dt><dd x-text="fmt(stats.users?.active_30d)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_locked }}</dt><dd x-text="fmt(stats.users?.locked)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_enr }}</dt><dd x-text="fmt(stats.academic?.enrollments)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_completion }}</dt><dd x-text="pct(stats.academic?.completion_rate)">—</dd></div>
+      <div class="ua-kpi"><dt>{{ t_k_certs }}</dt><dd x-text="fmt(stats.academic?.certificates)">—</dd></div>
+    </dl>
+
+    <!-- Organisation summary (data already loaded for the filter list) -->
+    <details class="bg-surface border border-border rounded-2xl mb-6">
+      <summary class="px-4 py-3 cursor-pointer font-semibold text-sm flex items-center gap-2">
+        {{ t_org_summary }}
+      </summary>
+      {# Buttons live outside <summary>: a control inside it is nested-interactive (audit F-20). #}
+      <div class="flex flex-wrap gap-1.5 justify-end px-4 pb-3" x-show="can('export')">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click.prevent="download('organizations/export/', 'csv')">{{ t_export_csv }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click.prevent="download('organizations/export/', 'xlsx')">{{ t_export_xlsx }}</button>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click.prevent="download('organizations/export/', 'pdf')">{{ t_export_pdf }}</button>
+      </div>
+      <div class="overflow-x-auto border-t border-border">
+        <table class="w-full text-sm al-table-cards">
+          <thead>
+            <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+              <th scope="col" class="px-4 py-2 font-semibold">{{ t_org }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold">{{ t_c_users }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold al-col-lo">{{ t_c_students }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold al-col-lo">{{ t_c_teachers }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold al-col-lo">{{ t_k_suspended }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold">{{ t_k_enr }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold">{{ t_k_completion }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold al-col-lo">{{ t_c_avg }}</th>
+              <th scope="col" class="px-4 py-2 font-semibold al-col-lo">{{ t_k_certs }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="o in orgs" :key="o.id || 'none'">
+              <tr class="border-b border-border last:border-0">
+                <td data-label="{{ t_org }}" class="px-4 py-2 text-text">
+                  <button type="button" class="text-start underline-offset-2 hover:underline" @click="filterOrg(o)" x-text="o.name || I.noOrg"></button>
+                </td>
+                <td data-label="{{ t_c_users }}" class="px-4 py-2 font-mono text-xs" x-text="o.users"></td>
+                <td data-label="{{ t_c_students }}" class="px-4 py-2 font-mono text-xs al-col-lo" x-text="o.students"></td>
+                <td data-label="{{ t_c_teachers }}" class="px-4 py-2 font-mono text-xs al-col-lo" x-text="o.teachers"></td>
+                <td data-label="{{ t_k_suspended }}" class="px-4 py-2 font-mono text-xs al-col-lo" x-text="o.suspended"></td>
+                <td data-label="{{ t_k_enr }}" class="px-4 py-2 font-mono text-xs" x-text="o.enrollments"></td>
+                <td data-label="{{ t_k_completion }}" class="px-4 py-2 font-mono text-xs" x-text="pct(o.completion_rate)"></td>
+                <td data-label="{{ t_c_avg }}" class="px-4 py-2 font-mono text-xs al-col-lo" x-text="pct(o.avg_progress)"></td>
+                <td data-label="{{ t_k_certs }}" class="px-4 py-2 font-mono text-xs al-col-lo" x-text="o.certificates"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- Certificate verification (reuses the public verify endpoint) -->
+    <form class="bg-surface border border-border rounded-2xl p-4 mb-6" @submit.prevent="verifyCert()">
+      <h2 class="font-semibold text-sm mb-2">{{ t_verify_title }}</h2>
+      <div class="flex flex-wrap gap-2 items-end">
+        <div class="al-field flex-1" style="min-width: 14rem; margin: 0">
+          <label for="ua-cert" class="al-field__label">{{ t_verify_label }}</label>
+          <input id="ua-cert" type="text" class="al-field__control" x-model.trim="cert.code" autocomplete="off" spellcheck="false">
+        </div>
+        <button type="submit" class="al-btn al-btn-secondary" :disabled="!cert.code || cert.busy">{{ t_verify }}</button>
+      </div>
+      <p class="text-sm mt-2" role="status" x-show="cert.msg" x-cloak :class="cert.ok ? 'text-green' : 'text-red-600'" x-text="cert.msg"></p>
+    </form>
+
+    <!-- Filters -->
+    <form class="al-filters" @submit.prevent="fetchList(1)" role="search">
+      <div class="al-field">
+        <label for="ua-q" class="al-field__label">{{ t_search_label }}</label>
+        <input id="ua-q" type="search" class="al-field__control" x-model="f.q" placeholder="{{ t_search_ph }}" @input.debounce.400ms="fetchList(1)">
+      </div>
+      <div class="al-field">
+        <label for="ua-role" class="al-field__label">{{ t_role }}</label>
+        <select id="ua-role" class="al-field__control" x-model="f.role" @change="fetchList(1)">
+          <option value="">{{ t_role_all }}</option>
+          <template x-for="r in roles" :key="r"><option :value="r" x-text="roleLabel(r)"></option></template>
+        </select>
+      </div>
+      <div class="al-field">
+        <label for="ua-status" class="al-field__label">{{ t_status }}</label>
+        {# Account status, sign-in activity and PIN sign-in share one control ("act:*" sets f.activity, "pin:1" sets f.pin_login). #}
+        <select id="ua-status" class="al-field__control" x-model="statusSel" @change="fetchList(1)">
+          <option value="">{{ t_status_all }}</option>
+          <optgroup label="{{ t_status }}">
+            <template x-for="s in statuses" :key="s"><option :value="s" x-text="statusLabel(s)"></option></template>
+          </optgroup>
+          <optgroup label="{{ t_activity }}">
+            <option value="act:active_30d">{{ t_activity_active }}</option>
+            <option value="act:inactive_30d">{{ t_activity_inactive }}</option>
+            <option value="act:never">{{ t_activity_never }}</option>
+          </optgroup>
+          <optgroup label="{{ t_signin_type }}">
+            <option value="pin:1">{{ t_signin_pin }}</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="al-field" x-show="orgs.length > 1">
+        <label for="ua-org" class="al-field__label">{{ t_org }}</label>
+        <select id="ua-org" class="al-field__control" x-model="f.organization" @change="fetchList(1)">
+          <option value="">{{ t_org_all }}</option>
+          <template x-for="o in orgs" :key="o.id || 'none'"><option :value="o.id || 'none'" x-text="o.name || I.noOrg"></option></template>
+        </select>
+      </div>
+      <div class="al-field al-filters__half">
+        <label for="ua-from" class="al-field__label">{{ t_joined_from }}</label>
+        <input id="ua-from" type="date" class="al-field__control" x-model="f.joined_from" @change="fetchList(1)">
+      </div>
+      <div class="al-field al-filters__half">
+        <label for="ua-to" class="al-field__label">{{ t_joined_to }}</label>
+        <input id="ua-to" type="date" class="al-field__control" x-model="f.joined_to" :min="f.joined_from || null" @change="fetchList(1)">
+      </div>
+      <div class="al-field">
+        <label for="ua-sort" class="al-field__label">{{ t_sort }}</label>
+        <select id="ua-sort" class="al-field__control" x-model="f.ordering" @change="fetchList(1)">
+          <option value="-date_joined">{{ t_sort_new }}</option>
+          <option value="date_joined">{{ t_sort_old }}</option>
+          <option value="last_name">{{ t_sort_name }}</option>
+          <option value="-last_login">{{ t_sort_login }}</option>
+        </select>
+      </div>
+      <div class="al-filters__actions">
+        <span class="al-filters__buttons">
+          <button type="button" class="al-btn al-btn-secondary" :disabled="!hasFilters()" @click="clearFilters()">{{ t_clear }}</button>
+          <button type="submit" class="al-btn al-btn-primary" :disabled="loading">{{ t_apply }}</button>
+        </span>
+      </div>
+    </form>
+
+    <!-- Toolbar: selection / bulk + export -->
+    <div class="flex flex-wrap gap-2 items-end mb-3">
+      <template x-if="can('lifecycle')">
+        <div class="flex flex-wrap gap-2 items-end">
+          <span class="text-sm text-muted2 self-center" x-text="(I.selected || '{n} selected').replace('{n}', selected.length)"></span>
+          <div class="al-field" style="margin:0">
+            <label for="ua-bulk" class="al-field__label">{{ t_bulk }}</label>
+            <select id="ua-bulk" class="al-field__control" x-model="bulk.action">
+              <option value="activate">{{ t_bulk_activate }}</option>
+              <option value="restore">{{ t_bulk_restore }}</option>
+              <option value="suspend">{{ t_bulk_suspend }}</option>
+              <template x-if="me.capabilities && me.capabilities.includes('manage_roles')">
+                <option value="set_role">{% trans "Assign role" %}</option>
+              </template>
+            </select>
+          </div>
+          <button type="button" class="al-btn al-btn-secondary" :disabled="selected.length === 0" @click="openBulk($event.currentTarget)">{{ t_apply }}</button>
+          <a x-show="selected.length > 0" :href="'/chat/?compose=1&to=' + selected.join(',')" class="al-btn al-btn-secondary">{{ t_message_selected }}</a>
+          <a x-show="selected.length > 0" :href="'/admin-tools/id-cards/pdf/?student_ids=' + selected.join(',')" target="_blank" class="al-btn al-btn-secondary flex items-center gap-1" title="{% trans 'Print ID Cards for selected students' %}">
+            <span>🖨️</span>
+            <span>{% trans "Print ID Cards" %}</span>
+          </a>
+        </div>
+      </template>
+      <span class="ms-auto flex gap-2" x-show="can('export')">
+        <a href="/chat/?compose=1" class="al-btn al-btn-secondary al-btn-sm">{{ t_message }}</a>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'csv')">{{ t_export_csv }}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'xlsx')">{{ t_export_xlsx }}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'pdf')">{{ t_export_pdf }}</button>
+      </span>
+    </div>
+
+    <!-- Loading -->
+    <div x-show="loading" class="space-y-3 animate-pulse" aria-hidden="true">
+      <div class="h-14 bg-surface rounded-2xl"></div><div class="h-14 bg-surface rounded-2xl"></div>
+    </div>
+
+    <div x-show="!loading && users.length === 0" x-cloak class="text-center py-16">
+      <h2 class="font-display font-semibold text-lg">{{ t_empty }}</h2>
+    </div>
+
+    <!-- Table -->
+    <div x-show="!loading && users.length > 0" x-cloak class="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead>
+            <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+              <th scope="col" class="px-4 py-3" x-show="can('lifecycle')">
+                <input type="checkbox" aria-label="{{ t_select_all }}" :checked="allSelected()" @change="toggleAll($event.target.checked)">
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">{{ t_col_user }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold">{{ t_role }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold">{{ t_status }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold al-col-lo">{{ t_org }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold al-col-lo">{{ t_col_registered }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold">{{ t_col_login }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold al-col-lo">{{ t_col_courses }}</th>
+              <th scope="col" class="px-4 py-3 font-semibold">{{ t_col_actions }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="u in users" :key="u.id">
+              <tr class="border-b border-border last:border-0 hover:bg-surf2/50 transition-colors align-top">
+                <td data-label="{{ t_select }}" class="px-4 py-3" x-show="can('lifecycle')">
+                  <input type="checkbox" :value="u.id" x-model="selected" :aria-label="(I.selectAria || 'Select {name}').replace('{name}', u.full_name || u.email)">
+                </td>
+                <td data-label="{{ t_col_user }}" class="px-4 py-3">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="al-avatar al-avatar-md shrink-0" aria-hidden="true" :style="u.avatar ? '' : 'background:' + AlAvatar.colorFor(u.full_name || u.email)">
+                      <template x-if="u.avatar"><img :src="u.avatar" alt="" loading="lazy"></template>
+                      <template x-if="!u.avatar"><span x-text="AlAvatar.initials(u.full_name || u.email)"></span></template>
+                    </span>
+                    <div class="min-w-0">
+                      <a :href="'/admin-tools/users/' + u.id + '/'" class="font-medium text-text hover:underline" x-text="u.full_name || u.email"></a>
+                      <div class="text-xs text-muted truncate" x-text="u.email"></div>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="{{ t_role }}" class="px-4 py-3 text-muted2" x-text="roleLabel(u.role)"></td>
+                <td data-label="{{ t_status }}" class="px-4 py-3">
+                  <span class="ua-badge" :class="badgeClass(u)" x-text="userStatusLabel(u)"></span>
+                  <span x-show="u.password_reset_requested_at" x-cloak class="ua-badge bg-amber/10 border-amber/20 text-amber ms-1" x-text="I.statusResetReq"></span>
+                </td>
+                <td data-label="{{ t_org }}" class="px-4 py-3 text-muted2 al-col-lo" x-text="u.organization ? u.organization.name : '—'"></td>
+                <td data-label="{{ t_col_registered }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" x-text="fmtDate(u.date_joined)"></td>
+                <td data-label="{{ t_col_login }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="u.last_login ? fmtDate(u.last_login) : I.never"></td>
+                <td data-label="{{ t_col_courses }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="u.completed + ' / ' + u.enrollments"></td>
+                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    <a :href="'/admin-tools/users/' + u.id + '/'" class="al-btn al-btn-secondary al-btn-sm"
+                       :aria-label="(I.viewAria || 'View {name}').replace('{name}', u.full_name || u.email)">{{ t_view }}</a>
+                    <a x-show="!u.anonymised" :href="'/chat/?to=' + u.id" class="al-btn al-btn-secondary al-btn-sm"
+                       :aria-label="(I.messageAria || 'Message {name}').replace('{name}', u.full_name || u.email)">{{ t_message }}</a>
+                    <button type="button" x-show="u.can_reset_pin" x-cloak class="al-btn al-btn-secondary al-btn-sm"
+                            :aria-label="(I.resetPinAria || 'Reset PIN for {name}').replace('{name}', u.full_name || u.email)"
+                            @click="resetPin(u, $event.currentTarget)">{{ t_reset_pin }}</button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <nav class="flex items-center justify-between mt-4" x-show="!loading && users.length > 0" x-cloak aria-label="{% trans 'Pagination' %}">
+      <p class="text-xs text-muted" x-text="paginationLabel()"></p>
+      <div class="flex items-center gap-2">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page <= 1" @click="fetchList(pageInfo.page - 1)">{{ t_prev }}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="pageInfo.page >= pageInfo.pages" @click="fetchList(pageInfo.page + 1)">{{ t_next }}</button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Bulk confirmation dialog -->
+  <dialog id="al-bulk-dialog" x-ref="bulkDialog" @close="onBulkClose()">
+    <form method="dialog" @submit.prevent="runBulk()">
+      <h2 class="font-display font-semibold text-lg mb-2">{{ t_bulk_title }}</h2>
+      <p class="text-sm text-muted2 mb-3" x-text="bulkConfirmText()"></p>
+      <div class="al-field" x-show="!bulk.results && bulk.action === 'set_role'">
+        <label for="ua-bulk-role" class="al-field__label">{% trans "New role" %} <span class="al-field__req" aria-hidden="true">*</span></label>
+        <select id="ua-bulk-role" class="al-field__control" x-model="bulk.role" :required="bulk.action === 'set_role'">
+          <option value="">{% trans "Choose role…" %}</option>
+          <template x-for="r in (me.assignable_roles && me.assignable_roles.length ? me.assignable_roles : roles.filter(x => x !== 'superadmin'))" :key="r">
+            <option :value="r" x-text="roleLabel(r)"></option>
+          </template>
+        </select>
+      </div>
+      <div class="al-field" x-show="!bulk.results">
+        <label for="ua-bulk-reason" class="al-field__label">{{ t_reason }} <span class="al-field__req" aria-hidden="true" x-show="bulk.action === 'suspend' || bulk.action === 'set_role'">*</span></label>
+        <input id="ua-bulk-reason" type="text" class="al-field__control" x-model="bulk.reason" maxlength="500"
+               :required="bulk.action === 'suspend' || bulk.action === 'set_role'" :aria-required="bulk.action === 'suspend' || bulk.action === 'set_role' ? 'true' : 'false'" x-ref="bulkReason">
+      </div>
+      <template x-if="bulk.results">
+        <div class="text-sm" role="status">
+          <p class="font-semibold mb-2" x-text="bulk.summary"></p>
+          <ul class="space-y-1 max-h-48 overflow-y-auto">
+            <template x-for="r in bulk.results.filter(x => !x.ok)" :key="r.id">
+              <li class="text-red-600"><span x-text="nameFor(r.id)"></span>: <span x-text="r.error"></span></li>
+            </template>
+          </ul>
+        </div>
+      </template>
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" class="al-btn al-btn-secondary" @click="$refs.bulkDialog.close()" x-text="bulk.results ? '{{ t_close|escapejs }}' : '{{ t_cancel|escapejs }}'"></button>
+        <button type="submit" x-show="!bulk.results" :class="bulk.action === 'suspend' ? 'al-btn al-btn-danger' : 'al-btn al-btn-primary'" :disabled="bulk.busy">{{ t_confirm }}</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function userAdminPage() {
+  const I = window.USERS_ADMIN_I18N || {};
+  const LOCALE = document.documentElement.lang || undefined;
+  const API = '/api/v1/user-admin/';
+  const toast = (msg) => window.dispatchEvent(new CustomEvent('al:toast', { detail: msg }));
+  return {
+    I, denied: false, loading: true, me: { capabilities: [] },
+    stats: {}, orgs: [], users: [], selected: [],
+    pageInfo: { count: 0, page: 1, pages: 1 },
+    roles: ['student', 'teacher', 'exam_reviewer', 'parent', 'auditor', 'admin', 'superadmin', 'guest'],
+    statuses: ['active', 'pending', 'suspended', 'inactive', 'locked', 'reset_requested', 'anonymised'],
+    f: { q: '', role: '', status: '', organization: '', activity: '', pin_login: '', joined_from: '', joined_to: '', ordering: '-date_joined' },
+    bulk: { action: 'activate', role: '', reason: '', busy: false, results: null, summary: '' },
+    bulkTrigger: null,
+    cert: { code: '', msg: '', ok: false, busy: false },
+
+    async init() {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login/'; return; }
+      const params = new URLSearchParams(location.search);
+      for (const k of Object.keys(this.f)) if (params.get(k)) this.f[k] = params.get(k);
+      const res = await Auth.apiFetch(API + 'me/');
+      if (!res || !res.ok) { this.denied = true; this.loading = false; return; }
+      this.me = await res.json();
+      // Independent, small requests — run in parallel.
+      await Promise.all([this.fetchStats(), this.fetchOrgs(), this.fetchList(this.f.page || 1)]);
+    },
+
+    // One "Status" dropdown drives three API filters: status, activity ("act:"
+    // prefix) or PIN sign-in ("pin:1").
+    get statusSel() {
+      if (this.f.pin_login) return 'pin:' + this.f.pin_login;
+      return this.f.activity ? 'act:' + this.f.activity : this.f.status;
+    },
+    set statusSel(v) {
+      v = v || '';
+      this.f.status = ''; this.f.activity = ''; this.f.pin_login = '';
+      if (v.startsWith('act:')) this.f.activity = v.slice(4);
+      else if (v.startsWith('pin:')) this.f.pin_login = v.slice(4);
+      else this.f.status = v;
+    },
+
+    can(cap) { return (this.me.capabilities || []).includes(cap); },
+
+    async fetchStats() {
+      const r = await Auth.apiFetch(API + 'stats/');
+      if (r && r.ok) this.stats = await r.json();
+    },
+    async fetchOrgs() {
+      const r = await Auth.apiFetch(API + 'organizations/');
+      if (r && r.ok) this.orgs = (await r.json()).results || [];
+    },
+
+    filterParams() {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(this.f)) if (v) p.set(k, v);
+      return p;
+    },
+
+    async fetchList(page = 1) {
+      // Search now runs as you type (audit F-22): only the latest request may
+      // fill the table, so a slow earlier answer can't overwrite a newer one.
+      const seq = (this._listSeq = (this._listSeq || 0) + 1);
+      this.loading = true;
+      const p = this.filterParams();
+      p.set('page', page);
+      p.set('page_size', 25);
+      history.replaceState(null, '', '?' + this.filterParams().toString());
+      try {
+        const res = await Auth.apiFetch(API + '?' + p.toString());
+        if (seq !== this._listSeq) return;
+        if (res && res.ok) {
+          const d = await res.json();
+          if (seq !== this._listSeq) return;
+          this.users = d.results || [];
+          this.pageInfo = { count: d.count, page: d.page, pages: d.pages };
+          this.selected = this.selected.filter(id => this.users.some(u => u.id === id));
+        } else if (res && res.status === 403) { this.denied = true; }
+      } catch { if (seq === this._listSeq) toast(I.actionFailed?.replace('{code}', '?')); }
+      if (seq === this._listSeq) this.loading = false;
+    },
+
+    hasFilters() {
+      return Object.entries(this.f).some(([k, v]) => (k === 'ordering' ? v !== '-date_joined' : !!v));
+    },
+    clearFilters() {
+      this.f = { q: '', role: '', status: '', organization: '', activity: '', pin_login: '', joined_from: '', joined_to: '', ordering: '-date_joined' };
+      this.fetchList(1);
+    },
+    filterOrg(o) { this.f.organization = o.id || 'none'; this.fetchList(1); },
+
+    // The new PIN is shown once in a dialog; it is never kept in component state.
+    async resetPin(u, trigger) {
+      const name = u.full_name || u.email;
+      const r = await AlDialog.confirm({ icon: 'warning', title: I.resetPinQ, text: (I.resetPinNote || '{name}').replace('{name}', () => name),
+                                         confirmText: I.resetPin, cancelText: I.cancel, danger: true, returnFocus: trigger });
+      if (!r || !r.isConfirmed) return;
+      let res = null, body = null;
+      try {
+        res = await Auth.apiFetch('/api/v1/users/' + u.id + '/reset-pin/', { method: 'POST' });
+        body = res ? await res.json().catch(() => null) : null;
+      } catch (e) { res = null; }
+      if (res && res.ok && body && body.pin) {
+        await AlDialog.success(I.newPin, I.newPinNote, { details: [[I.username, body.username], [I.pin, body.pin]], returnFocus: trigger });
+        body = null;
+      } else {
+        AlDialog.apiError(res ? body : null, { returnFocus: trigger });
+      }
+    },
+
+    paginationLabel() {
+      return (I.pageOf || 'Page {page} of {pages} · {count} users').replace('{page}', this.pageInfo.page)
+        .replace('{pages}', this.pageInfo.pages || 1).replace('{count}', this.pageInfo.count);
+    },
+
+    allSelected() { return this.users.length > 0 && this.users.every(u => this.selected.includes(u.id)); },
+    toggleAll(on) { this.selected = on ? this.users.map(u => u.id) : []; },
+    nameFor(id) { const u = this.users.find(x => x.id === id); return u ? (u.full_name || u.email) : id; },
+
+    actionLabel(a) { return { activate: I.actActivate, suspend: I.actSuspend, restore: I.actRestore, set_role: '{{ _("Assign role")|escapejs }}' }[a] || a; },
+    bulkConfirmText() {
+      return (I.bulkConfirm || 'Apply "{action}" to {n} account(s)?')
+        .replace('{action}', this.actionLabel(this.bulk.action)).replace('{n}', this.selected.length);
+    },
+    openBulk(trigger) {
+      this.bulkTrigger = trigger;
+      this.bulk.results = null; this.bulk.reason = ''; this.bulk.summary = ''; this.bulk.role = '';
+      this.$refs.bulkDialog.showModal();
+      this.$nextTick(() => requestAnimationFrame(() => this.$refs.bulkReason && this.$refs.bulkReason.focus()));
+    },
+    onBulkClose() {
+      if (this.$refs.bulkDialog.open) return;
+      if (this.bulk.results) { this.selected = []; this.fetchList(this.pageInfo.page); this.fetchStats(); }
+      if (this.bulkTrigger) { this.bulkTrigger.focus(); this.bulkTrigger = null; }
+    },
+    async runBulk() {
+      if (this.bulk.action === 'suspend' && this.bulk.reason.trim().length < 3) { toast(I.reasonRequired); return; }
+      if (this.bulk.action === 'set_role' && !this.bulk.role) { toast('{{ _("Choose a role to assign.")|escapejs }}'); return; }
+      if (this.bulk.action === 'set_role' && this.bulk.reason.trim().length < 3) { toast(I.reasonRequired); return; }
+      this.bulk.busy = true;
+      try {
+        const payload = { action: this.bulk.action, ids: this.selected, reason: this.bulk.reason, confirm: true };
+        if (this.bulk.action === 'set_role') payload.role = this.bulk.role;
+        const res = await Auth.apiFetch(API + 'bulk/', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res && res.ok) {
+          const d = await res.json();
+          this.bulk.results = d.results;
+          this.bulk.summary = (I.bulkDone || '{ok} succeeded, {failed} failed').replace('{ok}', d.succeeded).replace('{failed}', d.failed);
+          toast(this.bulk.summary);
+        } else {
+          AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+        }
+      } catch { AlDialog.apiError(null); }
+      finally { this.bulk.busy = false; }
+    },
+
+    async download(path, kind) {
+      const p = path === 'export/' ? this.filterParams() : new URLSearchParams();
+      p.set('file', kind);
+      const url = API + path + '?' + p.toString();
+      if (kind === 'pdf' && window.AlPdf && window.AlPdf.openAuth) {
+        const ok = await window.AlPdf.openAuth(url, path.includes('organizations') ? 'Organisations Summary' : 'Users Export');
+        if (!ok) toast(I.exportFailed || 'Export failed');
+        return;
+      }
+      try {
+        const res = await Auth.apiFetch(url);
+        if (!res || !res.ok) { toast(I.exportFailed || 'Export failed'); return; }
+        const blob = await res.blob();
+        const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = m ? m[1] : 'export.' + kind;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch { toast(I.exportFailed || 'Export failed'); }
+    },
+
+    async verifyCert() {
+      this.cert.busy = true; this.cert.msg = '';
+      try {
+        const res = await Auth.apiFetch('/api/v1/certificates/verify/', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ verification_code: this.cert.code }),
+        });
+        const d = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          const c = d.certificate || {};
+          this.cert.ok = !!d.valid;
+          this.cert.msg = d.valid
+            ? (I.certValid || 'Valid — {name}, {course}').replace('{name}', c.student_name || '').replace('{course}', c.course_title || c.title || '')
+            : (I.certInvalid || 'Not valid: {state}').replace('{state}', window.alEnum('status', d.revoked ? 'revoked' : 'expired'));
+        } else { this.cert.ok = false; this.cert.msg = I.certNotFound; }
+      } finally { this.cert.busy = false; }
+    },
+
+    roleLabel(r) { return window.alEnum('role', r); },
+    statusLabel(s) {
+      return { inactive: I.statusInactive, locked: I.statusLocked, anonymised: I.statusAnonymised, reset_requested: I.statusResetReq }[s] || window.alEnum('status', s);
+    },
+    userStatusLabel(u) {
+      if (u.anonymised) return I.statusAnonymised;
+      if (u.is_locked) return I.statusLocked;
+      return this.statusLabel(u.status);
+    },
+    badgeClass(u) {
+      if (u.anonymised) return 'bg-surf2 border-border text-muted2';
+      if (u.is_locked || u.status === 'suspended') return 'bg-red-500/10 border-red-500/20 text-red-700';
+      if (u.status === 'active') return 'bg-green/10 border-green/20 text-green';
+      return 'bg-amber/10 border-amber/20 text-amber';
+    },
+    fmt(n) { return (n === undefined || n === null) ? '—' : Number(n).toLocaleString(LOCALE); },
+    pct(n) { return (n === undefined || n === null) ? '—' : Number(n).toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + '%'; },
+    fmtDate(d) {
+      if (!d) return '—';
+      try { return new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }); }
+      catch { return d; }
+    },
+  };
+}
+</script>
+{% endblock %}

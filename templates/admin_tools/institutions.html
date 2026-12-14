@@ -1,0 +1,1042 @@
+{% extends "base.html" %}
+{% load i18n al_icons %}
+{% block title %}{% trans "Institutions & Organizations" %} — PassMark Online{% endblock %}
+{% block nav_admin_institutions %}nav-active{% endblock %}
+
+{% block content %}
+<div x-data="institutionsAdmin()" class="al-page pt-2.5 sm:pt-3 pb-8 space-y-6">
+
+  <!-- Breadcrumbs & Context Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted2">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <a href="/dashboard/" class="al-touch text-xs text-muted2 hover:text-sky font-mono flex items-center gap-1 transition-colors">
+        <svg class="al-mirror w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+        {% trans "Dashboard" %}
+      </a>
+      <span class="text-muted font-mono" aria-hidden="true">/</span>
+      <span class="text-muted">{% trans "Institutional Admin" %}</span>
+      <span class="text-muted font-mono" aria-hidden="true">/</span>
+      <span class="text-text font-semibold">{% trans "Institutions & Organizations" %}</span>
+    </div>
+
+    <!-- Right Header Actions: Pending Applications Alert & Create Button -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <template x-if="summary.pending_applications > 0">
+        <a href="/admin-tools/registrations/?tab=institutions"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-colors shadow-2xs">
+          <span>🔔</span>
+          <span x-text="summary.pending_applications"></span>
+          <span>{% trans "pending applications" %}</span>
+          <svg class="w-3.5 h-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+      </template>
+      <button type="button" @click="openCreateModal()" class="al-btn al-btn-primary al-btn-sm inline-flex items-center gap-1.5 shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+        <span>{% trans "New Institution" %}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Page Header -->
+  <div class="bg-surface border border-border rounded-2xl p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl">🏛️</span>
+        <h1 class="text-xl sm:text-2xl font-bold text-text tracking-tight">{% trans "Institutions & Organizations" %}</h1>
+      </div>
+      <p class="text-xs sm:text-sm text-muted2 max-w-2xl">
+        {% trans "Central management portal for all educational institutions, schools, vocational centers, and academies on PassMark Online. Provision organizations, adjust student/storage quotas, inspect multi-site campuses, and supervise institutional operations." %}
+      </p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <a href="/admin-tools/registrations/?tab=institutions" class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-1.5">
+        <span>📋</span>
+        <span>{% trans "Application Review Queue" %}</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Overview Summary Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+    <div class="al-card p-4 flex items-center justify-between shadow-2xs">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-muted mb-1">{% trans "Total Institutions" %}</div>
+        <div class="text-2xl font-black text-text" x-text="summary.total ?? '—'">0</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-sky/10 border border-sky/20 text-sky flex items-center justify-center text-lg shrink-0">🏛️</div>
+    </div>
+    <div class="al-card p-4 flex items-center justify-between shadow-2xs">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-muted mb-1">{% trans "Active Institutions" %}</div>
+        <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400" x-text="summary.active ?? '—'">0</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0">✅</div>
+    </div>
+    <div class="al-card p-4 flex items-center justify-between shadow-2xs">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-muted mb-1">{% trans "Suspended" %}</div>
+        <div class="text-2xl font-black text-red-600 dark:text-red-400" x-text="summary.suspended ?? '—'">0</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center text-lg shrink-0">⏸️</div>
+    </div>
+    <div class="al-card p-4 flex items-center justify-between shadow-2xs">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-muted mb-1">{% trans "Recycle Bin" %}</div>
+        <div class="text-2xl font-black text-amber-600 dark:text-amber-400" x-text="summary.deleted ?? 0">0</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">🗑️</div>
+    </div>
+    <div class="al-card p-4 flex items-center justify-between shadow-2xs">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-muted mb-1">{% trans "Total Members" %}</div>
+        <div class="text-2xl font-black text-text" x-text="summary.total_members ? Number(summary.total_members).toLocaleString() : '0'">0</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 flex items-center justify-center text-lg shrink-0">👥</div>
+    </div>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="bg-surface border border-border rounded-2xl p-4 shadow-2xs space-y-3">
+    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <!-- Search Field -->
+      <div class="relative flex-1">
+        <input type="search" x-model="searchQuery" @input.debounce.300ms="page = 1; loadOrganizations()"
+               placeholder="{% trans 'Search by name, code, district, city, or email…' %}"
+               class="al-field__control text-sm py-2 px-3 pl-9 rounded-xl border border-border w-full">
+        <svg class="w-4 h-4 text-muted absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+      </div>
+
+      <!-- Type Filter -->
+      <div class="w-full md:w-52">
+        <select x-model="filterType" @change="page = 1; loadOrganizations()" class="al-field__control text-sm py-2 px-3 rounded-xl border border-border w-full cursor-pointer">
+          <option value="">{% trans "All Institution Types" %}</option>
+          <option value="primary">{% trans "Primary school" %}</option>
+          <option value="secondary">{% trans "Secondary school" %}</option>
+          <option value="university">{% trans "University / college" %}</option>
+          <option value="vocational">{% trans "Technical / vocational" %}</option>
+          <option value="ngo">{% trans "NGO / training provider" %}</option>
+          <option value="government">{% trans "Government body" %}</option>
+          <option value="other">{% trans "Other" %}</option>
+        </select>
+      </div>
+
+      <!-- Status Filter -->
+      <div class="w-full md:w-52">
+        <select x-model="filterStatus" @change="page = 1; loadOrganizations()" class="al-field__control text-sm py-2 px-3 rounded-xl border border-border w-full cursor-pointer">
+          <option value="">{% trans "All Statuses (Active & Suspended)" %}</option>
+          <option value="true">{% trans "Active Only" %}</option>
+          <option value="false">{% trans "Suspended Only" %}</option>
+          <option value="deleted">{% trans "Recycle Bin (30-day retention)" %}</option>
+        </select>
+      </div>
+
+      <!-- Clear Button -->
+      <button type="button" @click="clearFilters()" :disabled="!hasFilters()"
+              class="al-btn al-btn-secondary al-btn-sm py-2 shrink-0">
+        {% trans "Clear" %}
+      </button>
+
+      <!-- View Switcher Toggle: Cards vs Table -->
+      <div class="inline-flex items-center rounded-xl border border-border p-0.5 bg-surf2 shrink-0" role="group" aria-label="{% trans 'View format' %}">
+        <button type="button" @click="setViewMode('grid')"
+                :class="viewMode === 'grid' ? 'bg-surface text-sky font-semibold shadow-xs' : 'text-muted2 hover:text-text'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-all"
+                title="{% trans 'Grid / Cards view' %}">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span class="hidden sm:inline">{% trans "Cards" %}</span>
+        </button>
+        <button type="button" @click="setViewMode('table')"
+                :class="viewMode === 'table' ? 'bg-surface text-sky font-semibold shadow-xs' : 'text-muted2 hover:text-text'"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-all"
+                title="{% trans 'Table / List view' %}">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+          </svg>
+          <span class="hidden sm:inline">{% trans "List" %}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div x-show="loading" class="bg-surface border border-border rounded-2xl p-12 text-center text-muted space-y-2">
+    <div class="inline-block animate-spin text-2xl">⏳</div>
+    <p class="text-sm">{% trans "Loading institutions and organizations…" %}</p>
+  </div>
+
+  <!-- Error State -->
+  <div x-show="error && !loading" x-cloak class="bg-surface border border-red-500/30 rounded-2xl p-6 text-center text-red-500 space-y-2">
+    <p class="font-semibold text-sm" x-text="error"></p>
+    <button type="button" @click="loadOrganizations()" class="al-btn al-btn-secondary al-btn-sm">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- Empty State -->
+  <div x-show="!loading && !error && organizations.length === 0" x-cloak class="bg-surface border border-border rounded-2xl p-12 text-center text-muted space-y-3">
+    <div class="text-3xl">🏛️</div>
+    <h3 class="font-bold text-text text-base">{% trans "No institutions found" %}</h3>
+    <p class="text-xs text-muted2 max-w-md mx-auto">
+      {% trans "No organizations match your current search query or filter criteria. Try clearing your filters or create a new institution." %}
+    </p>
+    <div class="pt-2">
+      <button type="button" @click="openCreateModal()" class="al-btn al-btn-primary al-btn-sm">
+        {% trans "+ Provision First Institution" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- Institutions Cards & Table View -->
+  <div x-show="!loading && !error && organizations.length > 0" class="space-y-4">
+    <!-- Grid / Cards View -->
+    <div x-show="viewMode === 'grid'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <template x-for="org in organizations" :key="org.id">
+        <div class="bg-surface border border-border hover:border-sky/40 rounded-2xl p-5 shadow-2xs flex flex-col justify-between transition-all duration-150">
+          <div>
+            <!-- Card Header: Crest + Name + Status -->
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-xl border border-border/80 bg-surf2 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+                  <template x-if="org.logo">
+                    <img :src="org.logo" :alt="org.name" class="w-full h-full object-contain p-1">
+                  </template>
+                  <template x-if="!org.logo">
+                    <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-sky/15 to-indigo-500/20 text-sky font-display font-black text-base select-none"
+                         x-text="(org.name || 'IN').slice(0, 2).toUpperCase()">
+                    </div>
+                  </template>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-text text-base truncate leading-snug" :title="org.name" x-text="org.name"></h3>
+                  <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                    <span class="inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-surf2 border border-border text-muted"
+                          x-text="org.code || 'NO-CODE'"></span>
+                    <span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-surf2 text-muted2 border border-border/60 capitalize"
+                          x-text="formatType(org.institution_type)"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Status Badge -->
+              <template x-if="org.is_deleted">
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold border shrink-0 flex items-center gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                  <span>🗑️</span>
+                  <span x-text="org.days_until_purge !== null ? '{{ _("Trash:")|escapejs }} ' + org.days_until_purge + 'd' : '{{ _("Trash")|escapejs }}'"></span>
+                </span>
+              </template>
+              <template x-if="!org.is_deleted">
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold border shrink-0 flex items-center gap-1"
+                      :class="org.is_active ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30'">
+                  <span class="w-1.5 h-1.5 rounded-full" :class="org.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'"></span>
+                  <span x-text="org.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Suspended")|escapejs }}'"></span>
+                </span>
+              </template>
+            </div>
+
+            <!-- Location & Contact Info -->
+            <div class="text-xs text-muted2 space-y-1 mb-4">
+              <div class="flex items-center gap-1.5 truncate">
+                <span class="text-muted">📍</span>
+                <span x-text="[org.district, org.city, org.country].filter(Boolean).join(', ') || '{{ _("No address recorded")|escapejs }}'"></span>
+              </div>
+              <div class="flex items-center gap-1.5 truncate" x-show="org.email">
+                <span class="text-muted">✉️</span>
+                <span class="font-mono text-[11px]" x-text="org.email"></span>
+              </div>
+              <div class="flex items-center gap-1.5 truncate" x-show="org.phone">
+                <span class="text-muted">📞</span>
+                <span class="font-mono text-[11px]" x-text="org.phone"></span>
+              </div>
+            </div>
+
+            <!-- Quotas & Counts Grid -->
+            <div class="grid grid-cols-3 gap-2 bg-surf2/60 border border-border/60 rounded-xl p-2.5 mb-4 text-center text-xs">
+              <div>
+                <div class="text-[10px] uppercase font-semibold text-muted">{% trans "Members" %}</div>
+                <div class="font-bold text-text mt-0.5">
+                  <span x-text="org.member_count ?? 0"></span>
+                  <span class="text-[10px] text-muted font-normal">/ <span x-text="org.max_users"></span></span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase font-semibold text-muted">{% trans "Branches" %}</div>
+                <div class="font-bold text-text mt-0.5" x-text="org.campuses_count ?? 0">0</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase font-semibold text-muted">{% trans "Storage" %}</div>
+                <div class="font-bold text-text mt-0.5"><span x-text="org.max_storage_gb"></span> GB</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Actions Footer -->
+          <div class="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-1.5 text-xs">
+            <template x-if="org.is_deleted">
+              <div class="flex items-center justify-between w-full gap-2">
+                <span class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
+                  <span>🗑️</span>
+                  <span x-text="org.days_until_purge !== null ? org.days_until_purge + ' {{ _("days before purge")|escapejs }}' : '{{ _("Pending purge")|escapejs }}'"></span>
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" @click="executeRestore(org)"
+                          class="al-btn al-btn-secondary al-btn-sm text-xs font-semibold inline-flex items-center gap-1"
+                          title="{% trans 'Restore institution from recycle bin' %}">
+                    <span>♻️</span>
+                    <span>{% trans "Restore" %}</span>
+                  </button>
+                  <button type="button" @click="openPermanentDeleteModal(org)"
+                          class="al-btn al-btn-danger al-btn-sm text-xs font-semibold inline-flex items-center gap-1"
+                          title="{% trans 'Permanently delete institution & all settings' %}">
+                    <span>⚠️</span>
+                    <span>{% trans "Hard Delete" %}</span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <template x-if="!org.is_deleted">
+              <div class="flex items-center justify-between w-full flex-wrap gap-1.5">
+                <div class="flex items-center gap-1">
+                  <a :href="'/admin-tools/institution/?org=' + org.id"
+                     class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-1"
+                     title="{% trans 'Open institutional dashboard' %}">
+                    <span>🏛️</span>
+                    <span>{% trans "Dashboard" %}</span>
+                  </a>
+                  <button type="button" @click="openEditModal(org)"
+                          class="al-btn al-btn-ghost al-btn-sm"
+                          title="{% trans 'Edit details & quotas' %}">
+                    {% trans "Edit" %}
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1">
+                  <a :href="'/admin-tools/campuses/?org=' + org.id"
+                     class="al-btn al-btn-ghost al-btn-sm text-muted2 hover:text-text"
+                     title="{% trans 'Manage campuses' %}">
+                    {% trans "Branches" %}
+                  </a>
+                  <a :href="'/admin-tools/id-card-settings/?scope=' + org.id"
+                     class="al-btn al-btn-ghost al-btn-sm text-muted2 hover:text-text"
+                     title="{% trans 'ID card configurations' %}">
+                    {% trans "ID Cards" %}
+                  </a>
+                  <button type="button" @click="confirmStatusToggle(org)"
+                          class="al-btn al-btn-sm font-semibold"
+                          :class="org.is_active ? 'al-btn-danger text-xs py-1 px-2.5' : 'al-btn-primary text-xs py-1 px-2.5'"
+                          x-text="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'">
+                  </button>
+                  <button type="button" @click="openDeleteModal(org)"
+                          class="al-btn al-btn-ghost al-btn-sm text-red-600 hover:bg-red-500/10 px-2 py-1 text-xs"
+                          title="{% trans 'Delete institution' %}">
+                    <span>🗑️</span>
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Table / List View -->
+    <div x-show="viewMode === 'table'" x-cloak class="bg-surface border border-border rounded-2xl overflow-hidden shadow-2xs">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead>
+            <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border bg-surf2/40">
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Institution" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Code" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Type" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Location" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Members" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Branches" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Status" %}</th>
+              <th class="px-4 py-3 font-semibold text-end">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="org in organizations" :key="org.id">
+              <tr class="border-b border-border last:border-0 hover:bg-surf2/40 transition-colors">
+                <td class="px-4 py-3 text-text" data-label="{% trans 'Institution' %}">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl border border-border/80 bg-surf2 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+                      <template x-if="org.logo">
+                        <img :src="org.logo" :alt="org.name" class="w-full h-full object-contain p-0.5">
+                      </template>
+                      <template x-if="!org.logo">
+                        <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-sky/15 to-indigo-500/20 text-sky font-bold text-xs select-none"
+                             x-text="(org.name || 'IN').slice(0, 2).toUpperCase()"></div>
+                      </template>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="font-bold text-text truncate max-w-xs" :title="org.name" x-text="org.name"></div>
+                      <div class="text-[11px] text-muted font-mono truncate" x-text="org.email || org.slug"></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs text-text" data-label="{% trans 'Code' %}">
+                  <span class="px-2 py-0.5 rounded bg-surf2 border border-border font-semibold" x-text="org.code || '—'"></span>
+                </td>
+                <td class="px-4 py-3 text-xs text-muted2 capitalize" data-label="{% trans 'Type' %}" x-text="formatType(org.institution_type)"></td>
+                <td class="px-4 py-3 text-xs text-muted2" data-label="{% trans 'Location' %}" x-text="[org.district, org.city].filter(Boolean).join(', ') || '—'"></td>
+                <td class="px-4 py-3 text-xs font-semibold text-text" data-label="{% trans 'Members' %}">
+                  <span x-text="org.member_count ?? 0"></span>
+                  <span class="text-[11px] text-muted font-normal">/ <span x-text="org.max_users"></span></span>
+                </td>
+                <td class="px-4 py-3 text-xs text-text" data-label="{% trans 'Branches' %}">
+                  <a :href="'/admin-tools/campuses/?org=' + org.id" class="text-sky hover:underline font-semibold" x-text="org.campuses_count ?? 0"></a>
+                </td>
+                <td class="px-4 py-3" data-label="{% trans 'Status' %}">
+                  <template x-if="org.is_deleted">
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold border inline-flex items-center gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                      <span>🗑️</span>
+                      <span x-text="org.days_until_purge !== null ? '{{ _("Trash")|escapejs }} (' + org.days_until_purge + 'd)' : '{{ _("Trash")|escapejs }}'"></span>
+                    </span>
+                  </template>
+                  <template x-if="!org.is_deleted">
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold border inline-flex items-center gap-1"
+                          :class="org.is_active ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30'">
+                      <span class="w-1.5 h-1.5 rounded-full" :class="org.is_active ? 'bg-emerald-500' : 'bg-red-500'"></span>
+                      <span x-text="org.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Suspended")|escapejs }}'"></span>
+                    </span>
+                  </template>
+                </td>
+                <td class="px-4 py-3 text-end" data-label="{% trans 'Actions' %}">
+                  <div class="inline-flex items-center gap-1 justify-end flex-wrap">
+                    <template x-if="org.is_deleted">
+                      <div class="inline-flex items-center gap-1">
+                        <button type="button" @click="executeRestore(org)"
+                                class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5 text-xs font-semibold inline-flex items-center gap-1"
+                                title="{% trans 'Restore institution' %}">
+                          <span>♻️</span>
+                          <span>{% trans "Restore" %}</span>
+                        </button>
+                        <button type="button" @click="openPermanentDeleteModal(org)"
+                                class="al-btn al-btn-danger al-btn-sm py-1 px-2.5 text-xs font-semibold inline-flex items-center gap-1"
+                                title="{% trans 'Hard delete institution' %}">
+                          <span>⚠️</span>
+                          <span>{% trans "Hard Delete" %}</span>
+                        </button>
+                      </div>
+                    </template>
+                    <template x-if="!org.is_deleted">
+                      <div class="inline-flex items-center gap-1">
+                        <a :href="'/admin-tools/institution/?org=' + org.id" class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5 inline-flex items-center gap-1" title="{% trans 'Dashboard' %}">
+                          <span>🏛️</span>
+                          <span class="hidden sm:inline">{% trans "Dashboard" %}</span>
+                        </a>
+                        <button type="button" @click="openEditModal(org)" class="al-btn al-btn-ghost al-btn-sm py-1 px-2" title="{% trans 'Edit details' %}">
+                          {% trans "Edit" %}
+                        </button>
+                        <button type="button" @click="confirmStatusToggle(org)"
+                                class="al-btn al-btn-sm py-1 px-2.5 text-xs font-semibold"
+                                :class="org.is_active ? 'al-btn-danger' : 'al-btn-primary'"
+                                :title="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'"
+                                x-text="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'">
+                        </button>
+                        <button type="button" @click="openDeleteModal(org)"
+                                class="al-btn al-btn-ghost al-btn-sm text-red-600 hover:bg-red-500/10 py-1 px-2 text-xs"
+                                title="{% trans 'Delete institution' %}">
+                          <span>🗑️</span>
+                        </button>
+                      </div>
+                    </template>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div x-show="totalPages > 1" class="flex items-center justify-between bg-surface border border-border rounded-xl px-4 py-3 text-xs text-muted2">
+      <div>
+        {% trans "Page" %} <strong class="text-text" x-text="page"></strong> {% trans "of" %} <strong class="text-text" x-text="totalPages"></strong>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" @click="page--; loadOrganizations()" :disabled="page <= 1"
+                class="al-btn al-btn-secondary al-btn-sm">
+          {% trans "Previous" %}
+        </button>
+        <button type="button" @click="page++; loadOrganizations()" :disabled="page >= totalPages"
+                class="al-btn al-btn-secondary al-btn-sm">
+          {% trans "Next" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Create / Edit Institution -->
+  <div x-show="showModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-surface border border-border rounded-2xl max-w-2xl w-full p-6 shadow-2xl my-8" @click.away="closeModal()">
+      <div class="flex items-center justify-between pb-3 border-b border-border mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xl" x-text="isEditing ? '✏️' : '🏛️'"></span>
+          <h2 class="text-lg font-bold text-text" x-text="isEditing ? '{{ _("Edit Institution & Quotas")|escapejs }}' : '{{ _("Provision New Institution")|escapejs }}'"></h2>
+        </div>
+        <button type="button" @click="closeModal()" class="text-muted hover:text-text p-1 text-base">&times;</button>
+      </div>
+
+      <!-- Form Error Alert -->
+      <div x-show="formError" x-cloak class="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-semibold" x-text="formError"></div>
+
+      <form @submit.prevent="submitForm()">
+        <div class="space-y-4 text-xs">
+          <!-- Name & Code -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="inst-name" class="block font-semibold uppercase text-muted mb-1">{% trans "Institution Name *" %}</label>
+              <input id="inst-name" type="text" x-model="form.name" required placeholder="e.g. Freetown Secondary School for Girls" class="al-field__control w-full text-sm">
+              <span x-show="fieldErrors.name" class="text-red-500 text-[11px]" x-text="fieldErrors.name"></span>
+            </div>
+            <div>
+              <label for="inst-code" class="block font-semibold uppercase text-muted mb-1">{% trans "School Code *" %}</label>
+              <input id="inst-code" type="text" x-model="form.code" placeholder="e.g. FSSG-01" class="al-field__control w-full text-sm uppercase font-mono">
+              <span x-show="fieldErrors.code" class="text-red-500 text-[11px]" x-text="fieldErrors.code"></span>
+            </div>
+          </div>
+
+          <!-- Type & District -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inst-type" class="block font-semibold uppercase text-muted mb-1">{% trans "Institution Type" %}</label>
+              <select id="inst-type" x-model="form.institution_type" class="al-field__control w-full text-sm">
+                <option value="primary">{% trans "Primary school" %}</option>
+                <option value="secondary">{% trans "Secondary school" %}</option>
+                <option value="university">{% trans "University / college" %}</option>
+                <option value="vocational">{% trans "Technical / vocational institute" %}</option>
+                <option value="ngo">{% trans "NGO / training provider" %}</option>
+                <option value="government">{% trans "Government body" %}</option>
+                <option value="other">{% trans "Other" %}</option>
+              </select>
+            </div>
+            <div>
+              <label for="inst-district" class="block font-semibold uppercase text-muted mb-1">{% trans "District / Region" %}</label>
+              <input id="inst-district" type="text" x-model="form.district" placeholder="e.g. Western Area Urban, Bo, Kenema" class="al-field__control w-full text-sm">
+            </div>
+          </div>
+
+          <!-- City & Country -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inst-city" class="block font-semibold uppercase text-muted mb-1">{% trans "City / Town" %}</label>
+              <input id="inst-city" type="text" x-model="form.city" placeholder="e.g. Freetown" class="al-field__control w-full text-sm">
+            </div>
+            <div>
+              <label for="inst-country" class="block font-semibold uppercase text-muted mb-1">{% trans "Country" %}</label>
+              <select id="inst-country" x-model="form.country" class="al-field__control w-full text-sm">
+                {% include "partials/_country_options.html" %}
+              </select>
+            </div>
+          </div>
+
+          <!-- Address -->
+          <div>
+            <label for="inst-address" class="block font-semibold uppercase text-muted mb-1">{% trans "Physical Address" %}</label>
+            <textarea id="inst-address" x-model="form.address" rows="2" placeholder="Street address or campus grounds description" class="al-field__control w-full text-sm"></textarea>
+          </div>
+
+          <!-- Contact Email, Phone, Website -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="inst-email" class="block font-semibold uppercase text-muted mb-1">{% trans "Contact Email" %}</label>
+              <input id="inst-email" type="email" x-model="form.email" placeholder="admin@school.edu.sl" class="al-field__control w-full text-sm">
+              <span x-show="fieldErrors.email" class="text-red-500 text-[11px]" x-text="fieldErrors.email"></span>
+            </div>
+            <div>
+              <label for="inst-phone" class="block font-semibold uppercase text-muted mb-1">{% trans "Contact Phone" %}</label>
+              <input id="inst-phone" type="text" x-model="form.phone" placeholder="+232..." class="al-field__control w-full text-sm">
+            </div>
+            <div>
+              <label for="inst-website" class="block font-semibold uppercase text-muted mb-1">{% trans "Website URL" %}</label>
+              <input id="inst-website" type="url" x-model="form.website" placeholder="https://..." class="al-field__control w-full text-sm">
+            </div>
+          </div>
+
+          <!-- Platform Quotas -->
+          <div class="p-4 rounded-xl bg-surf2/80 border border-border/80 space-y-3">
+            <div class="font-bold text-text uppercase text-[11px] tracking-wider flex items-center gap-1.5">
+              <span>⚙️</span>
+              <span>{% trans "Platform Quotas & Policy Controls (Superadmin only)" %}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inst-max-users" class="block font-semibold text-muted mb-1">{% trans "Max User Accounts" %}</label>
+                <input id="inst-max-users" type="number" x-model.number="form.max_users" min="10" max="100000" class="al-field__control w-full text-sm">
+                <p class="text-[10px] text-muted mt-0.5">{% trans "Combined limit for students, teachers, and staff." %}</p>
+              </div>
+              <div>
+                <label for="inst-max-storage" class="block font-semibold text-muted mb-1">{% trans "Max Cloud Storage (GB)" %}</label>
+                <input id="inst-max-storage" type="number" x-model.number="form.max_storage_gb" min="5" max="10000" class="al-field__control w-full text-sm">
+                <p class="text-[10px] text-muted mt-0.5">{% trans "Allocated storage quota for institutional media and PDFs." %}</p>
+              </div>
+            </div>
+            <p class="pt-1 text-xs text-muted">{% trans "To suspend or reinstate this institution, use Suspend or Activate in the list." %}</p>
+          </div>
+        </div>
+
+        <!-- Modal Actions -->
+        <div class="mt-6 pt-4 border-t border-border flex items-center justify-end gap-2">
+          <button type="button" @click="closeModal()" class="al-btn al-btn-secondary al-btn-sm" :disabled="saving">
+            {% trans "Cancel" %}
+          </button>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="saving">
+            <span x-show="saving" class="animate-spin inline-block mr-1">⏳</span>
+            <span x-text="saving ? '{{ _("Saving…")|escapejs }}' : '{{ _("Save Institution")|escapejs }}'"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmation Dialog for Suspend / Activate -->
+  <div x-show="showConfirmModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl" @click.away="showConfirmModal = false">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-2xl" x-text="targetOrg && targetOrg.is_active ? '⚠️' : '✅'"></span>
+        <h3 class="text-base font-bold text-text"
+            x-text="targetOrg && targetOrg.is_active ? '{{ _("Confirm Institution Suspension")|escapejs }}' : '{{ _("Confirm Institution Reinstatement")|escapejs }}'">
+        </h3>
+      </div>
+      <p class="text-xs text-muted2 leading-relaxed mb-4">
+        <template x-if="targetOrg && targetOrg.is_active">
+          <span>
+            {% trans "Suspending" %} <strong class="text-text" x-text="targetOrg ? targetOrg.name : ''"></strong>
+            {% trans "will temporarily prevent all enrolled learners, teachers, and staff under this institution from logging in or creating content." %}
+          </span>
+        </template>
+        <template x-if="targetOrg && !targetOrg.is_active">
+          <span>
+            {% trans "Reinstating" %} <strong class="text-text" x-text="targetOrg ? targetOrg.name : ''"></strong>
+            {% trans "will restore full platform access for its staff and learners immediately." %}
+          </span>
+        </template>
+      </p>
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="showConfirmModal = false" class="al-btn al-btn-secondary al-btn-sm" :disabled="saving">
+          {% trans "Cancel" %}
+        </button>
+        <button type="button" @click="executeStatusToggle()" class="al-btn al-btn-sm"
+                :class="targetOrg && targetOrg.is_active ? 'al-btn-danger' : 'al-btn-primary'" :disabled="saving">
+          <span x-show="saving" class="animate-spin inline-block mr-1">⏳</span>
+          <span x-text="targetOrg && targetOrg.is_active ? '{{ _("Confirm Suspension")|escapejs }}' : '{{ _("Confirm Activation")|escapejs }}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Institution Deletion Dialog (Soft Delete with Retention vs Hash/Hard Delete) -->
+  <div x-show="showDeleteModal" x-cloak class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl" @click.away="showDeleteModal = false">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-2xl" x-text="deleteMode === 'hard' ? '⚠️' : '🗑️'"></span>
+        <div>
+          <h3 class="text-base font-bold text-text" x-text="deleteMode === 'hard' ? '{{ _("Permanent Hash Delete")|escapejs }}' : '{{ _("Delete Institution")|escapejs }}'"></h3>
+          <p class="text-xs text-muted" x-text="targetOrg ? targetOrg.name : ''"></p>
+        </div>
+      </div>
+
+      <div class="space-y-3 mb-5 text-xs">
+        <p class="text-muted2">
+          {% trans "Choose how you want to delete this institution and all its associated data and configurations:" %}
+        </p>
+
+        <!-- Option 1: Soft Delete with Retention Period -->
+        <label class="block p-3.5 rounded-xl border cursor-pointer transition-all"
+               :class="deleteMode === 'soft' ? 'border-sky bg-sky/5 shadow-xs' : 'border-border bg-surf2/50 hover:bg-surf2'">
+          <div class="flex items-start gap-3">
+            <input type="radio" name="delete_mode" value="soft" x-model="deleteMode" class="mt-0.5 text-sky focus:ring-sky">
+            <div>
+              <div class="font-bold text-text text-xs flex items-center gap-1.5">
+                <span>📦</span>
+                <span>{% trans "Soft Delete (30-day Retention Period)" %}</span>
+                <span class="px-2 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]">{% trans "Recommended" %}</span>
+              </div>
+              <p class="text-[11px] text-muted2 mt-1 leading-relaxed">
+                {% trans "Retains the institution, student records, courses, and configurations in the Recycle Bin for 30 days before permanent purging. Superadmins can restore it at any time." %}
+              </p>
+            </div>
+          </div>
+        </label>
+
+        <!-- Option 2: Hash Delete / Immediate Hard Delete -->
+        <label class="block p-3.5 rounded-xl border cursor-pointer transition-all"
+               :class="deleteMode === 'hard' ? 'border-red-500 bg-red-500/5 shadow-xs' : 'border-border bg-surf2/50 hover:bg-surf2'">
+          <div class="flex items-start gap-3">
+            <input type="radio" name="delete_mode" value="hard" x-model="deleteMode" class="mt-0.5 text-red-600 focus:ring-red-500">
+            <div>
+              <div class="font-bold text-red-600 dark:text-red-400 text-xs flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>{% trans "Hash Delete / Immediate Hard Delete" %}</span>
+                <span class="px-2 py-0.2 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 font-semibold text-[10px]">{% trans "Irreversible" %}</span>
+              </div>
+              <p class="text-[11px] text-muted2 mt-1 leading-relaxed">
+                {% trans "Immediately and permanently purges this institution and ALL associated settings (campuses, school fees, ID card configs, timetables, and academic policies). Bypasses retention." %}
+              </p>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="showDeleteModal = false" class="al-btn al-btn-secondary al-btn-sm" :disabled="saving">
+          {% trans "Cancel" %}
+        </button>
+        <button type="button" @click="executeDelete()" class="al-btn al-btn-sm font-semibold"
+                :class="deleteMode === 'hard' ? 'al-btn-danger' : 'al-btn-primary'" :disabled="saving">
+          <span x-show="saving" class="animate-spin inline-block mr-1">⏳</span>
+          <span x-text="deleteMode === 'hard' ? '{{ _("Permanently Delete Now")|escapejs }}' : '{{ _("Move to Recycle Bin")|escapejs }}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function institutionsAdmin() {
+  return {
+    viewMode: (function() {
+      try {
+        return localStorage.getItem('inst_view_mode') || 'grid';
+      } catch (e) {
+        return 'grid';
+      }
+    })(),
+    setViewMode(mode) {
+      this.viewMode = mode;
+      try {
+        localStorage.setItem('inst_view_mode', mode);
+      } catch (e) {}
+    },
+    summary: { total: 0, active: 0, suspended: 0, deleted: 0, total_members: 0, pending_applications: 0 },
+    organizations: [],
+    loading: true,
+    error: '',
+    searchQuery: '',
+    filterType: '',
+    filterStatus: '',
+    page: 1,
+    totalPages: 1,
+
+    // Modal state
+    showModal: false,
+    isEditing: false,
+    saving: false,
+    formError: '',
+    fieldErrors: {},
+    form: {
+      id: null,
+      name: '',
+      code: '',
+      institution_type: 'secondary',
+      district: '',
+      city: '',
+      country: 'Sierra Leone',
+      address: '',
+      email: '',
+      phone: '',
+      website: '',
+      max_users: 1000,
+      max_storage_gb: 100,
+      is_active: true
+    },
+
+    // Confirm suspend/reinstate modal
+    showConfirmModal: false,
+    targetOrg: null,
+
+    // Deletion modal state
+    showDeleteModal: false,
+    deleteMode: 'soft',
+
+    async init() {
+      if (typeof Auth !== 'undefined' && !Auth.isLoggedIn()) {
+        window.location.href = '/login/?next=/admin-tools/institutions/';
+        return;
+      }
+      await Promise.all([
+        this.loadSummary(),
+        this.loadOrganizations()
+      ]);
+    },
+
+    hasFilters() {
+      return Boolean(this.searchQuery.trim() || this.filterType || this.filterStatus);
+    },
+
+    clearFilters() {
+      this.searchQuery = '';
+      this.filterType = '';
+      this.filterStatus = '';
+      this.page = 1;
+      this.loadOrganizations();
+    },
+
+    formatType(type) {
+      const map = {
+        primary: '{{ _("Primary school")|escapejs }}',
+        secondary: '{{ _("Secondary school")|escapejs }}',
+        university: '{{ _("University / college")|escapejs }}',
+        vocational: '{{ _("Vocational institute")|escapejs }}',
+        ngo: '{{ _("NGO / training")|escapejs }}',
+        government: '{{ _("Government")|escapejs }}',
+        other: '{{ _("Other")|escapejs }}',
+        independent: '{{ _("Independent")|escapejs }}'
+      };
+      return map[type] || type || '{{ _("General")|escapejs }}';
+    },
+
+    async loadSummary() {
+      try {
+        const res = await Auth.apiFetch('/api/v1/organizations/summary/');
+        if (res && res.ok) {
+          this.summary = await res.json();
+        }
+      } catch (err) {
+        console.warn('Failed to load organization summary stats:', err);
+      }
+    },
+
+    async loadOrganizations(targetPage) {
+      if (targetPage) this.page = targetPage;
+      this.loading = true;
+      this.error = '';
+
+      const params = new URLSearchParams();
+      params.set('page', this.page);
+      if (this.searchQuery.trim()) params.set('search', this.searchQuery.trim());
+      if (this.filterType) params.set('institution_type', this.filterType);
+      if (this.filterStatus === 'deleted') {
+        params.set('status', 'deleted');
+      } else if (this.filterStatus !== '') {
+        params.set('is_active', this.filterStatus);
+      }
+
+      try {
+        const res = await Auth.apiFetch(`/api/v1/organizations/?${params.toString()}`);
+        if (!res || !res.ok) {
+          throw new Error('Server returned ' + (res ? res.status : 'error'));
+        }
+        const data = await res.json();
+        if (data && Array.isArray(data.results)) {
+          this.organizations = data.results;
+          const count = data.count || 0;
+          this.totalPages = Math.max(1, Math.ceil(count / 20));
+        } else if (Array.isArray(data)) {
+          this.organizations = data;
+          this.totalPages = 1;
+        } else {
+          this.organizations = [];
+          this.totalPages = 1;
+        }
+      } catch (err) {
+        this.error = '{{ _("Failed to load institutions. Please check your network connection.")|escapejs }}';
+        this.organizations = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    openCreateModal() {
+      this.isEditing = false;
+      this.formError = '';
+      this.fieldErrors = {};
+      this.form = {
+        id: null,
+        name: '',
+        code: '',
+        institution_type: 'secondary',
+        district: '',
+        city: '',
+        country: 'Sierra Leone',
+        address: '',
+        email: '',
+        phone: '',
+        website: '',
+        max_users: 1000,
+        max_storage_gb: 100
+      };
+      this.showModal = true;
+    },
+
+    openEditModal(org) {
+      this.isEditing = true;
+      this.formError = '';
+      this.fieldErrors = {};
+      this.form = {
+        id: org.id,
+        name: org.name || '',
+        code: org.code || '',
+        institution_type: org.institution_type || 'secondary',
+        district: org.district || '',
+        city: org.city || '',
+        country: org.country || 'Sierra Leone',
+        address: org.address || '',
+        email: org.email || '',
+        phone: org.phone || '',
+        website: org.website || '',
+        max_users: org.max_users || 1000,
+        max_storage_gb: org.max_storage_gb || 100
+      };
+      this.showModal = true;
+    },
+
+    closeModal() {
+      this.showModal = false;
+      this.formError = '';
+      this.fieldErrors = {};
+    },
+
+    async submitForm() {
+      this.saving = true;
+      this.formError = '';
+      this.fieldErrors = {};
+
+      const isEdit = Boolean(this.isEditing && this.form.id);
+      const url = isEdit ? `/api/v1/organizations/${this.form.id}/` : '/api/v1/organizations/';
+      const method = isEdit ? 'PATCH' : 'POST';
+
+      const payload = { ...this.form };
+      if (!isEdit) delete payload.id;
+
+      try {
+        const res = await Auth.apiFetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (res && (res.status === 200 || res.status === 201)) {
+          this.closeModal();
+          await Promise.all([this.loadSummary(), this.loadOrganizations()]);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          if (errData && typeof errData === 'object') {
+            for (const [key, val] of Object.entries(errData)) {
+              this.fieldErrors[key] = Array.isArray(val) ? val.join(' ') : String(val);
+            }
+            if (errData.detail) this.formError = errData.detail;
+            else this.formError = '{{ _("Please correct the errors in the form.")|escapejs }}';
+          } else {
+            this.formError = '{{ _("An unexpected error occurred while saving.")|escapejs }}';
+          }
+        }
+      } catch (err) {
+        this.formError = '{{ _("Network error. Please try again.")|escapejs }}';
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    confirmStatusToggle(org) {
+      this.targetOrg = org;
+      this.showConfirmModal = true;
+    },
+
+    async executeStatusToggle() {
+      if (!this.targetOrg) return;
+      this.saving = true;
+      const isActivating = !this.targetOrg.is_active;
+      const endpoint = isActivating ? 'reinstate' : 'suspend';
+
+      try {
+        const res = await Auth.apiFetch(`/api/v1/organizations/${this.targetOrg.id}/${endpoint}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: isActivating ? 'Reinstated by administrator' : 'Suspended by administrator' })
+        });
+
+        if (res && res.ok) {
+          const updated = await res.json();
+          this.targetOrg.is_active = updated.is_active;
+          this.showConfirmModal = false;
+          await Promise.all([this.loadSummary(), this.loadOrganizations()]);
+        } else {
+          // No direct-PATCH fallback: a refusal from suspend/reinstate is final.
+          await AlDialog.apiError(await res.json().catch(() => ({})),
+            { title: '{{ _("Could not update the institution")|escapejs }}' });
+        }
+      } catch (err) {
+        await AlDialog.apiError(null);
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    openDeleteModal(org) {
+      this.targetOrg = org;
+      this.deleteMode = 'soft';
+      this.showDeleteModal = true;
+    },
+
+    openPermanentDeleteModal(org) {
+      this.targetOrg = org;
+      this.deleteMode = 'hard';
+      this.showDeleteModal = true;
+    },
+
+    async executeDelete() {
+      if (!this.targetOrg) return;
+      this.saving = true;
+      const isHard = this.deleteMode === 'hard';
+      const url = isHard
+        ? `/api/v1/organizations/${this.targetOrg.id}/hard_delete/`
+        : `/api/v1/organizations/${this.targetOrg.id}/`;
+      const method = isHard ? 'POST' : 'DELETE';
+
+      try {
+        const res = await Auth.apiFetch(url, {
+          method: method
+        });
+
+        if (res && (res.ok || res.status === 204)) {
+          this.showDeleteModal = false;
+          await Promise.all([this.loadSummary(), this.loadOrganizations()]);
+        } else {
+          await AlDialog.apiError(await res.json().catch(() => ({})),
+            { title: '{{ _("Could not delete the institution")|escapejs }}' });
+        }
+      } catch (err) {
+        await AlDialog.apiError(null);
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async executeRestore(org) {
+      if (!org) return;
+      const ok = await AlDialog.confirm({
+        title: interpolate(gettext('Restore %(name)s from the recycle bin?'), { name: org.name }, true),
+        confirmText: gettext('Restore'), cancelText: gettext('Cancel'),
+      });
+      if (!ok || !ok.isConfirmed) return;
+      this.saving = true;
+      try {
+        const res = await Auth.apiFetch(`/api/v1/organizations/${org.id}/restore/`, {
+          method: 'POST'
+        });
+        if (res && res.ok) {
+          await Promise.all([this.loadSummary(), this.loadOrganizations()]);
+        } else {
+          await AlDialog.apiError(await res.json().catch(() => ({})),
+            { title: '{{ _("Could not restore the institution")|escapejs }}' });
+        }
+      } catch (err) {
+        await AlDialog.apiError(null);
+      } finally {
+        this.saving = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

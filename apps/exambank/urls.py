@@ -1,0 +1,47 @@
+"""Mounted at /api/v1/exam-bank/ (config/urls.py)."""
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from . import access_views, views
+
+router = DefaultRouter()
+router.register(r'papers', views.ExamPaperViewSet, basename='exambank-paper')
+router.register(r'questions', views.ExamQuestionViewSet, basename='exambank-question')
+router.register(r'jobs', views.ExamBankJobViewSet, basename='exambank-job')
+# Exam access admin (access_views.py; tenant rules in services/exam_admin.py)
+router.register(r'durations', access_views.DurationViewSet, basename='exambank-duration')
+router.register(r'policies', access_views.PolicyViewSet, basename='exambank-policy')
+router.register(r'codes', access_views.CodeViewSet, basename='exambank-code')
+router.register(r'mocks', access_views.MockViewSet, basename='exambank-mock')
+
+urlpatterns = [
+    path('overview/', views.overview, name='exambank-overview'),
+    path('templates/download/', views.download_template, name='exambank-template-download'),
+    path('meta/', views.meta, name='exambank-meta'),
+    path('reviewers/', views.list_reviewers, name='exambank-reviewers'),
+    path('ai-generate/', views.ai_generate, name='exambank-ai-generate'),
+    path('attempts/', views.attempts, name='exambank-attempts'),
+    path('progress/', views.progress_api, name='exambank-progress'),
+    path('catalog/', views.catalog_api, name='exambank-catalog'),
+    path('sessions/', views.sessions_api, name='exambank-sessions'),
+    path('sessions/<uuid:session_id>/', views.session_detail, name='exambank-session'),
+    path('sessions/<uuid:session_id>/answers/', views.session_answers, name='exambank-session-answers'),
+    path('sessions/<uuid:session_id>/submit/', views.session_submit, name='exambank-session-submit'),
+    # Exam access: visitors, entitlement status, codes, purchases, reports
+    path('durations/preview/', access_views.duration_preview, name='exambank-duration-preview'),
+    path('visitors/start/', access_views.visitor_start, name='exambank-visitor-start'),
+    path('visitors/verify/', access_views.visitor_verify, name='exambank-visitor-verify'),
+    path('visitors/sign-out/', access_views.visitor_sign_out, name='exambank-visitor-sign-out'),
+    path('visitors/me/', access_views.visitor_me, name='exambank-visitor-me'),
+    path('access/status/', access_views.access_status, name='exambank-access-status'),
+    path('access/redeem/', access_views.access_redeem, name='exambank-access-redeem'),
+    path('access/purchase/', access_views.access_purchase, name='exambank-access-purchase'),
+    path('access/verify-contact/start/', access_views.access_verify_contact_start,
+         name='exambank-access-verify-contact-start'),
+    path('access/verify-contact/confirm/', access_views.access_verify_contact_confirm,
+         name='exambank-access-verify-contact-confirm'),
+    # before the router, so 'public' is never read as a mock id
+    path('mocks/public/', access_views.public_mocks, name='exambank-mocks-public'),
+    path('exam-reports/summary/', access_views.exam_reports_summary, name='exambank-exam-reports-summary'),
+    path('', include(router.urls)),
+]

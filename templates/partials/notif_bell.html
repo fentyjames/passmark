@@ -1,0 +1,160 @@
+{% load i18n al_i18n %}
+{% comment %}
+Topbar notification bell — dropdown preview of recent notifications.
+Owns its own unread badge + list; broadcasts unread count to the app shell
+(`al:notif-count`) so the sidebar badge stays in sync. Other code can ask it
+to refresh by dispatching `al:notif-refresh` on the window.
+{% endcomment %}
+{% trans "just now" as t_nb_just_now %}
+{% i18n_script "notif-bell-i18n" justNow=t_nb_just_now %}
+<div class="relative" x-data="Object.assign(notifBell(), { i18n: JSON.parse((document.getElementById('notif-bell-i18n')||{}).textContent||'{}') })">
+
+  <!-- Bell button -->
+  <button @click="toggle()"
+          aria-label="{% trans 'Notifications' %}" data-tip="{% trans 'Notifications' %}"
+          :aria-expanded="open ? 'true' : 'false'"
+          class="relative w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-text hover:bg-surf2 transition-colors shrink-0">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+    <span x-show="count > 0" x-cloak x-text="count > 9 ? '9+' : count"
+          class="badge-pop absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-white text-[10px] font-bold flex items-center justify-center"
+          style="background: #b91c1c"></span>
+  </button>
+
+  <!-- Dropdown -->
+  <div x-show="open" x-cloak
+       @click.away="open = false"
+       @keydown.escape.window="open = false"
+       class="menu-pop absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border z-50 overflow-hidden"
+       style="background: var(--t-surface)"
+       role="dialog" aria-label="{% trans 'Notifications' %}">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between px-3 py-2.5 border-b" style="border-color: var(--t-border)">
+      <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--t-muted)">{% trans "Notifications" %}</span>
+      <button @click="markAllRead()" x-show="count > 0"
+              class="text-[11px] font-medium text-sky hover:text-sky/80 transition-colors">{% trans "Mark all read" %}</button>
+    </div>
+
+    <!-- Body -->
+    <div class="max-h-[60vh] overflow-y-auto">
+
+      <!-- Loading -->
+      <div x-show="loading" class="p-3 space-y-2 animate-pulse">
+        <template x-for="i in 4" :key="i"><div class="h-12 rounded-lg" style="background: var(--t-surf2)"></div></template>
+      </div>
+
+      <!-- List -->
+      <template x-for="n in items" :key="n.id">
+        <button @click="markRead(n)"
+                class="w-full flex gap-2.5 px-3 py-2.5 text-left border-b last:border-b-0 hover:bg-surf2 transition-colors"
+                :class="!n.is_read ? 'bg-sky/5' : ''"
+                style="border-color: var(--t-border)">
+          <span class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" :class="n.is_read ? 'bg-border2' : 'bg-sky'"></span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-xs font-medium truncate" :class="n.is_read ? 'text-muted2' : 'text-text'" x-text="n.title"></span>
+            <span class="block text-[11px] text-muted leading-snug mt-0.5 line-clamp-2" x-text="n.message"></span>
+            <span class="block text-[10px] text-muted font-mono mt-1" x-text="formatDate(n.created_at)"></span>
+          </span>
+        </button>
+      </template>
+
+      <!-- Empty -->
+      <div x-show="!loading && items.length === 0" class="px-3 py-10 text-center">
+        <svg class="w-8 h-8 mx-auto mb-2" style="color: var(--t-muted)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+        <p class="text-xs" style="color: var(--t-muted)">{% trans "No notifications yet" %}</p>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <a href="/notifications/" @click="open = false"
+       class="block px-3 py-2.5 text-center text-[11px] font-medium text-sky hover:bg-surf2 transition-colors border-t"
+       style="border-color: var(--t-border)">{% trans "View all notifications" %}</a>
+  </div>
+</div>
+
+<script>
+  function notifBell() {
+    return {
+      i18n: {},
+      open: false,
+      loading: false,
+      loaded: false,
+      items: [],
+      count: 0,
+
+      init() {
+        this.refreshCount();
+        // Let other surfaces (e.g. the full page) ask the bell to re-sync.
+        window.addEventListener('al:notif-refresh', () => {
+          this.loaded = false;
+          this.refreshCount();
+          if (this.open) this.load();
+        });
+      },
+
+      // Unread count only — cheap, runs on load so the badge shows without opening.
+      async refreshCount() {
+        if (Auth.anonPublic()) return;
+        try {
+          const res = await Auth.apiFetch('/api/v1/notifications/?is_read=false&page_size=1');
+          if (res && res.ok) { const d = await res.json(); this.setCount(d.count || 0); }
+        } catch {}
+      },
+
+      // Single source of truth for the unread number; mirror it to the app shell
+      // (sidebar badge) via a window event.
+      setCount(n) {
+        this.count = n;
+        window.dispatchEvent(new CustomEvent('al:notif-count', { detail: n }));
+      },
+
+      toggle() {
+        this.open = !this.open;
+        if (this.open && !this.loaded) this.load();
+      },
+
+      async load() {
+        this.loading = true;
+        try {
+          const res = await Auth.apiFetch('/api/v1/notifications/?page_size=8');
+          if (res && res.ok) {
+            const d = await res.json();
+            this.items = d.results || d;
+            this.loaded = true;
+          }
+        } catch {}
+        this.loading = false;
+      },
+
+      async markRead(n) {
+        if (!n.is_read) {
+          try {
+            await Auth.apiFetch('/api/v1/notifications/' + n.id + '/mark_read/', { method: 'POST' });
+            n.is_read = true;
+            this.setCount(Math.max(0, this.count - 1));
+          } catch {}
+        }
+        // Follow a deep link if the notification carries one.
+        if (n.action_url) { this.open = false; window.location.href = n.action_url; }
+      },
+
+      async markAllRead() {
+        try {
+          await Auth.apiFetch('/api/v1/notifications/mark_all_read/', { method: 'POST' });
+          this.items.forEach(n => n.is_read = true);
+          this.setCount(0);
+        } catch {}
+      },
+
+      formatDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        const diff = (Date.now() - d) / 1000;
+        if (diff < 60) return this.i18n.justNow || '';
+        if (diff < 3600) { const n = Math.floor(diff / 60); return interpolate(ngettext('%s minute ago', '%s minutes ago', n), [n]); }
+        if (diff < 86400) { const n = Math.floor(diff / 3600); return interpolate(ngettext('%s hour ago', '%s hours ago', n), [n]); }
+        return d.toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      },
+    };
+  }
+</script>

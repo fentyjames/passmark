@@ -1,0 +1,133 @@
+{% load i18n %}
+{# Public header for PassMark Online signed-out & marketing pages. #}
+<a class="skip-link" href="#al-main">{% trans "Skip to main content" %}</a>
+
+{% if contact_box %}
+{% comment %}Contact bar above the navbar (homepage only: only courses.views_web.home passes
+contact_box; /admin-tools/contact-box/). Full width, one line (never wraps); the navbar below stays sticky. The address
+is never shown here, only in the footer. Closing hides it in this browser until the details change.{% endcomment %}
+<div class="cbar" id="contactBoxWrap">
+  <aside class="cbar-inner" id="contactBox" data-version="{{ contact_box.version }}" aria-labelledby="contactBox-title">
+    <div class="cbar-content">
+    <h2 class="cbar-title" id="contactBox-title">{{ contact_box.title }}</h2>
+    {% if contact_box.intro %}<p class="cbar-intro" title="{{ contact_box.intro }}">{{ contact_box.intro }}</p>{% endif %}
+    <ul class="cbar-list">
+      {% for p in contact_box.phones %}
+      <li class="cbar-item" title="{% if p.label %}{{ p.label }}{% else %}{% trans "Phone" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>
+        <span class="cbar-label">{% if p.label %}{{ p.label }}{% else %}{% trans "Phone" %}{% endif %}:</span>
+        <a href="{{ p.href }}" dir="ltr">{{ p.value }}</a></li>
+      {% endfor %}
+      {% for e in contact_box.emails %}
+      <li class="cbar-item" title="{% if e.label %}{{ e.label }}{% else %}{% trans "Email" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+        <span class="cbar-label">{% if e.label %}{{ e.label }}{% else %}{% trans "Email" %}{% endif %}:</span>
+        <a href="{{ e.href }}" dir="ltr">{{ e.value }}</a></li>
+      {% endfor %}
+      {% for o in contact_box.others %}
+      <li class="cbar-item" title="{% if o.label %}{{ o.label }}{% else %}{% trans "More" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+        <span class="cbar-label">{% if o.label %}{{ o.label }}{% else %}{% trans "More" %}{% endif %}:</span>
+        <span>{{ o.value }}</span></li>
+      {% endfor %}
+    </ul>
+    </div>
+    <button type="button" class="cbar-close" id="contactBoxClose" aria-label="{% trans 'Hide contact details' %}" hidden>
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </aside>
+</div>
+<script>
+  /* Close = hide in this browser until the details change (data-version). Without JS the bar stays. */
+  (function () {
+    var wrap = document.getElementById('contactBoxWrap'), box = document.getElementById('contactBox');
+    var btn = document.getElementById('contactBoxClose'), KEY = 'al-contact-box-closed', v = box.getAttribute('data-version');
+    try { if (localStorage.getItem(KEY) === v) { wrap.hidden = true; return; } } catch (e) {}
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      wrap.hidden = true;
+      try { localStorage.setItem(KEY, v); } catch (e) {}
+      var main = document.getElementById('al-main'); if (main) main.focus({ preventScroll: true });
+    });
+  })();
+</script>
+{% endif %}
+
+<header class="navbar">
+  <nav class="container navbar-inner" aria-label="{% trans 'Primary' %}">
+    <a href="/" class="nav-logo">
+      {% if platform_logo_url %}<img src="{{ platform_logo_url }}" alt="PassMark Online" style="height:34px;width:auto;max-width:140px;object-fit:contain">{% else %}<span class="nav-logo-mark" aria-hidden="true">P</span>{% endif %}
+      <span>PassMark <span class="nav-logo-sub">Online</span></span>
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="/exams/practice/">{% trans "CBT Exam Hall" %}</a></li>
+      <li><a href="/quizzes/">{% trans "Exam Quizzes" %}</a></li>
+      <li><a href="/exams/free/">{% trans "Free Mock Exam" %}</a></li>
+      <li><a href="/pricing/">{% trans "Plans & Pricing" %}</a></li>
+      <li><a href="/#redeem">{% trans "Redeem Code" %}</a></li>
+    </ul>
+
+    <div class="nav-cta">
+      <div class="theme-menu-wrap relative" id="public-theme-wrap">
+        <button type="button" class="theme-btn al-btn al-btn-ghost" id="public-theme-btn" aria-label="{% trans 'Theme & background' %}" aria-haspopup="true" aria-expanded="false" title="{% trans 'Theme & background' %}" style="min-height:36px;padding:6px 10px;">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </button>
+        <div class="theme-dropdown" id="public-theme-dropdown" hidden>
+          <div class="theme-dropdown-head">{% trans "Theme" %}</div>
+          <button type="button" class="theme-opt" data-theme-val="system">
+            <span>{% trans "Default (System)" %}</span>
+            <svg class="theme-check" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-val="light">
+            <span>{% trans "Light" %}</span>
+            <svg class="theme-check" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-val="dark">
+            <span>{% trans "Dark" %}</span>
+            <svg class="theme-check" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-val="contrast">
+            <span>{% trans "High Contrast" %}</span>
+            <svg class="theme-check" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      {% if user.is_authenticated %}
+      <a href="/dashboard/" class="al-btn al-btn-primary">{% trans "Go to dashboard" %}</a>
+      {% else %}
+      <a href="/login/" class="al-btn al-btn-ghost">{% trans "Sign in" %}</a>
+      <a href="/register/" class="al-btn al-btn-primary">{% trans "Start Free" %}</a>
+      {% endif %}
+    </div>
+
+    <button class="hamburger" id="hamburger" type="button" aria-label="{% trans 'Open menu' %}" aria-expanded="false" aria-controls="mobile-nav">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </nav>
+</header>
+
+<div class="mobile-nav" id="mobile-nav">
+  <a class="m-link" href="/exams/practice/">{% trans "CBT Exam Hall" %}</a>
+  <a class="m-link" href="/quizzes/">{% trans "Exam Quizzes" %}</a>
+  <a class="m-link" href="/exams/free/">{% trans "Free Mock Exam" %}</a>
+  <a class="m-link" href="/pricing/">{% trans "Plans & Pricing" %}</a>
+  <a class="m-link" href="/#redeem">{% trans "Redeem Code" %}</a>
+  <div class="m-theme-row">
+    <span>{% trans "Theme" %}</span>
+    <div class="m-theme-btns">
+      <button type="button" class="m-theme-btn" data-theme-val="system">{% trans "Default" %}</button>
+      <button type="button" class="m-theme-btn" data-theme-val="light">{% trans "Light" %}</button>
+      <button type="button" class="m-theme-btn" data-theme-val="dark">{% trans "Dark" %}</button>
+      <button type="button" class="m-theme-btn" data-theme-val="contrast">{% trans "Contrast" %}</button>
+    </div>
+  </div>
+  <div class="m-actions">
+    {% if user.is_authenticated %}
+    <a href="/dashboard/" class="al-btn al-btn-primary">{% trans "Go to dashboard" %}</a>
+    {% else %}
+    <a href="/register/" class="al-btn al-btn-primary">{% trans "Create Free Account" %}</a>
+    <a href="/login/" class="al-btn al-btn-secondary">{% trans "Sign in" %}</a>
+    {% endif %}
+  </div>
+</div>

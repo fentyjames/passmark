@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% load i18n al_print %}
+{% block title %}{% trans "Exam practice reports" %} — PassMark Online{% endblock %}
+{% block nav_exam_reports %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Exam practice reports" as t_title %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% print_brand %}
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{{ t_title }}</h1>
+        <p class="al-page-head__desc">{% trans "Papers your students finished on the National CBT Exam page: their scores, and every question they answered." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {% if is_superadmin or user.is_staff or user.role == 'admin' %}
+        <a href="/admin-tools/exam-results/" class="al-btn al-btn-secondary al-btn-sm font-semibold text-primary">
+          {% trans "All Practice Results (Free & Paid)" %} &rarr;
+        </a>
+        {% endif %}
+        <a href="/exams/reports/export/?file=csv{% if query %}&amp;{{ query }}{% endif %}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Export CSV" %}</a>
+        <a href="/exams/reports/export/?file=xlsx{% if query %}&amp;{{ query }}{% endif %}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Export Excel" %}</a>
+        <a href="/exams/reports/export/?file=pdf{% if query %}&amp;{{ query }}{% endif %}" class="al-btn al-btn-primary al-btn-sm">{% trans "Export PDF" %}</a>
+      </div>
+    </div>
+  </header>
+
+  {% include "exams/_done_banner.html" %}
+
+  {% if pending %}
+  <section class="bg-surface border border-amber/30 rounded-2xl p-5 mb-6" aria-labelledby="xr-pend">
+    <h2 id="xr-pend" class="font-semibold text-base text-text">{% blocktrans count n=pending|length %}{{ n }} exam result waiting for deletion approval{% plural %}{{ n }} exam results waiting for deletion approval{% endblocktrans %}</h2>
+    <p class="text-xs text-muted mb-3">{% trans "Teachers and admins can only ask to delete a timed exam result. Approving removes it for good; keeping it clears the request." %}</p>
+    <ul class="divide-y divide-border">
+      {% for a in pending %}
+      <li class="py-3">
+        <p class="text-sm"><span class="font-semibold text-text">{{ a.student.get_full_name|default:a.student.email }}</span>
+          <span class="text-muted2">· {{ a.exam_type }} {{ a.subject }} · {{ a.percentage }}% {{ a.grade }} · {{ a.submitted_at|date:"j M Y, H:i" }}</span>
+          <a href="/exams/progress/attempts/{{ a.id }}/" class="text-primary underline font-semibold ms-2">{% trans "Questions" %}</a></p>
+        <p class="text-xs text-muted mt-1">{% blocktrans with who=a.delete_requested_by.email|default:"—" when=a.delete_requested_at|date:"j M Y, H:i" %}Asked by {{ who }} on {{ when }}:{% endblocktrans %} {{ a.delete_reason }}</p>
+        {% include "exams/_decide_buttons.html" with attempt=a %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <style>
+    /* One straight row: no field margin under the inputs, buttons as tall as the inputs. */
+    .xr-filters .al-field { margin-bottom: 0; }
+    .xr-filters .al-btn { min-height: 44px; }
+  </style>
+  <form method="get" class="xr-filters bg-surface border border-border rounded-2xl p-4 mb-6 grid gap-3 sm:grid-cols-4 items-end" role="search">
+    <div class="al-field">
+      <label for="xr-q" class="al-field__label">{% trans "Student" %}</label>
+      <input id="xr-q" name="q" type="search" value="{{ f.q }}" class="al-field__control" placeholder="{% trans 'Name or email' %}">
+    </div>
+    <div class="al-field">
+      <label for="xr-exam" class="al-field__label">{% trans "Exam" %}</label>
+      <select id="xr-exam" name="exam_type" class="al-field__control">
+        <option value="">{% trans "All exams" %}</option>
+        {% for e in exam_types %}<option value="{{ e }}" {% if f.exam_type == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="al-field">
+      <label for="xr-subject" class="al-field__label">{% trans "Subject" %}</label>
+      <select id="xr-subject" name="subject" class="al-field__control">
+        <option value="">{% trans "All subjects" %}</option>
+        {% for s in subjects %}<option value="{{ s }}" {% if f.subject|lower == s|lower %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      {% if f.student_id %}<input type="hidden" name="student" value="{{ f.student_id }}">{% endif %}
+      <button type="submit" class="al-btn al-btn-secondary">{% trans "Apply" %}</button>
+      {% if query %}<a href="/exams/reports/" class="al-btn al-btn-ghost">{% trans "Clear" %}</a>{% endif %}
+    </div>
+  </form>
+
+  {% if student %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="xr-stu">
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+      <div>
+        <h2 id="xr-stu" class="font-semibold text-base text-text">{{ summary.name }}</h2>
+        <p class="text-xs text-muted">{{ student.email }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/exams/reports/students/{{ student.pk }}/xlsx/" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Student Excel report" %}</a>
+        <a href="/exams/reports/students/{{ student.pk }}/pdf/" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Student PDF report" %}</a>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-surf2 rounded-xl p-3"><p class="text-xs text-muted">{% trans "Papers finished" %}</p><p class="text-xl font-bold text-text">{{ summary.count }}</p></div>
+      <div class="bg-surf2 rounded-xl p-3"><p class="text-xs text-muted">{% trans "Average score" %}</p><p class="text-xl font-bold text-text">{% if summary.average is not None %}{{ summary.average }}%{% else %}—{% endif %}</p></div>
+      <div class="bg-surf2 rounded-xl p-3"><p class="text-xs text-muted">{% trans "Best score" %}</p><p class="text-xl font-bold text-text">{% if summary.best is not None %}{{ summary.best }}%{% else %}—{% endif %}</p></div>
+      <div class="bg-surf2 rounded-xl p-3"><p class="text-xs text-muted">{% trans "Questions right" %}</p><p class="text-xl font-bold text-text">{{ summary.questions_correct }}/{{ summary.questions_answered }}</p></div>
+    </div>
+  </section>
+  {% elif students %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="xr-by">
+    <h2 id="xr-by" class="font-semibold text-base text-text mb-3">{% trans "By student" %}</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Student" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Papers" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Average" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Best" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold al-col-lo">{% trans "Last paper" %}</th>
+            <th scope="col" class="py-2 text-start font-semibold"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr class="border-b border-border last:border-0">
+            <td class="py-2 pe-3" data-label="{% trans 'Student' %}"><span class="font-semibold text-text">{{ s.name }}</span> <span class="text-xs text-muted">{{ s.email }}</span></td>
+            <td class="py-2 pe-3" data-label="{% trans 'Papers' %}">{{ s.attempts }}</td>
+            <td class="py-2 pe-3 font-semibold {% if s.average >= 50 %}text-green{% else %}text-error{% endif %}" data-label="{% trans 'Average' %}">{{ s.average }}%</td>
+            <td class="py-2 pe-3" data-label="{% trans 'Best' %}">{{ s.best }}%</td>
+            <td class="py-2 pe-3 al-col-lo" data-label="{% trans 'Last paper' %}">{{ s.last|date:"j M Y" }}</td>
+            <td class="py-2" data-label="">
+              <a href="/exams/reports/?student={{ s.id }}" class="text-sm font-semibold text-primary underline">{% trans "Papers" %}</a>
+              <a href="/exams/reports/students/{{ s.id }}/pdf/" class="text-sm font-semibold text-primary underline ms-3" download>PDF</a>
+              <a href="/exams/reports/students/{{ s.id }}/xlsx/" class="text-sm font-semibold text-primary underline ms-3" download>Excel</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="xr-papers">
+    <h2 id="xr-papers" class="font-semibold text-base text-text mb-3">
+      {% blocktrans count n=total %}{{ n }} paper{% plural %}{{ n }} papers{% endblocktrans %}
+    </h2>
+    {% if page.object_list %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Student" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Paper" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Answered" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Score" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold al-col-lo">{% trans "Submitted" %}</th>
+            <th scope="col" class="py-2 text-start font-semibold"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in page.object_list %}
+          <tr class="border-b border-border last:border-0">
+            <td class="py-2 pe-3" data-label="{% trans 'Student' %}"><a href="/exams/reports/?student={{ a.student_id }}" class="font-semibold text-text underline">{{ a.student.get_full_name|default:a.student.email }}</a></td>
+            <td class="py-2 pe-3" data-label="{% trans 'Paper' %}">{{ a.exam_type }} · {{ a.subject }} <span class="text-xs text-muted">{% if a.mode == 'practice' %}{% trans "Study" %}{% else %}{% trans "Timed" %}{% endif %}</span>
+              {% if a.delete_requested_at %}<span class="ms-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-warning-subtle text-amber">{% trans "Deletion pending" %}</span>{% endif %}</td>
+            <td class="py-2 pe-3" data-label="{% trans 'Answered' %}">{{ a.answered }}/{{ a.total }} <span class="text-xs text-muted">({{ a.correct }} {% trans "correct" %})</span></td>
+            <td class="py-2 pe-3 font-bold {% if a.percentage >= 50 %}text-green{% else %}text-error{% endif %}" data-label="{% trans 'Score' %}">{{ a.percentage }}% · {{ a.grade }}</td>
+            <td class="py-2 pe-3 al-col-lo" data-label="{% trans 'Submitted' %}">{{ a.submitted_at|date:"j M Y, H:i" }}</td>
+            <td class="py-2" data-label="">
+              <a href="/exams/progress/attempts/{{ a.id }}/" class="text-sm font-semibold text-primary underline">{% trans "Questions" %}</a>
+              <a href="/exams/progress/attempts/{{ a.id }}/pdf/" class="text-sm font-semibold text-primary underline ms-3" download>PDF</a>
+              <a href="/exams/progress/attempts/{{ a.id }}/xlsx/" class="text-sm font-semibold text-primary underline ms-3" download>Excel</a>
+              {% if not a.delete_requested_at %}
+              <button type="button" class="text-sm font-semibold text-error underline ms-3" data-al-del="{{ a.id }}"
+                      data-exam="{% if a.mode == 'practice' %}0{% else %}1{% endif %}" data-super="{% if is_superadmin %}1{% else %}0{% endif %}"
+                      data-label="{{ a.student.get_full_name|default:a.student.email }} · {{ a.exam_type }} {{ a.subject }} · {{ a.percentage }}%">{% trans "Delete" %}</button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages %}
+    <nav class="flex items-center justify-between gap-3 mt-4 text-sm" aria-label="{% trans 'Pages' %}">
+      {% if page.has_previous %}<a class="al-btn al-btn-secondary al-btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">{% trans "Previous" %}</a>{% else %}<span></span>{% endif %}
+      <span class="text-muted">{% blocktrans with p=page.number n=page.paginator.num_pages %}Page {{ p }} of {{ n }}{% endblocktrans %}</span>
+      {% if page.has_next %}<a class="al-btn al-btn-secondary al-btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p class="text-sm text-muted">{% trans "No finished papers match these filters yet." %}</p>
+    {% endif %}
+  </section>
+  {% include "exams/_delete_dialog.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% load i18n al_i18n %}
+{% trans "Verifying…" as t_verifying %}
+{% trans "Verify" as t_verify %}
+{% trans "Use your authenticator app instead" as t_use_app %}
+{% trans "Use a recovery code instead" as t_use_recovery %}
+{% trans "Invalid code. Please try again." as t_invalid_code %}
+{% i18n_script "mfa-challenge-i18n" verifying=t_verifying verify=t_verify useApp=t_use_app useRecovery=t_use_recovery invalidCode=t_invalid_code %}
+
+<div x-show="stage === 'challenge'" x-cloak
+     x-init="mfaI18n = JSON.parse(document.getElementById('mfa-challenge-i18n').textContent)">
+  <div class="mb-6 text-center">
+    <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Two-factor authentication" %}</h1>
+    <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto" x-show="!useRecovery">{% trans "Enter the 6-digit code from your authenticator app." %}</p>
+    <p class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mx-auto" x-show="useRecovery" x-cloak>{% trans "Enter one of your recovery codes." %}</p>
+  </div>
+
+  <div x-show="error" x-cloak x-transition
+       class="mb-5 px-4 py-3 rounded-xl text-sm flex items-start gap-2"
+       style="background:var(--t-error-bg); border:1px solid var(--t-error); color:var(--t-error)"
+       role="alert">
+    <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span x-text="error"></span>
+  </div>
+
+  <form @submit.prevent="verifyMfa()">
+    <div class="al-field" x-show="!useRecovery">
+      <label for="mfa-code" class="al-field__label">{% trans "Authentication code" %}</label>
+      <input id="mfa-code" type="text" x-model="otp" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" pattern="[0-9]*" class="al-field__control" />
+    </div>
+    <div class="al-field" x-show="useRecovery" x-cloak>
+      <label for="mfa-recovery" class="al-field__label">{% trans "Recovery code" %}</label>
+      <input id="mfa-recovery" type="text" x-model="recoveryCode" autocomplete="one-time-code"
+             class="al-field__control" />
+    </div>
+
+    <button type="submit" :disabled="loading" class="al-btn al-btn-primary al-btn-block mt-2">
+      <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+      </svg>
+      <span x-text="loading ? mfaI18n.verifying : mfaI18n.verify"></span>
+    </button>
+  </form>
+
+  <div class="text-center text-sm text-muted mt-5 space-y-1">
+    <button type="button" class="text-sky hover:text-sky/80 font-medium transition-colors"
+            @click="useRecovery = !useRecovery; error = ''"
+            x-text="useRecovery ? mfaI18n.useApp : mfaI18n.useRecovery"></button>
+    <div>
+      <button type="button" class="text-muted hover:text-muted2 transition-colors"
+              @click="backToLogin()">{% trans "Back to sign in" %}</button>
+    </div>
+  </div>
+</div>

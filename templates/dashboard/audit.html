@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Audit log" %} — PassMark Online{% endblock %}
+{% block nav_audit %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-6">
+  {% trans "Audit log" as t_audit_title %}
+  {% trans "Platform-wide activity, security and compliance monitoring." as t_audit_desc %}
+  {% include "partials/page_header.html" with title=t_audit_title description=t_audit_desc %}
+
+  {% include "dashboard/_dash_auditor.html" with full_log=True %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Access guard: auditor / admin / superadmin only -->
+<script>
+  (function guard(tries) {
+    tries = tries || 0;
+    if (typeof Auth === 'undefined' || !Auth.getUser) {
+      if (tries < 40) setTimeout(() => guard(tries + 1), 100);
+      return;
+    }
+    const u = Auth.getUser();
+    if (!u) {                       // not hydrated yet — wait briefly
+      if (tries < 40) setTimeout(() => guard(tries + 1), 100);
+      return;
+    }
+    if (!['auditor', 'admin', 'superadmin'].includes(u.role)) {
+      window.location.replace('/dashboard/');
+    }
+  })();
+</script>
+<!-- Auditor view component (shared with the dashboard) -->
+<script src="/static/js/dashboard/audit.js?v=2"></script>
+{% endblock %}

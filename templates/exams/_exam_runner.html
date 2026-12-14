@@ -1,0 +1,354 @@
+{% load i18n al_print %}
+{# Shared exam runner + results (inside the examHall() x-data root). Used by _exam_hall.html and exams/free.html #}
+  <!-- ═════ Runner ═════ -->
+  <div x-show="view === 'run'" x-cloak>
+    <template x-if="st">
+      <div>
+        <div class="xh-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          <div style="min-width:0">
+            <span class="xh-mode" :class="st.mode === 'exam' ? 'xh-mode--exam' : ''" x-text="st.mode === 'exam' ? T.modeExam : T.modePractice"></span>
+            <span class="font-bold ms-2" x-text="st.title || (st.exam_type + ' · ' + st.subject)"></span>
+            <span class="xh-badge ms-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
+            <p class="xh-sub" x-show="st.mode === 'exam' && st.duration_label" x-text="st.duration_label"></p>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <span class="xh-muted text-xs" x-text="saveLabel" aria-hidden="true"></span>
+            <div x-show="st.mode === 'exam'" class="xh-timer" :class="remaining < 300 ? 'xh-timer--low' : ''" role="timer" aria-live="off" :aria-label="T.timeLeft + ' ' + clock">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span x-text="clock"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Instructions (exam) -->
+        <p class="xh-note mt-3" x-show="st.mode === 'exam' && cur === 0 && !seenIntro" x-cloak>
+          {% trans "Read each question carefully. Pick one answer. Use the question numbers to move around and the flag to mark a question to come back to. Your answers are saved automatically." %}
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm ms-2" @click="seenIntro = true">{% trans "Got it" %}</button>
+        </p>
+
+        <div class="xh-bar mt-3" aria-hidden="true"><span :style="'width:' + (items.length ? answeredCount / items.length * 100 : 0) + '%'"></span></div>
+
+        <div class="xh-run mt-3">
+          <div>
+            <!-- Question -->
+            <div class="xh-card" x-show="view2 === 'q'">
+              <template x-if="item">
+                <div>
+                  <div class="xh-row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <div class="text-xs xh-muted" style="font-weight:700">
+                      <span x-text="T.questionOf(cur + 1, items.length)"></span>
+                      <span x-show="item.topic" x-text="' · ' + item.topic"></span>
+                      <span x-show="originLabel(item)" x-text="' · ' + originLabel(item)"></span>
+                    </div>
+                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="st.mode === 'exam'" :aria-pressed="!!flags[item.key]" @click="toggleFlag(item.key)">
+                      <span x-text="flags[item.key] ? T.flagged : T.flag"></span>
+                    </button>
+                  </div>
+                  <p class="xh-sub" x-show="item.instructions" x-text="item.instructions" style="font-style:italic"></p>
+                  <h2 id="xh-question" class="xh-q" tabindex="-1" x-text="item.question"></h2>
+                  <template x-if="item.diagram"><img :src="item.diagram" :alt="T.diagramAlt" loading="lazy" decoding="async" class="xh-img"></template>
+                  <fieldset class="xh-opts" aria-labelledby="xh-question">
+                    <template x-for="(opt, oi) in item.options" :key="item.key + '-' + oi">
+                      <label class="xh-opt" :class="optClass(item, oi)">
+                        <input type="radio" :name="'xh-q-' + item.key" :value="oi" :checked="answers[item.key] === oi" :disabled="locked(item)" @change="choose(item, oi)">
+                        <span><span class="xh-opt__l" x-text="String.fromCharCode(65 + oi) + '.'"></span><span x-text="optText(opt)"></span></span>
+                        <span class="xh-opt__tag" x-show="revealed(item) && item.correct_index === oi" style="color:var(--t-success)" x-text="T.correctAnswer"></span>
+                        <span class="xh-opt__tag" x-show="revealed(item) && answers[item.key] === oi && item.correct_index !== oi" style="color:var(--t-error)" x-text="T.yourChoice"></span>
+                      </label>
+                    </template>
+                  </fieldset>
+
+                  <div class="xh-fb" :class="item.is_correct ? 'xh-fb--ok' : 'xh-fb--bad'" x-show="st.mode === 'practice' && revealed(item)" x-cloak aria-live="polite">
+                    <p class="font-bold" x-text="item.is_correct ? T.rightFeedback : T.wrongFeedback"></p>
+                    <p class="mt-1" x-text="item.explanation || T.noExplanation"></p>
+                    <p class="xh-sub" x-text="basisText(item)"></p>
+                  </div>
+
+                  <div class="xh-actions">
+                    <button type="button" class="al-btn al-btn-secondary" :disabled="cur === 0" @click="go(cur - 1)"><span class="al-mirror" aria-hidden="true">&larr;</span> {% trans "Previous" %}</button>
+                    <button type="button" class="al-btn al-btn-secondary" x-show="cur < items.length - 1" @click="go(cur + 1)">{% trans "Next Question" %} <span class="al-mirror" aria-hidden="true">&rarr;</span></button>
+                    <button type="button" class="al-btn al-btn-primary" x-show="cur === items.length - 1" @click="toReview($event.currentTarget)"><span x-text="st.mode === 'exam' ? T.reviewSubmit : T.finish"></span></button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Review before submit -->
+            <div class="xh-card" x-show="view2 === 'review'" x-cloak>
+              <h2 id="xh-review-h" tabindex="-1" class="text-lg font-extrabold">{% trans "Review before you submit" %}</h2>
+              <p class="xh-sub" x-text="T.reviewSummary(answeredCount, items.length)"></p>
+              <div class="mt-4" x-show="unansweredList.length">
+                <h3 class="text-sm font-bold">{% trans "Not answered" %} (<span x-text="unansweredList.length"></span>)</h3>
+                <div class="xh-row mt-2" style="gap:8px">
+                  <template x-for="n in unansweredList" :key="n"><button type="button" class="xh-jump" :aria-label="T.goTo(n)" @click="jump(n - 1)" x-text="n"></button></template>
+                </div>
+              </div>
+              <div class="mt-4" x-show="flaggedList.length">
+                <h3 class="text-sm font-bold">{% trans "Flagged for review" %} (<span x-text="flaggedList.length"></span>)</h3>
+                <div class="xh-row mt-2" style="gap:8px">
+                  <template x-for="n in flaggedList" :key="n"><button type="button" class="xh-jump" :aria-label="T.goTo(n)" @click="jump(n - 1)" x-text="n"></button></template>
+                </div>
+              </div>
+              <p class="xh-note mt-4" x-show="!unansweredList.length && !flaggedList.length">{% trans "You have answered every question and nothing is flagged." %}</p>
+              <div class="xh-actions">
+                <button type="button" class="al-btn al-btn-secondary" @click="jump(Math.max(0, cur))">{% trans "Back to questions" %}</button>
+                <button type="button" class="al-btn al-btn-primary" :disabled="submitting" @click="confirmSubmit($event.currentTarget)" x-text="st.mode === 'exam' ? T.submitExam : T.finish"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigator -->
+          <aside class="xh-card" style="align-self:start" aria-labelledby="xh-nav-h">
+            <h3 id="xh-nav-h" class="text-xs font-bold uppercase xh-muted mb-2" style="letter-spacing:.06em">{% trans "Question Palette" %}</h3>
+            <div class="xh-nav" role="group" :aria-label="T.navLabel">
+              <template x-for="(it, i) in items" :key="it.key">
+                <button type="button" :class="navClass(it, i)" :aria-label="navLabel(it, i)" :aria-current="cur === i && view2 === 'q' ? 'step' : null" @click="jump(i)" x-text="i + 1"></button>
+              </template>
+            </div>
+            <div class="xh-legend">
+              <span><i style="background:var(--t-primary)"></i>{% trans "Answered" %} (<span x-text="answeredCount"></span>)</span>
+              <span><i></i>{% trans "Unanswered" %} (<span x-text="items.length - answeredCount"></span>)</span>
+              <span x-show="st.mode === 'exam'"><i style="background:var(--t-warning)"></i>{% trans "Flagged" %} (<span x-text="flaggedList.length"></span>)</span>
+            </div>
+            <button type="button" class="al-btn al-btn-secondary al-btn-block mt-4" @click="toReview($event.currentTarget)" x-text="st.mode === 'exam' ? T.reviewSubmit : T.finish"></button>
+            <p id="cbt-min-hint" class="xh-sub" :style="canFinish ? '' : 'color:var(--t-error);font-weight:600'" x-text="minHint"></p>
+            <button type="button" class="al-btn al-btn-ghost al-btn-block mt-2" x-show="st.mode === 'practice'" @click="pause()">{% trans "Save and leave for now" %}</button>
+            <p class="xh-sub hidden md:block">{% trans "Keyboard: A–D or 1–4 to answer, ← → to move, F to flag." %}</p>
+          </aside>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- ═════ Results ═════ -->
+  <div x-show="view === 'result'" x-cloak>
+    <template x-if="st && st.result">
+      <div style="max-width:56rem;margin-inline:auto" class="space-y-4">
+        {% print_brand %}
+        <div class="xh-card" style="text-align:center">
+          <span class="xh-badge" :class="st.result.percentage >= 50 ? 'xh-badge--ok' : ''" x-text="T.waecGrade + ' ' + st.result.grade + ' (' + remark(st.result.grade) + ')'"></span>
+          <h2 id="xh-result-h" tabindex="-1" class="text-4xl font-black mt-3" x-text="Math.round(st.result.percentage) + '%'"></h2>
+          <p class="text-sm xh-muted mt-1" x-text="T.scoreLine(st.result.correct, st.result.total)"></p>
+          <p class="text-sm mt-2" style="color:var(--t-error);font-weight:600" x-show="st.result.submit_reason === 'time_up'" x-cloak>{% trans "Time ran out — the paper was submitted automatically." %}</p>
+          <p class="xh-badge mt-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</p>
+          <div class="xh-stat" style="text-align:start">
+            <div><span>{% trans "Correct" %}</span><b x-text="st.result.correct" style="color:var(--t-success)"></b></div>
+            <div><span>{% trans "Incorrect" %}</span><b x-text="Math.max(0, st.result.answered - st.result.correct)" style="color:var(--t-error)"></b></div>
+            <div><span>{% trans "Unattempted" %}</span><b x-text="Math.max(0, st.result.total - st.result.answered)"></b></div>
+            <div><span>{% trans "Time Used" %}</span><b x-text="fmtUsed(st.result.time_used_seconds)"></b></div>
+          </div>
+
+          <!-- Test Taker Details (Name & Phone / Email) -->
+          <div class="my-4 p-3.5 rounded-xl text-start" style="background:var(--t-surf2);border:1px solid var(--t-border2)" data-testid="xh-candidate-info">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs uppercase font-bold tracking-wider" style="color:var(--t-muted)">{% trans "Test Taker / Candidate" %}</span>
+                <p class="text-base font-extrabold mt-0.5" style="color:var(--t-text)" x-text="(st.result && st.result.candidate_name) || st.candidate_name || (typeof visitor !== 'undefined' && visitor ? visitor.name : (typeof form !== 'undefined' && form ? form.name : '')) || '{{ _("Candidate")|escapejs }}'"></p>
+              </div>
+              <div class="text-start sm:text-end">
+                <span class="text-xs uppercase font-bold tracking-wider" style="color:var(--t-muted)" x-text="((st.result && st.result.candidate_kind === 'email') || st.candidate_kind === 'email' || (typeof form !== 'undefined' && form && form.kind === 'email') || (st.candidate_contact && st.candidate_contact.includes('@'))) ? '{{ _("Verified Email")|escapejs }}' : '{{ _("Verified Phone")|escapejs }}'"></span>
+                <p class="text-sm font-semibold font-mono mt-0.5" style="color:var(--t-text)" x-text="(st.result && st.result.candidate_contact) || st.candidate_contact || (typeof visitor !== 'undefined' && visitor ? visitor.contact_masked : (typeof form !== 'undefined' && form ? form.contact : '')) || '—'"></p>
+              </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs" style="border-color:var(--t-border);color:var(--t-muted2)">
+              <div class="flex items-center gap-2">
+                <span class="font-bold uppercase tracking-wider" x-text="st.exam_type"></span>
+                <span>•</span>
+                <span class="font-medium" x-text="st.subject"></span>
+                <span x-show="st.paper_label" x-text="'(' + st.paper_label + ')'"></span>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-[11px]"
+                    :style="((st.result && st.result.is_free) || st.is_free) ? 'background:rgba(245,158,11,0.15);color:var(--t-warning,#d97706);border:1px solid rgba(245,158,11,0.3)' : 'background:rgba(16,185,129,0.15);color:var(--t-success,#059669);border:1px solid rgba(16,185,129,0.3)'">
+                <span class="w-1.5 h-1.5 rounded-full" :style="'background:' + (((st.result && st.result.is_free) || st.is_free) ? 'var(--t-warning,#d97706)' : 'var(--t-success,#059669)')"></span>
+                <span x-text="((st.result && st.result.is_free) || st.is_free) ? '{{ _("Free Practice Exam")|escapejs }}' : '{{ _("Enrolled / Paid Practice")|escapejs }}'"></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Personalized Syllabus Improvement & Topics to Read -->
+          <template x-if="!cfg.visitor && st.result && st.result.recommendations && st.result.recommendations.length">
+            <div class="my-4 p-4 rounded-xl text-start" style="background:var(--t-surf2);border:1px solid var(--t-border2)" data-testid="xh-recommendations">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h3 class="text-sm font-bold text-text">{% trans "Where to Improve & Topics to Read" %}</h3>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky/15 text-sky">{% trans "Personalized Study Plan" %}</span>
+              </div>
+              <p x-show="st.result.improvement_summary" class="text-xs text-muted2 mb-3" x-text="st.result.improvement_summary"></p>
+              <div class="space-y-2.5">
+                <template x-for="(rec, rIdx) in st.result.recommendations" :key="rIdx">
+                  <div class="p-3 rounded-xl bg-surface border border-border flex flex-wrap items-start justify-between gap-2.5">
+                    <div class="space-y-1 min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold text-text" x-text="rec.topic"></span>
+                        <template x-if="rec.accuracy_pct !== null && rec.total > 0">
+                          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-error-subtle text-error"
+                                x-text="rec.correct + '/' + rec.total + ' (' + rec.accuracy_pct + '%)'"></span>
+                        </template>
+                      </div>
+                      <template x-if="rec.subtopics_to_read && rec.subtopics_to_read.length">
+                        <p class="text-xs text-muted2">
+                          <span class="font-semibold text-text">{% trans "Topics to read:" %}</span>
+                          <span x-text="rec.subtopics_to_read.join(', ')"></span>
+                        </p>
+                      </template>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <template x-if="rec.practice_url">
+                        <a :href="rec.practice_url" class="al-btn al-btn-primary al-btn-sm text-xs">{% trans "Practice Topic" %}</a>
+                      </template>
+                      <template x-if="rec.quiz_url">
+                        <a :href="rec.quiz_url" class="al-btn al-btn-secondary al-btn-sm text-xs">{% trans "Topic Quiz" %}</a>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <!-- PDF Report & Print Actions (Restricted: Paid / Enrolled Only) -->
+          <div class="mt-4 pt-3 border-t flex flex-wrap items-center justify-center gap-3" style="border-color:var(--t-border)" data-testid="xh-pdf-actions">
+            <!-- Active PDF Download / Print for Paid Users or Enrolled Students -->
+            <template x-if="(st.result && st.result.can_download_pdf && !st.result.is_free) || (st.can_download_pdf && !st.is_free)">
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <template x-if="st.result && st.result.attempt_id">
+                  <a :href="'/exams/progress/attempts/' + st.result.attempt_id + '/pdf/'"
+                     class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-1.5 font-semibold"
+                     download>
+                    <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>{% trans "Download PDF Report" %}</span>
+                  </a>
+                </template>
+                <button type="button"
+                        class="al-btn al-btn-ghost al-btn-sm inline-flex items-center gap-1.5"
+                        @click="window.print()">
+                  <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                  <span>{% trans "Print Report" %}</span>
+                </button>
+              </div>
+            </template>
+
+            <!-- Locked PDF Download / Print for Free Practice Visitors / Un-enrolled -->
+            <template x-if="!((st.result && st.result.can_download_pdf && !st.result.is_free) || (st.can_download_pdf && !st.is_free))">
+              <div class="w-full flex flex-col items-center">
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button type="button"
+                          class="al-btn al-btn-secondary al-btn-sm inline-flex items-center gap-2 cursor-pointer"
+                          style="border-style:dashed"
+                          @click="showPdfUpgradeModal = true">
+                    <svg class="w-4 h-4 text-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>{% trans "Download PDF Report" %}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:rgba(245,158,11,0.18);color:var(--t-warning,#d97706)">{% trans "Enrolled / Paid Only" %}</span>
+                  </button>
+                  <button type="button"
+                          class="al-btn al-btn-ghost al-btn-sm inline-flex items-center gap-1.5 cursor-pointer text-muted"
+                          @click="showPdfUpgradeModal = true">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>{% trans "Print Report" %}</span>
+                  </button>
+                </div>
+                <p class="text-xs mt-2" style="color:var(--t-muted2)">
+                  <svg class="w-3.5 h-3.5 inline text-amber -mt-0.5 me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  {% trans "Certified PDF download and printing are reserved for paid users and enrolled students." %}
+                </p>
+              </div>
+            </template>
+          </div>
+
+          <p class="xh-sub mt-3" x-show="!cfg.visitor">
+            <a href="/exams/progress/" class="underline font-semibold">{% trans "See my progress" %}</a>
+            <template x-if="st.result.attempt_id">
+              <span><a :href="'/exams/progress/attempts/' + st.result.attempt_id + '/'" class="underline font-semibold ms-3">{% trans "Detailed report" %}</a></span>
+            </template>
+          </p>
+          <div class="xh-row mt-4" style="justify-content:center">
+            <button type="button" class="al-btn al-btn-primary" x-show="!cfg.visitor" @click="backToChooser()">{% trans "New paper" %}</button>
+          </div>
+          <div x-show="cfg.visitor" x-cloak style="text-align:start" data-testid="xf-next">
+            <h3 class="text-base font-bold mt-4">{% trans "What next?" %}</h3>
+            <p class="xh-sub">{% trans "This free result is not saved to an account. Create a free account to keep your results and see your progress over time." %}</p>
+            <p class="mt-2"><a class="al-btn al-btn-primary al-btn-sm" href="/register/">{% trans "Create a free account" %}</a>
+              <a class="al-btn al-btn-secondary al-btn-sm ms-2" href="/login/">{% trans "Sign in" %}</a></p>
+            <div class="mt-3">{% include "exams/_exam_unlock.html" %}</div>
+          </div>
+        </div>
+
+        <!-- Locked PDF Upgrade Dialog Modal -->
+        <div x-show="showPdfUpgradeModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="xh-pdf-lock-h">
+          <div class="xh-card max-w-md w-full p-6 text-start shadow-2xl animate-in fade-in zoom-in-95 duration-200" @click.outside="showPdfUpgradeModal = false" style="background:var(--t-surface);border:1px solid var(--t-border2)">
+            <div class="flex items-start justify-between gap-3 mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-amber bg-amber-500/10 border border-amber-500/20">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <div>
+                  <h3 id="xh-pdf-lock-h" class="text-base font-bold text-text">{% trans "PDF Download & Print Locked" %}</h3>
+                  <p class="text-xs text-muted">{% trans "Enrolled Student & Paid Feature" %}</p>
+                </div>
+              </div>
+              <button type="button" class="text-muted hover:text-text p-1 text-lg leading-none" @click="showPdfUpgradeModal = false" aria-label="{% trans 'Close' %}">&times;</button>
+            </div>
+            <p class="text-sm text-muted2 leading-relaxed mb-4">
+              {% trans "Official certified PDF score reports, printable transcripts, and past-exam analytics are reserved for enrolled students and paid subscribers. Create an account and enroll in your institution or purchase exam access to download and print certified PDF reports." %}
+            </p>
+            <div class="flex flex-wrap gap-2 pt-2 border-t" style="border-color:var(--t-border)">
+              <a href="/register/" class="al-btn al-btn-primary al-btn-sm font-semibold">{% trans "Create Account & Enroll" %}</a>
+              <a href="/login/" class="al-btn al-btn-secondary al-btn-sm font-semibold">{% trans "Sign in" %}</a>
+              <button type="button" class="al-btn al-btn-ghost al-btn-sm ms-auto" @click="showPdfUpgradeModal = false">{% trans "Dismiss" %}</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="xh-card" aria-labelledby="xh-topics-h">
+          <h3 id="xh-topics-h" class="text-base font-bold">{% trans "Topics to improve" %}</h3>
+          <p class="xh-sub" x-show="!weakTopics.length" x-cloak>{% trans "No weak topics in this set. Well done." %}</p>
+          <p class="xh-sub" x-show="weakTopics.length">{% trans "Weakest topics first — revise these before your next paper." %}</p>
+          <ul class="mt-3 space-y-3" style="list-style:none;padding:0">
+            <template x-for="s in topicStats" :key="s.topic">
+              <li>
+                <div class="xh-row" style="justify-content:space-between;font-size:.875rem;gap:8px">
+                  <span class="font-semibold" x-text="s.topic"></span>
+                  <span class="text-xs font-bold" :style="'color:' + (s.pct >= 50 ? 'var(--t-success)' : 'var(--t-error)')" x-text="s.correct + '/' + s.total + ' (' + s.pct + '%)'"></span>
+                </div>
+                <div class="xh-bar" aria-hidden="true"><span :style="'width:' + s.pct + '%;background:' + (s.pct >= 50 ? 'var(--t-success)' : 'var(--t-error)')"></span></div>
+              </li>
+            </template>
+          </ul>
+        </section>
+
+        <section class="xh-card" aria-labelledby="xh-rev-h">
+          <div class="xh-row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 id="xh-rev-h" class="text-base font-bold">{% trans "Comprehensive Question Review" %}</h3>
+            <div class="al-seg al-seg--sm" role="radiogroup" aria-label="{% trans 'Show' %}">
+              <input type="radio" class="al-seg__radio" name="xh-rv" id="xh-rv-all" value="all" x-model="reviewFilter"><label for="xh-rv-all">{% trans "All" %}</label>
+              <input type="radio" class="al-seg__radio" name="xh-rv" id="xh-rv-wrong" value="wrong" x-model="reviewFilter"><label for="xh-rv-wrong">{% trans "Missed" %}</label>
+              <input type="radio" class="al-seg__radio" name="xh-rv" id="xh-rv-flag" value="flagged" x-model="reviewFilter"><label for="xh-rv-flag">{% trans "Flagged" %}</label>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <template x-for="(it, i) in items" :key="it.key">
+              <div x-show="showInReview(it)" class="xh-card" :style="'border-color:' + (it.is_correct ? 'var(--t-success)' : 'var(--t-error)')">
+                <div class="xh-row" style="justify-content:space-between;font-size:.75rem;font-weight:700" >
+                  <span class="xh-muted" x-text="T.question + ' ' + (i + 1) + (it.topic ? ' · ' + it.topic : '')"></span>
+                  <span :style="'color:' + (it.is_correct ? 'var(--t-success)' : 'var(--t-error)')" x-text="it.is_correct ? T.correct : (answers[it.key] == null ? T.unattempted : T.incorrect)"></span>
+                </div>
+                <p class="text-sm font-bold mt-2" style="white-space:pre-line" x-text="it.question"></p>
+                <template x-if="it.diagram"><img :src="it.diagram" :alt="T.diagramAlt" loading="lazy" decoding="async" class="xh-img mt-2"></template>
+                <div class="space-y-2 mt-3">
+                  <template x-for="(opt, oi) in it.options" :key="oi">
+                    <div class="xh-opt xh-opt--locked text-xs" :class="optClass(it, oi)" style="min-height:0;padding:8px 12px">
+                      <span><span class="xh-opt__l" x-text="String.fromCharCode(65 + oi) + '.'"></span><span x-text="optText(opt)"></span></span>
+                      <span class="xh-opt__tag" x-text="it.correct_index === oi ? T.correctAnswer : (answers[it.key] === oi ? T.yourChoice : '')"></span>
+                    </div>
+                  </template>
+                </div>
+                <div class="xh-fb text-xs">
+                  <b>{% trans "Syllabus Explanation:" %}</b> <span x-text="it.explanation || T.noExplanation"></span>
+                  <span class="block mt-1" style="color:var(--t-muted2)" x-text="basisText(it)"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+      </div>
+    </template>
+  </div>

@@ -1,0 +1,697 @@
+{% load i18n %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PassMark Online{% endblock %}</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <link rel="apple-touch-icon" href="/static/icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>(function(){
+    var t = localStorage.getItem('al-theme') || 'system';
+    if (t === 'dim' || t === 'midnight') t = 'dark';
+    if (t === 'system') {
+      t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();</script>
+  <!-- Tailwind: the SAME built + purged stylesheet the rest of the app uses
+       (npm run build:css; see the repo-root Tailwind config). Loaded after the theme
+       bootstrap above so data-theme is already on <html> when it applies.
+       Deferred via the media=print swap, exactly as base.html:73; the inline
+       <style> below carries the auth shell's layout so the card does not flash
+       unstyled while it loads. -->
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=33" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=33" /></noscript>
+  <script defer src="/static/vendor/alpinejs-3.17.5.min.js"></script>
+  <!-- Error dialogs (window.AlDialog), same as base.html -->
+  <link rel="stylesheet" href="/static/css/al-dialog.css?v=2" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/al-dialog.css?v=2" /></noscript>
+  <script defer src="/static/js/al-dialog.js?v=7"></script>
+  <script defer src="/static/js/al-pwa-install.js"></script>
+  <!-- i18n: JS gettext catalog + RTL overrides for right-to-left languages -->
+  <script src="{% url 'javascript-catalog' %}?l={{ LANGUAGE_CODE }}"></script>
+  {% if LANGUAGE_BIDI %}<link rel="stylesheet" href="/static/css/rtl.css?v=1" />{% endif %}
+  <style>
+    [x-cloak] { display: none !important; }
+    #djDebugToolbarHandle, #djdt, #djdt-show, [class*="djdt-"], [id*="djdt-"], #djDebugWindow { display: none !important; }
+    div[id^="djdt"], div[id^="djDebug"] { display: none !important; }
+
+    /* Typography & font rendering */
+    html, body {
+      font-family: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+    .text-pretty { text-wrap: pretty; }
+    .leading-relaxed { line-height: 1.625; }
+    .max-w-2xl { max-width: 42rem; }
+    p.text-muted, p.text-muted2 { text-wrap: pretty; line-height: 1.6; }
+
+    /* Interactive row hover & active indicators */
+    .al-row-hover,
+    .al-list-row,
+    .al-hover-row,
+    .divide-y > li.cursor-pointer,
+    .divide-y > a.flex,
+    .divide-y > button.flex {
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+    .al-row-hover:hover,
+    .al-list-row:hover,
+    .al-hover-row:hover,
+    .divide-y > li.cursor-pointer:hover,
+    .divide-y > a.flex:hover,
+    .divide-y > button.flex:hover {
+      background-color: var(--t-surf2) !important;
+      box-shadow: inset 4px 0 0 var(--t-primary) !important;
+    }
+    [dir="rtl"] .al-row-hover:hover,
+    [dir="rtl"] .al-list-row:hover,
+    [dir="rtl"] .al-hover-row:hover,
+    [dir="rtl"] .divide-y > li.cursor-pointer:hover,
+    [dir="rtl"] .divide-y > a.flex:hover,
+    [dir="rtl"] .divide-y > button.flex:hover {
+      box-shadow: inset -4px 0 0 var(--t-primary) !important;
+    }
+
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: var(--t-bg, #f3f4f6); }
+    ::-webkit-scrollbar-thumb { background: var(--t-border2, #d1d5db); border-radius: 4px; }
+
+    /* ══════════════════════════════════════════════════
+       THEME TOKENS — verbatim copy of base.html's --t-* declaration blocks
+       (light / dark / contrast / children / elderly + the children colour
+       presets). auth_base.html does NOT extend base.html, so the tokens have
+       to live here too; keep this block byte-identical to base.html's.
+    ══════════════════════════════════════════════════ */
+    :root, [data-theme="light"] {
+      --t-bg:          #f3f4f6;
+      --t-surface:     #ffffff;
+      --t-surf2:       #f9fafb;
+      --t-border:      #e5e7eb;
+      --t-border2:     #d1d5db;
+      --t-text:        #111827;
+      --t-muted:       #596173;  /* high contrast WCAG AA on #f3f4f6 and #ffffff for offline readability */
+      --t-muted2:      #374151;  /* crisp dark slate for optimal body/subtitle presentation */
+      --t-primary:     #1d4ed8;
+      --t-primary-h:   #1e40af;
+      /* Semantic status tokens — single source of truth for success/warning/error.
+         Inline styles (which cannot use Tailwind utilities) must reference these so
+         they remap correctly in dark/contrast like every other surface. */
+      --t-success:     #0f7038;  /* darkened from #15803d for AA on pale-green chips (3c-ii) */
+      --t-warning:     #9a4708;  /* darkened from #b45309 for AA on pale-amber chips (3c-ii) */
+      --t-error:       #b91c1c;
+      --t-success-bg: #e6f2ec;
+      --t-warning-bg: #f7ede3;
+      --t-error-bg: #fbeaea;
+      --t-scrim: rgba(16,24,40,0.40);
+      --t-on-grad: #ffffff;
+      --t-on-grad-muted: rgba(255,255,255,0.78);
+      --t-sidebar-bg-workspace: #eef1f6;
+      --t-nav-bg:      #ffffff;
+      --t-input-bg:    #ffffff;
+      --t-sidebar-bg:  #f5f8ff;
+      --t-scrollbar:   #d1d5db;
+      --t-shadow-pop:  var(--elev-2);
+      --t-ribbon:      linear-gradient(160deg,#061220 0%,#082038 55%,#0a2d4a 100%);
+      /* Elevation system: 0 page · 1 cards · 2 dropdowns · 3 modals · 4 critical alerts */
+      --r-control: 4px;
+      --r-card: 6px;
+      --elev-1:   0 1px 2px rgba(16,24,40,0.05);
+      --elev-1-h: 0 4px 12px rgba(16,24,40,0.10);
+      --elev-2:   0 6px 20px rgba(16,24,40,0.12);
+      --elev-3:   0 12px 32px rgba(16,24,40,0.18);
+      --elev-4:   0 16px 48px rgba(16,24,40,0.26);
+      /* Glass (limited use: palette, dropdowns, context panel) */
+      --t-glass:       rgba(255,255,255,0.86);
+      /* Professional gradients (deep blue → navy only) */
+      --grad-primary:  linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      --grad-slate:    linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+    [data-theme="dark"] {
+      --t-bg:          #14181d;
+      --t-surface:     #1b2026;
+      --t-surf2:       #21272e;
+      --t-border:      #2c343c;
+      --t-border2:     #3a444e;
+      --t-text:        #e5e7eb;
+      --t-muted:       #9aa4b2;
+      --t-muted2:      #cbd5e1;
+      --t-primary:     #3b6fe0;
+      --t-primary-h:   #5585e8;
+      --t-success:     #34d399;
+      --t-warning:     #fbbf24;
+      --t-error:       #f87171;
+      --t-success-bg: #12241c;
+      --t-warning-bg: #241a10;
+      --t-error-bg: #241414;
+      --t-scrim: rgba(0,0,0,0.55);
+      --t-on-grad: #ffffff;
+      --t-on-grad-muted: rgba(255,255,255,0.78);
+      --t-sidebar-bg-workspace: #0d1420;
+      --t-nav-bg:      #1b2026;
+      --t-input-bg:    #21272e;
+      --t-sidebar-bg:  #0f1722;
+      --t-scrollbar:   #3a444e;
+      --t-ribbon:      linear-gradient(160deg,#0a0f16 0%,#111a28 55%,#16263e 100%);
+      --t-shadow-pop:  var(--elev-2);
+      --elev-1:   0 1px 2px rgba(0,0,0,0.3);
+      --elev-1-h: 0 4px 12px rgba(0,0,0,0.45);
+      --elev-2:   0 6px 20px rgba(0,0,0,0.5);
+      --elev-3:   0 12px 32px rgba(0,0,0,0.6);
+      --elev-4:   0 16px 48px rgba(0,0,0,0.7);
+      --t-glass:  rgba(27,32,38,0.86);
+    }
+    /* High Contrast — WCAG 2.2 AA accessibility mode */
+    [data-theme="contrast"] {
+      --t-bg:          #000000;
+      --t-surface:     #000000;
+      --t-surf2:       #0a0a0a;
+      --t-border:      #6b7280;
+      --t-border2:     #9ca3af;
+      --t-text:        #ffffff;
+      --t-muted:       #d1d5db;
+      --t-muted2:      #e5e7eb;
+      --t-primary:     #93c5fd;
+      --t-primary-h:   #bfdbfe;
+      --t-success:     #6ee7b7;
+      --t-warning:     #fcd34d;
+      --t-error:       #f87171;
+      --t-success-bg: #000000;
+      --t-warning-bg: #000000;
+      --t-error-bg: #000000;
+      --t-scrim: rgba(0,0,0,0.70);
+      --t-on-grad: #ffffff;
+      --t-on-grad-muted: #ffffff;
+      --t-sidebar-bg-workspace: #000000;
+      --t-nav-bg:      #000000;
+      --t-input-bg:    #000000;
+      --t-sidebar-bg:  #000000;
+      --t-scrollbar:   #9ca3af;
+      --t-shadow-pop:  none;
+      --elev-1: none; --elev-1-h: none; --elev-2: none; --elev-3: none; --elev-4: none;
+      --t-glass: #000000;
+      --t-ribbon: #000000;
+    }
+    /* Children — bright, engaging, friendly, high contrast */
+    [data-theme="children"] {
+      --t-bg:#eef4ff; --t-surface:#ffffff; --t-surf2:#f3f7ff;
+      --t-border:#cdddff; --t-border2:#9ec0ff;
+      --t-text:#14213a; --t-muted:#4b5b7a; --t-muted2:#2f3f5e;
+      --t-primary:#2563eb; --t-primary-h:#1d4ed8;
+      --t-nav-bg:#ffffff; --t-input-bg:#ffffff; --t-sidebar-bg:#eaf2ff;
+      --t-scrollbar:#9ec0ff; --t-shadow-pop:var(--elev-2);
+      --t-glass:rgba(255,255,255,0.9);
+      --grad-primary:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);
+      --grad-slate:linear-gradient(135deg,#2563eb 0%,#06b6d4 100%);
+      --t-ribbon:linear-gradient(160deg,#2563eb 0%,#7c3aed 60%,#db2777 100%);
+      --t-success-bg:#e6f2ec; --t-warning-bg:#f7ede3; --t-error-bg:#fbeaea;
+      --t-scrim:rgba(16,24,40,0.40); --t-on-grad:#ffffff; --t-on-grad-muted:rgba(255,255,255,0.78);
+      --t-sidebar-bg-workspace:#eaf0fa;
+    }
+    /* Softer, friendlier corners for young learners */
+    [data-theme="children"] .rounded-lg { border-radius:8px !important; }
+    [data-theme="children"] .rounded-xl,
+    [data-theme="children"] .rounded-2xl,
+    [data-theme="children"] .rounded-3xl { border-radius:12px !important; }
+    /* Children colour presets — pick a fun palette without leaving the bright,
+       high-contrast Children base. Each preset only swaps the accent + ribbon +
+       cool surface tints; the white surfaces and dark, AA-readable text stay.
+       (no preset / "blueberry" = the base block above.) */
+    [data-theme="children"][data-child-preset="ocean"] {
+      --t-bg:#e8f6fb; --t-surf2:#eefaff; --t-sidebar-bg:#e0f4fb;
+      --t-border:#b6e3f0; --t-border2:#7fd0e6; --t-scrollbar:#7fd0e6;
+      --t-primary:#0e7490; --t-primary-h:#155e75;
+      --grad-primary:linear-gradient(135deg,#0284c7 0%,#06b6d4 100%);
+      --grad-slate:linear-gradient(135deg,#0369a1 0%,#22d3ee 100%);
+      --t-ribbon:linear-gradient(160deg,#0284c7 0%,#06b6d4 55%,#22d3ee 100%);
+    }
+    [data-theme="children"][data-child-preset="jungle"] {
+      --t-bg:#ebf9ec; --t-surf2:#f0fdf2; --t-sidebar-bg:#e3f6e6;
+      --t-border:#bfe9c4; --t-border2:#8fd79a; --t-scrollbar:#8fd79a;
+      --t-primary:#15803d; --t-primary-h:#166534;
+      --grad-primary:linear-gradient(135deg,#16a34a 0%,#84cc16 100%);
+      --grad-slate:linear-gradient(135deg,#15803d 0%,#65a30d 100%);
+      --t-ribbon:linear-gradient(160deg,#15803d 0%,#22c55e 55%,#84cc16 100%);
+    }
+    [data-theme="children"][data-child-preset="sunshine"] {
+      --t-bg:#fff6ea; --t-surf2:#fffaf0; --t-sidebar-bg:#fff0db;
+      --t-border:#fcd9b6; --t-border2:#f7b878; --t-scrollbar:#f7b878;
+      --t-primary:#c2410c; --t-primary-h:#9a3412;
+      --grad-primary:linear-gradient(135deg,#f59e0b 0%,#fb7185 100%);
+      --grad-slate:linear-gradient(135deg,#ea580c 0%,#ec4899 100%);
+      --t-ribbon:linear-gradient(160deg,#f59e0b 0%,#fb7185 55%,#ec4899 100%);
+    }
+    [data-theme="children"][data-child-preset="bubblegum"] {
+      --t-bg:#fdf0f8; --t-surf2:#fef5fb; --t-sidebar-bg:#fce7f4;
+      --t-border:#f6cce4; --t-border2:#efa8d2; --t-scrollbar:#efa8d2;
+      --t-primary:#be185d; --t-primary-h:#9d174d;
+      --grad-primary:linear-gradient(135deg,#ec4899 0%,#a855f7 100%);
+      --grad-slate:linear-gradient(135deg,#db2777 0%,#9333ea 100%);
+      --t-ribbon:linear-gradient(160deg,#ec4899 0%,#d946ef 55%,#a855f7 100%);
+    }
+    [data-theme="children"][data-child-preset="galaxy"] {
+      --t-bg:#f3f0ff; --t-surf2:#f7f5ff; --t-sidebar-bg:#efe9ff;
+      --t-border:#ddd3fb; --t-border2:#c0aef5; --t-scrollbar:#c0aef5;
+      --t-primary:#6d28d9; --t-primary-h:#5b21b6;
+      --grad-primary:linear-gradient(135deg,#6d28d9 0%,#4f46e5 100%);
+      --grad-slate:linear-gradient(135deg,#4c1d95 0%,#6d28d9 100%);
+      --t-ribbon:linear-gradient(160deg,#312e81 0%,#6d28d9 55%,#a855f7 100%);
+    }
+    [data-theme="children"][data-child-preset="savanna"] {
+      --t-bg:#fbf6e9; --t-surf2:#fdf9ef; --t-sidebar-bg:#f6eed6;
+      --t-border:#ecdcae; --t-border2:#dcc07a; --t-scrollbar:#dcc07a;
+      --t-primary:#a16207; --t-primary-h:#854d0e;
+      --grad-primary:linear-gradient(135deg,#b45309 0%,#65a30d 100%);
+      --grad-slate:linear-gradient(135deg,#92400e 0%,#a16207 100%);
+      --t-ribbon:linear-gradient(160deg,#92400e 0%,#b45309 55%,#65a30d 100%);
+    }
+    [data-theme="children"][data-child-preset="emerald"] {
+      --t-bg:#eafbf4; --t-surf2:#f0fdf8; --t-sidebar-bg:#e2f7ef;
+      --t-border:#b5ead6; --t-border2:#7fd6b9; --t-scrollbar:#7fd6b9;
+      --t-primary:#047857; --t-primary-h:#065f46;
+      --grad-primary:linear-gradient(135deg,#047857 0%,#0e7490 100%);
+      --grad-slate:linear-gradient(135deg,#065f46 0%,#155e75 100%);
+      --t-ribbon:linear-gradient(160deg,#065f46 0%,#047857 55%,#0e7490 100%);
+    }
+    /* Elderly — soft, low-strain, high contrast, larger type (font bump in JS) */
+    [data-theme="elderly"] {
+      --t-bg:#f4f1ea; --t-surface:#fffefb; --t-surf2:#efece4;
+      --t-border:#b9b3a6; --t-border2:#8c8678;
+      --t-text:#1a1a17; --t-muted:#46443d; --t-muted2:#2c2b26;
+      --t-primary:#1e40af; --t-primary-h:#1b3a9c;
+      --t-nav-bg:#fffefb; --t-input-bg:#fffefb; --t-sidebar-bg:#efeae0;
+      --t-scrollbar:#8c8678; --t-shadow-pop:var(--elev-2);
+      --t-glass:rgba(255,254,251,0.95);
+      --grad-primary:linear-gradient(135deg,#1e3a8a 0%,#1e40af 100%);
+      --grad-slate:linear-gradient(135deg,#1f2937 0%,#374151 100%);
+      --t-ribbon:linear-gradient(160deg,#0f2e5c 0%,#16407e 100%);
+      --t-success-bg:#e6f2ec; --t-warning-bg:#f7ede3; --t-error-bg:#fbeaea;
+      --t-scrim:rgba(16,24,40,0.40); --t-on-grad:#ffffff; --t-on-grad-muted:rgba(255,255,255,0.78);
+      --t-sidebar-bg-workspace:#e8e2d6;
+    }
+
+    /* Critical auth shell: the same values as the body/main Tailwind utilities
+       (min-h-screen flex items-center justify-center p-4 / w-full max-w-md), so
+       the sign-in card is already centred at its final width on first paint and
+       the deferred tailwind.css does not shift it.
+       The language-switcher wrapper needs the same treatment: `.fixed`/`.top-4`/
+       `.z-20` and the switcher's own `.w-8 .h-8` / `.w-3.5 .h-3.5` are all
+       deferred utilities, so until the swap the wrapper is an in-flow flex
+       sibling of <main> and its width/height-less <svg> paints at the SVG
+       default (~300x150), pushing the card off-centre. Values below are the
+       exact computed values of those utilities, so nothing moves on swap. */
+    body { background: var(--t-bg) !important; color: var(--t-text) !important;
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    body > main { width: 100%; max-width: 28rem; }
+    body > div.fixed { position: fixed; top: 1rem; z-index: 20; }
+    [data-lang-switcher] { width: 2rem; height: 2rem; }
+    [data-lang-switcher] svg { width: .875rem; height: .875rem; }
+    .bg-surface     { background-color: var(--t-surface) !important; }
+    .bg-surf2       { background-color: var(--t-surf2) !important; }
+    .border-border  { border-color: var(--t-border) !important; }
+    .text-text      { color: var(--t-text) !important; }
+    .text-muted     { color: var(--t-muted) !important; }
+    .text-muted2    { color: var(--t-muted2) !important; }
+    [data-theme="dark"] .text-sky, [data-theme="contrast"] .text-sky { color: #7da6f5 !important; }
+    input:not([type=checkbox]):not([type=radio]), select, textarea {
+      background: var(--t-surface) !important;
+      color: var(--t-text) !important;
+      border-color: var(--t-border2) !important;
+    }
+    input::placeholder, textarea::placeholder { color: var(--t-muted) !important; }
+
+    /* Hide placeholder on focus / active across all form inputs and textareas */
+    input:focus::placeholder,
+    textarea:focus::placeholder,
+    input:active::placeholder,
+    textarea:active::placeholder,
+    [data-theme] input:focus::placeholder,
+    [data-theme] textarea:focus::placeholder,
+    [data-theme] input:active::placeholder,
+    [data-theme] textarea:active::placeholder {
+      color: transparent !important;
+      opacity: 0 !important;
+    }
+    input:focus::-webkit-input-placeholder,
+    textarea:focus::-webkit-input-placeholder,
+    input:active::-webkit-input-placeholder,
+    textarea:active::-webkit-input-placeholder,
+    [data-theme] input:focus::-webkit-input-placeholder,
+    [data-theme] textarea:focus::-webkit-input-placeholder,
+    [data-theme] input:active::-webkit-input-placeholder,
+    [data-theme] textarea:active::-webkit-input-placeholder {
+      color: transparent !important;
+      opacity: 0 !important;
+    }
+    input:focus::-moz-placeholder,
+    textarea:focus::-moz-placeholder,
+    input:active::-moz-placeholder,
+    textarea:active::-moz-placeholder,
+    [data-theme] input:focus::-moz-placeholder,
+    [data-theme] textarea:focus::-moz-placeholder,
+    [data-theme] input:active::-moz-placeholder,
+    [data-theme] textarea:active::-moz-placeholder {
+      color: transparent !important;
+      opacity: 0 !important;
+    }
+    *:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+    .rounded-xl, .rounded-2xl, .rounded-3xl { border-radius: 6px !important; }
+    .rounded-lg { border-radius: 4px !important; }
+    .shadow, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: 0 1px 2px rgba(16,24,40,0.06) !important; }
+    .shadow-2xl { box-shadow: 0 12px 32px rgba(16,24,40,0.22) !important; }
+
+    /* Professional gradient hero (deep blue → navy); solid in High Contrast */
+    .auth-hero {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 0;
+      height: 42vh; min-height: 240px;
+      background: linear-gradient(160deg, #0f1f4d 0%, #1e3a8a 55%, #1d4ed8 100%);
+    }
+    [data-theme="dark"] .auth-hero { background: linear-gradient(160deg, #0b1530 0%, #16264f 55%, #1e3a8a 100%); }
+    [data-theme="contrast"] .auth-hero { background: #000; border-bottom: 1px solid var(--t-border2); box-shadow: none; }
+    [data-theme="contrast"] .shadow-2xl { box-shadow: none !important; }
+
+    /* Shared button + form-field primitives — verbatim copy of base.html's
+       blocks. auth_base.html is standalone, so the auth forms would render
+       these classes unstyled without a local copy. Keep in sync with
+       base.html / DESIGN_SYSTEM.md §5. */
+    /* Button hierarchy — DESIGN_SYSTEM.md §5. Single-dash modifiers.
+       -primary fills with the active theme's --t-primary: the same fill as a
+       selected .al-seg segment, so buttons and toggles match on every theme.
+       White text is >=4.6:1 on every theme's primary; contrast's light
+       #93c5fd takes black. Hover darkens with a filter because dark's
+       --t-primary-h is *lighter* (white on it would drop below AA).
+       -danger stays the literal #b91c1c (semantic, not themed, see §10).
+       Heights line up with the other controls: default 40px = .al-field__control
+       / .al-seg--md, -sm 32px = .al-seg--text; mobile.css lifts both to 44px on
+       touch. No hover lift, no box-shadow; the RM-gated :active press in
+       animations.css still applies. */
+    .al-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 40px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--r-control);
+      font: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1.2; vertical-align: middle;
+      cursor: pointer; text-decoration: none; white-space: nowrap;
+      transition: background-color .15s ease, border-color .15s ease, color .15s ease, filter .15s ease;
+      box-sizing: border-box; max-width: 100%;
+    }
+    .al-btn:disabled, .al-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+    .al-btn svg { width: 16px; height: 16px; flex: none; }
+    .al-btn-primary   { background: var(--t-primary); color: #fff; }
+    .al-btn-primary:hover:not(:disabled)   { filter: brightness(.9); }
+    .al-btn-secondary { background: var(--t-surface); color: var(--t-text); border-color: var(--t-border2); }
+    .al-btn-secondary:hover:not(:disabled) { border-color: var(--t-muted); background: var(--t-surf2); }
+    .al-btn-ghost     { background: transparent; color: var(--t-muted2); }
+    .al-btn-ghost:hover:not(:disabled)     { background: var(--t-surf2); color: var(--t-text); }
+    .al-btn-danger    { background: #b91c1c; color: #fff; }
+    .al-btn-danger:hover:not(:disabled)    { filter: brightness(.9); }
+    .al-btn-block { width: 100%; }
+    .al-btn-sm    { min-height: 32px; padding: 5px 10px; gap: 6px; font-size: 0.8125rem; }
+    .al-btn-sm svg { width: 14px; height: 14px; }
+    [data-theme="contrast"] .al-btn-primary { color: #000; }
+    [data-theme="contrast"] .al-btn-danger { outline: 1px solid #fff; outline-offset: -2px; }
+    /* The contrast theme forces every <a> to #93c5fd !important; keep link-styled buttons readable. */
+    [data-theme="contrast"] a.al-btn-primary { color: #000 !important; }
+    [data-theme="contrast"] a.al-btn-danger { color: #fff !important; }
+
+    /* .al-seg — segmented control: one choice out of 2-5 (calendar Month/Agenda,
+       courses grid/list, chat Chats/Requests, grading Pending/Graded, live
+       bandwidth + recording parts, Settings text size/width). DESIGN_SYSTEM.md §5.
+       Two markups, same look:
+         buttons  <div class="al-seg" role="group"><button aria-pressed="true|false">
+         radios   <div class="al-seg" role="radiogroup"> input.al-seg__radio + label
+                  (sibling selector, not :has(), so old Android WebViews work)
+       Selected = solid fill in the active theme's --t-primary (follows dark,
+       children presets, elderly...) with white text; white passes AA on every
+       theme's primary except contrast (#93c5fd), which takes black.
+       Sizes: default = page sizes the segments (icon toggles); --text = 12px
+       compact; --md = 14px, matches inputs/selects. --block = full width,
+       equal segments; --stack = two-line segments (label + .al-seg__sub). */
+    .al-seg { display: inline-flex; border: 1px solid var(--t-border2);
+      border-radius: var(--r-control); background: var(--t-surface); }
+    .al-seg > button, .al-seg > label { display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; position: relative; border: 0; margin: 0; background: transparent; color: var(--t-muted2);
+      cursor: pointer; text-align: center; transition: color .15s ease, background-color .15s ease; }
+    /* no overflow:hidden on the group, so the focus ring is not clipped; round the
+       ends instead (*-of-type so Alpine <template> / radio <input> siblings don't count) */
+    .al-seg > button:first-of-type, .al-seg > label:first-of-type {
+      border-start-start-radius: calc(var(--r-control) - 1px); border-end-start-radius: calc(var(--r-control) - 1px); }
+    .al-seg > button:last-of-type, .al-seg > label:last-of-type {
+      border-start-end-radius: calc(var(--r-control) - 1px); border-end-end-radius: calc(var(--r-control) - 1px); }
+    .al-seg > button:not(:first-of-type), .al-seg > label:not(:first-of-type) { border-inline-start: 1px solid var(--t-border2); }
+    .al-seg > button:not([aria-pressed="true"]):hover,
+    .al-seg > .al-seg__radio:not(:checked) + label:hover { background: var(--t-surf2); color: var(--t-text); }
+    .al-seg > button[aria-pressed="true"],
+    .al-seg > .al-seg__radio:checked + label { background: var(--t-primary); color: #fff; }
+    [data-theme="contrast"] .al-seg > button[aria-pressed="true"],
+    [data-theme="contrast"] .al-seg > .al-seg__radio:checked + label { color: #000; }
+    .al-seg > button:focus-visible,
+    .al-seg > .al-seg__radio:focus-visible + label { outline: 2px solid var(--t-primary); outline-offset: 2px; z-index: 1; }
+    .al-seg__radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+    .al-seg--text > button, .al-seg--text > label { font-size: 12px; font-weight: 600; padding: 6px 14px; min-height: 32px; }
+    .al-seg--sm > button, .al-seg--sm > label { font-size: 13px; font-weight: 500; padding: 6px 12px; min-height: 36px; }
+    .al-seg--md > button, .al-seg--md > label { font-size: 14px; font-weight: 500; padding: 8px 14px; min-height: 40px; }
+    .al-seg--block { display: flex; width: 100%; }
+    .al-seg--block > button, .al-seg--block > label { flex: 1 1 0; min-width: 0; }
+    .al-seg--stack > button, .al-seg--stack > label { flex-direction: column; gap: 2px; padding: 10px 8px; font-size: 12px; font-weight: 600; }
+    .al-seg__sub { display: block; font-size: 11px; font-weight: 400; opacity: .85; }
+    /* count badge on a segment: ringed in the surface colour so it reads on the fill too */
+    .al-seg__badge { position: absolute; top: -7px; inset-inline-end: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: 999px; background: var(--t-primary); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px;
+      box-shadow: 0 0 0 2px var(--t-surface); }
+    [data-theme="contrast"] .al-seg__badge { color: #000; }
+    @media (pointer: coarse) { .al-seg > button, .al-seg > label { min-height: 44px; } }
+    @media (prefers-reduced-motion: reduce) { .al-seg > button, .al-seg > label { transition: none; } }
+    html[data-motion="reduce"] .al-seg > button, html[data-motion="reduce"] .al-seg > label { transition: none; }
+
+    /* .al-switch — on/off switch (DESIGN_SYSTEM.md §5):
+         <button type="button" class="al-switch" role="switch" aria-checked="true|false">
+           <span class="al-switch__track" aria-hidden="true"></span></button>
+       44px hit area around a 52x30 track (WCAG 2.5.8). "On" fills with the
+       theme's --t-primary, the same fill as a selected .al-seg segment. */
+    .al-switch { display: inline-flex; align-items: center; justify-content: center;
+                 min-width: 66px; min-height: 44px; padding: 0; border: 0; background: none;
+                 border-radius: 999px; cursor: pointer; flex-shrink: 0; }
+    .al-switch:disabled { cursor: progress; opacity: .6; }
+    .al-switch__track { position: relative; width: 52px; height: 30px; border-radius: 999px;
+                        background: var(--t-border2); transition: background-color .2s ease; }
+    .al-switch__track::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px;
+                               width: 24px; height: 24px; border-radius: 50%; background: #fff;
+                               box-shadow: 0 1px 3px rgba(0,0,0,.3);
+                               transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
+    .al-switch[aria-checked="true"] .al-switch__track { background: var(--t-primary); }
+    .al-switch[aria-checked="true"] .al-switch__track::after { transform: translateX(22px); }
+    [dir="rtl"] .al-switch[aria-checked="true"] .al-switch__track::after { transform: translateX(-22px); }
+    .al-switch:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+    html[data-theme="contrast"] .al-switch__track { outline: 2px solid var(--t-text); }
+    html[data-theme="contrast"] .al-switch[aria-checked="true"] .al-switch__track::after { background: #000; }
+    @media (prefers-reduced-motion: reduce) { .al-switch__track, .al-switch__track::after { transition: none; } }
+    html[data-motion="reduce"] .al-switch__track, html[data-motion="reduce"] .al-switch__track::after { transition: none; }
+    /* Native checkboxes / radios / ranges tick in the theme accent too. */
+    input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--t-primary); }
+
+    /* Form field — DESIGN_SYSTEM.md §5. label-above + control + hint/error slot.
+       Focus is the global *:focus-visible + the input:focus emphasis above;
+       never add focus:outline-none on a control. */
+    .al-field { margin-bottom: 16px; }
+    .al-field__label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--t-muted2); margin-bottom: 6px; }
+    .al-field__req { color: var(--t-error); }
+    .al-field__control {
+      width: 100%; padding: 9px 12px;
+      background: var(--t-input-bg); color: var(--t-text);
+      border: 1px solid var(--t-border2); border-radius: var(--r-control);
+      font: inherit; font-size: 0.875rem;
+    }
+    .al-field__control::placeholder { color: var(--t-muted); }
+    .al-field__hint  { font-size: 0.75rem; color: var(--t-muted); margin-top: 4px; }
+    .al-field__error { font-size: 0.75rem; color: var(--t-error); margin-top: 4px; }
+    .al-field__control[aria-invalid="true"], .al-field__control.field-invalid { border-color: var(--t-error); }
+  </style>
+  <style>
+    /* Phones: the Home and theme/language buttons are fixed in the top corners.
+       Start the page below them so they never sit on the logo, and give the
+       card a phone-sized inner padding. */
+    @media (max-width: 640px) {
+      body > main.al-auth-main { padding-top: 52px; }
+      body > main.al-auth-main > .text-center.mb-8 { margin-bottom: 20px; }
+      body > main.al-auth-main .al-auth-card { padding: 22px 18px; border-radius: 14px; }
+    }
+  </style>
+  <!-- Motion & micro-interaction layer (respects prefers-reduced-motion + manual toggle) -->
+  <link rel="stylesheet" href="/static/css/animations.css?v=5" />
+</head>
+<body class="bg-bg text-text font-body antialiased min-h-screen flex items-center justify-center p-4">
+
+  <div class="auth-hero" aria-hidden="true"></div>
+
+  <!-- Home button (top corner, above the hero) -->
+  <div class="fixed top-4 z-20" style="inset-inline-start:1rem">
+    <a href="/" class="al-auth-home inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 active:bg-white/30 border border-white/20 rounded-lg backdrop-blur-sm transition-all"
+       aria-label="{% trans 'Go to home page' %}">
+      <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+      </svg>
+      <span>{% trans "Home" %}</span>
+    </a>
+  </div>
+
+  <!-- Top navigation controls (theme + language) -->
+  <div class="fixed top-4 z-20 flex items-center gap-2" style="inset-inline-end:1rem">
+    <!-- Theme picker dropdown -->
+    <div class="relative al-theme-auth" x-data="authThemeMenu()" @keydown.escape.window="open = false" @click.outside="open = false">
+      <button type="button" @click="open = !open"
+              class="auth-theme-picker w-8 h-8 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
+              data-tip="{% trans 'Theme & background' %}" aria-label="{% trans 'Change theme & background' %}" :aria-expanded="open ? 'true' : 'false'">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+      </button>
+
+      <div x-show="open" x-cloak
+           class="menu-pop absolute right-0 mt-2 w-48 rounded-lg border border-border z-50 overflow-hidden shadow-xl"
+           style="background: var(--t-surface)">
+        <div class="px-3 py-2 border-b text-[11px] font-semibold uppercase tracking-wider"
+             style="border-color: var(--t-border); color: var(--t-muted)">{% trans "Theme & Background" %}</div>
+        <div role="group" aria-label="{% trans 'Theme' %}">
+          <template x-for="t in themes" :key="t.id">
+            <button type="button" class="w-full flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-surf2 transition-colors"
+                    :style="themePref === t.id ? 'color: var(--t-primary); font-weight: 600;' : 'color: var(--t-text);'"
+                    @click="setTheme(t.id)">
+              <span class="flex-1 text-xs" x-text="t.label"></span>
+              <svg x-show="themePref === t.id" class="w-3.5 h-3.5 shrink-0" style="color: var(--t-primary)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/>
+              </svg>
+            </button>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    {% include "partials/language_switcher.html" %}
+  </div>
+
+  <main class="al-auth-main relative z-10 w-full max-w-md anim-fade-up">
+    <!-- Logo -->
+    <div class="text-center mb-8">
+      <a href="/" class="inline-flex items-center gap-2.5">
+        {% if platform_logo_url %}
+        <img src="{{ platform_logo_url }}" alt="PassMark Online" class="al-brand-logo"
+             style="height:40px;width:auto;max-width:144px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,0.92);padding:4px">
+        {% else %}
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white font-display font-bold text-base
+                    border border-white/20" style="background: rgba(255,255,255,0.12)">P</div>
+        {% endif %}
+        <span class="font-display font-bold text-lg text-white">
+          PassMark <span class="font-normal" style="color:rgba(255,255,255,0.75)">Online</span>
+        </span>
+      </a>
+    </div>
+
+    {% block content %}{% endblock %}
+
+    <p class="text-center text-xs text-muted mt-6 flex items-center justify-center gap-3 flex-wrap">
+      <span class="inline-flex items-center gap-1.5">
+        <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        {% trans "Encrypted connection" %}
+      </span>
+      <span>·</span>
+      <span>{% trans "PassMark Online · West Africa Exam Practice & Assessment Cloud" %}</span>
+    </p>
+  </main>
+
+  {# Popups go here, outside <main>: its entrance animation transforms it, which would anchor position:fixed children to the card. #}
+  {% block overlays %}{% endblock %}
+
+  <script>
+    const Auth = {
+      getToken()    { return localStorage.getItem('access_token'); },
+      getRefresh()  { return localStorage.getItem('refresh_token'); },
+      setTokens(a, r) { localStorage.setItem('access_token', a); localStorage.setItem('refresh_token', r); },
+      // Random per-browser id for "new device" detection. Not a credential and
+      // not per-user: it survives sign-out so the same browser stays recognised.
+      deviceToken() {
+        try {
+          let d = localStorage.getItem('al-device-id');
+          if (!d) {
+            d = (crypto.randomUUID ? crypto.randomUUID()
+                 : Date.now().toString(16) + Math.random().toString(16).slice(2));
+            localStorage.setItem('al-device-id', d);
+          }
+          return d;
+        } catch { return ''; }
+      },
+      setUser(u)    { localStorage.setItem('user', JSON.stringify(u)); },
+      clear() {
+        ['access_token', 'refresh_token', 'user', 'al-org-name'].forEach(k => {
+          try { localStorage.removeItem(k); } catch {}
+        });
+        document.cookie = 'al_access=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+      },
+      isTokenExpired(token) {
+        if (!token) return true;
+        try {
+          const parts = token.split('.');
+          if (parts.length !== 3) return true;
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          if (!payload.exp) return false;
+          return Date.now() >= payload.exp * 1000;
+        } catch {
+          return true;
+        }
+      },
+      isLoggedIn() {
+        const t = this.getToken();
+        if (!t) return false;
+        if (this.isTokenExpired(t)) {
+          this.clear();
+          return false;
+        }
+        return true;
+      },
+    };
+
+    function authThemeMenu() {
+      return {
+        open: false,
+        themePref: (function() {
+          try {
+            var t = localStorage.getItem('al-theme') || 'system';
+            return (t === 'dim' || t === 'midnight') ? 'dark' : t;
+          } catch (e) {
+            return 'system';
+          }
+        })(),
+        themes: [
+          { id: 'system', label: (window.gettext ? gettext('Default (System)') : 'Default (System)') },
+          { id: 'light', label: (window.gettext ? gettext('Light') : 'Light') },
+          { id: 'dark', label: (window.gettext ? gettext('Dark') : 'Dark') },
+          { id: 'contrast', label: (window.gettext ? gettext('High Contrast') : 'High Contrast') },
+        ],
+        setTheme(id) {
+          this.themePref = id;
+          try { localStorage.setItem('al-theme', id); } catch (e) {}
+          var resolved = id;
+          if (id === 'system') {
+            resolved = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+          }
+          document.documentElement.setAttribute('data-theme', resolved);
+          this.open = false;
+        }
+      };
+    }
+  </script>
+  {% block extra_js %}{% endblock %}
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('[id^="djdt"],[id^="djDebug"],[class*="djDebug"]').forEach(el => el.remove());
+    });
+  </script>
+</body>
+</html>

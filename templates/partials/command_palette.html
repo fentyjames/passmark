@@ -1,0 +1,202 @@
+{% load i18n al_i18n %}
+{% comment %}
+PassMark Online Universal Command Palette — Ctrl+K
+Search exam pages, run actions, find standalone exam quizzes.
+{% endcomment %}
+
+{% trans "Dashboard" as t_cp_dashboard %}
+{% trans "CBT Exam Hall" as t_cp_cbt %}
+{% trans "Exam Quizzes" as t_cp_quizzes %}
+{% trans "Free Guest Mock Exam" as t_cp_free %}
+{% trans "Performance & Reports" as t_cp_reports %}
+{% trans "Plans & Pricing" as t_cp_pricing %}
+{% trans "Subscriptions & Redeem Code" as t_cp_billing %}
+{% trans "Quiz Authoring Console" as t_cp_teach_quizzes %}
+{% trans "Cohort Exam Reports" as t_cp_cohort_reports %}
+{% trans "Exam Question Bank" as t_cp_exam_bank %}
+{% trans "Billing & Manual Verification" as t_cp_admin_billing %}
+{% trans "Payment Gateways" as t_cp_admin_gateways %}
+{% trans "Notifications" as t_cp_notifications %}
+{% trans "Profile" as t_cp_profile %}
+{% trans "Settings" as t_cp_settings %}
+{% trans "Pages" as t_cp_grp_pages %}
+{% trans "Actions" as t_cp_grp_actions %}
+{% trans "Quizzes" as t_cp_grp_quizzes %}
+{% trans "Toggle focus mode" as t_cp_focus %}
+{% trans "Toggle context panel" as t_cp_ctx %}
+{% trans "Toggle sidebar" as t_cp_sidebar %}
+{% trans "Theme: System" as t_cp_theme_system %}
+{% trans "Theme: Light" as t_cp_theme_light %}
+{% trans "Theme: Dark" as t_cp_theme_dark %}
+{% trans "Theme: High Contrast" as t_cp_theme_contrast %}
+{% trans "Text size: larger" as t_cp_text_larger %}
+{% trans "Text size: smaller" as t_cp_text_smaller %}
+{% trans "Enable animations" as t_cp_anim_on %}
+{% trans "Reduce motion" as t_cp_anim_off %}
+{% trans "Sign out" as t_cp_signout %}
+{% trans "quiz" as t_cp_quiz_kind %}
+{% i18n_script "al-palette-i18n" dashboard=t_cp_dashboard cbt=t_cp_cbt quizzes=t_cp_quizzes freeExam=t_cp_free reports=t_cp_reports pricing=t_cp_pricing billing=t_cp_billing teachQuizzes=t_cp_teach_quizzes cohortReports=t_cp_cohort_reports examBank=t_cp_exam_bank adminBilling=t_cp_admin_billing adminGateways=t_cp_admin_gateways notifications=t_cp_notifications profile=t_cp_profile settings=t_cp_settings grpPages=t_cp_grp_pages grpActions=t_cp_grp_actions grpQuizzes=t_cp_grp_quizzes focus=t_cp_focus ctx=t_cp_ctx sidebar=t_cp_sidebar themeSystem=t_cp_theme_system themeLight=t_cp_theme_light themeDark=t_cp_theme_dark themeContrast=t_cp_theme_contrast textLarger=t_cp_text_larger textSmaller=t_cp_text_smaller animOn=t_cp_anim_on animOff=t_cp_anim_off signOut=t_cp_signout quizKind=t_cp_quiz_kind %}
+
+<div x-data="commandPalette()"
+     x-init="i18n = JSON.parse(document.getElementById('al-palette-i18n').textContent)"
+     @al:palette.window="show()"
+     @keydown.escape.window="open = false">
+
+  <div x-show="open" x-cloak id="al-palette-backdrop"
+       x-transition.opacity.duration.150ms
+       @click.self="open = false"
+       role="dialog" aria-modal="true" aria-label="{% trans 'Command palette' %}">
+
+    <div id="al-palette" @keydown.arrow-down.prevent="move(1)"
+         @keydown.arrow-up.prevent="move(-1)"
+         @keydown.enter.prevent="run(selected)">
+
+      <div class="flex items-center gap-3 px-4 py-3 border-b" style="border-color: var(--t-border)">
+        <svg class="w-4 h-4 shrink-0" style="color: var(--t-muted)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input x-ref="input" x-model="query" @input="onInput()"
+               type="text" placeholder="{% trans 'Search exams, quizzes, pages, actions…' %}"
+               class="flex-1 bg-transparent outline-none text-sm"
+               style="color: var(--t-text)"
+               aria-label="{% trans 'Search' %}" autocomplete="off" spellcheck="false" />
+        <button @click="open = false" class="pal-kbd" aria-label="{% trans 'Close' %}">Esc</button>
+      </div>
+
+      <div class="max-h-[50vh] overflow-y-auto py-1" x-ref="list">
+        <template x-for="(item, i) in results" :key="i">
+          <div>
+            <div x-show="i === 0 || results[i-1].group !== item.group"
+                 class="px-4 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider"
+                 style="color: var(--t-muted)" x-text="item.group"></div>
+            <div class="pal-item" :class="i === selected ? 'selected' : ''"
+                 @click="run(i)" @mouseenter="selected = i" role="option"
+                 :aria-selected="i === selected">
+              <span class="flex-1 truncate" x-text="item.label"></span>
+              <span x-show="item.sub" class="text-[10px] truncate max-w-32" style="color: var(--t-muted)" x-text="item.sub"></span>
+              <span x-show="item.kbd" class="pal-kbd" x-text="item.kbd"></span>
+            </div>
+          </div>
+        </template>
+
+        <div x-show="results.length === 0" class="px-4 py-8 text-center text-sm" style="color: var(--t-muted)">
+          <span x-show="!searching">{% trans "No results for" %} "<span x-text="query"></span>"</span>
+          <span x-show="searching">{% trans "Searching…" %}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 px-4 py-2 border-t text-[10px]"
+           style="border-color: var(--t-border); color: var(--t-muted)">
+        <span><span class="pal-kbd">↑↓</span> {% trans "navigate" %}</span>
+        <span><span class="pal-kbd">↵</span> {% trans "select" %}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function commandPalette() {
+    return {
+      open: false,
+      query: '',
+      selected: 0,
+      searching: false,
+      quizHits: [],
+      debounce: null,
+      i18n: {},
+
+      get pages() {
+        return [
+          { label: this.i18n.dashboard,      href: '/dashboard/' },
+          { label: this.i18n.cbt,            href: '/exams/practice/' },
+          { label: this.i18n.quizzes,        href: '/quizzes/' },
+          { label: this.i18n.freeExam,       href: '/exams/free/' },
+          { label: this.i18n.reports,        href: '/reports/' },
+          { label: this.i18n.pricing,        href: '/pricing/' },
+          { label: this.i18n.billing,        href: '/billing/' },
+          { label: this.i18n.teachQuizzes,   href: '/teach/quizzes/', roles: ['teacher', 'admin', 'superadmin'] },
+          { label: this.i18n.cohortReports,  href: '/exams/reports/', roles: ['teacher', 'admin', 'superadmin'] },
+          { label: this.i18n.examBank,       href: '/admin-tools/exam-bank/', roles: ['exam_reviewer', 'admin', 'superadmin'] },
+          { label: this.i18n.adminBilling,   href: '/admin-tools/billing/', roles: ['admin', 'superadmin'] },
+          { label: this.i18n.adminGateways,  href: '/admin-tools/billing/gateways/', roles: ['superadmin'] },
+          { label: this.i18n.notifications,  href: '/notifications/' },
+          { label: this.i18n.profile,        href: '/profile/' },
+          { label: this.i18n.settings,       href: '/settings/' },
+        ].filter(p => !p.roles || p.roles.includes(document.documentElement.getAttribute('data-role') || ''));
+      },
+
+      show() {
+        this.open = true;
+        this.query = '';
+        this.quizHits = [];
+        this.selected = 0;
+        this.$nextTick(() => this.$refs.input.focus());
+      },
+
+      get actions() {
+        return [
+          { label: this.i18n.focus,         kbd: 'Ctrl+Shift+F', act: () => this.toggleFocusMode() },
+          { label: this.i18n.ctx,           act: () => this.toggleContext() },
+          { label: this.i18n.sidebar,       act: () => this.toggleCollapse() },
+          { label: this.i18n.themeSystem,   act: () => this.setTheme('system') },
+          { label: this.i18n.themeLight,    act: () => this.setTheme('light') },
+          { label: this.i18n.themeDark,     act: () => this.setTheme('dark') },
+          { label: this.i18n.themeContrast, act: () => this.setTheme('contrast') },
+          { label: this.i18n.textLarger,    act: () => this.stepFontSize(1) },
+          { label: this.i18n.textSmaller,   act: () => this.stepFontSize(-1) },
+          { label: this.reduceMotion ? this.i18n.animOn : this.i18n.animOff, act: () => this.toggleMotion() },
+          { label: this.i18n.signOut,       act: () => this.logout() },
+        ];
+      },
+
+      get results() {
+        const q = this.query.trim().toLowerCase();
+        const match = (s) => !q || (s || '').toLowerCase().includes(q);
+        const out = [];
+        this.pages.forEach(p => { if (match(p.label)) out.push({ ...p, group: this.i18n.grpPages }); });
+        this.actions.forEach(a => { if (match(a.label)) out.push({ ...a, group: this.i18n.grpActions }); });
+        this.quizHits.forEach(c => out.push({ ...c, group: this.i18n.grpQuizzes }));
+        return out;
+      },
+
+      onInput() {
+        this.selected = 0;
+        clearTimeout(this.debounce);
+        const q = this.query.trim();
+        if (q.length < 2) { this.quizHits = []; return; }
+        this.debounce = setTimeout(() => this.searchQuizzes(q), 250);
+      },
+
+      async searchQuizzes(q) {
+        this.searching = true;
+        try {
+          const res = await Auth.apiFetch('/api/v1/quizzes/?search=' + encodeURIComponent(q) + '&page_size=5');
+          if (res && res.ok) {
+            const d = await res.json();
+            this.quizHits = (d.results || d).map(c => ({
+              label: c.title,
+              sub: [c.exam_type, c.subject].filter(Boolean).join(' · ') || this.i18n.quizKind,
+              href: '/quizzes/' + c.id + '/',
+            }));
+          }
+        } catch { this.quizHits = []; }
+        this.searching = false;
+      },
+
+      move(dir) {
+        if (!this.results.length) return;
+        this.selected = (this.selected + dir + this.results.length) % this.results.length;
+        this.$nextTick(() => {
+          const el = this.$refs.list.querySelectorAll('.pal-item')[this.selected];
+          if (el) el.scrollIntoView({ block: 'nearest' });
+        });
+      },
+
+      run(i) {
+        const item = this.results[i];
+        if (!item) return;
+        this.open = false;
+        if (item.href) { window.location.href = item.href; return; }
+        if (item.act) item.act();
+      },
+    };
+  }
+</script>

@@ -1,0 +1,115 @@
+# Self-hosted Jitsi Meet with JWT auth, trimmed from the official
+# jitsi/docker-jitsi-meet stack (https://github.com/jitsi/docker-jitsi-meet).
+# Pin `image` tags to a specific stable release in production instead of latest.
+#
+#   cp .env.example .env   # then fill in secrets (see README.md)
+#   docker compose up -d
+#
+# Only authenticated users carrying a valid JWT (issued by Django at
+# /api/v1/meetings/<slug>/token/) can enter a room.
+
+services:
+  # Frontend (Jitsi Meet web UI + Prosody-backed config).
+  web:
+    image: jitsi/web:stable
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT}:80"
+      - "${HTTPS_PORT}:443"
+    volumes:
+      - ${CONFIG}/web:/config:Z
+      - ${CONFIG}/web/crontabs:/var/spool/cron/crontabs:Z
+      - ${CONFIG}/transcripts:/usr/share/jitsi-meet/transcripts:Z
+    environment:
+      - PUBLIC_URL
+      - TZ
+      - ENABLE_AUTH
+      - ENABLE_GUESTS
+      - AUTH_TYPE
+      - JWT_APP_ID
+      - JWT_APP_SECRET
+      - JWT_ACCEPTED_ISSUERS
+      - JWT_ACCEPTED_AUDIENCES
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_BOSH_URL_BASE=http://prosody:5280
+      - XMPP_GUEST_DOMAIN=guest.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+    depends_on:
+      - prosody
+
+  # XMPP server — this is where JWT tokens are validated.
+  prosody:
+    image: jitsi/prosody:stable
+    restart: unless-stopped
+    expose:
+      - "5222"
+      - "5269"
+      - "5280"
+      - "5347"
+    volumes:
+      - ${CONFIG}/prosody/config:/config:Z
+      - ${CONFIG}/prosody/prosody-plugins-custom:/prosody-plugins-custom:Z
+    environment:
+      - TZ
+      - ENABLE_AUTH
+      - ENABLE_GUESTS
+      - AUTH_TYPE
+      - JWT_APP_ID
+      - JWT_APP_SECRET
+      - JWT_ACCEPTED_ISSUERS
+      - JWT_ACCEPTED_AUDIENCES
+      - XMPP_MUC_MODULES
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_GUEST_DOMAIN=guest.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - JICOFO_COMPONENT_SECRET
+      - JICOFO_AUTH_DOMAIN=auth.meet.jitsi
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD
+      - JVB_AUTH_DOMAIN=auth.meet.jitsi
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD
+
+  # Conference focus.
+  jicofo:
+    image: jitsi/jicofo:stable
+    restart: unless-stopped
+    volumes:
+      - ${CONFIG}/jicofo:/config:Z
+    environment:
+      - TZ
+      - ENABLE_AUTH
+      - ENABLE_AUTO_OWNER
+      - JICOFO_ENABLE_AUTH
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=prosody
+      - JICOFO_COMPONENT_SECRET
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD
+    depends_on:
+      - prosody
+
+  # Video bridge (media plane).
+  jvb:
+    image: jitsi/jvb:stable
+    restart: unless-stopped
+    ports:
+      - "${JVB_PORT}:${JVB_PORT}/udp"
+    volumes:
+      - ${CONFIG}/jvb:/config:Z
+    environment:
+      - TZ
+      - DOCKER_HOST_ADDRESS
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=prosody
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD
+      - JVB_PORT=${JVB_PORT}
+    depends_on:
+      - prosody
