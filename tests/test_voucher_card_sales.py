@@ -198,3 +198,77 @@ def test_unsold_stock_blocked_until_sold_and_auto_deactivates_upon_use():
     with pytest.raises(access_codes.CodeError) as exc3:
         access_codes.reactivate(admin, code_row)
     assert exc3.value.code == 'code_used_up' and exc3.value.http == 409
+
+
+import fitz  # PyMuPDF
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+
+from apps.exambank.services import code_exports
+
+
+@pytest.mark.django_db
+def test_complimentary_card_single_pdf_dimensions_visible_code_and_qr():
+    sales = User.objects.create_user(email='pdfsales@passmark.test', password='x', role='sales', first_name='P', last_name='S')
+    row, plain = access_codes.create(
+        sales,
+        sale_price='2.00',
+        sale_currency='SLE',
+        payment_method='cash',
+        label='Sierra Leone Single-Exam Quick Pass',
+        exam_types=['WASSCE', 'BECE'],
+        valid_days=30,
+    )
+    qs = ExamAccessCode.objects.filter(pk=row.pk)
+    pdf_bytes = code_exports.codes_to_pdf(
+        qs,
+        actor=sales,
+        mode='vouchers',
+        plains={row.pk: plain},
+        card_layout='single',
+        base_url='https://passmark.online',
+    )
+    assert pdf_bytes.startswith(b'%PDF-')
+    doc = fitz.open(stream=pdf_bytes, filetype='pdf')
+    assert doc.page_count == 1
+    page = doc[0]
+    # Verify exact complimentary card dimensions: 85mm x 55mm (within 1pt rounding)
+    assert abs(page.rect.width - (85 * mm)) < 1.0
+    assert abs(page.rect.height - (55 * mm)) < 1.0
+    text = page.get_text()
+    assert plain in text
+    assert 'SLE 2.00' in text
+    assert 'SCAN TO REDEEM' in text
+    # Verify embedded QR code raster image exists on the card
+    assert len(page.get_images()) >= 1
+
+
+@pytest.mark.django_db
+def test_complimentary_card_a4_sheet_pdf_paginates_8_cards_per_page():
+    admin = User.objects.create_user(email='pdfadm@passmark.test', password='x', role='admin', first_name='A', last_name='P')
+    results = access_codes.bulk_create(
+        admin,
+        count=10,
+        sale_status='unsold',
+        sale_price='2.00',
+        sale_currency='SLE',
+        label='School Voucher Pack',
+    )
+    plains = {r.pk: p for r, p in results}
+    qs = ExamAccessCode.objects.filter(pk__in=list(plains))
+    pdf_bytes = code_exports.codes_to_pdf(
+        qs,
+        actor=admin,
+        mode='vouchers',
+        plains=plains,
+        card_layout='sheet',
+        base_url='https://passmark.online',
+    )
+    doc = fitz.open(stream=pdf_bytes, filetype='pdf')
+    # 8 complimentary cards (2x4) on page 1 + 2 cards on page 2 = 2 A4 pages
+    assert doc.page_count == 2
+    assert abs(doc[0].rect.width - A4[0]) < 1.0
+    assert abs(doc[0].rect.height - A4[1]) < 1.0
+    full_text = doc[0].get_text() + '\n' + doc[1].get_text()
+    for plain in plains.values():
+        assert plain in full_text
