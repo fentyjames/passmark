@@ -51,6 +51,20 @@ CACHES = {
     }
 }
 
+# Multi-worker ASGI: the in-memory layer from base.py only reaches sockets in
+# the same process, so revoking a session (accounts/sessions._close_sockets ->
+# group_send) would leave its WebSockets open in the other workers.
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [env('CHANNEL_REDIS_URL', default=env('REDIS_URL', default='redis://redis:6379/0'))],
+            'capacity': 1500,
+            'expiry': 60,
+        },
+    }
+}
+
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BEAT_SCHEDULE = {

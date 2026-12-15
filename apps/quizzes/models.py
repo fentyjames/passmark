@@ -317,39 +317,43 @@ class QuizAttempt(models.Model):
         now = now or timezone.now()
         return now > deadline + timedelta(seconds=self.SUBMIT_GRACE_SECONDS)
 
+    @staticmethod
+    def auto_points(question, answer_data) -> float:
+        """Points the auto-grader awards for one question (0 for manual types)."""
+        student_answer = str(answer_data.get('answer', '') if isinstance(answer_data, dict) else (answer_data or ''))
+        points = float(question.points)
+
+        if question.question_type in [Question.TYPE_MULTIPLE_CHOICE, Question.TYPE_TRUE_FALSE]:
+            correct = any(
+                opt.get('text') == student_answer and opt.get('is_correct')
+                for opt in (question.options or [])
+                if isinstance(opt, dict)
+            )
+            return points if correct else 0.0
+        if question.question_type in [Question.TYPE_SHORT_ANSWER, Question.TYPE_FILL_BLANK]:
+            # A blank key (common on short items imported from the exam
+            # bank) must never match a blank answer: such items are left
+            # for manual grading instead of awarding free marks.
+            key = ' '.join((question.correct_answer or '').lower().split())
+            given = ' '.join(student_answer.lower().split())
+            return points if key and given == key else 0.0
+        if question.question_type == Question.TYPE_MATCHING:
+            expected_pairs = (question.rubric or {}).get('pairs') if isinstance(question.rubric, dict) else None
+            given_pairs = answer_data.get('pairs') if isinstance(answer_data, dict) else None
+            if isinstance(expected_pairs, dict) and expected_pairs and isinstance(given_pairs, dict):
+                norm_exp = {str(k).strip().lower(): str(v).strip().lower() for k, v in expected_pairs.items()}
+                norm_giv = {str(k).strip().lower(): str(v).strip().lower() for k, v in given_pairs.items()}
+                if norm_exp == norm_giv:
+                    return points
+        return 0.0
+
     def calculate_score(self):
         total_points = 0
         earned_points = 0
 
         for question in self.quiz.questions.filter(is_active=True):
             total_points += float(question.points)
-            answer_data = self.answers.get(str(question.id), {})
-            student_answer = str(answer_data.get('answer', '') if isinstance(answer_data, dict) else answer_data)
-
-            if question.question_type in [Question.TYPE_MULTIPLE_CHOICE, Question.TYPE_TRUE_FALSE]:
-                correct = any(
-                    opt.get('text') == student_answer and opt.get('is_correct')
-                    for opt in (question.options or [])
-                    if isinstance(opt, dict)
-                )
-                if correct:
-                    earned_points += float(question.points)
-            elif question.question_type in [Question.TYPE_SHORT_ANSWER, Question.TYPE_FILL_BLANK]:
-                # A blank key (common on short items imported from the exam
-                # bank) must never match a blank answer: such items are left
-                # for manual grading instead of awarding free marks.
-                key = ' '.join((question.correct_answer or '').lower().split())
-                given = ' '.join(student_answer.lower().split())
-                if key and given == key:
-                    earned_points += float(question.points)
-            elif question.question_type == Question.TYPE_MATCHING:
-                expected_pairs = (question.rubric or {}).get('pairs') if isinstance(question.rubric, dict) else None
-                given_pairs = answer_data.get('pairs') if isinstance(answer_data, dict) else None
-                if isinstance(expected_pairs, dict) and expected_pairs and isinstance(given_pairs, dict):
-                    norm_exp = {str(k).strip().lower(): str(v).strip().lower() for k, v in expected_pairs.items()}
-                    norm_giv = {str(k).strip().lower(): str(v).strip().lower() for k, v in given_pairs.items()}
-                    if norm_exp == norm_giv:
-                        earned_points += float(question.points)
+            earned_points += self.auto_points(question, self.answers.get(str(question.id), {}))
 
         self.score = earned_points
         self.max_score = total_points

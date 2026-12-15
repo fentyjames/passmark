@@ -300,7 +300,13 @@ class QuizViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        attempt.answers = serializer.validated_data['answers']
+        # Marks are server-owned: strip any client-supplied score/max_score so a
+        # later manual-grading recompute can't pick them up.
+        attempt.answers = {
+            qid: ({k: v for k, v in entry.items() if k not in ('score', 'max_score')}
+                  if isinstance(entry, dict) else entry)
+            for qid, entry in (serializer.validated_data['answers'] or {}).items()
+        }
         # Never trust the client clock beyond the server's own elapsed time.
         attempt.time_spent_seconds = min(int(client_spent), elapsed) if attempt.started_at else int(client_spent)
         attempt.calculate_score()
@@ -395,25 +401,46 @@ class QuizAttemptViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = QuizGradeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        if attempt.status not in (QuizAttempt.STATUS_COMPLETED, QuizAttempt.STATUS_GRADED):
+            return Response(
+                {'detail': _('Only submitted attempts can be graded.'), 'error_type': 'attempt_not_submitted',
+                 'status_code': 400, 'errors': {}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         question_scores = serializer.validated_data.get('question_scores', {})
-        current_score = float(attempt.score or 0)
+        questions = {str(q.id): q for q in attempt.quiz.questions.filter(is_active=True)}
         answers = dict(attempt.answers or {})
+        errors = {}
         for qid, score in question_scores.items():
-            try:
-                question = Question.objects.get(id=qid, quiz=attempt.quiz)
-                entry = answers.get(str(qid))
-                if not isinstance(entry, dict):
-                    entry = {'answer': '' if entry is None else str(entry)}
-                else:
-                    entry = dict(entry)
-                prev_q_score = float(entry['score']) if ('score' in entry and entry['score'] is not None) else 0.0
-                entry['score'] = float(score)
-                entry['max_score'] = float(question.points)
-                answers[str(qid)] = entry
-                current_score += float(score) - prev_q_score
-            except Question.DoesNotExist:
+            question = questions.get(str(qid))
+            if question is None:
                 continue
+            if not (0 <= float(score) <= float(question.points)):
+                errors[str(qid)] = [_('Score must be between 0 and %(max)s.') % {'max': question.points}]
+                continue
+            entry = answers.get(str(qid))
+            entry = dict(entry) if isinstance(entry, dict) else {'answer': '' if entry is None else str(entry)}
+            entry['score'] = float(score)
+            entry['max_score'] = float(question.points)
+            answers[str(qid)] = entry
+        if errors:
+            return Response(
+                {'detail': _('Some scores are out of range.'), 'error_type': 'validation_error',
+                 'status_code': 400, 'errors': errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         attempt.answers = answers
+
+        # Recompute from scratch: a manual mark replaces that question's
+        # auto mark (never adds to it), so regrading is idempotent.
+        current_score = 0.0
+        for qid, question in questions.items():
+            entry = answers.get(qid, {})
+            if isinstance(entry, dict) and entry.get('score') is not None:
+                current_score += float(entry['score'])
+            else:
+                current_score += QuizAttempt.auto_points(question, entry)
 
         attempt.score = current_score
         if attempt.max_score > 0:

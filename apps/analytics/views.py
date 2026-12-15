@@ -9,7 +9,10 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.accounts.permissions import IsAdminOrAbove, IsTeacherOrAbove
+from rest_framework.permissions import BasePermission
+
+from apps.accounts.audit_chain import record_admin_action
+from apps.accounts.permissions import IsAdminOrAbove, IsTeacherOrAbove, can_manage_platform_config
 from .models import DailyAnalytics, SystemConfig
 from .serializers import DailyAnalyticsSerializer, SystemConfigSerializer
 
@@ -274,8 +277,37 @@ class AnalyticsViewSet(viewsets.ReadOnlyModelViewSet):
         })
 
 
+class CanManagePlatformConfig(BasePermission):
+    """Same rule as the /admin-tools/system-config/ page: platform-wide config
+    is never editable by an institution's own admin."""
+
+    def has_permission(self, request, view):
+        return can_manage_platform_config(request.user)
+
+
 class SystemConfigViewSet(viewsets.ModelViewSet):
     queryset = SystemConfig.objects.filter(is_active=True).exclude(key__startswith='security.').order_by('key')
     serializer_class = SystemConfigSerializer
-    permission_classes = [IsAdminOrAbove]
+    permission_classes = [IsAdminOrAbove, CanManagePlatformConfig]
     lookup_field = 'key'
+    # Keys are dotted ('accessibility.default_font_size'); DRF's default
+    # lookup regex excludes '.', which made every detail URL a 404.
+    lookup_value_regex = r'[^/]+'
+
+    # Privileged platform mutations go on the tamper-evident audit chain (CLAUDE.md §0.8).
+    def perform_create(self, serializer):
+        row = serializer.save()
+        record_admin_action(self.request.user, 'SYSTEM_CONFIG_CREATE', 'system_config', row.key,
+                            after={'value': row.value}, request=self.request)
+
+    def perform_update(self, serializer):
+        before = {'value': serializer.instance.value}
+        row = serializer.save()
+        record_admin_action(self.request.user, 'SYSTEM_CONFIG_UPDATE', 'system_config', row.key,
+                            before=before, after={'value': row.value}, request=self.request)
+
+    def perform_destroy(self, instance):
+        key, before = instance.key, {'value': instance.value}
+        instance.delete()
+        record_admin_action(self.request.user, 'SYSTEM_CONFIG_DELETE', 'system_config', key,
+                            before=before, request=self.request)

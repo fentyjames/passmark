@@ -10,14 +10,39 @@ logger = logging.getLogger(__name__)
 STALE_PROCESSING_MINUTES = 30
 
 
+HEARTBEAT_SECONDS = 60
+
+
 @shared_task(ignore_result=True)
 def process_exam_paper_task(paper_id):
+    import time
+
     from .models import ExamPaper
     from .services.pipeline import process_paper
-    paper = ExamPaper.objects.filter(pk=paper_id).first()
-    if paper is None or paper.status not in (ExamPaper.STATUS_QUEUED, ExamPaper.STATUS_PROCESSING):
+
+    # Atomic claim: only one worker moves QUEUED -> PROCESSING. A duplicate
+    # delivery, or a sweep re-queue racing a live run, finds nothing to claim.
+    # (A paper left PROCESSING by a dead worker is handed back by the sweep.)
+    claimed = ExamPaper.objects.filter(pk=paper_id, status=ExamPaper.STATUS_QUEUED).update(
+        status=ExamPaper.STATUS_PROCESSING, updated_at=timezone.now(),
+    )
+    if not claimed:
         return
-    process_paper(paper)
+    paper = ExamPaper.objects.get(pk=paper_id)
+
+    last_beat = [time.monotonic()]
+
+    def heartbeat(**_kw):
+        # Keep updated_at fresh during long OCR so the sweep's stale-PROCESSING
+        # rule doesn't hand a live job to a second worker.
+        now = time.monotonic()
+        if now - last_beat[0] >= HEARTBEAT_SECONDS:
+            last_beat[0] = now
+            ExamPaper.objects.filter(pk=paper_id, status=ExamPaper.STATUS_PROCESSING).update(
+                updated_at=timezone.now(),
+            )
+
+    process_paper(paper, progress=heartbeat)
 
 
 @shared_task(ignore_result=True)

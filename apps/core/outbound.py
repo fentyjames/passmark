@@ -71,6 +71,109 @@ def validate_server_url(value):
     return value
 
 
+class OutboundBlocked(Exception):
+    """Raised by safe_request; `.code` is 'blocked_address' or 'dns_failed'."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def _vetted_ip(host, port):
+    """Resolve `host` once; return one address if *every* answer is public."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError, OSError):
+        raise OutboundBlocked('dns_failed')
+    ips = []
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split('%')[0])
+        except ValueError:
+            raise OutboundBlocked('blocked_address')
+        if _ip_blocked(ip):
+            raise OutboundBlocked('blocked_address')
+        ips.append(str(ip))
+    if not ips:
+        raise OutboundBlocked('dns_failed')
+    return ips[0]
+
+
+def _pinned_adapter(host, ip):
+    """A requests adapter whose connections to `host` dial `ip`.
+
+    Only the TCP dial is redirected: urllib3 reads `_dns_host` in `_new_conn`
+    to open the socket, and `host` (derived from `_dns_host`) everywhere else
+    -- Host header, TLS SNI and certificate hostname verification. So the pin
+    is applied for the duration of `_new_conn` only, and HTTPS stays fully
+    verified against the configured name.
+    """
+    from requests.adapters import HTTPAdapter
+    from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+
+    host = host.lower().rstrip('.')
+
+    def pin(conn_cls):
+        class Pinned(conn_cls):
+            def _new_conn(self):
+                if not hasattr(self, '_dns_host'):
+                    # urllib3 internals changed: refuse rather than connect unpinned.
+                    raise OutboundBlocked('blocked_address')
+                if (self.host or '').lower() != host:
+                    return super()._new_conn()
+                original = self._dns_host
+                self._dns_host = ip
+                try:
+                    return super()._new_conn()
+                finally:
+                    self._dns_host = original
+        return Pinned
+
+    class HTTPPool(HTTPConnectionPool):
+        ConnectionCls = pin(HTTPConnectionPool.ConnectionCls)
+
+    class HTTPSPool(HTTPSConnectionPool):
+        ConnectionCls = pin(HTTPSConnectionPool.ConnectionCls)
+
+    class PinnedAdapter(HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            super().init_poolmanager(*args, **kwargs)
+            self.poolmanager.pool_classes_by_scheme = {'http': HTTPPool, 'https': HTTPSPool}
+
+    return PinnedAdapter()
+
+
+def safe_request(method, url, **kwargs):
+    """requests.request for a URL that came from System configuration.
+
+    Resolves the host once, refuses if any answer is a blocked address, then
+    connects to that vetted address, so DNS can't be re-pointed (rebinding)
+    between the check and the connection. Redirects stay off. Hosts listed in
+    CONFIG_ALLOWED_PRIVATE_HOSTS skip the address check. Raises OutboundBlocked.
+    """
+    import requests
+
+    parts = urlsplit(url)
+    host = (parts.hostname or '').lower()
+    kwargs.setdefault('allow_redirects', False)
+    if _allowlisted(host):
+        return requests.request(method, url, **kwargs)
+    port = parts.port or (443 if parts.scheme == 'https' else 80)
+    ip = _vetted_ip(host, port)
+    session = requests.Session()
+    # An env proxy would resolve the name itself and defeat the pin.
+    session.trust_env = False
+    session.mount(f'{parts.scheme}://', _pinned_adapter(host, ip))
+    try:
+        resp = session.request(method, url, **kwargs)
+    except Exception:
+        session.close()
+        raise
+    if not kwargs.get('stream'):
+        session.close()  # body already read; a streamed body releases on resp.close()
+    return resp
+
+
 def resolved_block_reason(url):
     """'' when `url` may be used right now, else a short code
     ('blocked_address' / 'dns_failed'). Call just before connecting to a URL

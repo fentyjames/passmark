@@ -126,9 +126,21 @@ def test_connection_test_reports_unreachable(root, closed_port):
 
 
 def test_admins_cannot_bypass_through_system_config(db, root):
+    from django.contrib.auth.models import Permission
+
     scanning.set_scanning_enabled(root, True)
-    admin = client_for(mk(db, 'admin@sec.test', 'admin'))
-    # can't create, read, change or delete security.* keys
+    # Layer 1: an admin without the platform-config grant is refused outright
+    # (same rule as the /admin-tools/system-config/ page).
+    plain = client_for(mk(db, 'plain-admin@sec.test', 'admin'))
+    assert plain.post('/api/v1/system-config/', {'key': 'security.upload_scanning',
+                                                 'value': {'enabled': False}}, format='json').status_code == 403
+    assert plain.get('/api/v1/system-config/').status_code == 403
+    # Layer 2: even a granted platform admin can't create, read, change or
+    # delete security.* keys.
+    admin_user = mk(db, 'admin@sec.test', 'admin')
+    admin_user.user_permissions.add(Permission.objects.get(
+        content_type__app_label='analytics', codename='systemconfig_manage'))
+    admin = client_for(get_user_model().objects.get(pk=admin_user.pk))  # fresh perm cache
     r = admin.post('/api/v1/system-config/', {'key': 'security.upload_scanning',
                                              'value': {'enabled': False}}, format='json')
     assert r.status_code == 400

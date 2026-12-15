@@ -247,25 +247,25 @@ def test_url_import_guards(people, exam_env):
         assert r.json()['error_type'] in ('invalid_url', 'blocked_address'), bad
 
     with mock.patch.object(importer, 'resolved_block_reason', return_value=''):
-        with mock.patch.object(importer.requests, 'get') as get:
-            get.side_effect = lambda url, **kw: (_Resp(200, ctype='text/plain', text='User-agent: *\nDisallow: /papers/')
+        with mock.patch.object(importer, 'safe_request') as get:
+            get.side_effect = lambda method, url, **kw: (_Resp(200, ctype='text/plain', text='User-agent: *\nDisallow: /papers/')
                                                  if url.endswith('robots.txt') else _Resp(200, make_pdf([SAMPLE_PAGE_1])))
             r = c.post(API + 'papers/import-url/', dict(base, url='https://exams.example.org/papers/m.pdf'),
                        format='multipart')
             assert r.json()['error_type'] == 'robots_disallowed'
 
-            get.side_effect = lambda url, **kw: (_Resp(404) if url.endswith('robots.txt') else _Resp(302))
+            get.side_effect = lambda method, url, **kw: (_Resp(404) if url.endswith('robots.txt') else _Resp(302))
             r = c.post(API + 'papers/import-url/', dict(base, url='https://exams.example.org/m.pdf'), format='multipart')
             assert r.json()['error_type'] == 'redirected'
             assert all(call.kwargs.get('allow_redirects') is False for call in get.call_args_list)
 
-            get.side_effect = lambda url, **kw: (_Resp(404) if url.endswith('robots.txt')
+            get.side_effect = lambda method, url, **kw: (_Resp(404) if url.endswith('robots.txt')
                                                  else _Resp(200, b'<html>', ctype='text/html'))
             r = c.post(API + 'papers/import-url/', dict(base, url='https://exams.example.org/m.pdf'), format='multipart')
             assert r.json()['error_type'] == 'unsupported_type'
 
             pdf = make_pdf([SAMPLE_PAGE_1, SAMPLE_PAGE_2])
-            get.side_effect = lambda url, **kw: (_Resp(404) if url.endswith('robots.txt') else _Resp(200, pdf))
+            get.side_effect = lambda method, url, **kw: (_Resp(404) if url.endswith('robots.txt') else _Resp(200, pdf))
             r = c.post(API + 'papers/import-url/', dict(base, url='https://exams.example.org/m.pdf'), format='multipart')
             assert r.status_code == 201, r.content
     paper = ExamPaper.objects.get(source_kind='url')
