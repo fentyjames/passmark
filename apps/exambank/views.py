@@ -750,7 +750,8 @@ class ExamQuestionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
         if p.get('year'):
             qs = qs.filter(year=p['year']) if str(p['year']).isdigit() else qs.none()
         if p.get('paper'):
-            qs = qs.filter(paper_id=p['paper'])
+            # A malformed id would raise a DB ValidationError (500); treat it as no match.
+            qs = qs.filter(paper_id=p['paper']) if _is_uuid(p['paper']) else qs.none()
         if _bool(p.get('duplicates')):
             qs = qs.filter(duplicate_of__isnull=False, duplicate_review='')
         if p.get('answer_status') in {c[0] for c in ExamQuestion.ANSWER_STATUS_CHOICES}:
@@ -768,7 +769,8 @@ class ExamQuestionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
             qs = qs.filter(stem__icontains=p['q'])
         order = p.get('ordering')
         if order in ('created_at', '-created_at', 'question_number', 'category_confidence'):
-            qs = qs.order_by(order)
+            # pk tie-break: equal sort keys must not repeat/skip rows across pages.
+            qs = qs.order_by(order, 'pk')
         return qs
 
     def _check_edit(self, q):
@@ -1808,7 +1810,9 @@ def class_reports_page(request):
     page = Paginator(qs, 25).get_page(request.GET.get('page'))
     query = urlencode({k: v for k, v in (('q', f['q']), ('exam_type', f['exam_type']), ('subject', f['subject']),
                                           ('student', f['student_id'] or '')) if v})
-    subjects = sorted(set(reports.class_rows(request.user).values_list('subject', flat=True).distinct()[:200]))
+    # order_by() first: with class_rows' -submitted_at ordering, DISTINCT would apply to
+    # (subject, submitted_at) pairs and the slice would drop subjects of older attempts.
+    subjects = sorted(reports.class_rows(request.user).order_by().values_list('subject', flat=True).distinct()[:200])
     return render(request, 'exams/class_reports.html', {
         'f': f, 'page': page, 'students': reports.per_student(qs)[:200], 'student': student,
         'summary': reports.student_summary(student) if student else None,

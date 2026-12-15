@@ -22,7 +22,16 @@ env = environ.Env(
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 
 # SECURITY
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-change-me-in-production')
+SECRET_KEY = env('SECRET_KEY', default='')
+if not SECRET_KEY:
+    # SIMPLE_JWT['SIGNING_KEY'] and the MFA / secrets-store keys below derive
+    # from SECRET_KEY, so a shared public fallback would let anyone forge
+    # tokens. Only the local development module may run without one.
+    if os.environ.get('DJANGO_SETTINGS_MODULE', '').endswith('.development'):
+        SECRET_KEY = 'django-insecure-development-only-not-for-deployment'
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Set SECRET_KEY in the environment (.env).')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
 

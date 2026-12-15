@@ -18,7 +18,7 @@ import html
 import io
 from typing import Dict, List, Optional
 
-from django.db.models import Avg, Count, Max, Q
+from django.db.models import Avg, Count, Max, Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -191,9 +191,16 @@ def identity_text(ident) -> str:
 
 # ── Data ───────────────────────────────────────────────────────────────
 
+def _attempt_item_qs(attempt):
+    # Use a prefetched set when the caller batch-loaded items (student_sheets).
+    if 'items' in getattr(attempt, '_prefetched_objects_cache', {}):
+        return attempt.items.all()
+    return attempt.items.select_related('question').all()
+
+
 def attempt_items(attempt) -> List[Dict]:
     rows = []
-    for i, it in enumerate(attempt.items.select_related('question').all()):
+    for i, it in enumerate(_attempt_item_qs(attempt)):
         text = it.question_text or (it.question.stem if it.question_id and it.question else '')
         rows.append({
             'number': i + 1, 'topic': it.topic, 'question': text,
@@ -396,10 +403,19 @@ def student_sheets(student, question_cap=5000):
     papers = [_paper_row(a) for a in s['attempts']]
     subjects = [[x['exam_type'], x['subject'], x['attempts'], x['average'], x['best']] for x in s['subjects']]
     questions = []
-    for a in s['attempts']:
+    attempts = list(s['attempts'])
+    # Batch-prefetch items (one query per 50 attempts, not one per attempt),
+    # stopping as soon as the question cap is reached.
+    for start in range(0, len(attempts), 50):
         if len(questions) >= question_cap:
             break
-        questions += _question_rows(a)
+        batch = attempts[start:start + 50]
+        prefetch_related_objects(batch, Prefetch(
+            'items', queryset=ExamAttemptItem.objects.select_related('question')))
+        for a in batch:
+            if len(questions) >= question_cap:
+                break
+            questions += _question_rows(a)
     quizzes_rows = [
         [
             _when(qa.submitted_at or qa.started_at),

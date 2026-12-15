@@ -15,6 +15,7 @@ Safety guarantees:
 - Append-only HMAC audit logging through record_admin_action().
 """
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -53,6 +54,19 @@ class BackupSecurityError(BackupError):
 class BackupVerificationError(BackupError):
     """Raised when manifest validation, checksum verification, or DB integrity check fails."""
     pass
+
+
+_MANIFEST_SALT = 'passmark.core.backup.manifest'
+
+
+def sign_manifest(manifest: Dict[str, Any]) -> str:
+    """HMAC-SHA256 over the canonical manifest (minus its own signature),
+    keyed from SECRET_KEY. Only this server (or one sharing its SECRET_KEY,
+    which restoring encrypted secrets needs anyway) can mint a valid one."""
+    from django.utils.crypto import salted_hmac
+    body = {k: v for k, v in manifest.items() if k != 'signature'}
+    canonical = json.dumps(body, sort_keys=True, separators=(',', ':'))
+    return salted_hmac(_MANIFEST_SALT, canonical, algorithm='sha256').hexdigest()
 
 
 def _setting_path(name: str) -> Optional[Path]:
@@ -306,6 +320,7 @@ class PlatformBackupEngine:
                 'total_members': len(files_manifest),
                 'files': files_manifest,
             }
+            manifest['signature'] = sign_manifest(manifest)
 
             manifest_file = temp_dir / 'manifest.json'
             with open(manifest_file, 'w', encoding='utf-8') as mf:
@@ -353,7 +368,11 @@ class PlatformBackupEngine:
 class PlatformRestoreEngine:
     """Verifies and safely restores platform backup archives."""
 
-    def __init__(self, archive_path: Path, target_db_path: Optional[Path] = None):
+    def __init__(self, archive_path: Path, target_db_path: Optional[Path] = None,
+                 allow_unsigned: bool = False):
+        # allow_unsigned: accept archives made before manifests were signed
+        # (restore_platform --allow-unsigned). Checksums are still enforced.
+        self.allow_unsigned = allow_unsigned
         self.archive_path = Path(archive_path).resolve()
         self.target_db_path = Path(target_db_path).resolve() if target_db_path else None
         if not self.archive_path.exists():
@@ -402,9 +421,27 @@ class PlatformRestoreEngine:
                         f"(expected {MANIFEST_VERSION})"
                     )
 
+                # The manifest lists the checksums, so it must itself be authentic:
+                # otherwise a crafted archive with a matching manifest would pass.
+                signature = manifest.get('signature')
+                if signature:
+                    if not hmac.compare_digest(str(signature), sign_manifest(manifest)):
+                        raise BackupSecurityError(
+                            "Manifest signature is invalid: archive was not created by this server "
+                            "(or SECRET_KEY changed).")
+                elif not self.allow_unsigned:
+                    raise BackupSecurityError(
+                        "Manifest is unsigned. Re-run with --allow-unsigned only for a trusted "
+                        "archive made before backups were signed.")
+
                 manifest_files: Dict[str, Dict[str, Any]] = manifest.get('files', {})
                 if not manifest_files:
                     raise BackupVerificationError("Manifest contains no file entries.")
+
+                db_file_name = manifest.get('database_file', 'database.dump')
+                if (not isinstance(db_file_name, str) or '/' in db_file_name or '\\' in db_file_name
+                        or db_file_name in ('', '.', '..') or db_file_name not in manifest_files):
+                    raise BackupSecurityError("Manifest 'database_file' must be a listed top-level file.")
 
                 # 3. Verify that every file in manifest exists in archive and matches checksum
                 for arc_name, meta in manifest_files.items():

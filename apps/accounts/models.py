@@ -581,6 +581,7 @@ class LoginSession(models.Model):
     REASON_OTHER_DEVICES = 'user_other_devices'
     REASON_PASSWORD = 'password_change'
     REASON_SUSPEND = 'suspend'
+    REASON_TOKEN_REUSE = 'refresh_reuse'
     REASON_CHOICES = [
         (REASON_ADMIN, _('Revoked by an administrator')),
         (REASON_ADMIN_ALL, _('Signed out everywhere by an administrator')),
@@ -590,6 +591,7 @@ class LoginSession(models.Model):
         (REASON_OTHER_DEVICES, _('Signed out from another device')),
         (REASON_PASSWORD, _('Password changed')),
         (REASON_SUSPEND, _('Account suspended')),
+        (REASON_TOKEN_REUSE, _('Signed out: a stale sign-in token was reused')),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

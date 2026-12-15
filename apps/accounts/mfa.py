@@ -176,15 +176,19 @@ def verify_totp(user_mfa, code: str) -> bool:
         logger.info('mfa.verify_failed uid=%s', user_mfa.user_id)
         return False
     step = _current_step()
-    if step <= user_mfa.last_used_step:          # replay of an already-consumed code
+    now = timezone.now()
+    # Consume the time step atomically: of two parallel requests carrying the
+    # same code, only the one whose UPDATE matches wins (no read-then-save race).
+    consumed = UserMFA.objects.filter(pk=user_mfa.pk, last_used_step__lt=step).update(
+        last_used_step=step, last_used_at=now, failure_count=0, locked_until=None, updated_at=now,
+    )
+    if not consumed:                              # replay of an already-consumed code
         record_failure(user_mfa)
         return False
     user_mfa.last_used_step = step
-    user_mfa.last_used_at = timezone.now()
+    user_mfa.last_used_at = now
     user_mfa.failure_count = 0
     user_mfa.locked_until = None
-    user_mfa.save(update_fields=['last_used_step', 'last_used_at',
-                                 'failure_count', 'locked_until', 'updated_at'])
     return True
 
 

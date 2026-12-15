@@ -1,6 +1,7 @@
 """Refresh and logout that keep LoginSessions in step with the JWTs."""
 from django.contrib.auth import get_user_model
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenBlacklistSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -11,8 +12,16 @@ from .authentication import SessionEnded
 
 
 class SessionTokenRefreshSerializer(TokenRefreshSerializer):
+    # Two tabs refreshing with the same token at once is normal; a rotated
+    # token replayed after this many seconds means two parties hold it.
+    REUSE_GRACE_SECONDS = 30
+
     def validate(self, attrs):
-        token = self.token_class(attrs['refresh'])      # TokenError if expired/blacklisted -> 401
+        try:
+            token = self.token_class(attrs['refresh'])  # TokenError if expired/blacklisted -> 401
+        except TokenError:
+            self._end_session_on_reuse(attrs['refresh'])
+            raise
         sid = token.get(sessions.SID_CLAIM)
         if sid is None:
             return self._migrate_legacy(token)
@@ -23,6 +32,38 @@ class SessionTokenRefreshSerializer(TokenRefreshSerializer):
             sessions.record_rotation(sid, RefreshToken(data['refresh'])['jti'])
         sessions.touch(sid)
         return data
+
+    def _end_session_on_reuse(self, raw):
+        """Refresh-token reuse detection (theft signal).
+
+        With rotation + blacklist-after-rotation, a genuine client never sends
+        an already-rotated token again. If one comes back (well past the
+        concurrent-refresh grace window) either the client or a thief holds a
+        stale copy, and we can't tell which: end the whole session so the
+        thief's newer token dies too. The signature and expiry are verified
+        first, so a forged `sid` can't be used to sign someone else out.
+        """
+        try:
+            # get_token_backend() is an instance method; an empty token gives
+            # us one. decode(verify=True) checks signature and expiry, skipping
+            # only the blacklist check (the very case being detected here).
+            payload = self.token_class().get_token_backend().decode(raw, verify=True)
+        except Exception:
+            return
+        if payload.get(api_settings.TOKEN_TYPE_CLAIM) != self.token_class.token_type:
+            return
+        sid = payload.get(sessions.SID_CLAIM)
+        jti = payload.get(api_settings.JTI_CLAIM)
+        if not sid or not jti:
+            return
+        from datetime import timedelta
+
+        from django.utils import timezone
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
+
+        cutoff = timezone.now() - timedelta(seconds=self.REUSE_GRACE_SECONDS)
+        if BlacklistedToken.objects.filter(token__jti=jti, blacklisted_at__lt=cutoff).exists():
+            sessions.end_on_token_reuse(sid)
 
     def _migrate_legacy(self, token):
         """A refresh token minted before sessions existed: retire it and open a

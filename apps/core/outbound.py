@@ -14,6 +14,7 @@ These are the exceptions, so they are fenced:
 URLs that come from settings/.env are trusted as-is and never pass here.
 """
 import ipaddress
+import re
 import socket
 from urllib.parse import urlsplit
 
@@ -34,8 +35,15 @@ def _ip_blocked(ip):
             or ip in ipaddress.ip_network('100.64.0.0/10'))
 
 
+_NUMERIC_LABEL = re.compile(r'^(0x[0-9a-f]*|[0-9]+)$')
+
+
 def _name_blocked(host):
     host = host.lower().rstrip('.')
+    # No real TLD is numeric/hex, so a "name" like 0x7f.1 or 127.1 is an IP in
+    # disguise (inet_aton shorthand) that ipaddress.ip_address doesn't parse.
+    if _NUMERIC_LABEL.match(host.rsplit('.', 1)[-1]):
+        return True
     return host in ('localhost', 'metadata.google.internal') or '.' not in host \
         or host.endswith(_PRIVATE_SUFFIXES)
 

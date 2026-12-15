@@ -270,9 +270,9 @@ services:
       - XMPP_MUC_DOMAIN=muc.passmark.local
       - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.passmark.local
       - JICOFO_AUTH_USER=focus
-      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:-jitsi_jicofo_pass_2026}
+      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:?Set JICOFO_AUTH_PASSWORD in .env}
       - JVB_AUTH_USER=jvb
-      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:-jitsi_jvb_pass_2026}
+      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:?Set JVB_AUTH_PASSWORD in .env}
     networks:
       - passmark_network
     restart: unless-stopped
@@ -288,7 +288,7 @@ services:
       - XMPP_DOMAIN=passmark.local
       - XMPP_AUTH_DOMAIN=auth.passmark.local
       - JICOFO_AUTH_USER=focus
-      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:-jitsi_jicofo_pass_2026}
+      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:?Set JICOFO_AUTH_PASSWORD in .env}
     depends_on:
       - jitsi-prosody
     networks:
@@ -306,7 +306,7 @@ services:
       - XMPP_DOMAIN=passmark.local
       - XMPP_AUTH_DOMAIN=auth.passmark.local
       - JVB_AUTH_USER=jvb
-      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:-jitsi_jvb_pass_2026}
+      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:?Set JVB_AUTH_PASSWORD in .env}
       - JVB_TCP_HARVESTER_DISABLED=true
       - JVB_ADVERTISE_IPS=10.0.0.1
     depends_on:
@@ -359,7 +359,7 @@ services:
   grafana:
     image: grafana/grafana:latest
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-passmark_grafana_2026}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=http://passmark.local/grafana/
       - GF_SERVER_SERVE_FROM_SUB_PATH=true

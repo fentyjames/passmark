@@ -121,7 +121,7 @@ def my_orders(request):
 def submit_proof_api(request, order_id):
     order = get_object_or_404(ExamOrder, pk=order_id, user=request.user)
     try:
-        services.submit_manual_proof(
+        order = services.submit_manual_proof(
             order,
             user=request.user,
             payer_reference=request.data.get('payer_reference', ''),

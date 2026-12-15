@@ -205,10 +205,26 @@
       },
 
       renderFallback(body) {
-        body.innerHTML =
-          `<div class="alm-msg">Preview unavailable. ` +
-          `<a class="underline" href="${this.downloadUrl || this.url}" ` +
-          `download="${this.name}" data-no-inline>Download it instead</a>.</div>`;
+        // Built with DOM APIs: the file name is decoded from the URL, so
+        // interpolating it into HTML could inject attributes/handlers.
+        const href = this.downloadUrl || this.url || '';
+        let safeHref = '#';
+        try {
+          const u = new URL(href, window.location.href);
+          if (['http:', 'https:', 'blob:'].includes(u.protocol)) safeHref = u.href;
+        } catch { /* leave '#' */ }
+        const msg = document.createElement('div');
+        msg.className = 'alm-msg';
+        msg.appendChild(document.createTextNode('Preview unavailable. '));
+        const a = document.createElement('a');
+        a.className = 'underline';
+        a.href = safeHref;
+        a.download = this.name || 'file';
+        a.setAttribute('data-no-inline', '');
+        a.textContent = 'Download it instead';
+        msg.appendChild(a);
+        msg.appendChild(document.createTextNode('.'));
+        body.replaceChildren(msg);
       },
 
       fileName() {

@@ -464,6 +464,14 @@ def _validate_evidence_file(uploaded):
     return kind
 
 
+def _is_manual_gateway(order: ExamOrder) -> bool:
+    try:
+        return registry.get(order.gateway).kind == 'manual'
+    except Exception:
+        return False
+
+
+@transaction.atomic
 def submit_manual_proof(
     order: ExamOrder,
     *,
@@ -474,6 +482,10 @@ def submit_manual_proof(
 ) -> ExamOrder:
     if order.user_id != user.pk:
         raise PermissionDenied('You do not own this order.')
+    if not _is_manual_gateway(order):
+        raise ValidationError('Payment proof is only accepted for manual payment methods.')
+    # Lock: a concurrent verify/reject must not be overwritten by this save.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
     if order.status not in (ExamOrder.STATUS_PENDING, ExamOrder.STATUS_AWAITING_VERIFICATION):
         raise ValidationError('This order can no longer accept payment proof.')
     ref = (payer_reference or '').strip()
@@ -486,7 +498,7 @@ def submit_manual_proof(
     if evidence_file is not None:
         order.evidence_file = evidence_file
     order.status = ExamOrder.STATUS_AWAITING_VERIFICATION
-    order.save()
+    order.save(update_fields=['payer_reference', 'payer_phone', 'evidence_file', 'status', 'updated_at'])
     return order
 
 
@@ -503,6 +515,9 @@ def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessG
         raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
     if order.status not in _UNSETTLED_STATUSES:
         raise ValidationError('Only pending or awaiting-verification orders can be verified.')
+    if not _is_manual_gateway(order):
+        # Online orders settle only through verified webhooks / fetch_state.
+        raise ValidationError('Online payments are confirmed by the provider, not by staff.')
     return fulfill_paid_order(
         order,
         transaction_id=order.payer_reference or f'MANUAL-{order.reference}',

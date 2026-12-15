@@ -304,6 +304,12 @@ class CanManageAccessCodes(BasePermission):
         return exam_admin.can_manage_access_codes(request.user)
 
 
+def _mask_email(email):
+    """'aminata.k@example.com' -> 'a•••@example.com'."""
+    local, sep, domain = (email or '').partition('@')
+    return f'{local[:1]}•••{sep}{domain}' if sep else ''
+
+
 ADMIN_PERMS = [IsAuthenticated, IsAdminOrAbove]
 CODE_PERMS = [IsAuthenticated, CanManageAccessCodes]
 
@@ -1137,11 +1143,15 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def redemptions(self, request, pk=None):
         row = self.get_object()
         platform = exam_admin.is_platform(request.user)
+        # Sales staff confirm a card was used; they don't get customers' emails.
+        sales_only = exam_admin.is_sales(request.user)
         out = []
         for g in row.grants.select_related('user', 'visitor').order_by('-created_at')[:500]:
             if g.user_id:
                 who = g.user.get_full_name() or getattr(g.user, 'display_identifier', '')
                 email = getattr(g.user, 'email', '')
+                if sales_only:
+                    email = _mask_email(email)
             else:
                 who = g.visitor.contact_masked if platform else _('Visitor')
                 email = ''
