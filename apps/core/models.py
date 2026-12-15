@@ -408,3 +408,66 @@ class ContactBoxConfig(models.Model):
     def get_solo(cls):
         obj, _created = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class FAQItem(models.Model):
+    """Admin-managed Frequently Asked Question shown on /faq/ and pinned to /#faq."""
+
+    CATEGORY_EXAMS = 'exams'
+    CATEGORY_VOUCHERS = 'vouchers'
+    CATEGORY_BILLING = 'billing'
+    CATEGORY_ACCOUNTS = 'accounts'
+    CATEGORY_TECHNICAL = 'technical'
+
+    CATEGORY_CHOICES = [
+        (CATEGORY_EXAMS, _('Exams & CBT Practice')),
+        (CATEGORY_VOUCHERS, _('Vouchers & Vendors')),
+        (CATEGORY_BILLING, _('Plans & Payments')),
+        (CATEGORY_ACCOUNTS, _('Accounts & Schools')),
+        (CATEGORY_TECHNICAL, _('Reports & Technical Help')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    category = models.CharField(
+        max_length=32,
+        choices=CATEGORY_CHOICES,
+        default=CATEGORY_EXAMS,
+        db_index=True,
+        verbose_name=_('Category'),
+    )
+    question = models.CharField(max_length=255, verbose_name=_('Question'))
+    answer = models.TextField(verbose_name=_('Answer'))
+    display_order = models.PositiveIntegerField(default=0, db_index=True, verbose_name=_('Display order'))
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name=_('Active'))
+    show_on_homepage = models.BooleanField(default=False, db_index=True, verbose_name=_('Pin to homepage'))
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_faqs',
+        verbose_name=_('Created by'),
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_faqs',
+        verbose_name=_('Updated by'),
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created at'))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated at'))
+
+    class Meta:
+        db_table = 'faq_items'
+        verbose_name = _('FAQ Item')
+        verbose_name_plural = _('FAQ Items')
+        ordering = ['display_order', 'created_at']
+        indexes = [
+            models.Index(fields=['is_active', 'show_on_homepage', 'display_order']),
+        ]
+
+    def __str__(self):
+        return self.question
+
