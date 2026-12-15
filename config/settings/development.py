@@ -52,13 +52,18 @@ DEBUG_TOOLBAR_CONFIG = {
 }
 
 # Database - use SQLite for quick dev if PostgreSQL unavailable
+# The test DB lives in .pytest_cache/, which a fresh checkout (e.g. CI) doesn't
+# have, and SQLite won't create a missing folder ("unable to open database file").
+_TEST_DB_DIR = BASE_DIR / '.pytest_cache'
+_TEST_DB_DIR.mkdir(exist_ok=True)
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
         'OPTIONS': SQLITE_OPTIONS,
         'TEST': {
-            'NAME': BASE_DIR / '.pytest_cache' / 'test_db.sqlite3',
+            'NAME': _TEST_DB_DIR / 'test_db.sqlite3',
         },
     }
 }
