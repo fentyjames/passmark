@@ -82,7 +82,15 @@ docker compose up -d
 docker compose --profile proxy --profile monitoring up -d
 ```
 
-`entrypoint.sh` waits for PostgreSQL, runs `migrate`, creates the initial superadmin account (`DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD`), and starts the ASGI server.
+`entrypoint.sh` waits for PostgreSQL, runs `migrate`, creates the initial superadmin account (`DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD`), and starts the ASGI server. If `DJANGO_SUPERUSER_PASSWORD` is unset, no superadmin is created (there is no default password); the log says so, and you create one with `python manage.py createsuperuser`.
+
+The containers run as the unprivileged `app` user (uid `10001`). The entrypoint starts as root only long enough to re-own the mounted `media/`, `private_media/`, `logs/`, `backups/` and `staticfiles/` volumes, then drops privileges.
+
+### HTTPS behind a reverse proxy
+
+`config.settings.production` sets `SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')` so Django sees HTTPS requests that nginx (or a load balancer) terminated. This is only safe when the proxy is the **only** way into the app and it overwrites `X-Forwarded-Proto` (as `nginx/cloud.conf` does). Without the header, `SECURE_SSL_REDIRECT` causes an endless redirect loop. If your proxy cannot set it, set `TRUST_PROXY_SSL_HEADER=false` and terminate TLS another way.
+
+Django Channels uses Redis in production: `CHANNEL_REDIS_URL` (falls back to `REDIS_URL`).
 
 ---
 
@@ -96,6 +104,31 @@ python manage.py passmark_prune_legacy_tables          # dry-run table list
 python manage.py passmark_prune_legacy_tables --confirm # drop retired legacy tables
 ```
 
+### Upgrading to the security-hardening release (December 2026)
+
+Check these before deploying this release (pull request #1, `fix/review-security-hardening`):
+
+1. **`SECRET_KEY` is required.** Only `config.settings.development` still has a built-in fallback. Every other settings module (`production`, `local_server`) refuses to start without `SECRET_KEY` in `.env`. Keep the existing value: changing it signs everyone out, invalidates MFA secrets and breaks backup verification.
+2. **Run migrations.** `accounts 0030` adds the `refresh_reuse` session-revoke reason:
+   ```bash
+   python manage.py migrate
+   ```
+3. **Compose passwords have no defaults any more:**
+   - `docker-compose.yml`: `DB_PASSWORD` (also required by `config.settings.local_server`).
+   - `docker-compose.local.yml`: `GRAFANA_PASSWORD`, `JICOFO_AUTH_PASSWORD`, `JVB_AUTH_PASSWORD` (placeholders are in `deploy/.env.local.example`).
+   Compose stops with a clear message naming any that are missing.
+4. **Monitoring and AI ports are local-only.** Ollama, Prometheus and Grafana bind to `127.0.0.1`. Reach them through nginx or an SSH tunnel.
+5. **Old backups need an explicit flag.** Backup manifests are now signed. Archives made before this release are unsigned; restore one only if you trust where it came from:
+   ```bash
+   python manage.py restore_platform <archive> --verify-only --allow-unsigned
+   ```
+   New archives verify only on a server with the same `SECRET_KEY`.
+6. **Behaviour changes users may notice:**
+   - A refresh token replayed more than 30 seconds after it was rotated ends that sign-in session (possible token theft); the user signs in again.
+   - Online gateway orders (Monime, Paystack, Flutterwave, Stripe, PayPal) can no longer be marked paid by staff, and accept no payment proof; only the provider's webhook or a server-side status check settles them.
+   - Sales staff see customer emails masked in a voucher's redemption list.
+   - Quiz time limits are enforced on submit (60-second grace).
+
 ---
 
 ## 4. Backups, Audit Integrity & Secret Rotation
@@ -105,7 +138,7 @@ python manage.py passmark_prune_legacy_tables --confirm # drop retired legacy ta
   python manage.py backup_platform --keep 7
   python manage.py restore_platform backups/passmark_backup_<timestamp>_<engine>.tar.gz --verify-only
   ```
-  Archives store `database.dump`, `media/`, private payment/registration evidence (`private_media/`), and SHA-256 `manifest.json`. Always store `.env` (`SECRET_KEY` and `CONFIG_ENCRYPTION_KEY`) separately off-server.
+  Archives store `database.dump`, `media/`, private payment/registration evidence (`private_media/`), and a signed SHA-256 `manifest.json`. Always store `.env` (`SECRET_KEY` and `CONFIG_ENCRYPTION_KEY`) separately off-server: restoring a signed archive needs the same `SECRET_KEY`.
 - **Audit chain check:**
   ```bash
   python manage.py verify_audit_chain

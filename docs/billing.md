@@ -31,6 +31,8 @@
 7. **Afrimoney (`afrimoney`)** — Displays merchant code / `*161#` USSD steps + proof submission.
 8. **Bank Transfer (`bank_transfer`)** — Displays bank account instructions + proof submission.
 
+Payment proof upload and staff verification apply **only** to these manual gateways (`kind == 'manual'`). An online-gateway order refuses proof and cannot be marked paid by staff; it settles only through its signed webhook or `gateway.fetch_state()`. Verify, reject and proof submission lock the order row and act only on `pending` / `awaiting_verification` orders, so a late rejection can't undo a payment. Webhooks are matched to the order's own gateway and sandbox/live mode.
+
 ---
 
 ## 3. Security & Fulfillment Invariants
