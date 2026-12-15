@@ -22,7 +22,8 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': env('DB_NAME', default='passmark_db'),
         'USER': env('DB_USER', default='passmark'),
-        'PASSWORD': env('DB_PASSWORD', default='passmark_db_password_2026'),
+        # Required: no repo-published fallback password (deploy/setup_local_server.sh writes it).
+        'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST', default='postgres'),
         'PORT': env('DB_PORT', default='5432'),
         'OPTIONS': {

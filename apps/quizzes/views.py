@@ -280,8 +280,29 @@ class QuizViewSet(viewsets.ModelViewSet):
         if attempt.status != QuizAttempt.STATUS_IN_PROGRESS:
             return Response(QuizAttemptSerializer(attempt, context={'with_review': True}).data)
 
+        now = timezone.now()
+        elapsed = max(0, int((now - attempt.started_at).total_seconds())) if attempt.started_at else 0
+        client_spent = serializer.validated_data.get('time_spent_seconds', 0) or 0
+        if attempt.is_past_deadline(now):
+            # Time limit / availability window is enforced server-side: answers
+            # arriving after deadline + grace earn nothing, and the attempt is
+            # closed so it cannot be retried with the same clock.
+            attempt.answers = {}
+            attempt.time_spent_seconds = elapsed
+            attempt.calculate_score()
+            return Response(
+                {
+                    'detail': _('Time is up: this submission arrived after the quiz time limit and was not accepted.'),
+                    'error_type': 'time_expired',
+                    'status_code': 400,
+                    'errors': {},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         attempt.answers = serializer.validated_data['answers']
-        attempt.time_spent_seconds = serializer.validated_data.get('time_spent_seconds', 0)
+        # Never trust the client clock beyond the server's own elapsed time.
+        attempt.time_spent_seconds = min(int(client_spent), elapsed) if attempt.started_at else int(client_spent)
         attempt.calculate_score()
 
         from apps.notifications.services import notify_quiz_submitted

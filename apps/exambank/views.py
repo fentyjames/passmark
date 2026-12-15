@@ -2101,6 +2101,27 @@ def exam_settings_page(request):
     })
 
 
+def _admin_results_scope(user):
+    """ExamSession rows an admin may inspect on the exam-results console.
+
+    Platform staff (superadmins / admins with no organisation) see every
+    sitting. Institution admins see only their own organisation's candidates —
+    never other tenants' sittings and never guest visitors (whose PII belongs
+    to the platform, not to any one school). Anyone else gets PermissionDenied.
+    """
+    from django.core.exceptions import PermissionDenied
+
+    if user.is_superuser or perms.is_platform_staff(user) or (
+        user.is_staff and not getattr(user, 'organization_id', None)
+    ):
+        return ExamSession.objects.all()
+    if user.has_role_or_above('admin') and getattr(user, 'organization_id', None):
+        return ExamSession.objects.filter(
+            organization_id=user.organization_id, visitor__isnull=True,
+        )
+    raise PermissionDenied
+
+
 @login_required
 def admin_exam_results_page(request):
     """Admin & superadmin list of all practice exam results, with filtering for
@@ -2110,10 +2131,8 @@ def admin_exam_results_page(request):
     from django.db.models import Avg, Count, Q
     from urllib.parse import urlencode
 
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-
-    qs = ExamSession.objects.select_related('user', 'visitor', 'organization', 'attempt')
+    scope = _admin_results_scope(request.user)
+    qs = scope.select_related('user', 'visitor', 'organization', 'attempt')
 
     # Filters
     practice_type = request.GET.get('practice_type', '').strip().lower()
@@ -2157,7 +2176,7 @@ def admin_exam_results_page(request):
         qs = qs.filter(started_at__date__lte=date_to)
 
     # Base KPIs
-    base_qs = ExamSession.objects.all()
+    base_qs = scope
     total_count = base_qs.count()
     free_count = base_qs.filter(Q(visitor__isnull=False) | Q(entitlement_source='free')).count()
     paid_count = base_qs.filter(user__isnull=False, visitor__isnull=True).exclude(entitlement_source='free').count()
@@ -2226,10 +2245,7 @@ def admin_exam_results_export(request):
     from django.core.exceptions import PermissionDenied
     from django.db.models import Q
 
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-
-    qs = ExamSession.objects.select_related('user', 'visitor')
+    qs = _admin_results_scope(request.user).select_related('user', 'visitor')
 
     practice_type = request.GET.get('practice_type', '').strip().lower()
     exam_type = request.GET.get('exam_type', '').strip().upper()
@@ -2277,7 +2293,8 @@ def admin_exam_results_export(request):
                 float(s.percentage), s.grade, s.correct, s.total, s.status,
                 timezone.localtime(s.started_at).strftime('%Y-%m-%d %H:%M') if s.started_at else ''
             ])
-        return xlsx_response(f'practice-exam-results-{stamp}.xlsx', [('Results', rows)])
+        # build_xlsx takes (title, header, rows) triples.
+        return xlsx_response(f'practice-exam-results-{stamp}.xlsx', [('Results', rows[0], rows[1:])])
 
     resp = HttpResponse(content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = f'attachment; filename="practice-exam-results-{stamp}.csv"'
@@ -2301,7 +2318,8 @@ def admin_exam_session_detail(request, session_id):
     """JSON API returning full sitting answers and questions for admin inspection."""
     from django.core.exceptions import PermissionDenied
     from django.http import JsonResponse
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-    s = get_object_or_404(ExamSession.objects.select_related('user', 'visitor', 'attempt'), pk=session_id)
+    s = get_object_or_404(
+        _admin_results_scope(request.user).select_related('user', 'visitor', 'attempt'),
+        pk=session_id,
+    )
     return JsonResponse(exam_sessions.state(s))

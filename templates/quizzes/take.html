@@ -236,7 +236,11 @@ function quizRunner(quizId) {
         }
         if (!this.questions.length) await this.init();
         this.phase = 'running';
-        if (this.quizData && this.quizData.time_limit_minutes) {
+        // Server-authoritative countdown: a resumed attempt continues from
+        // where it was, it does not restart at the full time limit.
+        if (typeof d.seconds_remaining === 'number') {
+          this.timeLeft = d.seconds_remaining;
+        } else if (this.quizData && this.quizData.time_limit_minutes) {
           this.timeLeft = this.quizData.time_limit_minutes * 60;
         }
         this.timer = setInterval(() => {

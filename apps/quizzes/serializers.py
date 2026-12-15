@@ -202,6 +202,7 @@ class QuizAttemptSerializer(serializers.ModelSerializer):
     recommendations = serializers.SerializerMethodField()
     improvement_summary = serializers.SerializerMethodField()
     needs_manual_grading = serializers.SerializerMethodField()
+    seconds_remaining = serializers.SerializerMethodField()
 
     class Meta:
         model = QuizAttempt
@@ -214,8 +215,15 @@ class QuizAttemptSerializer(serializers.ModelSerializer):
             'graded_by', 'graded_at', 'feedback',
             'attempt_number', 'review',
             'recommendations', 'improvement_summary', 'needs_manual_grading',
+            'seconds_remaining',
         ]
         read_only_fields = ['id', 'started_at']
+
+    def get_seconds_remaining(self, obj):
+        """Server-computed countdown so a reload/resume can't reset the timer."""
+        if obj.status != QuizAttempt.STATUS_IN_PROGRESS:
+            return None
+        return obj.seconds_remaining()
 
     def _rec_payload(self, obj):
         if not self.context.get('with_review') or obj.status == QuizAttempt.STATUS_IN_PROGRESS:

@@ -20,17 +20,24 @@ echo "Creating default superuser if not exists..."
 python manage.py shell -c "
 import os
 from apps.accounts.models import User
-if not User.objects.filter(email=os.getenv('DJANGO_SUPERUSER_EMAIL', 'admin@passmark.online')).exists():
+email = os.getenv('DJANGO_SUPERUSER_EMAIL', 'admin@passmark.online')
+password = os.getenv('DJANGO_SUPERUSER_PASSWORD', '')
+if User.objects.filter(email=email).exists():
+    print('Superuser already exists')
+elif not password:
+    # Never fall back to a built-in password: a fresh deploy with an
+    # incomplete .env would otherwise ship a publicly-known superadmin.
+    print('WARNING: DJANGO_SUPERUSER_PASSWORD is not set; skipping superuser creation. '
+          'Set it in .env (or run createsuperuser) to bootstrap the first superadmin.')
+else:
     User.objects.create_superuser(
-        email=os.getenv('DJANGO_SUPERUSER_EMAIL', 'admin@passmark.online'),
-        password=os.getenv('DJANGO_SUPERUSER_PASSWORD', 'PassMark@2026!'),
+        email=email,
+        password=password,
         first_name='Admin',
         last_name='User',
         role='superadmin'
     )
     print('Superuser created')
-else:
-    print('Superuser already exists')
 "
 
 echo "Loading fixtures..."
