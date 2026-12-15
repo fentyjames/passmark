@@ -102,18 +102,22 @@ urlpatterns = [
     # Subscriptions, Attempt Packs, Code Redemption & Billing
     path('redeem/', exambank_views.redeem_code_redirect_view, name='redeem-code'),
     path('pricing/', billing_views.pricing_page, name='pricing'),
+    path('vendors/', billing_views.public_vendors_page, name='public-vendors'),
     path('billing/', billing_views.my_billing_page, name='my-billing'),
     path('billing/return/<str:reference>/', billing_views.checkout_return_page, name='billing-checkout-return'),
 
     # Admin & Reviewer Consoles
     path('admin-tools/exam-bank/', exambank_manage_page, name='admin-exam-bank'),
     path('admin-tools/exam-access-codes/', exambank_views.access_codes_admin_page, name='admin-exam-access-codes'),
+    path('admin-tools/exam-access-codes/stock/', exambank_views.voucher_stock_page, name='admin-voucher-stock'),
     path('admin-tools/exam-settings/', exambank_views.exam_settings_page, name='admin-exam-settings'),
     path('admin-tools/exam-results/', exambank_views.admin_exam_results_page, name='admin-exam-results'),
     path('admin-tools/exam-results/export/', exambank_views.admin_exam_results_export, name='admin-exam-results-export'),
     path('admin-tools/exam-results/<uuid:session_id>/', exambank_views.admin_exam_session_detail, name='admin-exam-session-detail'),
     path('admin-tools/billing/', billing_views.admin_billing_page, name='admin-billing'),
     path('admin-tools/billing/gateways/', billing_views.admin_gateways_page, name='admin-billing-gateways'),
+    path('admin-tools/vendors/', billing_views.admin_vendors_page, name='admin-vendors'),
+    path('admin-tools/finance/vouchers/', billing_views.admin_voucher_finance_page, name='admin-voucher-finance'),
     path('admin-tools/users/', role_page('admin_tools/users.html', ['admin', 'superadmin', 'auditor']), name='admin-users'),
     path('admin-tools/users/<uuid:user_id>/', role_page('admin_tools/user_detail.html', ['admin', 'superadmin', 'auditor']), name='admin-user-detail'),
     path('admin-tools/sessions/', capability_page('admin_tools/sessions.html', can_open_session_console), name='admin-sessions'),

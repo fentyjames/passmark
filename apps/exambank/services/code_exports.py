@@ -150,6 +150,12 @@ def _code_row(c, plains=None):
         ref_str,
         seller_str,
         _format_dt(getattr(c, 'sold_at', None)),
+        _escape_formula(c.vendor.name) if getattr(c, 'vendor_id', None) and getattr(c, 'vendor', None) else '—',
+        'PRINTED' if getattr(c, 'print_count', 0) else 'NOT PRINTED',
+        getattr(c, 'print_count', 0),
+        _format_dt(getattr(c, 'last_printed_at', None)),
+        f'{c.commission_percent:.2f}' if getattr(c, 'commission_percent', None) is not None else '—',
+        f'{c.commission_amount:.2f}' if getattr(c, 'commission_amount', None) is not None else '—',
     ]
 
 
@@ -159,6 +165,8 @@ HEADERS = [
     'Linked Plan', 'Activation Date', 'Expiration Date', 'Created At',
     'Sale Status', 'Sale Price', 'Currency', 'Payment Method',
     'Buyer', 'Sale Reference', 'Sold By', 'Sold At',
+    'Vendor', 'Print Status', 'Times Printed', 'Last Printed',
+    'Commission %', 'Commission Amount',
 ]
 
 
@@ -168,14 +176,14 @@ def codes_to_csv(queryset, plains=None) -> str:
     buf.write('\ufeff')  # BOM for Excel UTF-8 compatibility
     writer = csv.writer(buf)
     writer.writerow(HEADERS)
-    for c in queryset.select_related('plan', 'sold_by').order_by('-created_at'):
+    for c in queryset.select_related('plan', 'sold_by', 'vendor').order_by('-created_at'):
         writer.writerow(_code_row(c, plains))
     return buf.getvalue()
 
 
 def codes_to_xlsx(queryset, plains=None) -> bytes:
     """Generate Office Open XML spreadsheet bytes."""
-    rows = [_code_row(c, plains) for c in queryset.select_related('plan', 'sold_by').order_by('-created_at')]
+    rows = [_code_row(c, plains) for c in queryset.select_related('plan', 'sold_by', 'vendor').order_by('-created_at')]
     return build_xlsx([('Access Codes', HEADERS, rows)])
 
 
@@ -416,7 +424,9 @@ def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='
 
         # layout == 'sheet' (A4: 2 columns × 4 rows = 8 complimentary cards per page)
         c = canvas.Canvas(buf, pagesize=A4)
-        c.setTitle('PassMark Online Printable Complimentary Voucher Cards')
+        all_comp = all((getattr(r, 'sale_status', '') or 'complimentary') == 'complimentary' for r in rows)
+        kind = 'COMPLIMENTARY VOUCHER CARDS' if all_comp else 'VOUCHER CARDS'
+        c.setTitle('PassMark Online Printable ' + kind.title())
         page_w, page_h = A4
         margin_x = (page_w - 2 * CARD_W - 10 * mm) / 2  # 15 mm left/right, 10 mm col gap
         col_gap = 10 * mm
@@ -437,7 +447,7 @@ def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='
                 draw_logo(c, passmark_logo_path(), margin_x, page_h - 17 * mm, 9 * mm, 9 * mm, 'left')
                 c.setFillColor(colors.HexColor('#0f172a'))
                 c.setFont('Helvetica-Bold', 11)
-                c.drawString(margin_x + 11 * mm, page_h - 12 * mm, 'PASSMARK ONLINE — COMPLIMENTARY VOUCHER CARDS (85 × 55 mm)')
+                c.drawString(margin_x + 11 * mm, page_h - 12 * mm, f'PASSMARK ONLINE — {kind} (85 × 55 mm)')
                 c.setFillColor(colors.HexColor('#475569'))
                 c.setFont('Helvetica', 7.5)
                 c.drawString(

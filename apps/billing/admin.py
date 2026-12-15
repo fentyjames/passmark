@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import BillingReceipt, ExamOrder, ExamPlan, PaymentGatewayConfig, PaymentWebhookEvent
+from .models import BillingReceipt, CodeVendor, ExamOrder, ExamPlan, PaymentGatewayConfig, PaymentWebhookEvent
 
 
 @admin.register(ExamPlan)
@@ -21,3 +21,10 @@ class ExamOrderAdmin(admin.ModelAdmin):
 admin.site.register(BillingReceipt)
 admin.site.register(PaymentGatewayConfig)
 admin.site.register(PaymentWebhookEvent)
+
+
+@admin.register(CodeVendor)
+class CodeVendorAdmin(admin.ModelAdmin):
+    list_display = ('name', 'vendor_type', 'contact_person', 'phone', 'city', 'country', 'is_active', 'show_publicly')
+    list_filter = ('vendor_type', 'country', 'is_active', 'show_publicly')
+    search_fields = ('name', 'contact_person', 'phone', 'email', 'city')

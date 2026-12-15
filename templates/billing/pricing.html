@@ -95,6 +95,7 @@
         <p class="text-xs text-muted2 mt-1">
           {% trans "Enter your school, coaching center, or scratch-card code below to unlock your subscription or attempt pack immediately." %}
         </p>
+        <p class="text-xs mt-2"><a href="/vendors/" class="text-primary font-semibold underline">{% trans "No code yet? Find a vendor near you" %}</a></p>
       </div>
       <form @submit.prevent="redeemCode()" class="flex flex-wrap gap-2">
         <label for="pr-voucher-code" class="sr-only">{% trans "Voucher code" %}</label>

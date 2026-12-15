@@ -2,12 +2,15 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import vendors, views
 
 router = DefaultRouter()
 router.register(r'plans', views.ExamPlanViewSet, basename='billing-plan')
+router.register(r'vendors', vendors.CodeVendorViewSet, basename='billing-vendor')
 
 urlpatterns = [
+    path('vendors/public/', vendors.public_vendors, name='billing-vendors-public'),
+    path('vendors/mine/', vendors.my_vendor, name='billing-vendors-mine'),
     path('catalog/', views.catalog_and_methods, name='billing-catalog'),
     path('checkout/', views.checkout_start, name='billing-checkout'),
     path('me/', views.my_orders, name='billing-my-orders'),

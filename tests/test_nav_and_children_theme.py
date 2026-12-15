@@ -92,10 +92,13 @@ ADMIN_GROUPS = {
         '/admin-tools/exam-bank/': AD,
         '/admin-tools/exam-settings/': AD,
         '/admin-tools/exam-access-codes/': AD,   # plus a server-side superadmin {% if %}
+        '/admin-tools/exam-access-codes/stock/': AD,
         '/admin-tools/exam-results/': AD,
     },
     'al-nav-billing': {
         '/admin-tools/billing/': AD,
+        '/admin-tools/finance/vouchers/': AD,
+        '/admin-tools/vendors/': AD,
         '/admin-tools/billing/gateways/': SA,
     },
     'al-nav-people': {

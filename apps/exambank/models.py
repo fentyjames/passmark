@@ -812,6 +812,23 @@ class ExamAccessCode(models.Model):
     sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='sold_access_codes')
     sold_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # Stock cards (sale_status='unsold' at creation) keep a Fernet-encrypted
+    # copy of the code so staff can print or reprint them later from the
+    # stock page; it is wiped when the code is revoked or used up. Never
+    # serialized, logged or audited (services/code_vault.py).
+    code_ciphertext = models.TextField(blank=True, default='', editable=False)
+    print_count = models.PositiveIntegerField(default=0)
+    first_printed_at = models.DateTimeField(null=True, blank=True)
+    last_printed_at = models.DateTimeField(null=True, blank=True)
+    last_printed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='+')
+    vendor = models.ForeignKey('billing.CodeVendor', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='access_codes')
+    vendor_assigned_at = models.DateTimeField(null=True, blank=True)
+    # Fixed when the sale is recorded through a vendor, so a later change to
+    # the vendor's rate never rewrites past sales (apps.billing.vendors.statement).
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    commission_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)

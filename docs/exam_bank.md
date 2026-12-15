@@ -533,6 +533,33 @@ first. Reason codes: `visitor_not_verified`, `practice_needs_sign_in`, `free_use
   (a whole code is matched by hash), `codes/export/` (`?fmt=`, never `format`) and audit rows show
   only `•••••-••` + the last 3 characters; vouchers for stored codes are refused
   (`vouchers_need_new_codes`). A lost code can't be recovered: revoke it and make a new one.
+- **Voucher stock, printing, vendors and finance** (2026-12-15): codes created as unsold stock
+  (`sale_status='unsold'`) also keep a Fernet-encrypted copy in `code_ciphertext`
+  (`services/code_vault.py`, same MultiFernet keys as `apps.core.secrets_store`) so they can be
+  printed later from `/admin-tools/exam-access-codes/stock/` via `POST codes/print-stock/`
+  (admin+, by id, unsold + unrevoked only). The copy is never serialized, logged or audited, and is
+  wiped on revoke and when a code is used up. Complimentary codes and stock made before this change
+  have no copy and stay unprintable. `print_count` / `first_printed_at` / `last_printed_at` /
+  `last_printed_by` track printed vs generated-only (also bumped by PDF `print-new`); audit
+  `EXAM_CODE_STOCK_PRINT`. Vendors (`billing.CodeVendor`, `/admin-tools/vendors/`, API
+  `/api/v1/billing/vendors/`: admins read, platform staff write, audit `BILLING_VENDOR_*`) hold
+  stock via `POST codes/assign-vendor/` (audit `EXAM_CODE_VENDOR_ASSIGN`) and are recorded on
+  `record-sale` (`vendor`). Public list: `/vendors/` (`GET billing/vendors/public/`, no contact
+  person, ID, notes or commission). `/admin-tools/finance/vouchers/` (`GET codes/finance/`, admin+)
+  shows sold / used / still in stock, revenue by currency, vendor (with commission due), payment
+  method, seller and month; list filters `stock`, `printed`, `reprintable`, `vendor`, `used`,
+  `sold_from`, `sold_to`. Tests: `tests/test_voucher_stock_vendors.py`.
+- **Vendor accounts and money** (2026-12-15): `CodeVendor.users` links `sales`-role logins to a
+  vendor. Such an account sees only its vendor's cards (plus its own sales) in `code_scope`, can sell
+  only cards assigned to its vendor (`not_your_vendor_stock`), and every sale it records is booked to
+  that vendor. `billing.VendorRemittance` records money a vendor hands over (platform staff only;
+  never edited or deleted, voided with a reason; audit `BILLING_VENDOR_REMITTANCE[_VOID]`).
+  `GET billing/vendors/<id>/statement/?from&to` (admin+) and `GET billing/vendors/mine/` (the vendor's
+  own account) give per-currency sold value, commission (the sum of each sale's saved
+  `commission_amount`: `record_sale` stores `commission_percent`/`commission_amount` from the
+  vendor's rate on the day of the sale; migration `exambank/0015` backfilled earlier vendor sales at
+  the then-current rate), net owed, remitted and
+  balance; the finance overview's `by_vendor` rows carry the all-time balance.
 - **Purchases** (`services/purchases.py`): `FeeAccount(kind='exam')` (platform revenue:
   only platform-level finance users see it) + one charge of `exam_price`. Pay via the normal
   self-report on `/my/finance/`; `finance.services.verify_payment` calls `purchases.on_paid`

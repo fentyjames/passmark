@@ -254,3 +254,106 @@ class BillingReceipt(models.Model):
 
     def __str__(self):
         return self.receipt_number
+
+
+class CodeVendor(models.Model):
+    """A shop, agent or school office that sells PassMark Online voucher cards.
+
+    Active vendors marked ``show_publicly`` are listed on /vendors/ so
+    candidates can find somewhere to buy a code. Contact person, notes and
+    commission are for staff only and never leave the admin API.
+    """
+    TYPE_SHOP = 'shop'
+    TYPE_AGENT = 'agent'
+    TYPE_SCHOOL = 'school'
+    TYPE_BOOKSHOP = 'bookshop'
+    TYPE_MOBILE_MONEY = 'mobile_money'
+    TYPE_OTHER = 'other'
+    TYPE_CHOICES = [
+        (TYPE_SHOP, _('Shop / Retail outlet')),
+        (TYPE_AGENT, _('Individual sales agent')),
+        (TYPE_SCHOOL, _('School / Coaching centre')),
+        (TYPE_BOOKSHOP, _('Bookshop / Stationery')),
+        (TYPE_MOBILE_MONEY, _('Mobile money agent')),
+        (TYPE_OTHER, _('Other')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=150)
+    vendor_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default=TYPE_SHOP)
+    contact_person = models.CharField(max_length=150)
+    phone = models.CharField(max_length=32)
+    alt_phone = models.CharField(max_length=32, blank=True, default='')
+    whatsapp = models.CharField(max_length=32, blank=True, default='')
+    email = models.EmailField(blank=True, default='')
+    address = models.CharField(max_length=255)
+    city = models.CharField(max_length=100, blank=True, default='')
+    region = models.CharField(max_length=100, blank=True, default='',
+                              help_text=_('District, province or state'))
+    country = models.CharField(max_length=8, default='SL')
+    landmark = models.CharField(max_length=200, blank=True, default='',
+                                help_text=_('Directions, e.g. "opposite the main market"'))
+    opening_hours = models.CharField(max_length=150, blank=True, default='')
+    payment_methods = models.JSONField(default=list, blank=True,
+                                       help_text=_('How buyers can pay this vendor'))
+    business_reg_number = models.CharField(max_length=80, blank=True, default='')
+    id_document_number = models.CharField(max_length=80, blank=True, default='',
+                                          help_text=_('National ID / passport of the contact person'))
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('0.00'))
+    notes = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    show_publicly = models.BooleanField(default=True,
+                                        help_text=_('List on the public "Where to buy" page'))
+    users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='code_vendors',
+                                   help_text=_('Sales-role accounts that sell for this vendor'))
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'billing_code_vendors'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class VendorRemittance(models.Model):
+    """Money a vendor hands over to PassMark Online for cards it sold.
+
+    A vendor collects the card price from buyers, keeps its commission and
+    owes the rest: balance = (sold value - commission) - remitted, per
+    currency (``apps.billing.vendors.statement``). Rows are never edited or
+    deleted; a mistake is voided with a reason, and both are audited.
+    """
+    METHOD_CHOICES = [
+        ('cash', _('Cash')),
+        ('orange_money', _('Orange Money')),
+        ('afrimoney', _('Afrimoney')),
+        ('bank_transfer', _('Bank transfer')),
+        ('pos', _('POS / Card')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vendor = models.ForeignKey(CodeVendor, on_delete=models.PROTECT, related_name='remittances')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, default='SLE')
+    method = models.CharField(max_length=20, choices=METHOD_CHOICES, default='cash')
+    reference = models.CharField(max_length=80, blank=True, default='')
+    note = models.CharField(max_length=300, blank=True, default='')
+    received_at = models.DateTimeField(default=timezone.now)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    voided_at = models.DateTimeField(null=True, blank=True)
+    voided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+')
+    void_reason = models.CharField(max_length=300, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'billing_vendor_remittances'
+        ordering = ['-received_at']
+
+    def __str__(self):
+        return f'{self.vendor} {self.currency} {self.amount}'

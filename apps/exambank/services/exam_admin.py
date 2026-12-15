@@ -65,9 +65,21 @@ def code_scope(qs, user):
     if role == 'admin':
         return qs.filter(organization_id=org_id) if org_id else qs
     if role == 'sales':
+        vendor_ids = vendor_ids_of(user)
+        if vendor_ids:
+            # A vendor's sales account sees its vendor's cards and its own sales only.
+            return qs.filter(Q(vendor_id__in=vendor_ids) | Q(created_by=user) | Q(sold_by=user))
         base = qs.filter(organization_id=org_id) if org_id else qs.filter(organization__isnull=True)
         return base.filter(Q(created_by=user) | Q(sold_by=user) | Q(sale_status='unsold'))
     return qs.none()
+
+
+def vendor_ids_of(user):
+    """Active vendors a sales account sells for (``CodeVendor.users``)."""
+    if not user or not getattr(user, 'is_authenticated', False) or getattr(user, 'role', '') != 'sales':
+        return []
+    from apps.billing.models import CodeVendor
+    return list(CodeVendor.objects.filter(users=user, is_active=True).values_list('pk', flat=True))
 
 
 def code_organization_for_write(user, requested):

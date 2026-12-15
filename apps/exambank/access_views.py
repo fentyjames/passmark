@@ -11,6 +11,7 @@ Entitlements are decided only in services/entitlements.py; tenant rules for
 the admin endpoints only in services/exam_admin.py.
 """
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.db.models import Avg, Count, F, Q, Sum
 from django.utils import timezone
@@ -567,6 +568,10 @@ class CodeSerializer(serializers.ModelSerializer):
     sold_by_name = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True, default=None)
+    last_printed_by_name = serializers.SerializerMethodField()
+    print_state = serializers.SerializerMethodField()
+    reprintable = serializers.SerializerMethodField()
 
     class Meta:
         model = ExamAccessCode
@@ -579,11 +584,26 @@ class CodeSerializer(serializers.ModelSerializer):
             'payment_method', 'buyer_name', 'buyer_phone', 'sale_reference',
             'sold_by', 'sold_by_name', 'sold_at', 'created_by', 'created_by_name',
             'status', 'created_at',
+            'vendor', 'vendor_name', 'vendor_assigned_at',
+            'print_count', 'first_printed_at', 'last_printed_at', 'last_printed_by_name',
+            'print_state', 'reprintable', 'commission_percent', 'commission_amount',
         ]
         read_only_fields = fields
 
     def get_status(self, obj):
         return access_codes.status_of(obj)
+
+    def get_print_state(self, obj):
+        return 'printed' if obj.print_count else 'not_printed'
+
+    def get_reprintable(self, obj):
+        return bool(obj.code_ciphertext)
+
+    def get_last_printed_by_name(self, obj):
+        u = getattr(obj, 'last_printed_by', None)
+        if not u:
+            return None
+        return u.get_full_name() or getattr(u, 'display_identifier', u.email)
 
     def get_sold_by_name(self, obj):
         u = getattr(obj, 'sold_by', None)
@@ -609,9 +629,11 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
 
     def get_queryset(self):
         qs = exam_admin.code_scope(
-            ExamAccessCode.objects.select_related('organization', 'plan', 'sold_by', 'created_by'),
+            ExamAccessCode.objects.select_related('organization', 'plan', 'sold_by', 'created_by',
+                                                  'vendor', 'last_printed_by'),
             self.request.user,
         )
+        qs = _stock_finance_filters(qs, self.request.query_params)
         q = self.request.query_params.get('q', '').strip()
         if q:
             match = (
@@ -671,7 +693,8 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             qs = qs.filter(revoked_at__isnull=True, max_redemptions__isnull=False, redemptions__gte=F('max_redemptions'))
 
         order_by = self.request.query_params.get('ordering', '-created_at')
-        if order_by in ('created_at', '-created_at', 'redemptions', '-redemptions', 'expires_at', '-expires_at', '-sold_at', 'sold_at'):
+        if order_by in ('created_at', '-created_at', 'redemptions', '-redemptions', 'expires_at', '-expires_at',
+                        '-sold_at', 'sold_at', 'last_printed_at', '-last_printed_at'):
             qs = qs.order_by(order_by)
 
         return qs
@@ -821,6 +844,9 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         """Record payment (>= 2.00 SLE) for an unsold pre-printed voucher card."""
         row = self.get_object()
         d = request.data
+        vendor, vendor_err = _vendor_from(d.get('vendor'))
+        if vendor_err is not None:
+            return vendor_err
         try:
             row = access_codes.record_sale(
                 request.user,
@@ -832,6 +858,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 buyer_phone=d.get('buyer_phone', ''),
                 sale_reference=d.get('sale_reference', ''),
                 request=request,
+                vendor=vendor,
             )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
@@ -859,6 +886,9 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             with transaction.atomic():
                 if action_name == 'record_sale':
                     d = request.data
+                    vendor, vendor_err = _vendor_from(d.get('vendor'))
+                    if vendor_err is not None:
+                        return vendor_err
                     for c in codes:
                         if c.sale_status == ExamAccessCode.SALE_UNSOLD and not c.revoked_at and c.is_active:
                             access_codes.record_sale(
@@ -871,6 +901,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                                 buyer_phone=d.get('buyer_phone', ''),
                                 sale_reference=d.get('sale_reference', ''),
                                 request=request,
+                                vendor=vendor,
                             )
                             updated += 1
                     if updated == 0:
@@ -1091,6 +1122,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 card_layout=card_layout,
                 base_url=_public_base_for_request(request),
             )
+            access_codes.mark_printed(request.user, [r for r, _p in pairs], request=request)
             resp = HttpResponse(pdf_bytes, content_type='application/pdf')
             disp = 'inline' if inline else 'attachment'
             suffix = 'card' if card_layout == 'single' else 'cards-sheet'
@@ -1098,6 +1130,186 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             resp['X-Frame-Options'] = 'SAMEORIGIN'
         resp['Cache-Control'] = 'no-store'
         return resp
+
+    @action(detail=False, methods=['post'], url_path='print-stock', permission_classes=ADMIN_PERMS)
+    def print_stock(self, request):
+        """Print (or reprint) voucher cards from stock, by id.
+
+        Body: ``{code_ids: [...], card_layout: 'sheet'|'single', inline: bool}``.
+        Only unsold, unrevoked stock codes in the caller's scope that still
+        hold an encrypted copy can be printed (services/code_vault.py). Each
+        printed code's print count and times are updated and the batch is
+        audited by hint. Up to 500 per call.
+        """
+        from django.http import HttpResponse
+        from .services import code_exports, code_vault
+
+        ids = [str(i) for i in (request.data.get('code_ids') or []) if _is_uuid(i)][:500]
+        if not ids:
+            return _err('code_ids_required', 400)
+        rows = list(self.get_queryset().filter(
+            pk__in=ids, sale_status=ExamAccessCode.SALE_UNSOLD, revoked_at__isnull=True,
+        ).exclude(code_ciphertext=''))
+        plains, _skipped = code_vault.reveal_for_print(rows)
+        if not plains:
+            return _err('codes_not_reprintable', 404)
+        printable = [r for r in rows if r.pk in plains]
+        reprint = any(r.print_count for r in printable)
+        card_layout = 'single' if str(request.data.get('card_layout', '')).lower() == 'single' else 'sheet'
+        inline = str(request.data.get('inline', '')).lower() in ('1', 'true', 'yes') or request.data.get('inline') is True
+        pdf_bytes = code_exports.codes_to_pdf(
+            ExamAccessCode.objects.filter(pk__in=list(plains)).select_related('organization', 'plan'),
+            actor=request.user, mode='vouchers', plains=plains, card_layout=card_layout,
+            base_url=_public_base_for_request(request),
+        )
+        access_codes.mark_printed(request.user, printable, request=request, reprint=reprint)
+        stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+        disp = 'inline' if inline else 'attachment'
+        resp['Content-Disposition'] = f'{disp}; filename="passmark-stock-vouchers-{stamp}.pdf"'
+        resp['X-Frame-Options'] = 'SAMEORIGIN'
+        resp['Cache-Control'] = 'no-store'
+        resp['X-Printed-Count'] = str(len(printable))
+        resp['X-Skipped-Count'] = str(len(ids) - len(printable))
+        return resp
+
+    @action(detail=False, methods=['post'], url_path='assign-vendor', permission_classes=ADMIN_PERMS)
+    def assign_vendor(self, request):
+        """Hand unsold stock cards to a vendor: ``{code_ids: [...], vendor: <uuid>|null}``."""
+        ids = [str(i) for i in (request.data.get('code_ids') or []) if _is_uuid(i)][:500]
+        if not ids:
+            return _err('code_ids_required', 400)
+        vendor = None
+        if request.data.get('vendor'):
+            vendor, vendor_err = _vendor_from(request.data.get('vendor'))
+            if vendor_err is not None:
+                return vendor_err
+        rows = list(self.get_queryset().filter(pk__in=ids))
+        try:
+            n = access_codes.assign_vendor(request.user, rows, vendor, request=request)
+        except access_codes.CodeError as exc:
+            return _err(exc.code, exc.http, field=exc.field)
+        return Response({'success': True, 'updated_count': n})
+
+    @action(detail=False, methods=['get'], url_path='stock-summary', permission_classes=CODE_PERMS)
+    def stock_summary(self, request):
+        """Counts for the stock page: unsold stock, printed vs not, by vendor."""
+        stock = _in_stock(exam_admin.code_scope(ExamAccessCode.objects.all(), request.user))
+        by_vendor = list(
+            stock.order_by().values('vendor', 'vendor__name')
+            .annotate(count=Count('id'), printed=Count('id', filter=Q(print_count__gt=0)))
+            .order_by('vendor__name')
+        )
+        return Response({
+            'in_stock': stock.count(),
+            'printed': stock.filter(print_count__gt=0).count(),
+            'not_printed': stock.filter(print_count=0).count(),
+            'reprintable': stock.exclude(code_ciphertext='').count(),
+            'not_reprintable': stock.filter(code_ciphertext='').count(),
+            'with_vendor': stock.filter(vendor__isnull=False).count(),
+            'by_vendor': [{'vendor': str(r['vendor']) if r['vendor'] else None,
+                           'vendor_name': r['vendor__name'] or None,
+                           'count': r['count'], 'printed': r['printed']} for r in by_vendor],
+        })
+
+    @action(detail=False, methods=['get'], url_path='finance', permission_classes=ADMIN_PERMS)
+    def finance(self, request):
+        """Voucher finance overview: what has been sold, used, and is still in stock.
+
+        Query: ``from`` / ``to`` (YYYY-MM-DD, on ``sold_at``), ``vendor``.
+        Scoped like the list (a superadmin sees the whole platform).
+        """
+        from datetime import datetime as _dt
+        from django.db.models.functions import TruncMonth
+
+        base = exam_admin.code_scope(ExamAccessCode.objects.all(), request.user)
+        vendor_param = request.query_params.get('vendor', '').strip()
+        if vendor_param == 'none':
+            base = base.filter(vendor__isnull=True)
+        elif _is_uuid(vendor_param):
+            base = base.filter(vendor_id=vendor_param)
+        sold = base.filter(sale_status=ExamAccessCode.SALE_SOLD)
+        for key, lookup in (('from', 'sold_at__date__gte'), ('to', 'sold_at__date__lte')):
+            raw = request.query_params.get(key, '').strip()
+            if raw:
+                try:
+                    sold = sold.filter(**{lookup: _dt.strptime(raw, '%Y-%m-%d').date()})
+                except ValueError:
+                    return _err('invalid_date', 400, field=key)
+        paid = sold.filter(revoked_at__isnull=True)
+        used = Q(redemptions__gt=0)
+
+        def money(qs):
+            rows = (qs.exclude(sale_price__isnull=True).order_by().values('sale_currency')
+                    .annotate(revenue=Sum('sale_price'), count=Count('id')).order_by('sale_currency'))
+            return [{'currency': r['sale_currency'] or 'SLE', 'revenue': f"{r['revenue']:.2f}",
+                     'count': r['count']} for r in rows]
+
+        def grouped(field, label_field):
+            out = {}
+            rows = (paid.order_by().values(field, label_field, 'sale_currency')
+                    .annotate(count=Count('id'), used=Count('id', filter=used),
+                              revenue=Sum('sale_price'), commission=Sum('commission_amount'))
+                    .order_by(label_field))
+            for r in rows:
+                key = str(r[field]) if r[field] else ''
+                g = out.setdefault(key, {'id': key or None, 'name': r[label_field] or None,
+                                         'sold': 0, 'used': 0, 'revenue': [], 'commission_due': []})
+                g['sold'] += r['count']
+                g['used'] += r['used']
+                g['revenue'].append({'currency': r['sale_currency'] or 'SLE',
+                                     'amount': f"{(r['revenue'] or 0):.2f}"})
+                if r['commission']:
+                    g['commission_due'].append({'currency': r['sale_currency'] or 'SLE',
+                                                'amount': f"{r['commission']:.2f}"})
+            return list(out.values())
+
+        vendors = grouped('vendor', 'vendor__name')
+        stock_by_vendor = dict(
+            (str(r['vendor']) if r['vendor'] else '', r['n'])
+            for r in _in_stock(base).order_by().values('vendor').annotate(n=Count('id'))
+        )
+        from apps.billing.models import CodeVendor
+        from apps.billing.vendors import statement as vendor_statement
+        vendor_rows = {str(v.pk): v for v in CodeVendor.objects.filter(pk__in=[g['id'] for g in vendors if g['id']])}
+        commissions = dict((pk, v.commission_percent) for pk, v in vendor_rows.items())
+        for g in vendors:
+            v = vendor_rows.get(g['id'] or '')
+            g['balance'] = [{'currency': r['currency'], 'remitted': r['remitted'], 'amount': r['balance']}
+                            for r in vendor_statement(v)['all_time']] if v else []
+            g['in_stock'] = stock_by_vendor.get(g['id'] or '', 0)
+            pct = commissions.get(g['id'] or '')
+            # Current rate, for display; commission_due sums each sale's saved amount.
+            g['commission_percent'] = f'{pct:.2f}' if pct is not None else None
+
+        sellers = grouped('sold_by', 'sold_by__email')
+        methods = [
+            {'method': r['payment_method'] or '', 'count': r['count']}
+            for r in paid.order_by().values('payment_method').annotate(count=Count('id')).order_by('-count')
+        ]
+        monthly = [
+            {'month': r['m'].strftime('%Y-%m') if r['m'] else '', 'sold': r['n']}
+            for r in paid.annotate(m=TruncMonth('sold_at')).order_by().values('m')
+            .annotate(n=Count('id')).order_by('m')
+        ][-12:]
+
+        return Response({
+            'generated': base.count(),
+            'in_stock': _in_stock(base).count(),
+            'stock_printed': _in_stock(base).filter(print_count__gt=0).count(),
+            'stock_not_printed': _in_stock(base).filter(print_count=0).count(),
+            'complimentary': base.filter(sale_status=ExamAccessCode.SALE_COMPLIMENTARY).count(),
+            'sold': paid.count(),
+            'sold_used': paid.filter(used).count(),
+            'sold_unused': paid.exclude(used).count(),
+            'sold_revoked': sold.filter(revoked_at__isnull=False).count(),
+            'used_total': base.filter(used).count(),
+            'revenue_by_currency': money(paid),
+            'by_vendor': vendors,
+            'by_seller': sellers,
+            'by_payment_method': methods,
+            'monthly': monthly,
+        })
 
     @action(detail=True, methods=['post'], permission_classes=ADMIN_PERMS)
     def deactivate(self, request, pk=None):
@@ -1167,6 +1379,59 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 'subjects': g.subjects
             })
         return Response({'results': out})
+
+
+def _in_stock(qs):
+    """Unsold cards that can still be sold: not revoked, used up or expired."""
+    now = timezone.now()
+    return (qs.filter(sale_status=ExamAccessCode.SALE_UNSOLD, revoked_at__isnull=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions'))))
+
+
+def _stock_finance_filters(qs, params):
+    """Extra list filters for the stock and finance pages."""
+    from datetime import datetime as _dt
+    if params.get('stock') in ('1', 'true', 'yes'):
+        qs = _in_stock(qs)
+    printed = params.get('printed', '').strip()
+    if printed == 'yes':
+        qs = qs.filter(print_count__gt=0)
+    elif printed == 'no':
+        qs = qs.filter(print_count=0)
+    if params.get('reprintable') in ('1', 'true', 'yes'):
+        qs = qs.exclude(code_ciphertext='')
+    vendor = params.get('vendor', '').strip()
+    if vendor == 'none':
+        qs = qs.filter(vendor__isnull=True)
+    elif _is_uuid(vendor):
+        qs = qs.filter(vendor_id=vendor)
+    used = params.get('used', '').strip()
+    if used == 'yes':
+        qs = qs.filter(redemptions__gt=0)
+    elif used == 'no':
+        qs = qs.filter(redemptions=0)
+    for key, lookup in (('sold_from', 'sold_at__date__gte'), ('sold_to', 'sold_at__date__lte')):
+        raw = params.get(key, '').strip()
+        if raw:
+            try:
+                qs = qs.filter(**{lookup: _dt.strptime(raw, '%Y-%m-%d').date()})
+            except ValueError:
+                pass
+    return qs
+
+
+def _vendor_from(raw):
+    """-> (CodeVendor | None, error Response | None) for an optional vendor id."""
+    from apps.billing.models import CodeVendor
+    if raw in (None, ''):
+        return None, None
+    if not _is_uuid(raw):
+        return None, _err('invalid_vendor', 400, field='vendor')
+    vendor = CodeVendor.objects.filter(pk=str(raw), is_active=True).first()
+    if vendor is None:
+        return None, _err('invalid_vendor', 400, field='vendor')
+    return vendor, None
 
 
 def _is_uuid(v) -> bool:

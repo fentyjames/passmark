@@ -327,3 +327,21 @@ def admin_billing_page(request):
 @role_required(allowed_roles=['superadmin'])
 def admin_gateways_page(request):
     return render(request, 'admin_tools/billing_gateways.html')
+
+
+@role_required(allowed_roles=['admin', 'superadmin'])
+def admin_vendors_page(request):
+    """/admin-tools/vendors/: voucher vendors (shops & agents selling codes)."""
+    from apps.accounts.permissions import is_platform_staff
+    return render(request, 'admin_tools/vendors.html', {'can_edit': is_platform_staff(request.user)})
+
+
+@role_required(allowed_roles=['admin', 'superadmin'])
+def admin_voucher_finance_page(request):
+    """/admin-tools/finance/vouchers/: what has been sold, used, and is still in stock."""
+    return render(request, 'admin_tools/voucher_finance.html')
+
+
+def public_vendors_page(request):
+    """/vendors/: where candidates can buy a voucher code."""
+    return render(request, 'billing/vendors.html')

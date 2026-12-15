@@ -74,6 +74,8 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <a href="/admin-tools/exam-access-codes/stock/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher stock" %}</a>
+        {% if not is_sales_only %}<a href="/admin-tools/finance/vouchers/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Finance" %}</a>{% endif %}
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openExportModal()">
           <svg class="w-4 h-4 me-1" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           {% trans "Export Report" %}
@@ -516,6 +518,16 @@
           <option value="bank_transfer">{% trans "Bank Transfer" %}</option>
         </select>
       </div>
+      {% if not is_sales_only %}
+      <div class="al-field" style="margin:0">
+        <label class="al-field__label" for="xs-vendor">{% trans "Sold by vendor" %}</label>
+        <select id="xs-vendor" class="al-field__control" x-model="saleDraft.vendor">
+          <option value="">{% trans "Direct sale (no vendor)" %}</option>
+          <template x-for="v in vendors" :key="v.id"><option :value="v.id" x-text="v.name"></option></template>
+        </select>
+        <p class="text-xs text-muted mt-1">{% trans "The vendor's commission is calculated from this sale on the Voucher finance page." %}</p>
+      </div>
+      {% endif %}
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="al-field" style="margin:0">
           <label class="al-field__label" for="xs-name">{% trans "Buyer Name" %}</label>
@@ -766,7 +778,7 @@ function accessCodeManager() {
     searchQuery: '',
     filterCategory: '',
     filterSaleStatus: '',
-    filterStatus: '',
+    filterStatus: new URLSearchParams(location.search).get('status') || '',
     selectedIds: [],
     revealedCodes: {},
     newCodes: [],
@@ -803,7 +815,9 @@ function accessCodeManager() {
     saleTargetId: null,
     saleSaving: false,
     saleError: '',
+    vendors: [],
     saleDraft: {
+      vendor: '',
       sale_currency: 'SLE',
       sale_price: '2.00',
       payment_method: 'cash',
@@ -820,6 +834,12 @@ function accessCodeManager() {
     init() {
       this.loadCodes(1);
       this.loadAnalytics();
+      {% if not is_sales_only %}this.loadVendors();{% endif %}
+    },
+
+    async loadVendors() {
+      const res = await this.api('/api/v1/billing/vendors/?active=1');
+      if (res && res.ok) { const d = await res.json(); this.vendors = d.results || d || []; }
     },
 
     async api(url, opts = {}) {
@@ -1054,6 +1074,7 @@ function accessCodeManager() {
       this.saleError = '';
       this.saleTargetId = codeRow ? codeRow.id : null;
       this.saleDraft = {
+        vendor: (codeRow && codeRow.vendor) || '',
         sale_currency: (codeRow && codeRow.sale_currency) || 'SLE',
         sale_price: (codeRow && codeRow.sale_price) || '2.00',
         payment_method: 'cash',
