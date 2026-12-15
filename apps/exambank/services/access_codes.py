@@ -33,6 +33,19 @@ ATTEMPTS_PER_WINDOW = 10
 ATTEMPT_WINDOW_SECONDS = 600
 MAX_REDEMPTIONS = 100000
 MIN_SLE_SALE_PRICE = Decimal('2.00')
+# A sales-staff card sold without a linked plan is the SLE starter pass
+# (mirrors the seeded 'sl-single-exam-2sle' plan): 1 attempt, <= 30 days.
+SALES_PLANLESS_ATTEMPTS = 1
+SALES_PLANLESS_VALID_DAYS = 30
+
+
+def _is_sales_actor(actor) -> bool:
+    return bool(
+        actor is not None
+        and getattr(actor, 'role', '') == 'sales'
+        and not getattr(actor, 'is_superuser', False)
+    )
+
 ALLOWED_SALE_CURRENCIES = ('SLE', 'NGN', 'GHS', 'USD', 'GBP', 'EUR')
 ALLOWED_PAYMENT_METHODS = {
     ExamAccessCode.PAYMENT_CASH,
@@ -162,6 +175,16 @@ def clean_sale_fields(
     raw_price = sale_price if sale_price not in (None, '') else (plan.price if plan else None)
     price = _parse_price(raw_price, curr)
 
+    if actor_is_sales:
+        # Sales staff must not discount entitlements: a plan-linked card sells
+        # at or above the plan price in the plan's own currency; a plan-less
+        # card is the SLE starter pass only (see clean_rules for its limits).
+        if plan is not None:
+            if curr != plan.currency.upper() or price < plan.price:
+                raise CodeError('price_below_plan', field='sale_price')
+        elif curr != 'SLE':
+            raise CodeError('sales_plan_required', http=403, field='plan')
+
     if st == ExamAccessCode.SALE_SOLD:
         pm = str(payment_method or '').strip().lower()
         if pm not in ALLOWED_PAYMENT_METHODS:
@@ -255,6 +278,35 @@ def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1
     typ = str(code_type or ExamAccessCode.TYPE_LIMITED).strip().lower()
     if typ not in (ExamAccessCode.TYPE_UNLIMITED_SHARED, ExamAccessCode.TYPE_UNLIMITED_SINGLE, ExamAccessCode.TYPE_LIMITED):
         typ = ExamAccessCode.TYPE_LIMITED
+
+    if _is_sales_actor(actor):
+        # Entitlement size is never client-chosen by sales staff.
+        if resolved_plan is not None:
+            from apps.billing.models import ExamPlan
+            types = list(resolved_plan.exam_types or [])
+            subs = list(resolved_plan.subjects or [])
+            valid_days = resolved_plan.valid_days or valid_days
+            if resolved_plan.plan_kind == ExamPlan.KIND_SUBSCRIPTION:
+                if typ != ExamAccessCode.TYPE_UNLIMITED_SHARED:
+                    typ = ExamAccessCode.TYPE_UNLIMITED_SINGLE
+                attempts_per_redemption = None
+            else:
+                if typ != ExamAccessCode.TYPE_UNLIMITED_SHARED:
+                    typ = ExamAccessCode.TYPE_LIMITED
+                attempts_per_redemption = resolved_plan.attempts_count or 1
+        else:
+            if typ == ExamAccessCode.TYPE_UNLIMITED_SINGLE:
+                raise CodeError('sales_plan_required', http=403, field='plan')
+            attempts_per_redemption = SALES_PLANLESS_ATTEMPTS
+            if valid_days in (None, ''):
+                valid_days = SALES_PLANLESS_VALID_DAYS
+            else:
+                try:
+                    too_long = int(valid_days) > SALES_PLANLESS_VALID_DAYS
+                except (TypeError, ValueError):
+                    raise CodeError('invalid_number', field='valid_days')
+                if too_long:
+                    raise CodeError('sales_limit_exceeded', http=403, field='valid_days')
 
     sale_fields = clean_sale_fields(
         actor,

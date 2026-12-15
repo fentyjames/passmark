@@ -57,7 +57,8 @@
 {% endblock %}
 
 {% block content %}
-<script id="xc-plans-data" type="application/json">{{ plans_json|safe }}</script>
+{# json_script escapes <, >, & so an admin-authored plan name can't close the tag (XSS). #}
+{{ plans|json_script:"xc-plans-data" }}
 <div x-data="accessCodeManager()" class="xc-page" data-testid="superadmin-access-codes">
 
   <header class="al-page-head">

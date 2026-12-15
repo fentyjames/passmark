@@ -152,6 +152,9 @@ ERROR_MESSAGES = {
     'invalid_sale_status': _l('Choose a valid voucher sale status.'),
     'cannot_sell_complimentary_code': _l('Complimentary free scholarship codes cannot be marked as sold.'),
     'paid_code_single_buyer_only': _l('Paid voucher cards must be single-buyer codes (not unlimited shared).'),
+    'price_below_plan': _l('A voucher sold for a plan must be priced at or above that plan, in the plan currency.'),
+    'sales_plan_required': _l('Sales accounts need a linked plan for anything beyond a single SLE starter exam pass.'),
+    'sales_limit_exceeded': _l('Sales accounts can sell at most one exam attempt valid for 30 days without a linked plan.'),
     'invalid_sale_currency': _l('Choose a supported currency (SLE, NGN, GHS, USD, GBP, or EUR).'),
     'payment_method_required': _l('Choose the payment method used for this sale.'),
     'already_sold': _l('This voucher card has already been recorded as sold.'),
@@ -2060,7 +2063,6 @@ def access_codes_admin_page(request):
     return render(request, 'admin_tools/exam_access_codes.html', {
         'exam_types': list(EXAM_TYPES),
         'plans': plans,
-        'plans_json': json.dumps(plans),
         'is_sales_only': exam_admin.is_sales(request.user),
         'user_role': getattr(request.user, 'role', ''),
         'min_sle_price': '2.00',
@@ -2296,8 +2298,11 @@ def admin_exam_results_export(request):
         # build_xlsx takes (title, header, rows) triples.
         return xlsx_response(f'practice-exam-results-{stamp}.xlsx', [('Results', rows[0], rows[1:])])
 
+    from .services.reports import _cell as csv_safe  # neutralise =,+,-,@ formula cells
+
     resp = HttpResponse(content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = f'attachment; filename="practice-exam-results-{stamp}.csv"'
+    resp['Cache-Control'] = 'private, no-store'
     writer = csv.writer(resp)
     writer.writerow(['Candidate Name', 'Contact', 'User Type', 'Practice Type', 'Tier', 'Subject', 'Paper', 'Score (%)', 'Grade', 'Correct', 'Total', 'Status', 'Date'])
     for s in qs:
@@ -2305,9 +2310,9 @@ def admin_exam_results_export(request):
         contact = s.visitor.contact_masked if s.visitor else (s.user.phone or s.user.email if s.user else '')
         ptype = 'Free Practice' if (s.visitor or s.entitlement_source == 'free') else 'Paid / Enrolled'
         writer.writerow([
-            name, contact, 'Visitor' if s.visitor else ('Student' if s.user else 'Guest'),
-            ptype, s.exam_type, s.subject, s.paper_label or (str(s.year) if s.year else '—'),
-            float(s.percentage), s.grade, s.correct, s.total, s.status,
+            csv_safe(name), csv_safe(contact), 'Visitor' if s.visitor else ('Student' if s.user else 'Guest'),
+            ptype, s.exam_type, csv_safe(s.subject), csv_safe(s.paper_label or (str(s.year) if s.year else '—')),
+            float(s.percentage), csv_safe(s.grade), s.correct, s.total, s.status,
             timezone.localtime(s.started_at).strftime('%Y-%m-%d %H:%M') if s.started_at else ''
         ])
     return resp

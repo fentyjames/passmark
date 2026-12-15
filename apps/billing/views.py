@@ -216,6 +216,7 @@ def admin_reject_order(request, order_id):
         services.reject_manual_order(order, actor=request.user, reason=request.data.get('reason', ''), request=request)
     except ValidationError as exc:
         return Response({'detail': ' '.join(exc.messages), 'error_type': 'reject_refused', 'status_code': 400}, status=400)
+    order.refresh_from_db()
     return Response(ExamOrderSerializer(order).data)
 
 

@@ -50,12 +50,13 @@ services:
 
   celery:
     build: .
-    # Bypass the web entrypoint (migrations/superuser) — web handles that once.
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["celery -A config worker -l info -Q default,celery,ai,sync"]
+    # Uses the image entrypoint only for its root -> app privilege drop;
+    # PASSMARK_SKIP_BOOTSTRAP leaves migrations/superuser to the web service.
+    command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "default,celery,ai,sync"]
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local_server}
+      PASSMARK_SKIP_BOOTSTRAP: "1"
     volumes:
       - media:/app/media
       - chroma:/app/chroma_data

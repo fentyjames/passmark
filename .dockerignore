@@ -1,0 +1,34 @@
+# Keep secrets, local data and dev tooling out of image layers.
+# (Without this file `COPY . .` baked .env, db.sqlite3, private_media and
+# backups into every image.)
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+
+# Local data (served from volumes at runtime, never from the image)
+db.sqlite3
+db.sqlite3-*
+media/
+private_media/
+backups/
+logs/
+recordings/
+chroma_data/
+staticfiles/
+
+# Dev tooling & caches
+.git/
+.github/
+venv/
+venv.old/
+node_modules/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.claude/
+.superpowers/
+.vscode/

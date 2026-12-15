@@ -332,7 +332,17 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return can_manage_quiz(self.request.user, self._get_scoped_quiz())
 
     def get_queryset(self):
-        return Question.objects.filter(quiz=self._get_scoped_quiz(), is_active=True)
+        quiz = self._get_scoped_quiz()
+        qs = Question.objects.filter(quiz=quiz, is_active=True)
+        if quiz.access_tier == Quiz.TIER_PREMIUM and not can_manage_quiz(self.request.user, quiz):
+            # Same rule as QuizDetailSerializer._may_read_premium: a paid
+            # question set is readable only inside an attempt (start() checks
+            # the entitlement), never by listing it directly.
+            if not quiz.attempts.filter(
+                student=self.request.user, status=QuizAttempt.STATUS_IN_PROGRESS,
+            ).exists():
+                return qs.none()
+        return qs
 
     def get_serializer_class(self):
         if self.action in ['create', 'update', 'partial_update']:

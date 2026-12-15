@@ -26,8 +26,15 @@ COPY . .
 # Collect static files
 RUN python manage.py collectstatic --noinput
 
-# Create media directory
-RUN mkdir -p /app/media
+# Unprivileged runtime user. The entrypoint starts as root only to fix
+# ownership of (possibly pre-existing, root-owned) volumes, then drops to
+# this user via setpriv before migrations or the server run.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app \
+    && mkdir -p /app/media /app/staticfiles /app/chroma_data /app/logs /app/private_media \
+                /app/backups /app/recordings /var/log/passmark \
+    && chown -R app:app /app/media /app/staticfiles /app/chroma_data /app/logs /app/private_media \
+                        /app/backups /app/recordings /var/log/passmark
 
 # Entrypoint
 COPY entrypoint.sh /entrypoint.sh

@@ -299,6 +299,23 @@ def process_webhook(provider_key: str, mode: str, raw_body: bytes, headers: dict
         )
         return {'ok': True, 'outcome': 'order_not_found'}
 
+    if order.gateway != provider_key or (order.gateway_mode or 'live') != mode:
+        # A webhook signed for another provider or for the sandbox endpoint must
+        # never settle this order (sandbox secrets are weaker and widely shared).
+        logger.warning(
+            'Webhook %s/%s event %s refused for order %s (gateway=%s mode=%s)',
+            provider_key, mode, ev.event_id, order.reference, order.gateway, order.gateway_mode,
+        )
+        PaymentWebhookEvent.objects.create(
+            provider=provider_key,
+            mode=mode,
+            event_id=ev.event_id,
+            event_type=ev.event_type,
+            order=order,
+            outcome='gateway_mismatch',
+        )
+        return {'ok': True, 'outcome': 'gateway_mismatch'}
+
     state = gw.fetch_state(order, creds, mode) if ev.refetch else ev.payment
     if state is None:
         PaymentWebhookEvent.objects.create(
@@ -435,12 +452,18 @@ def submit_manual_proof(
     return order
 
 
+_UNSETTLED_STATUSES = (ExamOrder.STATUS_AWAITING_VERIFICATION, ExamOrder.STATUS_PENDING)
+
+
+@transaction.atomic
 def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessGrant:
     if not can_verify_orders(actor):
         raise PermissionDenied('Only platform finance/admin staff can verify manual exam payments.')
+    # Lock and re-read: a concurrent reject must not be resurrected into PAID.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
     if order.user_id == actor.pk and not actor.is_superuser:
         raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
-    if order.status not in (ExamOrder.STATUS_AWAITING_VERIFICATION, ExamOrder.STATUS_PENDING):
+    if order.status not in _UNSETTLED_STATUSES:
         raise ValidationError('Only pending or awaiting-verification orders can be verified.')
     return fulfill_paid_order(
         order,
@@ -450,12 +473,19 @@ def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessG
     )
 
 
+@transaction.atomic
 def reject_manual_order(order: ExamOrder, *, actor, reason: str, request=None) -> ExamOrder:
     if not can_verify_orders(actor):
         raise PermissionDenied('Only platform finance/admin staff can reject orders.')
     clean_reason = (reason or '').strip()
     if len(clean_reason) < 4:
         raise ValidationError('Provide a brief rejection reason for the candidate.')
+    # Lock and re-check: rejecting a PAID order would orphan its grant/receipt,
+    # and rejecting a REFUNDED one would clear the refund guard in
+    # fulfill_paid_order so a webhook retry could re-mark it paid.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
+    if order.status not in _UNSETTLED_STATUSES:
+        raise ValidationError('Only pending or awaiting-verification orders can be rejected.')
     order.status = ExamOrder.STATUS_FAILED
     order.rejection_reason = clean_reason[:300]
     order.verified_by = actor
