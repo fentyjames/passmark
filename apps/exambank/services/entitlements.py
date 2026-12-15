@@ -221,10 +221,22 @@ def grant_usable(grant, now=None) -> bool:
 
 
 def first_grant(target: Target, *, user=None, visitor=None, now=None):
+    """The grant that should cover `target`.
+
+    An unlimited grant (subscription) is preferred over a counted pack, so a
+    candidate holding both never burns pack attempts while the subscription
+    already covers the sitting. Within each group the soonest-expiring grant
+    wins (active_grants ordering).
+    """
+    pack = None
     for g in active_grants(user=user, visitor=visitor, now=now):
-        if scope_matches(g.exam_types, g.subjects, target):
+        if not scope_matches(g.exam_types, g.subjects, target):
+            continue
+        if g.attempts_allowed is None:
             return g
-    return None
+        if pack is None:
+            pack = g
+    return pack
 
 
 # ── Free allowance (shared by a user and visitors with the same contact) ──

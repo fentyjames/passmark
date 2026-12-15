@@ -124,11 +124,9 @@ class HttpJsonBackend:
         url = cfg['http_url']
         if not url:
             return SendResult(ok=False, error='sms_http_url_missing')
-        if runtime_config.is_overridden('sms', 'http_url'):
-            # A URL saved from System configuration: re-check what it resolves to now.
-            blocked = outbound.resolved_block_reason(url)
-            if blocked:
-                return SendResult(ok=False, error=f'gateway_{blocked}', transient=blocked == 'dns_failed')
+        # A URL saved from System configuration is re-resolved, vetted and
+        # DNS-pinned for this very connection (no rebinding between check & use).
+        overridden = runtime_config.is_overridden('sms', 'http_url')
         headers = {'Content-Type': 'application/json'}
         key = _api_key()
         if key:
@@ -136,8 +134,14 @@ class HttpJsonBackend:
         payload = {'to': phone, 'from': cfg['sender_id'], 'text': text, 'reference': reference}
         try:
             # no redirects: a 30x could bounce the key to another host
-            resp = requests.post(url, data=json.dumps(payload), headers=headers,
-                                 timeout=cfg['timeout'], allow_redirects=False)
+            if overridden:
+                resp = outbound.safe_request('POST', url, data=json.dumps(payload), headers=headers,
+                                             timeout=cfg['timeout'], allow_redirects=False)
+            else:
+                resp = requests.post(url, data=json.dumps(payload), headers=headers,
+                                     timeout=cfg['timeout'], allow_redirects=False)
+        except outbound.OutboundBlocked as exc:
+            return SendResult(ok=False, error=f'gateway_{exc.code}', transient=exc.code == 'dns_failed')
         except requests.RequestException as e:
             return SendResult(ok=False, error=f'network:{type(e).__name__}'[:120], transient=True)
         if resp.status_code == 429 or resp.status_code >= 500:

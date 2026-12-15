@@ -145,6 +145,34 @@ ERROR_MESSAGES = {
     'invalid_organization': _l('Unknown institution.'),
     'invalid_date': _l('Enter a valid date.'),
     'source_required': _l('An official time needs its source before it can be approved.'),
+    'invalid_plan': _l('Choose a valid active subscription or exam package.'),
+    'invalid_sale_price': _l('Enter a valid price with at most two decimal places.'),
+    'price_below_minimum_sle': _l('Sierra Leone Leone (SLE) voucher sales must be at least SLE 2.00.'),
+    'sales_requires_paid_code': _l('Sales accounts can only generate paid point-of-sale voucher cards.'),
+    'invalid_sale_status': _l('Choose a valid voucher sale status.'),
+    'cannot_sell_complimentary_code': _l('Complimentary free scholarship codes cannot be marked as sold.'),
+    'paid_code_single_buyer_only': _l('Paid voucher cards must be single-buyer codes (not unlimited shared).'),
+    'price_below_plan': _l('A voucher sold for a plan must be priced at or above that plan, in the plan currency.'),
+    'sales_plan_required': _l('Sales accounts need a linked plan for anything beyond a single SLE starter exam pass.'),
+    'sales_limit_exceeded': _l('Sales accounts can sell at most one exam attempt valid for 30 days without a linked plan.'),
+    'price_below_list': _l('This card has a set price: sell it at or above that price, in its own currency.'),
+    'invalid_sale_currency': _l('Choose a supported currency (SLE, NGN, GHS, USD, GBP, or EUR).'),
+    'payment_method_required': _l('Choose the payment method used for this sale.'),
+    'already_sold': _l('This voucher card has already been recorded as sold.'),
+    'no_unsold_codes_selected': _l('Select at least one active unsold stock card to record a sale.'),
+    'code_used_up': _l('This voucher code has already been redeemed and permanently deactivated.'),
+    'code_deactivated': _l('This voucher code is currently paused.'),
+    'code_expired': _l('This voucher code has expired.'),
+    'already_active': _l('This voucher code is already active.'),
+    'already_deactivated': _l('This voucher code is already paused.'),
+    'codes_required': _l('Provide at least one newly generated voucher code to print.'),
+    'codes_not_found': _l('None of those voucher codes matched your scope.'),
+    'vouchers_need_new_codes': _l('Printable voucher cards can only be generated right after creating new codes.'),
+    'permission_denied': _l('You do not have permission to perform this action.'),
+    'invalid_action': _l('Choose a valid batch action.'),
+    'action_and_code_ids_required': _l('Select at least one code and a batch action.'),
+    'invalid_expires_at': _l('Enter a valid future expiration date and time.'),
+    'expires_before_start': _l('The expiration date must be after the activation date.'),
 }
 
 
@@ -723,7 +751,8 @@ class ExamQuestionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
         if p.get('year'):
             qs = qs.filter(year=p['year']) if str(p['year']).isdigit() else qs.none()
         if p.get('paper'):
-            qs = qs.filter(paper_id=p['paper'])
+            # A malformed id would raise a DB ValidationError (500); treat it as no match.
+            qs = qs.filter(paper_id=p['paper']) if _is_uuid(p['paper']) else qs.none()
         if _bool(p.get('duplicates')):
             qs = qs.filter(duplicate_of__isnull=False, duplicate_review='')
         if p.get('answer_status') in {c[0] for c in ExamQuestion.ANSWER_STATUS_CHOICES}:
@@ -741,7 +770,8 @@ class ExamQuestionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
             qs = qs.filter(stem__icontains=p['q'])
         order = p.get('ordering')
         if order in ('created_at', '-created_at', 'question_number', 'category_confidence'):
-            qs = qs.order_by(order)
+            # pk tie-break: equal sort keys must not repeat/skip rows across pages.
+            qs = qs.order_by(order, 'pk')
         return qs
 
     def _check_edit(self, q):
@@ -1669,7 +1699,7 @@ def attempt_pdf(request, attempt_id, fmt='pdf'):
     stem = f'exam-{a.exam_type}-{_slug(a.subject)}-{timezone.localtime(a.submitted_at):%Y%m%d-%H%M}'
     if fmt == 'xlsx':
         return _no_store(xlsx_response(f'{stem}.xlsx', reports.attempt_sheets(a)))
-    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', request.GET.get('inline') == '1')
+    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', False)
 
 
 def _no_store(resp):
@@ -1781,7 +1811,9 @@ def class_reports_page(request):
     page = Paginator(qs, 25).get_page(request.GET.get('page'))
     query = urlencode({k: v for k, v in (('q', f['q']), ('exam_type', f['exam_type']), ('subject', f['subject']),
                                           ('student', f['student_id'] or '')) if v})
-    subjects = sorted(set(reports.class_rows(request.user).values_list('subject', flat=True).distinct()[:200]))
+    # order_by() first: with class_rows' -submitted_at ordering, DISTINCT would apply to
+    # (subject, submitted_at) pairs and the slice would drop subjects of older attempts.
+    subjects = sorted(reports.class_rows(request.user).order_by().values_list('subject', flat=True).distinct()[:200])
     return render(request, 'exams/class_reports.html', {
         'f': f, 'page': page, 'students': reports.per_student(qs)[:200], 'student': student,
         'summary': reports.student_summary(student) if student else None,
@@ -1811,7 +1843,7 @@ def class_reports_export(request):
                                'filters': {k: v for k, v in f.items() if v}}, request=request)
     stamp = f'{timezone.localtime():%Y%m%d-%H%M}'
     if kind == 'pdf':
-        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', False)
+        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
     if kind == 'xlsx':
         from utils.xlsx_export import xlsx_response
         return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs)))
@@ -2007,16 +2039,57 @@ def visitor_practice_paper(request):
 
 @login_required
 def access_codes_admin_page(request):
-    """/admin-tools/exam-access-codes/: PassMark Online Subscription & Exam Access Code Console."""
+    """/admin-tools/exam-access-codes/: PassMark Online Voucher Generator, QR Print & Sales Console."""
+    import json
     from django.core.exceptions import PermissionDenied
+    from apps.billing import services as billing_services
     from apps.billing.models import ExamPlan
-    if not (request.user.is_superuser or getattr(request.user, 'role', '') == 'superadmin'):
+    from .services import exam_admin
+
+    if not exam_admin.can_manage_access_codes(request.user):
         raise PermissionDenied
-    plans = ExamPlan.objects.filter(is_active=True).values('id', 'name', 'code', 'plan_kind', 'currency', 'price')
+    if not ExamPlan.objects.exists():
+        billing_services.seed_default_plans()
+    plans_qs = ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')
+    plans = [
+        {
+            'id': str(p.id),
+            'name': p.name,
+            'code': p.code,
+            'plan_kind': p.plan_kind,
+            'currency': p.currency,
+            'price': f'{p.price:.2f}',
+            'valid_days': p.valid_days,
+            'attempts_count': p.attempts_count,
+            'exam_types': list(p.exam_types or []),
+        }
+        for p in plans_qs
+    ]
     return render(request, 'admin_tools/exam_access_codes.html', {
         'exam_types': list(EXAM_TYPES),
-        'plans': list(plans),
+        'plans': plans,
+        'is_sales_only': exam_admin.is_sales(request.user),
+        'user_role': getattr(request.user, 'role', ''),
+        'min_sle_price': '2.00',
     })
+
+
+def redeem_code_redirect_view(request):
+    """/redeem/?code=...: Clean QR redemption shortlink redirecting to /pricing/?code=XXXXX-XXXXX."""
+    from urllib.parse import quote
+    from django.shortcuts import redirect
+    from .services import access_codes
+    from .services.code_alphabet import JOIN_ALPHABET
+
+    raw = str(request.GET.get('code') or '').strip()
+    if not raw:
+        return redirect('/pricing/')
+    norm = access_codes.normalise(raw)
+    if len(norm) == access_codes.CODE_LENGTH and all(ch in JOIN_ALPHABET for ch in norm):
+        formatted = access_codes.display(norm)
+    else:
+        formatted = raw.upper()
+    return redirect(f'/pricing/?code={quote(formatted)}')
 
 
 @login_required
@@ -2035,6 +2108,27 @@ def exam_settings_page(request):
     })
 
 
+def _admin_results_scope(user):
+    """ExamSession rows an admin may inspect on the exam-results console.
+
+    Platform staff (superadmins / admins with no organisation) see every
+    sitting. Institution admins see only their own organisation's candidates —
+    never other tenants' sittings and never guest visitors (whose PII belongs
+    to the platform, not to any one school). Anyone else gets PermissionDenied.
+    """
+    from django.core.exceptions import PermissionDenied
+
+    if user.is_superuser or perms.is_platform_staff(user) or (
+        user.is_staff and not getattr(user, 'organization_id', None)
+    ):
+        return ExamSession.objects.all()
+    if user.has_role_or_above('admin') and getattr(user, 'organization_id', None):
+        return ExamSession.objects.filter(
+            organization_id=user.organization_id, visitor__isnull=True,
+        )
+    raise PermissionDenied
+
+
 @login_required
 def admin_exam_results_page(request):
     """Admin & superadmin list of all practice exam results, with filtering for
@@ -2044,10 +2138,8 @@ def admin_exam_results_page(request):
     from django.db.models import Avg, Count, Q
     from urllib.parse import urlencode
 
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-
-    qs = ExamSession.objects.select_related('user', 'visitor', 'organization', 'attempt')
+    scope = _admin_results_scope(request.user)
+    qs = scope.select_related('user', 'visitor', 'organization', 'attempt')
 
     # Filters
     practice_type = request.GET.get('practice_type', '').strip().lower()
@@ -2091,7 +2183,7 @@ def admin_exam_results_page(request):
         qs = qs.filter(started_at__date__lte=date_to)
 
     # Base KPIs
-    base_qs = ExamSession.objects.all()
+    base_qs = scope
     total_count = base_qs.count()
     free_count = base_qs.filter(Q(visitor__isnull=False) | Q(entitlement_source='free')).count()
     paid_count = base_qs.filter(user__isnull=False, visitor__isnull=True).exclude(entitlement_source='free').count()
@@ -2160,10 +2252,7 @@ def admin_exam_results_export(request):
     from django.core.exceptions import PermissionDenied
     from django.db.models import Q
 
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-
-    qs = ExamSession.objects.select_related('user', 'visitor')
+    qs = _admin_results_scope(request.user).select_related('user', 'visitor')
 
     practice_type = request.GET.get('practice_type', '').strip().lower()
     exam_type = request.GET.get('exam_type', '').strip().upper()
@@ -2211,10 +2300,14 @@ def admin_exam_results_export(request):
                 float(s.percentage), s.grade, s.correct, s.total, s.status,
                 timezone.localtime(s.started_at).strftime('%Y-%m-%d %H:%M') if s.started_at else ''
             ])
-        return xlsx_response(f'practice-exam-results-{stamp}.xlsx', [('Results', rows)])
+        # build_xlsx takes (title, header, rows) triples.
+        return xlsx_response(f'practice-exam-results-{stamp}.xlsx', [('Results', rows[0], rows[1:])])
+
+    from .services.reports import _cell as csv_safe  # neutralise =,+,-,@ formula cells
 
     resp = HttpResponse(content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = f'attachment; filename="practice-exam-results-{stamp}.csv"'
+    resp['Cache-Control'] = 'private, no-store'
     writer = csv.writer(resp)
     writer.writerow(['Candidate Name', 'Contact', 'User Type', 'Practice Type', 'Tier', 'Subject', 'Paper', 'Score (%)', 'Grade', 'Correct', 'Total', 'Status', 'Date'])
     for s in qs:
@@ -2222,9 +2315,9 @@ def admin_exam_results_export(request):
         contact = s.visitor.contact_masked if s.visitor else (s.user.phone or s.user.email if s.user else '')
         ptype = 'Free Practice' if (s.visitor or s.entitlement_source == 'free') else 'Paid / Enrolled'
         writer.writerow([
-            name, contact, 'Visitor' if s.visitor else ('Student' if s.user else 'Guest'),
-            ptype, s.exam_type, s.subject, s.paper_label or (str(s.year) if s.year else '—'),
-            float(s.percentage), s.grade, s.correct, s.total, s.status,
+            csv_safe(name), csv_safe(contact), 'Visitor' if s.visitor else ('Student' if s.user else 'Guest'),
+            ptype, s.exam_type, csv_safe(s.subject), csv_safe(s.paper_label or (str(s.year) if s.year else '—')),
+            float(s.percentage), csv_safe(s.grade), s.correct, s.total, s.status,
             timezone.localtime(s.started_at).strftime('%Y-%m-%d %H:%M') if s.started_at else ''
         ])
     return resp
@@ -2235,7 +2328,8 @@ def admin_exam_session_detail(request, session_id):
     """JSON API returning full sitting answers and questions for admin inspection."""
     from django.core.exceptions import PermissionDenied
     from django.http import JsonResponse
-    if not (request.user.is_superuser or request.user.is_staff or request.user.has_role_or_above('admin')):
-        raise PermissionDenied
-    s = get_object_or_404(ExamSession.objects.select_related('user', 'visitor', 'attempt'), pk=session_id)
+    s = get_object_or_404(
+        _admin_results_scope(request.user).select_related('user', 'visitor', 'attempt'),
+        pk=session_id,
+    )
     return JsonResponse(exam_sessions.state(s))

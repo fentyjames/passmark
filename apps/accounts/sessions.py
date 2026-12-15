@@ -307,6 +307,21 @@ def _end(session, status, *, reason='', note='', actor=None, now=None):
     return True
 
 
+def end_on_token_reuse(sid):
+    """A rotated refresh token was replayed: revoke the whole session (and so
+    every token minted in it, including one a thief rotated to)."""
+    session = LoginSession.objects.filter(pk=sid).first()
+    if session is None:
+        return False
+    ended = _end(session, LoginSession.STATUS_REVOKED, reason=LoginSession.REASON_TOKEN_REUSE,
+                 note='Refresh token reused after rotation')
+    if ended:
+        # _end blacklisted the session's live tokens; older ones were
+        # blacklisted when they were rotated.
+        logger.warning('Refresh token reuse: session %s of user %s revoked', sid, session.user_id)
+    return ended
+
+
 def revoke(actor, session, *, reason, note='', request=None, audit=True):
     ended = _end(session, LoginSession.STATUS_REVOKED, reason=reason, note=note, actor=actor)
     if ended and audit:

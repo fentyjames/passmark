@@ -298,7 +298,20 @@ class IsSuperadminOnly(BasePermission):
                     (request.user.is_superuser or getattr(request.user, 'role', '') == 'superadmin'))
 
 
+class CanManageAccessCodes(BasePermission):
+    """Allows sales accounts, admins, and superadmins to generate/sell/print codes within scope."""
+    def has_permission(self, request, view):
+        return exam_admin.can_manage_access_codes(request.user)
+
+
+def _mask_email(email):
+    """'aminata.k@example.com' -> 'a•••@example.com'."""
+    local, sep, domain = (email or '').partition('@')
+    return f'{local[:1]}•••{sep}{domain}' if sep else ''
+
+
 ADMIN_PERMS = [IsAuthenticated, IsAdminOrAbove]
+CODE_PERMS = [IsAuthenticated, CanManageAccessCodes]
 
 
 def _clean_exam_types(values):
@@ -518,40 +531,97 @@ class PolicyViewSet(viewsets.ModelViewSet):
 
 # ── Access codes ───────────────────────────────────────────────────────
 
+def _public_base_for_request(request) -> str:
+    from django.conf import settings as dj_settings
+    configured = (getattr(dj_settings, 'PASSMARK_PUBLIC_BASE_URL', '') or '').strip().rstrip('/')
+    try:
+        host = request.get_host()
+        req_base = f'{request.scheme}://{host}'.rstrip('/')
+    except Exception:
+        req_base = ''
+    if req_base and ('localhost' in req_base or '127.0.0.1' in req_base):
+        return req_base
+    return configured or req_base or 'https://passmark.online'
+
+
+def _extract_code_payload_lists(d):
+    exam_types = d.get('exam_types')
+    if hasattr(d, 'getlist') and not exam_types:
+        exam_types = d.getlist('exam_types')
+    if isinstance(exam_types, str):
+        exam_types = [t.strip() for t in exam_types.split(',') if t.strip()]
+    exam_types = exam_types or []
+
+    subjects = d.get('subjects')
+    if hasattr(d, 'getlist') and not subjects:
+        subjects = d.getlist('subjects')
+    if isinstance(subjects, str):
+        subjects = [s.strip() for s in subjects.split(',') if s.strip()]
+    subjects = subjects or []
+    return exam_types, subjects
+
+
 class CodeSerializer(serializers.ModelSerializer):
     organization_name = serializers.CharField(source='organization.name', read_only=True, default=None)
     plan_name = serializers.CharField(source='plan.name', read_only=True, default=None)
+    sold_by_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
 
     class Meta:
         model = ExamAccessCode
-        fields = ['id', 'code_hint', 'code_category', 'code_type', 'label', 'plan', 'plan_name', 'organization',
-                  'organization_name', 'exam_types', 'subjects', 'max_redemptions', 'redemptions',
-                  'attempts_per_redemption', 'valid_days', 'starts_at', 'expires_at', 'is_active',
-                  'deactivated_at', 'deactivate_reason', 'revoked_at', 'revoke_reason',
-                  'status', 'created_at']
+        fields = [
+            'id', 'code_hint', 'code_category', 'code_type', 'label', 'plan', 'plan_name',
+            'organization', 'organization_name', 'exam_types', 'subjects',
+            'max_redemptions', 'redemptions', 'attempts_per_redemption', 'valid_days',
+            'starts_at', 'expires_at', 'is_active', 'deactivated_at', 'deactivate_reason',
+            'revoked_at', 'revoke_reason', 'sale_status', 'sale_price', 'sale_currency',
+            'payment_method', 'buyer_name', 'buyer_phone', 'sale_reference',
+            'sold_by', 'sold_by_name', 'sold_at', 'created_by', 'created_by_name',
+            'status', 'created_at',
+        ]
         read_only_fields = fields
 
     def get_status(self, obj):
         return access_codes.status_of(obj)
 
+    def get_sold_by_name(self, obj):
+        u = getattr(obj, 'sold_by', None)
+        if not u:
+            return None
+        return u.get_full_name() or getattr(u, 'display_identifier', u.email)
+
+    def get_created_by_name(self, obj):
+        u = getattr(obj, 'created_by', None)
+        if not u:
+            return None
+        return u.get_full_name() or getattr(u, 'display_identifier', u.email)
+
 
 class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """Searchable, filterable, paginated access code management.
+    """Searchable, filterable, paginated access code & voucher sales management.
     Full codes are never stored or listed: a new code is returned once, by
-    ``create`` / ``bulk_create``, and the page offers copy, vouchers and
-    downloads from that answer (``print_new``). Superadmin can generate bulk
-    codes, deactivate, and analyze metrics."""
+    ``create`` / ``bulk_create``, and the page offers copy, complimentary-card
+    PDF vouchers, sharing, and downloads from that answer (``print_new``)."""
     serializer_class = CodeSerializer
-    permission_classes = ADMIN_PERMS
+    permission_classes = CODE_PERMS
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        qs = exam_admin.scope(ExamAccessCode.objects.select_related('organization'), self.request.user)
+        qs = exam_admin.code_scope(
+            ExamAccessCode.objects.select_related('organization', 'plan', 'sold_by', 'created_by'),
+            self.request.user,
+        )
         q = self.request.query_params.get('q', '').strip()
         if q:
-            match = Q(label__icontains=q) | Q(code_hint__icontains=q) | Q(organization__name__icontains=q)
-            # A whole code typed or pasted in is matched by its hash.
+            match = (
+                Q(label__icontains=q)
+                | Q(code_hint__icontains=q)
+                | Q(organization__name__icontains=q)
+                | Q(buyer_name__icontains=q)
+                | Q(buyer_phone__icontains=q)
+                | Q(sale_reference__icontains=q)
+            )
             exact = access_codes.find_by_plain(q)
             if exact is not None:
                 match |= Q(pk=exact.pk)
@@ -562,40 +632,70 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         code_type = self.request.query_params.get('type', '').strip()
         if code_type:
             qs = qs.filter(code_type=code_type)
+        sale_st = self.request.query_params.get('sale_status', '').strip()
+        if sale_st:
+            qs = qs.filter(sale_status=sale_st)
+        pm = self.request.query_params.get('payment_method', '').strip()
+        if pm:
+            qs = qs.filter(payment_method=pm)
 
         st = self.request.query_params.get('status', '').strip()
         now = timezone.now()
         if st == 'active':
-            qs = qs.filter(is_active=True, revoked_at__isnull=True).filter(
-                Q(expires_at__isnull=True) | Q(expires_at__gt=now)).filter(
-                Q(starts_at__isnull=True) | Q(starts_at__lte=now)).filter(
-                Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            qs = (
+                qs.filter(is_active=True, revoked_at__isnull=True)
+                .exclude(sale_status=ExamAccessCode.SALE_UNSOLD)
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+                .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+                .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            )
+        elif st == 'unsold':
+            qs = (
+                qs.filter(is_active=True, revoked_at__isnull=True, sale_status=ExamAccessCode.SALE_UNSOLD)
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+                .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            )
         elif st == 'deactivated':
-            qs = qs.filter(is_active=False, revoked_at__isnull=True)
+            qs = qs.filter(is_active=False, revoked_at__isnull=True).filter(
+                Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions'))
+            )
         elif st == 'revoked':
             qs = qs.filter(revoked_at__isnull=False)
         elif st == 'expired':
-            qs = qs.filter(expires_at__lte=now)
+            qs = qs.filter(revoked_at__isnull=True, expires_at__lte=now).filter(
+                Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions'))
+            )
         elif st == 'pending_activation':
-            qs = qs.filter(starts_at__gt=now)
+            qs = qs.filter(is_active=True, revoked_at__isnull=True, starts_at__gt=now)
         elif st == 'used_up':
-            qs = qs.filter(max_redemptions__isnull=False, redemptions__gte=F('max_redemptions'))
+            qs = qs.filter(revoked_at__isnull=True, max_redemptions__isnull=False, redemptions__gte=F('max_redemptions'))
 
         order_by = self.request.query_params.get('ordering', '-created_at')
-        if order_by in ('created_at', '-created_at', 'redemptions', '-redemptions', 'expires_at', '-expires_at'):
+        if order_by in ('created_at', '-created_at', 'redemptions', '-redemptions', 'expires_at', '-expires_at', '-sold_at', 'sold_at'):
             qs = qs.order_by(order_by)
 
         return qs
 
-    def create(self, request, *args, **kwargs):
-        d = request.data
+    def _resolve_write_org(self, request, d):
         requested = None
         if d.get('organization'):
-            requested = Organization.objects.filter(pk=str(d.get('organization'))).first() \
-                if _is_uuid(d.get('organization')) else None
-            if requested is None and exam_admin.is_platform(request.user):
-                return _err('invalid_organization')
-        org = exam_admin.organization_for_write(request.user, requested)
+            requested = (
+                Organization.objects.filter(pk=str(d.get('organization'))).first()
+                if _is_uuid(d.get('organization'))
+                else None
+            )
+            if requested is None:
+                return None, _err('invalid_organization')
+        org = exam_admin.code_organization_for_write(request.user, requested)
+        return org, None
+
+    def create(self, request, *args, **kwargs):
+        from .services import code_exports
+
+        d = request.data
+        org, org_err = self._resolve_write_org(request, d)
+        if org_err is not None:
+            return org_err
 
         expires_at = None
         if d.get('expires_at'):
@@ -609,149 +709,242 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             if starts_at is None:
                 return _err('invalid_date')
 
-        exam_types = d.get('exam_types')
-        if hasattr(d, 'getlist') and not exam_types:
-            exam_types = d.getlist('exam_types')
-        if isinstance(exam_types, str):
-            exam_types = [t.strip() for t in exam_types.split(',') if t.strip()]
-        exam_types = exam_types or []
-
-        subjects = d.get('subjects')
-        if hasattr(d, 'getlist') and not subjects:
-            subjects = d.getlist('subjects')
-        if isinstance(subjects, str):
-            subjects = [s.strip() for s in subjects.split(',') if s.strip()]
-        subjects = subjects or []
+        exam_types, subjects = _extract_code_payload_lists(d)
 
         try:
             row, plain = access_codes.create(
-                request.user, organization=org, label=d.get('label', ''), request=request,
+                request.user,
+                organization=org,
+                label=d.get('label', ''),
+                request=request,
                 plan=d.get('plan') or d.get('plan_id'),
-                code_category=d.get('code_category', 'exam'),
+                code_category=d.get('code_category'),
                 code_type=d.get('code_type', 'limited'),
-                exam_types=exam_types, subjects=subjects,
+                exam_types=exam_types,
+                subjects=subjects,
                 max_redemptions=d.get('max_redemptions', 1),
                 attempts_per_redemption=d.get('attempts_per_redemption', 1) if 'attempts_per_redemption' in d else 1,
-                valid_days=d.get('valid_days'), starts_at=starts_at, expires_at=expires_at)
+                valid_days=d.get('valid_days'),
+                starts_at=starts_at,
+                expires_at=expires_at,
+                sale_status=d.get('sale_status'),
+                sale_price=d.get('sale_price'),
+                sale_currency=d.get('sale_currency'),
+                payment_method=d.get('payment_method'),
+                buyer_name=d.get('buyer_name', ''),
+                buyer_phone=d.get('buyer_phone', ''),
+                sale_reference=d.get('sale_reference', ''),
+            )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
+
+        base_url = _public_base_for_request(request)
+        redeem_url = code_exports.build_redeem_url(plain, base_url=base_url)
         body = CodeSerializer(row, context={'request': request}).data
         body['code'] = plain
+        body['redeem_url'] = redeem_url
+        body['qr_data_uri'] = code_exports.qr_data_uri(redeem_url)
         resp = Response(body, status=status.HTTP_201_CREATED)
         resp['Cache-Control'] = 'no-store'
         return resp
 
-    @action(detail=False, methods=['post'], url_path='bulk-create', permission_classes=[IsSuperadminOnly])
+    @action(detail=False, methods=['post'], url_path='bulk-create', permission_classes=CODE_PERMS)
     def bulk_create(self, request):
-        """Bulk generate between 1 and 500 codes in one atomic batch (Superadmin only)."""
+        """Bulk generate between 1 and 500 codes in one atomic batch (sales, admin, superadmin)."""
+        from .services import code_exports
+
         d = request.data
         count = d.get('count', 1)
-        requested = None
-        if d.get('organization'):
-            requested = Organization.objects.filter(pk=str(d.get('organization'))).first() \
-                if _is_uuid(d.get('organization')) else None
-            if requested is None and exam_admin.is_platform(request.user):
-                return _err('invalid_organization')
-        org = exam_admin.organization_for_write(request.user, requested)
+        org, org_err = self._resolve_write_org(request, d)
+        if org_err is not None:
+            return org_err
 
-        expires_at = _parse_when(d.get('expires_at')) if d.get('expires_at') else None
-        starts_at = _parse_when(d.get('starts_at')) if d.get('starts_at') else None
+        expires_at = None
+        if d.get('expires_at'):
+            expires_at = _parse_when(d.get('expires_at'))
+            if expires_at is None:
+                return _err('invalid_date')
 
-        exam_types = d.get('exam_types')
-        if hasattr(d, 'getlist') and not exam_types:
-            exam_types = d.getlist('exam_types')
-        if isinstance(exam_types, str):
-            exam_types = [t.strip() for t in exam_types.split(',') if t.strip()]
-        exam_types = exam_types or []
+        starts_at = None
+        if d.get('starts_at'):
+            starts_at = _parse_when(d.get('starts_at'))
+            if starts_at is None:
+                return _err('invalid_date')
 
-        subjects = d.get('subjects')
-        if hasattr(d, 'getlist') and not subjects:
-            subjects = d.getlist('subjects')
-        if isinstance(subjects, str):
-            subjects = [s.strip() for s in subjects.split(',') if s.strip()]
-        subjects = subjects or []
+        exam_types, subjects = _extract_code_payload_lists(d)
 
         try:
             results = access_codes.bulk_create(
-                request.user, count=count, organization=org, label=d.get('label', ''), request=request,
+                request.user,
+                count=count,
+                organization=org,
+                label=d.get('label', ''),
+                request=request,
                 plan=d.get('plan') or d.get('plan_id'),
-                code_category=d.get('code_category', 'exam'),
+                code_category=d.get('code_category'),
                 code_type=d.get('code_type', 'limited'),
-                exam_types=exam_types, subjects=subjects,
+                exam_types=exam_types,
+                subjects=subjects,
                 max_redemptions=d.get('max_redemptions', 1),
                 attempts_per_redemption=d.get('attempts_per_redemption', 1) if 'attempts_per_redemption' in d else 1,
-                valid_days=d.get('valid_days'), starts_at=starts_at, expires_at=expires_at)
+                valid_days=d.get('valid_days'),
+                starts_at=starts_at,
+                expires_at=expires_at,
+                sale_status=d.get('sale_status'),
+                sale_price=d.get('sale_price'),
+                sale_currency=d.get('sale_currency'),
+                payment_method=d.get('payment_method'),
+                buyer_name=d.get('buyer_name', ''),
+                buyer_phone=d.get('buyer_phone', ''),
+                sale_reference=d.get('sale_reference', ''),
+            )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
 
+        base_url = _public_base_for_request(request)
+        include_qr = len(results) <= 25
         out = []
         for row, plain in results:
+            redeem_url = code_exports.build_redeem_url(plain, base_url=base_url)
             data = CodeSerializer(row, context={'request': request}).data
             data['code'] = plain
+            data['redeem_url'] = redeem_url
+            if include_qr:
+                data['qr_data_uri'] = code_exports.qr_data_uri(redeem_url)
             out.append(data)
-        return Response({'codes': out, 'count': len(out)}, status=status.HTTP_201_CREATED)
+        resp = Response({'codes': out, 'count': len(out)}, status=status.HTTP_201_CREATED)
+        resp['Cache-Control'] = 'no-store'
+        return resp
 
-    @action(detail=False, methods=['post'], url_path='bulk-action', permission_classes=[IsSuperadminOnly])
+    @action(detail=True, methods=['post'], url_path='record-sale', permission_classes=CODE_PERMS)
+    def record_sale(self, request, pk=None):
+        """Record payment (>= 2.00 SLE) for an unsold pre-printed voucher card."""
+        row = self.get_object()
+        d = request.data
+        try:
+            row = access_codes.record_sale(
+                request.user,
+                row,
+                sale_price=d.get('sale_price'),
+                sale_currency=d.get('sale_currency'),
+                payment_method=d.get('payment_method', ''),
+                buyer_name=d.get('buyer_name', ''),
+                buyer_phone=d.get('buyer_phone', ''),
+                sale_reference=d.get('sale_reference', ''),
+                request=request,
+            )
+        except access_codes.CodeError as exc:
+            return _err(exc.code, exc.http, field=exc.field)
+        return Response(CodeSerializer(row, context={'request': request}).data)
+
+    @action(detail=False, methods=['post'], url_path='bulk-action', permission_classes=CODE_PERMS)
     def bulk_action(self, request):
-        """Perform batch operations: activate, deactivate, extend, or revoke."""
+        """Perform batch operations: record_sale (sales/admin/superadmin), or activate/deactivate/extend/revoke (admin+)."""
         action_name = request.data.get('action')
         code_ids = request.data.get('code_ids') or []
         reason = request.data.get('reason', '')
         if not action_name or not code_ids:
             return _err('action_and_code_ids_required', 400)
 
-        codes = ExamAccessCode.objects.filter(pk__in=code_ids)
+        if action_name != 'record_sale' and not IsAdminOrAbove().has_permission(request, self):
+            return _err('permission_denied', 403)
+
+        from django.db import transaction
+
+        codes = list(self.get_queryset().filter(pk__in=code_ids))
         updated = 0
         now = timezone.now()
 
-        if action_name == 'deactivate':
-            for c in codes:
-                if c.is_active and not c.revoked_at:
-                    access_codes.deactivate(request.user, c, reason=reason, request=request)
-                    updated += 1
-        elif action_name == 'activate':
-            for c in codes:
-                if not c.is_active and not c.revoked_at and (c.expires_at is None or c.expires_at > now):
-                    access_codes.reactivate(request.user, c, request=request)
-                    updated += 1
-        elif action_name == 'extend':
-            new_exp = _parse_when(request.data.get('expires_at'))
-            if not new_exp:
-                return _err('invalid_expires_at', 400)
-            for c in codes:
-                access_codes.extend_expiration(request.user, c, new_exp, request=request)
-                updated += 1
-        elif action_name == 'revoke':
-            for c in codes:
-                if not c.revoked_at:
-                    access_codes.revoke(request.user, c, reason=reason or 'Bulk revocation', request=request)
-                    updated += 1
-        else:
-            return _err('invalid_action', 400)
+        try:
+            with transaction.atomic():
+                if action_name == 'record_sale':
+                    d = request.data
+                    for c in codes:
+                        if c.sale_status == ExamAccessCode.SALE_UNSOLD and not c.revoked_at and c.is_active:
+                            access_codes.record_sale(
+                                request.user,
+                                c,
+                                sale_price=d.get('sale_price'),
+                                sale_currency=d.get('sale_currency'),
+                                payment_method=d.get('payment_method', ''),
+                                buyer_name=d.get('buyer_name', ''),
+                                buyer_phone=d.get('buyer_phone', ''),
+                                sale_reference=d.get('sale_reference', ''),
+                                request=request,
+                            )
+                            updated += 1
+                    if updated == 0:
+                        raise access_codes.CodeError('no_unsold_codes_selected', 400)
+                elif action_name == 'deactivate':
+                    for c in codes:
+                        if c.is_active and not c.revoked_at:
+                            access_codes.deactivate(request.user, c, reason=reason, request=request)
+                            updated += 1
+                elif action_name == 'activate':
+                    for c in codes:
+                        if (
+                            not c.is_active
+                            and not c.revoked_at
+                            and (c.max_redemptions is None or c.redemptions < c.max_redemptions)
+                            and (c.expires_at is None or c.expires_at > now)
+                        ):
+                            access_codes.reactivate(request.user, c, request=request)
+                            updated += 1
+                elif action_name == 'extend':
+                    new_exp = _parse_when(request.data.get('expires_at'))
+                    if not new_exp:
+                        return _err('invalid_expires_at', 400)
+                    for c in codes:
+                        access_codes.extend_expiration(request.user, c, new_exp, request=request)
+                        updated += 1
+                elif action_name == 'revoke':
+                    for c in codes:
+                        if not c.revoked_at:
+                            access_codes.revoke(request.user, c, reason=reason or 'Bulk revocation', request=request)
+                            updated += 1
+                else:
+                    return _err('invalid_action', 400)
+        except access_codes.CodeError as exc:
+            return _err(exc.code, exc.http, field=exc.field)
 
         return Response({'success': True, 'updated_count': updated})
 
-    @action(detail=False, methods=['get'], url_path='analytics', permission_classes=[IsSuperadminOnly])
+    @action(detail=False, methods=['get'], url_path='analytics', permission_classes=CODE_PERMS)
     def analytics(self, request):
-        """Superadmin KPI analytics, velocity, upcoming expirations, and anomaly metrics."""
+        """Scoped KPI analytics, sales revenue by currency, velocity, and status metrics."""
         now = timezone.now()
-        qs = ExamAccessCode.objects.all()
+        qs = exam_admin.code_scope(ExamAccessCode.objects.all(), request.user)
 
         total = qs.count()
         total_redemptions = qs.aggregate(Sum('redemptions'))['redemptions__sum'] or 0
 
-        active_count = qs.filter(
-            is_active=True, revoked_at__isnull=True
-        ).filter(
-            Q(expires_at__isnull=True) | Q(expires_at__gt=now)
-        ).filter(
-            Q(starts_at__isnull=True) | Q(starts_at__lte=now)
-        ).filter(
-            Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions'))
+        active_count = (
+            qs.filter(is_active=True, revoked_at__isnull=True)
+            .exclude(sale_status=ExamAccessCode.SALE_UNSOLD)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+            .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            .count()
+        )
+        unsold_count = (
+            qs.filter(is_active=True, revoked_at__isnull=True, sale_status=ExamAccessCode.SALE_UNSOLD)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            .count()
+        )
+        used_up_count = qs.filter(
+            revoked_at__isnull=True, max_redemptions__isnull=False, redemptions__gte=F('max_redemptions')
         ).count()
-
-        expired_count = qs.filter(expires_at__lte=now).count()
-        deactivated_count = qs.filter(is_active=False, revoked_at__isnull=True).count()
+        expired_count = (
+            qs.filter(revoked_at__isnull=True, expires_at__lte=now)
+            .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            .count()
+        )
+        deactivated_count = (
+            qs.filter(is_active=False, revoked_at__isnull=True)
+            .filter(Q(max_redemptions__isnull=True) | Q(redemptions__lt=F('max_redemptions')))
+            .count()
+        )
         revoked_count = qs.filter(revoked_at__isnull=False).count()
 
         expiring_soon = qs.filter(
@@ -762,7 +955,24 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         exam_count = qs.filter(code_category='exam').count()
         subscription_count = qs.filter(code_category='subscription').count()
 
-        # Frequently used codes
+        sold_qs = qs.filter(sale_status=ExamAccessCode.SALE_SOLD, revoked_at__isnull=True)
+        sold_count = sold_qs.count()
+        revenue_rows = list(
+            sold_qs.exclude(sale_price__isnull=True)
+            .order_by()
+            .values('sale_currency')
+            .annotate(revenue=Sum('sale_price'), count=Count('id'))
+            .order_by('sale_currency')
+        )
+        revenue_by_currency = [
+            {
+                'currency': r['sale_currency'] or 'SLE',
+                'revenue': f"{r['revenue']:.2f}" if r['revenue'] is not None else '0.00',
+                'count': r['count'],
+            }
+            for r in revenue_rows
+        ]
+
         frequent = []
         for c in qs.order_by('-redemptions')[:5]:
             if c.redemptions > 0:
@@ -777,6 +987,9 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         return Response({
             'total_codes': total,
             'active_codes': active_count,
+            'unsold_codes': unsold_count,
+            'sold_codes': sold_count,
+            'used_up_codes': used_up_count,
             'expired_codes': expired_count,
             'deactivated_codes': deactivated_count,
             'revoked_codes': revoked_count,
@@ -784,12 +997,13 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             'expiring_soon': expiring_soon,
             'exam_codes_count': exam_count,
             'subscription_codes_count': subscription_count,
+            'revenue_by_currency': revenue_by_currency,
             'frequently_used': frequent,
         })
 
-    @action(detail=False, methods=['get'], url_path='export', permission_classes=[IsSuperadminOnly])
+    @action(detail=False, methods=['get'], url_path='export', permission_classes=CODE_PERMS)
     def export(self, request):
-        """Export codes to Excel (.xlsx), CSV, or ReportLab PDF with PassMark branding."""
+        """Export scoped codes to Excel (.xlsx), CSV, or ReportLab PDF report with PassMark branding."""
         from django.http import HttpResponse
         from .services import code_exports
 
@@ -799,13 +1013,10 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             ids = [i.strip() for i in code_ids_param.split(',') if i.strip()]
             qs = qs.filter(pk__in=ids)
 
-        # ``fmt``, not ``format``: DRF reserves that parameter (it 404'd every export).
         fmt = str(request.query_params.get('fmt', 'csv')).lower()
         view_mode = str(request.query_params.get('view', 'report')).lower()
         stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
         if fmt == 'pdf' and view_mode == 'vouchers':
-            # Stored codes are hashed: vouchers can only be printed from the
-            # codes shown at creation (``print-new``).
             return _err('vouchers_need_new_codes', 400)
 
         if fmt == 'xlsx':
@@ -816,26 +1027,28 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             return resp
 
         if fmt == 'pdf':
-            content = code_exports.codes_to_pdf(qs, actor=request.user, mode=view_mode)
+            content = code_exports.codes_to_pdf(
+                qs, actor=request.user, mode=view_mode, base_url=_public_base_for_request(request)
+            )
             resp = HttpResponse(content, content_type='application/pdf')
             disp = 'attachment' if request.query_params.get('download') == '1' else 'inline'
             prefix = 'vouchers' if view_mode == 'vouchers' else 'access-codes'
             resp['Content-Disposition'] = f'{disp}; filename="passmark-{prefix}-{stamp}.pdf"'
+            resp['X-Frame-Options'] = 'SAMEORIGIN'
             resp['Cache-Control'] = 'no-store'
             return resp
 
-        # Default: CSV
         content = code_exports.codes_to_csv(qs)
         resp = HttpResponse(content, content_type='text/csv; charset=utf-8')
         resp['Content-Disposition'] = f'attachment; filename="passmark-codes-{stamp}.csv"'
         resp['Cache-Control'] = 'no-store'
         return resp
 
-    @action(detail=False, methods=['post'], url_path='print-new')
+    @action(detail=False, methods=['post'], url_path='print-new', permission_classes=CODE_PERMS)
     def print_new(self, request):
-        """Vouchers / CSV / Excel for codes the caller was just shown.
+        """Complimentary-card PDFs (single 85x55mm card or A4 sheet) / CSV / Excel for newly generated codes.
 
-        Body: ``{codes: ['XXXXX-XXXXX', ...], format: 'pdf'|'csv'|'xlsx'}``.
+        Body: ``{codes: ['XXXXX-XXXXX', ...], format: 'pdf'|'csv'|'xlsx', card_layout: 'single'|'sheet', inline: bool}``.
         Each code is matched by hash inside the caller's own scope, so this
         never reveals anything the caller does not already hold. Up to 500.
         """
@@ -845,15 +1058,21 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         raw = request.data.get('codes') or []
         if not isinstance(raw, list) or not raw:
             return _err('codes_required', 400)
-        pairs = access_codes.rows_for_plain_codes(raw, queryset=exam_admin.scope(
-            ExamAccessCode.objects.select_related('organization'), request.user))
+        allowed_qs = exam_admin.code_scope(
+            ExamAccessCode.objects.select_related('organization', 'plan'), request.user
+        )
+        if exam_admin.is_sales(request.user):
+            allowed_qs = allowed_qs.filter(Q(created_by=request.user) | Q(sold_by=request.user))
+        pairs = access_codes.rows_for_plain_codes(raw, queryset=allowed_qs)
         if not pairs:
             return _err('codes_not_found', 404)
         plains = {row.pk: plain for row, plain in pairs}
         qs = ExamAccessCode.objects.filter(pk__in=list(plains))
         fmt = str(request.data.get('format', 'pdf')).lower()
+        card_layout = 'single' if str(request.data.get('card_layout', '')).lower() == 'single' else 'sheet'
+        inline = str(request.data.get('inline', '')).lower() in ('1', 'true', 'yes') or request.data.get('inline') is True
         record_admin_action(request.user, 'EXAM_CODE_PRINT', 'exam_access_code', '', request=request,
-                            extra={'count': len(plains), 'format': fmt,
+                            extra={'count': len(plains), 'format': fmt, 'card_layout': card_layout,
                                    'hints': sorted(r.code_hint for r, _p in pairs)[:50]})
         stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
         if fmt == 'csv':
@@ -864,13 +1083,23 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))
             resp['Content-Disposition'] = f'attachment; filename="passmark-new-codes-{stamp}.xlsx"'
         else:
-            resp = HttpResponse(code_exports.codes_to_pdf(qs, actor=request.user, mode='vouchers', plains=plains),
-                                content_type='application/pdf')
-            resp['Content-Disposition'] = f'attachment; filename="passmark-vouchers-{stamp}.pdf"'
+            pdf_bytes = code_exports.codes_to_pdf(
+                qs,
+                actor=request.user,
+                mode='vouchers',
+                plains=plains,
+                card_layout=card_layout,
+                base_url=_public_base_for_request(request),
+            )
+            resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+            disp = 'inline' if inline else 'attachment'
+            suffix = 'card' if card_layout == 'single' else 'cards-sheet'
+            resp['Content-Disposition'] = f'{disp}; filename="passmark-voucher-{suffix}-{stamp}.pdf"'
+            resp['X-Frame-Options'] = 'SAMEORIGIN'
         resp['Cache-Control'] = 'no-store'
         return resp
 
-    @action(detail=True, methods=['post'], permission_classes=[IsSuperadminOnly])
+    @action(detail=True, methods=['post'], permission_classes=ADMIN_PERMS)
     def deactivate(self, request, pk=None):
         row = self.get_object()
         try:
@@ -879,7 +1108,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             return _err(exc.code, exc.http, field=exc.field)
         return Response(CodeSerializer(row, context={'request': request}).data)
 
-    @action(detail=True, methods=['post'], permission_classes=[IsSuperadminOnly])
+    @action(detail=True, methods=['post'], permission_classes=ADMIN_PERMS)
     def reactivate(self, request, pk=None):
         row = self.get_object()
         try:
@@ -888,7 +1117,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             return _err(exc.code, exc.http, field=exc.field)
         return Response(CodeSerializer(row, context={'request': request}).data)
 
-    @action(detail=True, methods=['post'], permission_classes=[IsSuperadminOnly])
+    @action(detail=True, methods=['post'], permission_classes=ADMIN_PERMS)
     def extend(self, request, pk=None):
         row = self.get_object()
         new_exp = _parse_when(request.data.get('expires_at'))
@@ -900,7 +1129,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             return _err(exc.code, exc.http, field=exc.field)
         return Response(CodeSerializer(row, context={'request': request}).data)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=ADMIN_PERMS)
     def revoke(self, request, pk=None):
         row = self.get_object()
         try:
@@ -914,11 +1143,15 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def redemptions(self, request, pk=None):
         row = self.get_object()
         platform = exam_admin.is_platform(request.user)
+        # Sales staff confirm a card was used; they don't get customers' emails.
+        sales_only = exam_admin.is_sales(request.user)
         out = []
         for g in row.grants.select_related('user', 'visitor').order_by('-created_at')[:500]:
             if g.user_id:
                 who = g.user.get_full_name() or getattr(g.user, 'display_identifier', '')
                 email = getattr(g.user, 'email', '')
+                if sales_only:
+                    email = _mask_email(email)
             else:
                 who = g.visitor.contact_masked if platform else _('Visitor')
                 email = ''

@@ -280,6 +280,10 @@
         const f = e.target.files[0];
         if (!f) return;
         this.avatarFile = f;
+        // Release the previous pick's blob, or every re-pick leaks one.
+        if (this.avatarPreview && String(this.avatarPreview).startsWith('blob:')) {
+          URL.revokeObjectURL(this.avatarPreview);
+        }
         this.avatarPreview = URL.createObjectURL(f);
       },
 
@@ -297,7 +301,13 @@
         const res = await Auth.apiFetch(this.user.id_document);
         if (res && res.ok) {
           const url = URL.createObjectURL(await res.blob());
-          if (w) w.location = url; else window.location = url;
+          if (w) {
+            w.location = url;
+            // The new tab has loaded it by then; free the blob in this page.
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          } else {
+            window.location = url;
+          }
           return;
         }
         if (w) w.close();

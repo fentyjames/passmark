@@ -41,7 +41,14 @@ Both paths call the single verification core `apps/accounts/mfa.py`.
   users must re-enroll.
 - **Replay:** each successful verification stores the TOTP timestep counter
   (`last_used_step`); a code from that step or earlier is rejected even within
-  `pyotp`'s `valid_window=1` drift tolerance.
+  `pyotp`'s `valid_window=1` drift tolerance. The step is consumed by one
+  conditional `UPDATE … WHERE last_used_step < step`, so of two parallel
+  requests carrying the same code only one succeeds.
+- **Refresh-token reuse:** refresh tokens rotate and the old one is blacklisted.
+  A rotated token presented again more than 30 seconds later (signature checked
+  first) is treated as theft: the whole `LoginSession` is revoked with reason
+  `refresh_reuse`, which also kills the newer token. Replays inside the 30-second
+  window (two tabs refreshing at once) are refused without ending the session.
 - **Brute force:** `UserMFA.failure_count` → `locked_until` (5 failures = 15 min,
   10 = 1 h). This runs in every environment. DRF scoped throttles (`mfa_verify`,
   `mfa_setup`, both `10/min`) are the additional prod-only outer layer and need the

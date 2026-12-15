@@ -54,10 +54,10 @@ def test_exam_access_codes_table_cards():
     assert 'xc-table al-table-cards' in content
     assert 'data-label="{% trans \'Select\' %}"' in content
     assert 'data-label="{% trans \'Access Code\' %}"' in content
-    assert 'data-label="{% trans \'Category / Type\' %}"' in content
-    assert 'data-label="{% trans \'Label & Scope\' %}"' in content
-    assert 'data-label="{% trans \'Redemptions\' %}"' in content
-    assert 'data-label="{% trans \'Expires\' %}"' in content
+    assert 'data-label="{% trans \'Sale & Price\' %}"' in content
+    assert 'data-label="{% trans \'Package & Scope\' %}"' in content
+    assert 'data-label="{% trans \'Buyer / Seller\' %}"' in content
+    assert 'data-label="{% trans \'Usage\' %}"' in content
     assert 'data-label="{% trans \'Status\' %}"' in content
     assert 'data-label="{% trans \'Actions\' %}"' in content
 

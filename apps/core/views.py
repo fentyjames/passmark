@@ -146,6 +146,21 @@ def dashboard_view(request):
                 quiz__created_by=user, status=QuizAttempt.STATUS_COMPLETED
             ).count(),
         }
+    elif role == 'sales':
+        from django.db.models import Sum
+        from apps.exambank.models import ExamAccessCode
+        from apps.exambank.services import exam_admin
+
+        today = now.date()
+        scoped = exam_admin.code_scope(ExamAccessCode.objects.all(), user)
+        my_sold = scoped.filter(sale_status=ExamAccessCode.SALE_SOLD, sold_by=user, revoked_at__isnull=True)
+        sle_total = my_sold.filter(sale_currency='SLE').aggregate(s=Sum('sale_price'))['s'] or 0
+        ctx['sales_kpis'] = {
+            'sold_today': my_sold.filter(sold_at__date=today).count(),
+            'sold_total': my_sold.count(),
+            'sle_revenue': f'{sle_total:.2f}',
+            'unsold_stock': scoped.filter(sale_status=ExamAccessCode.SALE_UNSOLD, is_active=True, revoked_at__isnull=True).count(),
+        }
     return render(request, 'dashboard/index.html', ctx)
 
 

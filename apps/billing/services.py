@@ -143,7 +143,14 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
 
     if plan.plan_kind == ExamPlan.KIND_SUBSCRIPTION:
         attempts_allowed = None
-        # Stack renewal onto any currently active unlimited subscription with matching exam scope
+        # Serialise fulfilments per user: two renewals settling at once (two
+        # orders, or a webhook racing a return-page refresh) must not both
+        # read the same subscription end and lose one renewal's days.
+        type(locked.user).objects.select_for_update().filter(pk=locked.user_id).first()
+        # Stack renewal onto any currently active unlimited subscription with
+        # the same scope (exam types AND subjects, order-insensitive).
+        same_types = {str(t).upper() for t in plan_types}
+        same_subjects = {str(s).strip().lower() for s in plan_subjects}
         active_subs = ExamAccessGrant.objects.filter(
             user=locked.user,
             attempts_allowed__isnull=True,
@@ -153,7 +160,9 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
         matching_ends = [
             g.expires_at
             for g in active_subs
-            if g.expires_at and list(g.exam_types or []) == plan_types
+            if g.expires_at
+            and {str(t).upper() for t in (g.exam_types or [])} == same_types
+            and {str(s).strip().lower() for s in (g.subjects or [])} == same_subjects
         ]
         starts_at = max([now, *matching_ends])
         expires_at = starts_at + timedelta(days=int(plan.valid_days or 30))
@@ -276,6 +285,32 @@ def _amounts_match(order: ExamOrder, state) -> bool:
     return Decimal(str(state.amount)) >= order.amount
 
 
+# Outcomes that must NOT consume the event id: the provider's retry of the same
+# event (e.g. after the order row commits, or once a pending payment settles)
+# has to be processed again rather than dropped as a duplicate.
+RETRYABLE_WEBHOOK_OUTCOMES = frozenset({
+    'order_not_found', 'no_state', 'processing', gw_base.PENDING,
+})
+
+
+def _record_event_outcome(provider_key, mode, ev, order, outcome):
+    """Record an outcome for an event that never reached the locked processing
+    step (kept for auditing). Replaces only a retryable row, never a terminal
+    outcome a concurrent delivery may have written.
+    """
+    fields = {'mode': mode, 'event_type': ev.event_type, 'order': order, 'outcome': outcome}
+    updated = PaymentWebhookEvent.objects.filter(
+        provider=provider_key, event_id=ev.event_id, outcome__in=RETRYABLE_WEBHOOK_OUTCOMES,
+    ).update(**fields)
+    if updated:
+        return
+    try:
+        with transaction.atomic():
+            PaymentWebhookEvent.objects.create(provider=provider_key, event_id=ev.event_id, **fields)
+    except IntegrityError:
+        pass  # a row exists already (terminal, or created concurrently)
+
+
 def process_webhook(provider_key: str, mode: str, raw_body: bytes, headers: dict, request=None) -> dict:
     """Verify signature, deduplicate by (provider, event_id), validate amount/currency, and apply transition."""
     gw = registry.get(provider_key)
@@ -285,44 +320,58 @@ def process_webhook(provider_key: str, mode: str, raw_body: bytes, headers: dict
     if ev is None or not ev.event_id:
         return {'ok': True, 'ignored': True}
 
-    if PaymentWebhookEvent.objects.filter(provider=provider_key, event_id=ev.event_id).exists():
+    if PaymentWebhookEvent.objects.filter(provider=provider_key, event_id=ev.event_id).exclude(
+        outcome__in=RETRYABLE_WEBHOOK_OUTCOMES,
+    ).exists():
         return {'ok': True, 'duplicate': True}
 
     order = _locate_order(ev)
     if order is None:
-        PaymentWebhookEvent.objects.create(
-            provider=provider_key,
-            mode=mode,
-            event_id=ev.event_id,
-            event_type=ev.event_type,
-            outcome='order_not_found',
-        )
+        _record_event_outcome(provider_key, mode, ev, None, 'order_not_found')
         return {'ok': True, 'outcome': 'order_not_found'}
+
+    if order.gateway != provider_key or (order.gateway_mode or 'live') != mode:
+        # A webhook signed for another provider or for the sandbox endpoint must
+        # never settle this order (sandbox secrets are weaker and widely shared).
+        logger.warning(
+            'Webhook %s/%s event %s refused for order %s (gateway=%s mode=%s)',
+            provider_key, mode, ev.event_id, order.reference, order.gateway, order.gateway_mode,
+        )
+        _record_event_outcome(provider_key, mode, ev, order, 'gateway_mismatch')
+        return {'ok': True, 'outcome': 'gateway_mismatch'}
 
     state = gw.fetch_state(order, creds, mode) if ev.refetch else ev.payment
     if state is None:
-        PaymentWebhookEvent.objects.create(
-            provider=provider_key,
-            mode=mode,
-            event_id=ev.event_id,
-            event_type=ev.event_type,
-            order=order,
-            outcome='no_state',
-        )
+        _record_event_outcome(provider_key, mode, ev, order, 'no_state')
         return {'ok': True, 'outcome': 'no_state'}
 
     with transaction.atomic():
-        try:
-            hook_row = PaymentWebhookEvent.objects.create(
-                provider=provider_key,
-                mode=mode,
-                event_id=ev.event_id,
-                event_type=ev.event_type,
-                order=order,
-                outcome='processing',
-            )
-        except IntegrityError:
-            return {'ok': True, 'duplicate': True}
+        # Lock any earlier (retryable) row for this event so concurrent
+        # provider retries serialise; re-check its outcome under the lock.
+        hook_row = PaymentWebhookEvent.objects.select_for_update().filter(
+            provider=provider_key, event_id=ev.event_id,
+        ).first()
+        if hook_row is not None:
+            if hook_row.outcome not in RETRYABLE_WEBHOOK_OUTCOMES:
+                return {'ok': True, 'duplicate': True}
+            hook_row.mode = mode
+            hook_row.event_type = ev.event_type
+            hook_row.order = order
+            hook_row.outcome = 'processing'
+            hook_row.save(update_fields=['mode', 'event_type', 'order', 'outcome'])
+        else:
+            try:
+                with transaction.atomic():
+                    hook_row = PaymentWebhookEvent.objects.create(
+                        provider=provider_key,
+                        mode=mode,
+                        event_id=ev.event_id,
+                        event_type=ev.event_type,
+                        order=order,
+                        outcome='processing',
+                    )
+            except IntegrityError:
+                return {'ok': True, 'duplicate': True}
 
         if state.state == gw_base.PAID and order.status == ExamOrder.STATUS_REFUNDED:
             hook_row.outcome = 'ignored_refunded'
@@ -350,6 +399,12 @@ def process_webhook(provider_key: str, mode: str, raw_body: bytes, headers: dict
 
         if state.state == gw_base.REFUNDED:
             if order.status not in (ExamOrder.STATUS_PAID, ExamOrder.STATUS_REFUNDED):
+                # Refund seen before (or instead of) the paid event: close the
+                # order as refunded so a late PAID delivery can't fulfil it.
+                locked = ExamOrder.objects.select_for_update().get(pk=order.pk)
+                if locked.status not in (ExamOrder.STATUS_PAID, ExamOrder.STATUS_REFUNDED):
+                    locked.status = ExamOrder.STATUS_REFUNDED
+                    locked.save(update_fields=['status', 'updated_at'])
                 hook_row.outcome = 'ignored_refund_unpaid'
                 hook_row.save(update_fields=['outcome'])
                 return {'ok': True, 'outcome': 'ignored_refund_unpaid'}
@@ -409,6 +464,14 @@ def _validate_evidence_file(uploaded):
     return kind
 
 
+def _is_manual_gateway(order: ExamOrder) -> bool:
+    try:
+        return registry.get(order.gateway).kind == 'manual'
+    except Exception:
+        return False
+
+
+@transaction.atomic
 def submit_manual_proof(
     order: ExamOrder,
     *,
@@ -419,6 +482,10 @@ def submit_manual_proof(
 ) -> ExamOrder:
     if order.user_id != user.pk:
         raise PermissionDenied('You do not own this order.')
+    if not _is_manual_gateway(order):
+        raise ValidationError('Payment proof is only accepted for manual payment methods.')
+    # Lock: a concurrent verify/reject must not be overwritten by this save.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
     if order.status not in (ExamOrder.STATUS_PENDING, ExamOrder.STATUS_AWAITING_VERIFICATION):
         raise ValidationError('This order can no longer accept payment proof.')
     ref = (payer_reference or '').strip()
@@ -431,17 +498,26 @@ def submit_manual_proof(
     if evidence_file is not None:
         order.evidence_file = evidence_file
     order.status = ExamOrder.STATUS_AWAITING_VERIFICATION
-    order.save()
+    order.save(update_fields=['payer_reference', 'payer_phone', 'evidence_file', 'status', 'updated_at'])
     return order
 
 
+_UNSETTLED_STATUSES = (ExamOrder.STATUS_AWAITING_VERIFICATION, ExamOrder.STATUS_PENDING)
+
+
+@transaction.atomic
 def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessGrant:
     if not can_verify_orders(actor):
         raise PermissionDenied('Only platform finance/admin staff can verify manual exam payments.')
+    # Lock and re-read: a concurrent reject must not be resurrected into PAID.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
     if order.user_id == actor.pk and not actor.is_superuser:
         raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
-    if order.status not in (ExamOrder.STATUS_AWAITING_VERIFICATION, ExamOrder.STATUS_PENDING):
+    if order.status not in _UNSETTLED_STATUSES:
         raise ValidationError('Only pending or awaiting-verification orders can be verified.')
+    if not _is_manual_gateway(order):
+        # Online orders settle only through verified webhooks / fetch_state.
+        raise ValidationError('Online payments are confirmed by the provider, not by staff.')
     return fulfill_paid_order(
         order,
         transaction_id=order.payer_reference or f'MANUAL-{order.reference}',
@@ -450,12 +526,19 @@ def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessG
     )
 
 
+@transaction.atomic
 def reject_manual_order(order: ExamOrder, *, actor, reason: str, request=None) -> ExamOrder:
     if not can_verify_orders(actor):
         raise PermissionDenied('Only platform finance/admin staff can reject orders.')
     clean_reason = (reason or '').strip()
     if len(clean_reason) < 4:
         raise ValidationError('Provide a brief rejection reason for the candidate.')
+    # Lock and re-check: rejecting a PAID order would orphan its grant/receipt,
+    # and rejecting a REFUNDED one would clear the refund guard in
+    # fulfill_paid_order so a webhook retry could re-mark it paid.
+    order = ExamOrder.objects.select_for_update().get(pk=order.pk)
+    if order.status not in _UNSETTLED_STATUSES:
+        raise ValidationError('Only pending or awaiting-verification orders can be rejected.')
     order.status = ExamOrder.STATUS_FAILED
     order.rejection_reason = clean_reason[:300]
     order.verified_by = actor
@@ -543,6 +626,21 @@ def generate_receipt_pdf(order: ExamOrder) -> bytes:
 def seed_default_plans():
     """Create starter West Africa plans across Sierra Leone (SLE), Nigeria (NGN), Ghana (GHS), and USD if empty."""
     defaults = [
+        dict(
+            code='sl-single-exam-2sle',
+            name='Sierra Leone Single-Exam Quick Pass',
+            description='1 official-duration timed CBT mock exam sitting (WASSCE, BECE, or NPSE), valid for 30 days.',
+            plan_kind=ExamPlan.KIND_PACK,
+            billing_interval=ExamPlan.INTERVAL_ONE_TIME,
+            valid_days=30,
+            attempts_count=1,
+            price=Decimal('2.00'),
+            currency='SLE',
+            country_focus='SL',
+            exam_types=['WASSCE', 'BECE', 'NPSE'],
+            is_featured=True,
+            sort_order=0,
+        ),
         dict(
             code='sl-monthly-unlimited',
             name='Sierra Leone Monthly Unlimited Pass',

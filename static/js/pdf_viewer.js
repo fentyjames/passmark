@@ -81,10 +81,30 @@
         window.addEventListener('al:pdf-close', () => { if (this.open) this.close(); });
         window.addEventListener('keydown', (e) => {
           if (e.key === 'Escape' && this.open && !alFsEl()) this.close();
+          if (e.key === 'Tab' && this.open && this.mode === 'overlay') this.trapTab(e);
         });
       },
 
+      // aria-modal overlay: keep keyboard focus inside the viewer window.
+      // (The pop-out mode is a movable window beside the page, so no trap.)
+      trapTab(e) {
+        const win = this.$refs.win;
+        if (!win) return;
+        const items = Array.from(win.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+          'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(el => el.offsetParent !== null || el === document.activeElement);
+        const active = document.activeElement;
+        if (!items.length) { e.preventDefault(); win.focus(); return; }
+        const first = items[0], last = items[items.length - 1];
+        if (!win.contains(active)) { e.preventDefault(); first.focus(); return; }
+        if (e.shiftKey && (active === first || active === win)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+      },
+
       async show({ url, title, opts }) {
+        // Remember what opened the viewer so closing hands focus back to it.
+        if (!this.open) this._opener = document.activeElement;
         if (this.open) this.cleanup();          // replace current document
         this.open = true; this.mode = 'overlay';
         this.url = url;
@@ -301,6 +321,11 @@
         this.cleanup();
         this.open = false;
         this.$refs.pages.innerHTML = '';
+        const opener = this._opener;
+        this._opener = null;
+        if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+          this.$nextTick(() => opener.focus());
+        }
       },
     };
   };

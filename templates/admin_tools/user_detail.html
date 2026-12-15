@@ -696,7 +696,7 @@ function userDetailPage() {
       const me = (typeof Auth !== 'undefined' && Auth.getUser()) || {};
       if (me.id && String(me.id) === String(this.u.id)) return false;
       if (this.me.role === 'superadmin') return true;
-      const lvl = { guest: 0, student: 1, parent: 2, auditor: 2, teacher: 3, admin: 4, superadmin: 5 };
+      const lvl = { guest: 0, student: 1, parent: 2, auditor: 2, sales: 2, teacher: 3, exam_reviewer: 3, admin: 4, superadmin: 5 };
       return (lvl[this.u.role] ?? 9) < (lvl[this.me.role] ?? 0);
     },
 

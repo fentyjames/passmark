@@ -13,9 +13,12 @@ One redemption per holder (unique grant per code + holder); the code row is
 locked while it is redeemed. Plain codes are never logged or audited.
 """
 import secrets
+import uuid
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
@@ -29,6 +32,28 @@ CODE_LENGTH = 10
 ATTEMPTS_PER_WINDOW = 10
 ATTEMPT_WINDOW_SECONDS = 600
 MAX_REDEMPTIONS = 100000
+MIN_SLE_SALE_PRICE = Decimal('2.00')
+# A sales-staff card sold without a linked plan is the SLE starter pass
+# (mirrors the seeded 'sl-single-exam-2sle' plan): 1 attempt, <= 30 days.
+SALES_PLANLESS_ATTEMPTS = 1
+SALES_PLANLESS_VALID_DAYS = 30
+
+
+def _is_sales_actor(actor) -> bool:
+    return bool(
+        actor is not None
+        and getattr(actor, 'role', '') == 'sales'
+        and not getattr(actor, 'is_superuser', False)
+    )
+
+ALLOWED_SALE_CURRENCIES = ('SLE', 'NGN', 'GHS', 'USD', 'GBP', 'EUR')
+ALLOWED_PAYMENT_METHODS = {
+    ExamAccessCode.PAYMENT_CASH,
+    ExamAccessCode.PAYMENT_ORANGE_MONEY,
+    ExamAccessCode.PAYMENT_AFRIMONEY,
+    ExamAccessCode.PAYMENT_BANK_TRANSFER,
+    ExamAccessCode.PAYMENT_POS,
+}
 
 
 class CodeError(Exception):
@@ -75,19 +100,137 @@ def record_failed_lookup(ip):
         cache.set(key, 1, ATTEMPT_WINDOW_SECONDS)
 
 
-# ── Rules ──────────────────────────────────────────────────────────────
+# ── Rules & Sales Ledger ───────────────────────────────────────────────
 
-def clean_rules(*, exam_types=None, subjects=None, max_redemptions=1, attempts_per_redemption=1,
+def _parse_price(raw, currency: str) -> Decimal:
+    if raw in (None, '') or isinstance(raw, bool):
+        raise CodeError('invalid_sale_price', field='sale_price')
+    try:
+        val = Decimal(str(raw).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        raise CodeError('invalid_sale_price', field='sale_price')
+    if not val.is_finite() or val.as_tuple().exponent < -2:
+        raise CodeError('invalid_sale_price', field='sale_price')
+    val = val.quantize(Decimal('0.01'))
+    if currency == 'SLE' and val < MIN_SLE_SALE_PRICE:
+        raise CodeError('price_below_minimum_sle', field='sale_price')
+    if currency != 'SLE' and val <= Decimal('0.00'):
+        raise CodeError('invalid_sale_price', field='sale_price')
+    return val
+
+
+def clean_sale_fields(
+    actor=None,
+    *,
+    sale_status=None,
+    sale_price=None,
+    sale_currency=None,
+    payment_method=None,
+    buyer_name='',
+    buyer_phone='',
+    sale_reference='',
+    plan=None,
+    code_type=ExamAccessCode.TYPE_LIMITED,
+) -> dict:
+    actor_is_sales = bool(
+        actor is not None
+        and getattr(actor, 'role', '') == 'sales'
+        and not getattr(actor, 'is_superuser', False)
+    )
+    if sale_status in (None, ''):
+        st = ExamAccessCode.SALE_SOLD if actor_is_sales else ExamAccessCode.SALE_COMPLIMENTARY
+    else:
+        st = str(sale_status).strip().lower()
+
+    if actor_is_sales and st != ExamAccessCode.SALE_SOLD:
+        raise CodeError('sales_requires_paid_code', http=403, field='sale_status')
+
+    if st not in (
+        ExamAccessCode.SALE_COMPLIMENTARY,
+        ExamAccessCode.SALE_UNSOLD,
+        ExamAccessCode.SALE_SOLD,
+    ):
+        raise CodeError('invalid_sale_status', field='sale_status')
+
+    if st == ExamAccessCode.SALE_COMPLIMENTARY:
+        return {
+            'sale_status': ExamAccessCode.SALE_COMPLIMENTARY,
+            'sale_price': None,
+            'sale_currency': 'SLE',
+            'payment_method': '',
+            'buyer_name': '',
+            'buyer_phone': '',
+            'sale_reference': '',
+            'sold_by': None,
+            'sold_at': None,
+        }
+
+    if code_type == ExamAccessCode.TYPE_UNLIMITED_SHARED:
+        raise CodeError('paid_code_single_buyer_only', field='code_type')
+
+    curr = str(sale_currency or (plan.currency if plan else 'SLE')).strip().upper()
+    if curr not in ALLOWED_SALE_CURRENCIES:
+        raise CodeError('invalid_sale_currency', field='sale_currency')
+
+    raw_price = sale_price if sale_price not in (None, '') else (plan.price if plan else None)
+    price = _parse_price(raw_price, curr)
+
+    if actor_is_sales:
+        # Sales staff must not discount entitlements: a plan-linked card sells
+        # at or above the plan price in the plan's own currency; a plan-less
+        # card is the SLE starter pass only (see clean_rules for its limits).
+        if plan is not None:
+            if curr != plan.currency.upper() or price < plan.price:
+                raise CodeError('price_below_plan', field='sale_price')
+        elif curr != 'SLE':
+            raise CodeError('sales_plan_required', http=403, field='plan')
+
+    if st == ExamAccessCode.SALE_SOLD:
+        pm = str(payment_method or '').strip().lower()
+        if pm not in ALLOWED_PAYMENT_METHODS:
+            raise CodeError('payment_method_required', field='payment_method')
+        return {
+            'sale_status': ExamAccessCode.SALE_SOLD,
+            'sale_price': price,
+            'sale_currency': curr,
+            'payment_method': pm,
+            'buyer_name': ' '.join(str(buyer_name or '').split())[:150],
+            'buyer_phone': str(buyer_phone or '').strip()[:32],
+            'sale_reference': str(sale_reference or '').strip()[:80],
+            'sold_by': actor if getattr(actor, 'pk', None) else None,
+            'sold_at': _now(),
+        }
+
+    return {
+        'sale_status': ExamAccessCode.SALE_UNSOLD,
+        'sale_price': price,
+        'sale_currency': curr,
+        'payment_method': '',
+        'buyer_name': '',
+        'buyer_phone': '',
+        'sale_reference': '',
+        'sold_by': None,
+        'sold_at': None,
+    }
+
+
+def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1, attempts_per_redemption=1,
                 valid_days=None, expires_at=None, code_category=None, code_type=None,
-                starts_at=None, plan=None) -> dict:
-    """Validate the rule fields of a new code. If `plan` is linked, inherits its entitlements by default."""
+                starts_at=None, plan=None, sale_status=None, sale_price=None,
+                sale_currency=None, payment_method=None, buyer_name='',
+                buyer_phone='', sale_reference='') -> dict:
+    """Validate the rule and sales fields of a new code. If `plan` is linked, inherits its entitlements by default."""
     resolved_plan = None
     if plan not in (None, ''):
         from apps.billing.models import ExamPlan
         if isinstance(plan, ExamPlan):
             resolved_plan = plan
         else:
-            resolved_plan = ExamPlan.objects.filter(pk=plan).first()
+            try:
+                plan_uuid = uuid.UUID(str(plan).strip())
+                resolved_plan = ExamPlan.objects.filter(pk=plan_uuid, is_active=True).first()
+            except (DjangoValidationError, ValueError, TypeError, AttributeError):
+                resolved_plan = None
             if resolved_plan is None:
                 raise CodeError('invalid_plan', field='plan')
         if not exam_types and resolved_plan.exam_types:
@@ -136,15 +279,67 @@ def clean_rules(*, exam_types=None, subjects=None, max_redemptions=1, attempts_p
     if typ not in (ExamAccessCode.TYPE_UNLIMITED_SHARED, ExamAccessCode.TYPE_UNLIMITED_SINGLE, ExamAccessCode.TYPE_LIMITED):
         typ = ExamAccessCode.TYPE_LIMITED
 
-    # Configure defaults according to code_type
+    if _is_sales_actor(actor):
+        # Entitlement size is never client-chosen by sales staff.
+        if resolved_plan is not None:
+            from apps.billing.models import ExamPlan
+            types = list(resolved_plan.exam_types or [])
+            subs = list(resolved_plan.subjects or [])
+            valid_days = resolved_plan.valid_days or valid_days
+            if resolved_plan.plan_kind == ExamPlan.KIND_SUBSCRIPTION:
+                if typ != ExamAccessCode.TYPE_UNLIMITED_SHARED:
+                    typ = ExamAccessCode.TYPE_UNLIMITED_SINGLE
+                attempts_per_redemption = None
+            else:
+                if typ != ExamAccessCode.TYPE_UNLIMITED_SHARED:
+                    typ = ExamAccessCode.TYPE_LIMITED
+                attempts_per_redemption = resolved_plan.attempts_count or 1
+        else:
+            if typ == ExamAccessCode.TYPE_UNLIMITED_SINGLE:
+                raise CodeError('sales_plan_required', http=403, field='plan')
+            attempts_per_redemption = SALES_PLANLESS_ATTEMPTS
+            if valid_days in (None, ''):
+                valid_days = SALES_PLANLESS_VALID_DAYS
+            else:
+                try:
+                    too_long = int(valid_days) > SALES_PLANLESS_VALID_DAYS
+                except (TypeError, ValueError):
+                    raise CodeError('invalid_number', field='valid_days')
+                if too_long:
+                    raise CodeError('sales_limit_exceeded', http=403, field='valid_days')
+
+    sale_fields = clean_sale_fields(
+        actor,
+        sale_status=sale_status,
+        sale_price=sale_price,
+        sale_currency=sale_currency,
+        payment_method=payment_method,
+        buyer_name=buyer_name,
+        buyer_phone=buyer_phone,
+        sale_reference=sale_reference,
+        plan=resolved_plan,
+        code_type=typ,
+    )
+
+    actor_is_sales = bool(
+        actor is not None
+        and getattr(actor, 'role', '') == 'sales'
+        and not getattr(actor, 'is_superuser', False)
+    )
+
+    # Configure defaults according to code_type & sale_status
     if typ == ExamAccessCode.TYPE_UNLIMITED_SHARED:
         max_red = None
     elif typ == ExamAccessCode.TYPE_UNLIMITED_SINGLE:
         max_red = 1
         attempts_per_redemption = None
+    elif actor_is_sales:
+        max_red = 1
     else:
         max_red = _int(max_redemptions if max_redemptions not in (None, '') else 1, 1, MAX_REDEMPTIONS,
                        'max_redemptions', allow_none=True)
+        if max_red is None and sale_fields['sale_status'] != ExamAccessCode.SALE_COMPLIMENTARY:
+            max_red = 1
 
     return {
         'plan': resolved_plan,
@@ -157,6 +352,7 @@ def clean_rules(*, exam_types=None, subjects=None, max_redemptions=1, attempts_p
         'valid_days': _int(valid_days, 1, 730, 'valid_days', allow_none=True),
         'starts_at': starts_at,
         'expires_at': expires_at,
+        **sale_fields,
     }
 
 
@@ -164,14 +360,16 @@ def status_of(code, now=None) -> str:
     now = now or _now()
     if code.revoked_at:
         return 'revoked'
+    if code.max_redemptions is not None and code.redemptions >= code.max_redemptions:
+        return 'used_up'
     if not code.is_active:
         return 'deactivated'
     if code.expires_at and code.expires_at <= now:
         return 'expired'
     if code.starts_at and code.starts_at > now:
         return 'pending_activation'
-    if code.max_redemptions is not None and code.redemptions >= code.max_redemptions:
-        return 'used_up'
+    if getattr(code, 'sale_status', ExamAccessCode.SALE_COMPLIMENTARY) == ExamAccessCode.SALE_UNSOLD:
+        return 'unsold'
     return 'active'
 
 
@@ -184,7 +382,7 @@ def create(actor, *, organization=None, label='', request=None, **rules):
     The audit row records the hint, never the code.
     """
     from apps.accounts.audit_chain import record_admin_action
-    cleaned = clean_rules(**rules)
+    cleaned = clean_rules(actor=actor, **rules)
     if cleaned['expires_at'] is not None and cleaned['expires_at'] <= _now():
         raise CodeError('expires_in_past', field='expires_at')
     if (cleaned.get('starts_at') is not None and cleaned.get('expires_at') is not None
@@ -209,6 +407,10 @@ def create(actor, *, organization=None, label='', request=None, **rules):
     record_admin_action(actor, 'EXAM_CODE_CREATE', 'exam_access_code', str(row.pk), request=request,
                         after={'hint': row.code_hint, 'label': row.label,
                                'category': row.code_category, 'type': row.code_type,
+                               'sale_status': row.sale_status,
+                               'sale_price': str(row.sale_price) if row.sale_price is not None else None,
+                               'sale_currency': row.sale_currency,
+                               'payment_method': row.payment_method,
                                'organization': str(row.organization_id) if row.organization_id else None,
                                'exam_types': row.exam_types, 'subjects': row.subjects,
                                'max_redemptions': row.max_redemptions,
@@ -315,7 +517,16 @@ def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None) -> Ex
                     redemptions=F('redemptions') + 1, updated_at=now):
                 refusal = (code, 'code_invalid')
             else:
-                code.refresh_from_db(fields=['redemptions'])
+                code.refresh_from_db(fields=['redemptions', 'is_active'])
+                if code.max_redemptions is not None and code.redemptions >= code.max_redemptions:
+                    ExamAccessCode.objects.filter(pk=code.pk).update(
+                        is_active=False,
+                        deactivated_at=now,
+                        deactivate_reason='Automatically deactivated after redemption',
+                        updated_at=now,
+                    )
+                    code.is_active = False
+                    code.deactivated_at = now
                 ends = [d for d in (now + timedelta(days=code.valid_days) if code.valid_days else None,
                                     code.expires_at) if d is not None]
                 grant = ExamAccessGrant.objects.create(
@@ -391,13 +602,15 @@ def deactivate(actor, code, reason='', request=None):
 
 
 def reactivate(actor, code, request=None):
-    """Resume a paused code if it is not revoked or expired."""
+    """Resume a paused code if it is not revoked, used up, or expired."""
     from apps.accounts.audit_chain import record_admin_action
     now = _now()
     with transaction.atomic():
         row = ExamAccessCode.objects.select_for_update().get(pk=code.pk)
         if row.revoked_at:
             raise CodeError('already_revoked', 409)
+        if row.max_redemptions is not None and row.redemptions >= row.max_redemptions:
+            raise CodeError('code_used_up', 409)
         if row.is_active:
             raise CodeError('already_active', 409)
         if row.expires_at and row.expires_at <= now:
@@ -410,6 +623,113 @@ def reactivate(actor, code, request=None):
         row.save(update_fields=['is_active', 'deactivated_at', 'deactivated_by', 'deactivate_reason', 'updated_at'])
     record_admin_action(actor, 'EXAM_CODE_REACTIVATE', 'exam_access_code', str(row.pk),
                         before=before, after={'is_active': True}, request=request, extra={'hint': row.code_hint})
+    return row
+
+
+def record_sale(
+    actor,
+    code,
+    *,
+    sale_price=None,
+    sale_currency=None,
+    payment_method='',
+    buyer_name='',
+    buyer_phone='',
+    sale_reference='',
+    request=None,
+):
+    """Record the sale of an unsold access code (>= 2.00 SLE for Sierra Leone currency)."""
+    from apps.accounts.audit_chain import record_admin_action
+    now = _now()
+    with transaction.atomic():
+        row = ExamAccessCode.objects.select_for_update().select_related('plan').get(pk=code.pk)
+        if row.revoked_at:
+            raise CodeError('already_revoked', 409)
+        if row.max_redemptions is not None and row.redemptions >= row.max_redemptions:
+            raise CodeError('code_used_up', 409)
+        if not row.is_active:
+            raise CodeError('code_deactivated', 409)
+        if row.expires_at and row.expires_at <= now:
+            raise CodeError('code_expired', 400)
+        if row.sale_status == ExamAccessCode.SALE_SOLD:
+            raise CodeError('already_sold', 409)
+        if row.sale_status != ExamAccessCode.SALE_UNSOLD:
+            raise CodeError('cannot_sell_complimentary_code', 400, field='sale_status')
+
+        if _is_sales_actor(actor):
+            # clean_rules limits what sales staff can *create*; stock cards
+            # made by an admin keep the attempt limit when sales *sell* them.
+            # (The value is in the attempts: a single attempt is the starter
+            # pass however long it stays valid.)
+            if row.plan_id is None and (
+                row.code_type == ExamAccessCode.TYPE_UNLIMITED_SINGLE
+                or row.attempts_per_redemption is None
+                or row.attempts_per_redemption > SALES_PLANLESS_ATTEMPTS
+            ):
+                raise CodeError('sales_limit_exceeded', http=403, field='plan')
+            # An admin's list price is a floor for sales staff, in its currency.
+            if row.sale_price is not None:
+                asked_curr = str(sale_currency or row.sale_currency or 'SLE').strip().upper()
+                if asked_curr != (row.sale_currency or 'SLE').upper():
+                    raise CodeError('price_below_list', field='sale_currency')
+                if sale_price not in (None, ''):
+                    if _parse_price(sale_price, asked_curr) < row.sale_price:
+                        raise CodeError('price_below_list', field='sale_price')
+
+        eff_currency = sale_currency if sale_currency not in (None, '') else (
+            row.sale_currency or (row.plan.currency if row.plan_id else 'SLE')
+        )
+        eff_price = sale_price if sale_price not in (None, '') else (
+            row.sale_price if row.sale_price is not None else (row.plan.price if row.plan_id else None)
+        )
+        sale_fields = clean_sale_fields(
+            actor,
+            sale_status=ExamAccessCode.SALE_SOLD,
+            sale_price=eff_price,
+            sale_currency=eff_currency,
+            payment_method=payment_method,
+            buyer_name=buyer_name,
+            buyer_phone=buyer_phone,
+            sale_reference=sale_reference,
+            plan=row.plan,
+            code_type=row.code_type,
+        )
+        before = {
+            'sale_status': row.sale_status,
+            'sale_price': str(row.sale_price) if row.sale_price is not None else None,
+            'sale_currency': row.sale_currency,
+        }
+        new_max_red = row.max_redemptions if row.max_redemptions is not None else 1
+        updated = ExamAccessCode.objects.filter(
+            pk=row.pk,
+            sale_status=ExamAccessCode.SALE_UNSOLD,
+        ).update(
+            max_redemptions=new_max_red,
+            updated_at=now,
+            **sale_fields,
+        )
+        if not updated:
+            raise CodeError('already_sold', 409)
+        row.refresh_from_db()
+    record_admin_action(
+        actor,
+        'EXAM_CODE_SALE_RECORDED',
+        'exam_access_code',
+        str(row.pk),
+        before=before,
+        after={
+            'sale_status': row.sale_status,
+            'sale_price': str(row.sale_price),
+            'sale_currency': row.sale_currency,
+            'payment_method': row.payment_method,
+            'buyer_name': row.buyer_name,
+            'buyer_phone': row.buyer_phone,
+            'sale_reference': row.sale_reference,
+            'sold_by': str(row.sold_by_id) if row.sold_by_id else None,
+        },
+        request=request,
+        extra={'hint': row.code_hint},
+    )
     return row
 
 

@@ -32,6 +32,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
@@ -47,6 +48,10 @@ RESEND_SECONDS = 60
 MAX_CODES_PER_HOUR = 3
 MAX_WRONG_TRIES = 5
 IP_MAX_CODES_PER_HOUR = 10
+# Limits that survive re-issuing a code: total wrong guesses per contact, and
+# failed confirm attempts per IP, in a rolling hour.
+MAX_WRONG_PER_CONTACT_PER_HOUR = 10
+IP_MAX_CONFIRMS_PER_HOUR = 30
 TOKEN_DAYS = 30
 _EMAIL_RE = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,253}\.[A-Za-z]{2,}$')
 
@@ -143,6 +148,38 @@ def _ip_key(iph):
     return f'exam-visitor-codes:{iph or "unknown"}'
 
 
+def _confirm_rate_key(request):
+    return f'exam-visitor-confirm-fails:{ip_hash(request) or "unknown"}'
+
+
+def _check_confirm_rate(request):
+    """Refuse once an IP has made too many *wrong* confirms this hour.
+    Correct codes don't count: a school or mobile carrier puts many genuine
+    users behind one address (NAT/CGNAT)."""
+    from django.conf import settings
+    if not settings.DEBUG and (cache.get(_confirm_rate_key(request)) or 0) >= IP_MAX_CONFIRMS_PER_HOUR:
+        raise VisitorError('rate_limited', 429)
+
+
+def _count_failed_confirm(request):
+    key = _confirm_rate_key(request)
+    if cache.add(key, 1, 3600):
+        return
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, 3600)
+
+
+def _check_code_counted(chash, code, request):
+    try:
+        return _check_code(chash, code)
+    except VisitorError as exc:
+        if exc.code in ('code_invalid', 'code_locked'):
+            _count_failed_confirm(request)
+        raise
+
+
 def _count_ip_send(iph):
     key = _ip_key(iph)
     if cache.add(key, 1, 3600):
@@ -231,7 +268,8 @@ def confirm(contact, code, request=None):
     from apps.accounts.audit_chain import record_admin_action
     from apps.core import runtime_config
     kind, value, masked = parse_contact(contact, runtime_config.exams()['visitor_verification'])
-    row = _check_code(contact_hash(kind, value), code)
+    _check_confirm_rate(request)
+    row = _check_code_counted(contact_hash(kind, value), code, request)
     token = secrets.token_urlsafe(32)
     visitor, created = _upsert_visitor(row, kind, value, masked, token=token)
     from . import entitlements
@@ -254,7 +292,8 @@ def confirm_for_user(user, contact, code, request=None):
     existing = ExamVisitor.objects.filter(contact_hash=chash).only('linked_user_id').first()
     if existing is not None and existing.linked_user_id and existing.linked_user_id != user.pk:
         raise VisitorError('contact_in_use', 409)
-    row = _check_code(chash, code)
+    _check_confirm_rate(request)
+    row = _check_code_counted(chash, code, request)
     visitor, created = _upsert_visitor(row, kind, value, masked, token=None)
     ExamVisitor.objects.filter(pk=visitor.pk, linked_user__isnull=True).update(linked_user=user)
     visitor.refresh_from_db(fields=['linked_user'])
@@ -277,6 +316,13 @@ def _check_code(chash, code):
         if row is None:
             raise VisitorError('code_invalid')
         if row.attempts >= MAX_WRONG_TRIES:
+            raise VisitorError('code_locked', 429)
+        # Requesting a fresh code must not reset the guess budget.
+        recent_wrong = (ExamVisitorCode.objects
+                        .filter(contact_hash=chash, sent_at__gte=now - timedelta(hours=1),
+                                consumed_at__isnull=True)
+                        .aggregate(n=Sum('attempts'))['n'] or 0)
+        if recent_wrong >= MAX_WRONG_PER_CONTACT_PER_HOUR:
             raise VisitorError('code_locked', 429)
         row.attempts += 1
         ok = len(code) == 6 and code.isdigit() and hmac.compare_digest(row.code_hash, _code_hash(row.pk, code))

@@ -28,6 +28,14 @@ SECURE_HSTS_PRELOAD = True
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
+# TLS terminates at the reverse proxy (nginx/cloud.conf sets X-Forwarded-Proto).
+# Without this, request.is_secure() is always False behind the proxy and
+# SECURE_SSL_REDIRECT loops forever. Only safe while the proxy is the sole
+# ingress (it overwrites any client-supplied X-Forwarded-Proto); set
+# TRUST_PROXY_SSL_HEADER=false if Django is ever exposed directly.
+if env.bool('TRUST_PROXY_SSL_HEADER', default=True):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 DATABASES['default']['CONN_MAX_AGE'] = 60
 
 CACHES = {
@@ -40,6 +48,20 @@ CACHES = {
             'CONNECTION_POOL_CLASS_KWARGS': {'max_connections': 50, 'timeout': 20},
         },
         'KEY_PREFIX': 'passmark',
+    }
+}
+
+# Multi-worker ASGI: the in-memory layer from base.py only reaches sockets in
+# the same process, so revoking a session (accounts/sessions._close_sockets ->
+# group_send) would leave its WebSockets open in the other workers.
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [env('CHANNEL_REDIS_URL', default=env('REDIS_URL', default='redis://redis:6379/0'))],
+            'capacity': 1500,
+            'expiry': 60,
+        },
     }
 }
 

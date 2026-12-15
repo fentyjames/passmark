@@ -83,6 +83,36 @@
   </section>
   {% endif %}
 
+  {% if sales_kpis %}
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-sales-h">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 id="dash-sales-h" class="font-semibold text-base text-text">{% trans "Voucher Card Generator & POS Sales" %}</h2>
+        <p class="text-xs text-muted mt-0.5">{% trans "Generate single or multi-card complimentary PDFs with QR redemption starting from SLE 2.00." %}</p>
+      </div>
+      <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-primary al-btn-sm">{% trans "Generate & Sell Voucher Cards" %}</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Sold Today" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ sales_kpis.sold_today }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Total Cards Sold" %}</p>
+        <p class="text-2xl font-bold text-green mt-1">{{ sales_kpis.sold_total }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Recorded SLE Sales" %}</p>
+        <p class="text-2xl font-bold text-sky mt-1">SLE {{ sales_kpis.sle_revenue }}</p>
+      </div>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Available Unsold Stock" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ sales_kpis.unsold_stock }}</p>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   {% if teacher_kpis %}
   <section class="bg-surface border border-border rounded-2xl p-5">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">

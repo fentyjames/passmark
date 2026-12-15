@@ -26,17 +26,21 @@ python manage.py shell -c "
 import os
 from apps.accounts.models import User
 email = os.getenv('DJANGO_SUPERUSER_EMAIL', 'admin@passmark.local')
-if not User.objects.filter(email=email).exists():
+password = os.getenv('DJANGO_SUPERUSER_PASSWORD', '')
+if User.objects.filter(email=email).exists():
+    print(f'Superuser already exists: {email}')
+elif not password:
+    # Never fall back to a built-in password (it would be public in the repo).
+    print('WARNING: DJANGO_SUPERUSER_PASSWORD is not set; skipping superuser creation.')
+else:
     User.objects.create_superuser(
         email=email,
-        password=os.getenv('DJANGO_SUPERUSER_PASSWORD', 'PassMark@Local2026!'),
+        password=password,
         first_name='Admin',
         last_name='PassMark',
         role='superadmin',
     )
     print(f'Superuser created: {email}')
-else:
-    print(f'Superuser already exists: {email}')
 "
 
 echo "Loading fixtures..."

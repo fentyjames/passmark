@@ -1,5 +1,6 @@
 """Standalone Exam Quiz & Question Bank Models for PassMark Online."""
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
@@ -285,34 +286,74 @@ class QuizAttempt(models.Model):
     def __str__(self):
         return f'{self.student} - {self.quiz.title} (Attempt {self.attempt_number})'
 
+    # Network-latency allowance past the deadline before a submit is refused.
+    SUBMIT_GRACE_SECONDS = 60
+
+    @property
+    def deadline(self):
+        """Server-authoritative cut-off for this attempt, or ``None`` if untimed.
+
+        The earlier of ``started_at + time_limit_minutes`` and the quiz's
+        ``available_until`` window close.
+        """
+        candidates = []
+        if self.quiz.time_limit_minutes and self.started_at:
+            candidates.append(self.started_at + timedelta(minutes=self.quiz.time_limit_minutes))
+        if self.quiz.available_until:
+            candidates.append(self.quiz.available_until)
+        return min(candidates) if candidates else None
+
+    def seconds_remaining(self, now=None):
+        deadline = self.deadline
+        if deadline is None:
+            return None
+        now = now or timezone.now()
+        return max(0, int((deadline - now).total_seconds()))
+
+    def is_past_deadline(self, now=None):
+        deadline = self.deadline
+        if deadline is None:
+            return False
+        now = now or timezone.now()
+        return now > deadline + timedelta(seconds=self.SUBMIT_GRACE_SECONDS)
+
+    @staticmethod
+    def auto_points(question, answer_data) -> float:
+        """Points the auto-grader awards for one question (0 for manual types)."""
+        student_answer = str(answer_data.get('answer', '') if isinstance(answer_data, dict) else (answer_data or ''))
+        points = float(question.points)
+
+        if question.question_type in [Question.TYPE_MULTIPLE_CHOICE, Question.TYPE_TRUE_FALSE]:
+            correct = any(
+                opt.get('text') == student_answer and opt.get('is_correct')
+                for opt in (question.options or [])
+                if isinstance(opt, dict)
+            )
+            return points if correct else 0.0
+        if question.question_type in [Question.TYPE_SHORT_ANSWER, Question.TYPE_FILL_BLANK]:
+            # A blank key (common on short items imported from the exam
+            # bank) must never match a blank answer: such items are left
+            # for manual grading instead of awarding free marks.
+            key = ' '.join((question.correct_answer or '').lower().split())
+            given = ' '.join(student_answer.lower().split())
+            return points if key and given == key else 0.0
+        if question.question_type == Question.TYPE_MATCHING:
+            expected_pairs = (question.rubric or {}).get('pairs') if isinstance(question.rubric, dict) else None
+            given_pairs = answer_data.get('pairs') if isinstance(answer_data, dict) else None
+            if isinstance(expected_pairs, dict) and expected_pairs and isinstance(given_pairs, dict):
+                norm_exp = {str(k).strip().lower(): str(v).strip().lower() for k, v in expected_pairs.items()}
+                norm_giv = {str(k).strip().lower(): str(v).strip().lower() for k, v in given_pairs.items()}
+                if norm_exp == norm_giv:
+                    return points
+        return 0.0
+
     def calculate_score(self):
         total_points = 0
         earned_points = 0
 
         for question in self.quiz.questions.filter(is_active=True):
             total_points += float(question.points)
-            answer_data = self.answers.get(str(question.id), {})
-            student_answer = str(answer_data.get('answer', '') if isinstance(answer_data, dict) else answer_data)
-
-            if question.question_type in [Question.TYPE_MULTIPLE_CHOICE, Question.TYPE_TRUE_FALSE]:
-                correct = any(
-                    opt.get('text') == student_answer and opt.get('is_correct')
-                    for opt in (question.options or [])
-                    if isinstance(opt, dict)
-                )
-                if correct:
-                    earned_points += float(question.points)
-            elif question.question_type in [Question.TYPE_SHORT_ANSWER, Question.TYPE_FILL_BLANK]:
-                if student_answer.strip().lower() == (question.correct_answer or '').strip().lower():
-                    earned_points += float(question.points)
-            elif question.question_type == Question.TYPE_MATCHING:
-                expected_pairs = (question.rubric or {}).get('pairs') if isinstance(question.rubric, dict) else None
-                given_pairs = answer_data.get('pairs') if isinstance(answer_data, dict) else None
-                if isinstance(expected_pairs, dict) and expected_pairs and isinstance(given_pairs, dict):
-                    norm_exp = {str(k).strip().lower(): str(v).strip().lower() for k, v in expected_pairs.items()}
-                    norm_giv = {str(k).strip().lower(): str(v).strip().lower() for k, v in given_pairs.items()}
-                    if norm_exp == norm_giv:
-                        earned_points += float(question.points)
+            earned_points += self.auto_points(question, self.answers.get(str(question.id), {}))
 
         self.score = earned_points
         self.max_score = total_points

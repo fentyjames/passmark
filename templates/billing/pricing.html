@@ -88,7 +88,7 @@
   </div>
 
   <!-- Inline 10-Char Subscription / Scratch Code Redemption -->
-  <section class="bg-surface border border-border rounded-2xl p-6">
+  <section id="voucher-redeem-box" class="bg-surface border border-border rounded-2xl p-6">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
       <div>
         <h2 class="text-base font-bold text-text">{% trans "Have a 10-Character Subscription or Voucher Code?" %}</h2>
@@ -160,7 +160,8 @@
 
 <script>
 function pricingCatalog() {
-  const initialCur = (new URLSearchParams(location.search).get('currency') || 'ALL').toUpperCase();
+  const initialCur = (new URLSearchParams(window.location.search).get('currency') || 'ALL').toUpperCase();
+  const initialCode = (new URLSearchParams(window.location.search).get('code') || '').trim().toUpperCase();
   return {
     plans: [],
     methods: [],
@@ -170,13 +171,21 @@ function pricingCatalog() {
     chosenGateway: '',
     busy: false,
     checkoutError: '',
-    voucherCode: '',
+    voucherCode: initialCode,
     redeeming: false,
     redeemMsg: '',
     redeemOk: false,
     signedIn: {{ request.user.is_authenticated|yesno:"true,false" }},
 
     async init() {
+      if (this.voucherCode) {
+        this.$nextTick(() => {
+          const box = document.getElementById('voucher-redeem-box');
+          const inp = document.getElementById('pr-voucher-code');
+          if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (inp && inp.focus) inp.focus();
+        });
+      }
       try {
         const res = await fetch('/api/v1/billing/catalog/', { credentials: 'same-origin' });
         if (res.ok) {

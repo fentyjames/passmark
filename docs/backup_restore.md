@@ -37,3 +37,22 @@ python manage.py restore_platform backups/passmark_backup_<timestamp>_<engine>.t
 ```
 
 `restore_platform` validates every SHA-256 digest in `manifest.json`, rejects symlinks and path-traversal entries, snapshots the current database before replacing it, and records a chained `PLATFORM_RESTORE` audit event.
+
+---
+
+## 3. Manifest Signature
+
+The checksums only prove the files match the manifest, so the manifest itself is signed. `backup_platform` adds a `signature` field: an HMAC-SHA256 (`django.utils.crypto.salted_hmac`, salt `passmark.core.backup.manifest`, keyed from `SECRET_KEY`) over the canonical JSON of every other manifest field. `restore_platform`:
+
+- rejects an archive whose signature doesn't match (edited manifest, or a server with a different `SECRET_KEY`);
+- rejects an unsigned archive unless you pass `--allow-unsigned`;
+- requires `database_file` to be a plain top-level name listed in the manifest.
+
+Archives made before signing was added are unsigned. Restore one only if you trust where it came from:
+
+```bash
+python manage.py restore_platform backups/<old archive>.tar.gz --verify-only --allow-unsigned
+python manage.py restore_platform backups/<old archive>.tar.gz --confirm --allow-unsigned
+```
+
+File checksums are still verified with `--allow-unsigned`. Keep the `SECRET_KEY` that made your backups: a server with another key cannot verify them.

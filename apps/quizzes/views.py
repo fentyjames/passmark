@@ -280,8 +280,35 @@ class QuizViewSet(viewsets.ModelViewSet):
         if attempt.status != QuizAttempt.STATUS_IN_PROGRESS:
             return Response(QuizAttemptSerializer(attempt, context={'with_review': True}).data)
 
-        attempt.answers = serializer.validated_data['answers']
-        attempt.time_spent_seconds = serializer.validated_data.get('time_spent_seconds', 0)
+        now = timezone.now()
+        elapsed = max(0, int((now - attempt.started_at).total_seconds())) if attempt.started_at else 0
+        client_spent = serializer.validated_data.get('time_spent_seconds', 0) or 0
+        if attempt.is_past_deadline(now):
+            # Time limit / availability window is enforced server-side: answers
+            # arriving after deadline + grace earn nothing, and the attempt is
+            # closed so it cannot be retried with the same clock.
+            attempt.answers = {}
+            attempt.time_spent_seconds = elapsed
+            attempt.calculate_score()
+            return Response(
+                {
+                    'detail': _('Time is up: this submission arrived after the quiz time limit and was not accepted.'),
+                    'error_type': 'time_expired',
+                    'status_code': 400,
+                    'errors': {},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Marks are server-owned: strip any client-supplied score/max_score so a
+        # later manual-grading recompute can't pick them up.
+        attempt.answers = {
+            qid: ({k: v for k, v in entry.items() if k not in ('score', 'max_score')}
+                  if isinstance(entry, dict) else entry)
+            for qid, entry in (serializer.validated_data['answers'] or {}).items()
+        }
+        # Never trust the client clock beyond the server's own elapsed time.
+        attempt.time_spent_seconds = min(int(client_spent), elapsed) if attempt.started_at else int(client_spent)
         attempt.calculate_score()
 
         from apps.notifications.services import notify_quiz_submitted
@@ -311,7 +338,17 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return can_manage_quiz(self.request.user, self._get_scoped_quiz())
 
     def get_queryset(self):
-        return Question.objects.filter(quiz=self._get_scoped_quiz(), is_active=True)
+        quiz = self._get_scoped_quiz()
+        qs = Question.objects.filter(quiz=quiz, is_active=True)
+        if quiz.access_tier == Quiz.TIER_PREMIUM and not can_manage_quiz(self.request.user, quiz):
+            # Same rule as QuizDetailSerializer._may_read_premium: a paid
+            # question set is readable only inside an attempt (start() checks
+            # the entitlement), never by listing it directly.
+            if not quiz.attempts.filter(
+                student=self.request.user, status=QuizAttempt.STATUS_IN_PROGRESS,
+            ).exists():
+                return qs.none()
+        return qs
 
     def get_serializer_class(self):
         if self.action in ['create', 'update', 'partial_update']:
@@ -364,25 +401,46 @@ class QuizAttemptViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = QuizGradeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        if attempt.status not in (QuizAttempt.STATUS_COMPLETED, QuizAttempt.STATUS_GRADED):
+            return Response(
+                {'detail': _('Only submitted attempts can be graded.'), 'error_type': 'attempt_not_submitted',
+                 'status_code': 400, 'errors': {}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         question_scores = serializer.validated_data.get('question_scores', {})
-        current_score = float(attempt.score or 0)
+        questions = {str(q.id): q for q in attempt.quiz.questions.filter(is_active=True)}
         answers = dict(attempt.answers or {})
+        errors = {}
         for qid, score in question_scores.items():
-            try:
-                question = Question.objects.get(id=qid, quiz=attempt.quiz)
-                entry = answers.get(str(qid))
-                if not isinstance(entry, dict):
-                    entry = {'answer': '' if entry is None else str(entry)}
-                else:
-                    entry = dict(entry)
-                prev_q_score = float(entry['score']) if ('score' in entry and entry['score'] is not None) else 0.0
-                entry['score'] = float(score)
-                entry['max_score'] = float(question.points)
-                answers[str(qid)] = entry
-                current_score += float(score) - prev_q_score
-            except Question.DoesNotExist:
+            question = questions.get(str(qid))
+            if question is None:
                 continue
+            if not (0 <= float(score) <= float(question.points)):
+                errors[str(qid)] = [_('Score must be between 0 and %(max)s.') % {'max': question.points}]
+                continue
+            entry = answers.get(str(qid))
+            entry = dict(entry) if isinstance(entry, dict) else {'answer': '' if entry is None else str(entry)}
+            entry['score'] = float(score)
+            entry['max_score'] = float(question.points)
+            answers[str(qid)] = entry
+        if errors:
+            return Response(
+                {'detail': _('Some scores are out of range.'), 'error_type': 'validation_error',
+                 'status_code': 400, 'errors': errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         attempt.answers = answers
+
+        # Recompute from scratch: a manual mark replaces that question's
+        # auto mark (never adds to it), so regrading is idempotent.
+        current_score = 0.0
+        for qid, question in questions.items():
+            entry = answers.get(qid, {})
+            if isinstance(entry, dict) and entry.get('score') is not None:
+                current_score += float(entry['score'])
+            else:
+                current_score += QuizAttempt.auto_points(question, entry)
 
         attempt.score = current_score
         if attempt.max_score > 0:

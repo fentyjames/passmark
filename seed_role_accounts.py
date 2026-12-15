@@ -45,6 +45,7 @@ ACCOUNTS = [
     ('teacher.demo@passmark.test',    'Teacher@12345',  User.ROLE_TEACHER,       'Tina',  'Teacher',    False, False),
     ('reviewer.demo@passmark.test',   'Reviewer@12345', User.ROLE_EXAM_REVIEWER, 'Reva',  'Reviewer',   False, False),
     ('auditor.demo@passmark.test',    'Auditor@12345',  User.ROLE_AUDITOR,       'Aisha', 'Auditor',    False, False),
+    ('sales.demo@passmark.test',      'Sales@12345',    User.ROLE_SALES,         'Sorie', 'Sales',      False, False),
     ('admin.demo@passmark.test',      'Admin@12345',    User.ROLE_ADMIN,         'Adam',  'Admin',      True,  False),
     ('superadmin.demo@passmark.test', 'Super@12345',    User.ROLE_SUPERADMIN,    'Sam',   'Superadmin', True,  True),
 ]

@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-passmark_db}
       POSTGRES_USER: ${DB_USER:-passmark}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-passmark_db_password_2026}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -40,7 +40,10 @@ services:
       - chroma:/app/chroma_data
       - logs:/app/logs
     ports:
-      - "8000:8000"
+      # LAN installs reach Django directly on 8000. In production behind the
+      # nginx proxy set WEB_BIND_ADDR=127.0.0.1, so nobody can bypass nginx
+      # (and its X-Forwarded-Proto handling) by hitting 8000 directly.
+      - "${WEB_BIND_ADDR:-0.0.0.0}:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,12 +53,13 @@ services:
 
   celery:
     build: .
-    # Bypass the web entrypoint (migrations/superuser) — web handles that once.
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["celery -A config worker -l info -Q default,celery,ai,sync"]
+    # Uses the image entrypoint only for its root -> app privilege drop;
+    # PASSMARK_SKIP_BOOTSTRAP leaves migrations/superuser to the web service.
+    command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "default,celery,ai,sync"]
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local_server}
+      PASSMARK_SKIP_BOOTSTRAP: "1"
     volumes:
       - media:/app/media
       - chroma:/app/chroma_data
@@ -71,8 +75,10 @@ services:
     image: ollama/ollama:latest
     volumes:
       - ollamadata:/root/.ollama
+    # Ollama has no auth: reachable from the stack as http://ollama:11434,
+    # published on the host loopback only.
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     profiles: ["ai"]
     restart: unless-stopped
 
@@ -95,7 +101,7 @@ services:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     depends_on:
       - web
     profiles: ["monitoring"]
@@ -104,13 +110,15 @@ services:
   grafana:
     image: grafana/grafana:latest
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # Loopback-only port below; set GRAFANA_PASSWORD in .env (Grafana forces a
+      # change on first login when it is unset).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafanadata:/var/lib/grafana
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     depends_on:
       - prometheus
     profiles: ["monitoring"]

@@ -748,6 +748,29 @@ class ExamAccessCode(models.Model):
         (TYPE_LIMITED, 'Limited Use'),
     ]
 
+    SALE_COMPLIMENTARY = 'complimentary'
+    SALE_UNSOLD = 'unsold'
+    SALE_SOLD = 'sold'
+    SALE_STATUS_CHOICES = [
+        (SALE_COMPLIMENTARY, 'Complimentary / Scholarship'),
+        (SALE_UNSOLD, 'Unsold Stock'),
+        (SALE_SOLD, 'Sold'),
+    ]
+
+    PAYMENT_CASH = 'cash'
+    PAYMENT_ORANGE_MONEY = 'orange_money'
+    PAYMENT_AFRIMONEY = 'afrimoney'
+    PAYMENT_BANK_TRANSFER = 'bank_transfer'
+    PAYMENT_POS = 'pos'
+    PAYMENT_METHOD_CHOICES = [
+        ('', '—'),
+        (PAYMENT_CASH, 'Cash'),
+        (PAYMENT_ORANGE_MONEY, 'Orange Money'),
+        (PAYMENT_AFRIMONEY, 'Afrimoney'),
+        (PAYMENT_BANK_TRANSFER, 'Bank Transfer'),
+        (PAYMENT_POS, 'POS / Card'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code_hash = models.CharField(max_length=64, unique=True)
     code_hint = models.CharField(max_length=8, blank=True)
@@ -777,6 +800,18 @@ class ExamAccessCode(models.Model):
     revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     revoke_reason = models.CharField(max_length=300, blank=True)
+    sale_status = models.CharField(
+        max_length=16, choices=SALE_STATUS_CHOICES, default=SALE_COMPLIMENTARY, db_index=True
+    )
+    sale_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    sale_currency = models.CharField(max_length=3, default='SLE')
+    payment_method = models.CharField(max_length=24, choices=PAYMENT_METHOD_CHOICES, blank=True, default='')
+    buyer_name = models.CharField(max_length=150, blank=True, default='')
+    buyer_phone = models.CharField(max_length=32, blank=True, default='')
+    sale_reference = models.CharField(max_length=80, blank=True, default='')
+    sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='sold_access_codes')
+    sold_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)

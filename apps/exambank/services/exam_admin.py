@@ -9,14 +9,37 @@ place the admin endpoints (access_views.py) take their tenant rules from.
   organisation is forced to theirs; another organisation's row is a 404.
 * everyone else: nothing (IsAdminOrAbove refuses first).
 """
+from django.db.models import Q
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied
 
-from apps.accounts.permissions import is_platform_staff
+from apps.accounts.permissions import is_platform_staff, organization_suspended
 
 
 def is_platform(user) -> bool:
     return is_platform_staff(user)
+
+
+def is_sales(user) -> bool:
+    return bool(
+        user
+        and getattr(user, 'is_authenticated', False)
+        and user.is_active
+        and getattr(user, 'role', '') == 'sales'
+        and not organization_suspended(user)
+    )
+
+
+def can_manage_access_codes(user) -> bool:
+    if not user or not getattr(user, 'is_authenticated', False) or not user.is_active:
+        return False
+    if getattr(user, 'is_locked', False):
+        return False
+    if getattr(user, 'is_superuser', False) or getattr(user, 'role', '') == 'superadmin':
+        return True
+    if organization_suspended(user):
+        return False
+    return getattr(user, 'role', '') in ('admin', 'sales')
 
 
 def org_id_of(user):
@@ -31,6 +54,34 @@ def scope(qs, user, field='organization'):
     if not org_id:
         return qs.none()
     return qs.filter(**{f'{field}_id': org_id})
+
+
+def code_scope(qs, user):
+    """Access-code rows an operator (`superadmin`, `admin`, `sales`) may see."""
+    if is_platform(user):
+        return qs
+    role = getattr(user, 'role', '')
+    org_id = org_id_of(user)
+    if role == 'admin':
+        return qs.filter(organization_id=org_id) if org_id else qs
+    if role == 'sales':
+        base = qs.filter(organization_id=org_id) if org_id else qs.filter(organization__isnull=True)
+        return base.filter(Q(created_by=user) | Q(sold_by=user) | Q(sale_status='unsold'))
+    return qs.none()
+
+
+def code_organization_for_write(user, requested):
+    """Organization assigned to a newly created code (`sales`, `admin`, `superadmin`)."""
+    if is_platform(user):
+        return requested
+    org_id = org_id_of(user)
+    if getattr(user, 'role', '') == 'sales':
+        if requested is not None and requested.pk != org_id:
+            raise PermissionDenied('You cannot generate codes for another institution.')
+        return user.organization if org_id else None
+    if not org_id:
+        raise PermissionDenied('Your account is not linked to an institution.')
+    return user.organization
 
 
 def require_platform(user):

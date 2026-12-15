@@ -30,7 +30,7 @@ import requests
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from apps.core.outbound import resolved_block_reason, validate_server_url
+from apps.core.outbound import OutboundBlocked, resolved_block_reason, safe_request, validate_server_url
 
 from ..models import EXAM_TYPES, ExamPaper, ExamQuestion
 from . import pipeline
@@ -60,8 +60,10 @@ def _robots_allows(url: str) -> bool:
     parts = urlsplit(url)
     robots_url = urlunsplit((parts.scheme, parts.netloc, '/robots.txt', '', ''))
     try:
-        resp = requests.get(robots_url, timeout=(5, 10), allow_redirects=False,
+        resp = safe_request('GET', robots_url, timeout=(5, 10), allow_redirects=False,
                             headers={'User-Agent': USER_AGENT})
+    except OutboundBlocked:
+        raise ImportRefused('blocked_address')  # name now resolves somewhere private
     except requests.RequestException:
         return True  # no robots.txt reachable = no stated restriction
     if resp.status_code >= 400 or resp.status_code in (301, 302, 303, 307, 308):
@@ -89,7 +91,8 @@ def import_from_url(*, url: str, user, organization, meta: Dict) -> ExamPaper:
 
     cap = settings.EXAMBANK_UPLOAD_MAX_MB * 1024 * 1024
     try:
-        with requests.get(url, stream=True, timeout=FETCH_TIMEOUT, allow_redirects=False,
+        # DNS-pinned: the address vetted here is the one connected to.
+        with safe_request('GET', url, stream=True, timeout=FETCH_TIMEOUT, allow_redirects=False,
                           headers={'User-Agent': USER_AGENT}) as resp:
             if 300 <= resp.status_code < 400:
                 raise ImportRefused('redirected')
@@ -107,6 +110,8 @@ def import_from_url(*, url: str, user, organization, meta: Dict) -> ExamPaper:
                 buf.write(chunk)
                 if buf.tell() > cap:
                     raise ImportRefused('too_large')
+    except OutboundBlocked:
+        raise ImportRefused('blocked_address')
     except requests.RequestException:
         raise ImportRefused('fetch_failed')
 

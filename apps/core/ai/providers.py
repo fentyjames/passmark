@@ -79,16 +79,18 @@ class OnlineProvider:
         if not runtime_config.online_allowed():
             raise ProviderError('online_disabled')
         url = self.base_url + path
-        if runtime_config.is_overridden('ai_providers', f'{self.name}_base_url'):
-            blocked = outbound.resolved_block_reason(url)
-            if blocked:
-                raise ProviderError(blocked)
+        # A base URL saved from System configuration is connected to via a
+        # DNS-pinned, re-validated request (no rebinding between check & use).
+        send = outbound.safe_request if runtime_config.is_overridden(
+            'ai_providers', f'{self.name}_base_url') else requests.request
         headers = self._headers(self._key())
         try:
-            resp = requests.request(method, url, headers=headers,
-                                    data=json.dumps(body) if body is not None else None,
-                                    timeout=self.cfg['online_timeout'], stream=stream,
-                                    allow_redirects=False)
+            resp = send(method, url, headers=headers,
+                        data=json.dumps(body) if body is not None else None,
+                        timeout=self.cfg['online_timeout'], stream=stream,
+                        allow_redirects=False)
+        except outbound.OutboundBlocked as exc:
+            raise ProviderError(exc.code)
         except requests.Timeout:
             raise ProviderError('timeout')
         except requests.RequestException:

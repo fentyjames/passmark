@@ -207,6 +207,13 @@
         ? gettext('Tap "Add" in the top right corner')
         : 'Tap "Add" in the top right corner';
       var closeText = (typeof gettext === 'function') ? gettext('Got it') : 'Got it';
+      // Translations are data, not markup: escape before building innerHTML.
+      var esc = function (s) {
+        return String(s).replace(/[&<>"']/g, function (ch) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+      };
+      title = esc(title); step1 = esc(step1); step2 = esc(step2); step3 = esc(step3); closeText = esc(closeText);
 
       var dialog = document.createElement('div');
       dialog.id = 'al-ios-pwa-dialog';

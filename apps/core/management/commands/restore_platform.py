@@ -41,6 +41,12 @@ class Command(BaseCommand):
             help="Restore database only; skip media files."
         )
         parser.add_argument(
+            '--allow-unsigned',
+            action='store_true',
+            help="Accept a trusted archive created before backup manifests were signed "
+                 "(file checksums are still verified)."
+        )
+        parser.add_argument(
             '--no-input',
             action='store_true',
             help="Skip interactive confirmation prompt when --confirm is present."
@@ -59,7 +65,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_HEADING("=== PassMark Online Restore Engine ==="))
         self.stdout.write(f"Archive: {archive_path}")
 
-        engine = PlatformRestoreEngine(archive_path)
+        engine = PlatformRestoreEngine(archive_path, allow_unsigned=options.get('allow_unsigned', False))
 
         # Always run verification first
         self.stdout.write("Running preflight validation and cryptographic checksum verification...")
