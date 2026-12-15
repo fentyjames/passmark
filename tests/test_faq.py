@@ -107,3 +107,121 @@ def test_faq_escapes_html_and_jsonld_safely():
         html = resp.content.decode('utf-8')
         assert '<img src=x onerror=alert(1)>' not in html
         assert '<script>alert(1)</script>' not in html
+
+
+@pytest.mark.django_db
+def test_admin_faq_rbac():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+
+    User = get_user_model()
+    anon = Client()
+    assert anon.get('/admin-tools/faq/').status_code == 302
+
+    for role in ('student', 'teacher'):
+        u = User.objects.create_user(
+            email=f'faq.{role}@passmark.test',
+            password='Password@123',
+            first_name=role.title(),
+            last_name='User',
+            role=role,
+        )
+        c = Client()
+        c.force_login(u)
+        assert c.get('/admin-tools/faq/').status_code == 403
+
+    for role in ('admin', 'superadmin'):
+        u = User.objects.create_user(
+            email=f'faq.{role}@passmark.test',
+            password='Password@123',
+            first_name=role.title(),
+            last_name='User',
+            role=role,
+        )
+        c = Client()
+        c.force_login(u)
+        resp = c.get('/admin-tools/faq/')
+        assert resp.status_code == 200
+        assert 'Frequently Asked Questions' in resp.content.decode('utf-8')
+
+
+@pytest.mark.django_db
+def test_admin_faq_save_validation_errors():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+    from apps.core.models import FAQItem
+
+    User = get_user_model()
+    admin_user = User.objects.create_user(
+        email='faq.val@passmark.test',
+        password='Password@123',
+        first_name='Admin',
+        last_name='Val',
+        role='admin',
+    )
+    c = Client()
+    c.force_login(admin_user)
+    before = FAQItem.objects.count()
+
+    resp = c.post('/admin-tools/faq/save/', {
+        'category': 'not-a-category',
+        'question': '   ',
+        'answer': '',
+        'display_order': '-5',
+    })
+    assert resp.status_code == 200
+    assert FAQItem.objects.count() == before
+    html = resp.content.decode('utf-8')
+    assert 'Please enter a question.' in html
+    assert 'Please enter an answer.' in html
+
+
+@pytest.mark.django_db
+def test_admin_faq_crud_and_cache_invalidation():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+    from apps.accounts.models import AuditLog
+    from apps.core.models import FAQItem
+
+    User = get_user_model()
+    admin_user = User.objects.create_user(
+        email='faq.crud@passmark.test',
+        password='Password@123',
+        first_name='Admin',
+        last_name='Crud',
+        role='superadmin',
+    )
+    c = Client()
+    c.force_login(admin_user)
+
+    # Prime public cache first.
+    assert c.get('/faq/').status_code == 200
+
+    # Create
+    resp = c.post('/admin-tools/faq/save/', {
+        'category': FAQItem.CATEGORY_VOUCHERS,
+        'question': 'How fast does a voucher activate?',
+        'answer': 'Immediately after redemption.',
+        'display_order': '5',
+        'is_active': 'on',
+        'show_on_homepage': 'on',
+    })
+    assert resp.status_code == 302
+    item = FAQItem.objects.get(question='How fast does a voucher activate?')
+    assert item.show_on_homepage is True
+    assert 'How fast does a voucher activate?' in c.get('/faq/').content.decode('utf-8')
+    assert AuditLog.objects.filter(action='FAQ_ITEM_SAVED', user=admin_user).exists()
+
+    # Toggle active -> off
+    resp = c.post(f'/admin-tools/faq/{item.id}/toggle/', {'field': 'is_active'})
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.is_active is False
+    assert 'How fast does a voucher activate?' not in c.get('/faq/').content.decode('utf-8')
+    assert AuditLog.objects.filter(action='FAQ_ITEM_TOGGLED', user=admin_user).exists()
+
+    # Delete
+    resp = c.post(f'/admin-tools/faq/{item.id}/delete/')
+    assert resp.status_code == 302
+    assert not FAQItem.objects.filter(id=item.id).exists()
+    assert AuditLog.objects.filter(action='FAQ_ITEM_DELETED', user=admin_user).exists()
