@@ -168,6 +168,19 @@ ERROR_MESSAGES = {
     'codes_required': _l('Provide at least one newly generated voucher code to print.'),
     'codes_not_found': _l('None of those voucher codes matched your scope.'),
     'vouchers_need_new_codes': _l('Printable voucher cards can only be generated right after creating new codes.'),
+    'codes_not_reprintable': _l('None of the selected codes can be printed from stock. Only unsold stock cards generated after stock printing was enabled can be reprinted.'),
+    'code_ids_required': _l('Select at least one code.'),
+    'no_stock_codes_selected': _l('None of the selected codes are unsold stock.'),
+    'invalid_vendor': _l('Choose an active vendor.'),
+    'not_your_vendor_stock': _l('This card was not handed to your vendor, so you cannot sell it.'),
+    'invalid_buyer_email': _l('Enter a valid buyer email address.'),
+    'code_not_sold': _l('Only sold codes have a receipt and can be sent to a buyer.'),
+    'send_limit_reached': _l('This code has already been sent 5 times. Contact the buyer another way.'),
+    'invalid_phone': _l('Enter a valid phone number, e.g. +232 76 123456.'),
+    'buyer_contact_required': _l("Enter the buyer's phone number or email address."),
+    'code_not_recoverable': _l('This code was created before codes could be re-sent, so it cannot be sent again.'),
+    'delivery_unavailable': _l('The code could not be sent: SMS and email are not set up or both failed. Check System configuration and SMS settings.'),
+    'too_many_to_send': _l('You can send at most 20 codes at once.'),
     'permission_denied': _l('You do not have permission to perform this action.'),
     'invalid_action': _l('Choose a valid batch action.'),
     'action_and_code_ids_required': _l('Select at least one code and a batch action.'),
@@ -2333,3 +2346,15 @@ def admin_exam_session_detail(request, session_id):
         pk=session_id,
     )
     return JsonResponse(exam_sessions.state(s))
+
+
+def voucher_stock_page(request):
+    """/admin-tools/exam-access-codes/stock/: generated voucher stock, printed or not."""
+    from django.core.exceptions import PermissionDenied
+    from .services import exam_admin
+
+    if not exam_admin.can_manage_access_codes(request.user):
+        raise PermissionDenied
+    return render(request, 'admin_tools/voucher_stock.html', {
+        'can_print': not exam_admin.is_sales(request.user),
+    })

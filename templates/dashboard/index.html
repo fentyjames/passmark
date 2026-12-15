@@ -71,6 +71,75 @@
   </section>
   {% endif %}
 
+  {% if voucher_kpis %}
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-voucher-h">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 id="dash-voucher-h" class="font-semibold text-base text-text">{% trans "Voucher Cards, Sales & Vendors" %}</h2>
+        <p class="text-xs text-muted mt-0.5">{% trans "Cards in stock, what has sold, and what vendors still owe." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/admin-tools/exam-access-codes/stock/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Stock & printing" %}</a>
+        <a href="/admin-tools/finance/vouchers/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher finance" %}</a>
+        <a href="/admin-tools/vendors/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Vendors" %}</a>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <a href="/admin-tools/exam-access-codes/stock/" class="bg-surf2 border border-border rounded-xl p-4 hover:border-border2 transition">
+        <p class="text-xs text-muted">{% trans "Cards in Stock" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ voucher_kpis.in_stock }}</p>
+      </a>
+      <a href="/admin-tools/exam-access-codes/stock/?printed=no" class="bg-surf2 border border-border rounded-xl p-4 hover:border-border2 transition">
+        <p class="text-xs text-muted">{% trans "Not Printed Yet" %}</p>
+        <p class="text-2xl font-bold mt-1 {% if voucher_kpis.not_printed %}text-amber{% else %}text-text{% endif %}">{{ voucher_kpis.not_printed }}</p>
+      </a>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Sold Today" %}</p>
+        <p class="text-2xl font-bold text-green mt-1">{{ voucher_kpis.sold_today }}</p>
+      </div>
+      <a href="/admin-tools/finance/vouchers/" class="bg-surf2 border border-border rounded-xl p-4 hover:border-border2 transition">
+        <p class="text-xs text-muted">{% trans "Sold / Used (all time)" %}</p>
+        <p class="text-2xl font-bold text-text mt-1">{{ voucher_kpis.sold_total }} <span class="text-sm text-muted font-semibold">/ {{ voucher_kpis.used }}</span></p>
+      </a>
+      <div class="bg-surf2 border border-border rounded-xl p-4">
+        <p class="text-xs text-muted">{% trans "Sales This Month" %}</p>
+        {% for m in voucher_kpis.month_sales %}
+        <p class="text-lg font-bold text-sky mt-1 leading-tight">{{ m.currency }} {{ m.total }} <span class="text-xs text-muted font-semibold">· {{ m.count }}</span></p>
+        {% empty %}
+        <p class="text-2xl font-bold text-text mt-1">—</p>
+        {% endfor %}
+      </div>
+    </div>
+    {% if voucher_kpis.vendors %}
+    <div class="mt-4 border-t border-border pt-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="text-sm font-semibold text-text">{% blocktrans count n=voucher_kpis.vendors_active %}{{ n }} active vendor{% plural %}{{ n }} active vendors{% endblocktrans %}</h3>
+        {% if voucher_kpis.owed %}
+        <p class="text-xs text-muted">{% trans "Owed by vendors:" %}
+          {% for o in voucher_kpis.owed %}<span class="font-bold text-amber">{{ o.currency }} {{ o.total }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+        {% endif %}
+      </div>
+      <ul class="divide-y divide-border">
+        {% for v in voucher_kpis.vendors %}
+        <li class="flex items-center gap-3 py-2">
+          {% if v.logo_url %}
+          <img src="{{ v.logo_url }}" alt="" width="36" height="36" loading="lazy" class="rounded-lg border border-border bg-surf2 shrink-0" style="width:36px;height:36px;object-fit:cover;object-position:center;">
+          {% else %}
+          <span class="w-9 h-9 shrink-0 rounded-lg border border-border bg-surf2 grid place-items-center font-bold text-primary" aria-hidden="true">{{ v.name|slice:":1"|upper }}</span>
+          {% endif %}
+          <a href="/admin-tools/vendors/{{ v.id }}/" class="flex-1 min-w-0 font-semibold text-sm text-primary hover:underline truncate">{{ v.name }}</a>
+          <span class="text-xs text-muted whitespace-nowrap">{% blocktrans with sold=v.sold stock=v.in_stock %}{{ sold }} sold · {{ stock }} in stock{% endblocktrans %}</span>
+          <span class="text-xs whitespace-nowrap text-end" style="min-width:7rem;">
+            {% for b in v.balances %}<span class="block {% if b.balance != '0.00' %}text-amber font-bold{% else %}text-muted{% endif %}">{{ b.currency }} {{ b.balance }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if reviewer_kpis %}
   <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
     <div>
@@ -88,7 +157,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
         <h2 id="dash-sales-h" class="font-semibold text-base text-text">{% trans "Voucher Card Generator & POS Sales" %}</h2>
-        <p class="text-xs text-muted mt-0.5">{% trans "Generate single or multi-card complimentary PDFs with QR redemption starting from SLE 2.00." %}</p>
+        <p class="text-xs text-muted mt-0.5">{% trans "Record card sales, send codes to buyers by SMS or email, and print receipts." %}</p>
       </div>
       <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-primary al-btn-sm">{% trans "Generate & Sell Voucher Cards" %}</a>
     </div>
@@ -110,6 +179,25 @@
         <p class="text-2xl font-bold text-text mt-1">{{ sales_kpis.unsold_stock }}</p>
       </div>
     </div>
+    {% for mv in my_vendors %}
+    <div class="mt-4 border-t border-border pt-4 flex flex-wrap items-center gap-3">
+      {% if mv.logo_url %}
+      <img src="{{ mv.logo_url }}" alt="" width="44" height="44" class="rounded-xl border border-border bg-surf2 shrink-0" style="width:44px;height:44px;object-fit:cover;object-position:center;">
+      {% endif %}
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-sm text-text">{{ mv.name }}</p>
+        <p class="text-xs text-muted">{% blocktrans with pct=mv.commission_percent stock=mv.statement.in_stock %}Commission {{ pct }}% · {{ stock }} cards in your stock{% endblocktrans %}</p>
+      </div>
+      {% for b in mv.statement.all_time %}
+      <div class="bg-surf2 border border-border rounded-xl px-3 py-2 text-xs">
+        <p class="text-muted">{% blocktrans with cur=b.currency %}Commission earned ({{ cur }}){% endblocktrans %}</p>
+        <p class="font-bold text-green">{{ b.currency }} {{ b.commission }}</p>
+        <p class="text-muted mt-1">{% trans "Still to pay PassMark" %}</p>
+        <p class="font-bold {% if b.balance != '0.00' %}text-amber{% else %}text-text{% endif %}">{{ b.currency }} {{ b.balance }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
   </section>
   {% endif %}
 

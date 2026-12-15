@@ -58,7 +58,15 @@ def home_view(request):
         for row in published_q.values('exam_type').annotate(n=Count('id'))
     }
     plans = list(ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')[:12])
+    from apps.billing.models import CodeVendor
+    from apps.billing.vendors import public_payload
+    vendors = [public_payload(v) for v in
+               CodeVendor.objects.filter(is_active=True, show_publicly=True).order_by('name')[:24]]
+    # One marquee lap holds at least 8 cards so a short list still fills the row.
+    lap = vendors * max(1, -(-8 // len(vendors))) if vendors else []
     return render(request, 'index.html', {
+        'vendors': vendors,
+        'vendor_lap': lap,
         'total_questions': published_q.count(),
         'total_papers': ExamPaper.objects.count(),
         'total_quizzes': Quiz.objects.filter(is_active=True, is_published=True).count(),
@@ -132,6 +140,8 @@ def dashboard_view(request):
             'published_questions': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_PUBLISHED).count(),
             'draft_questions': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
         }
+        if role in ('admin', 'superadmin') or user.is_superuser:
+            ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
     elif role == 'exam_reviewer':
         ctx['reviewer_kpis'] = {
             'draft_queue': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
@@ -161,7 +171,63 @@ def dashboard_view(request):
             'sle_revenue': f'{sle_total:.2f}',
             'unsold_stock': scoped.filter(sale_status=ExamAccessCode.SALE_UNSOLD, is_active=True, revoked_at__isnull=True).count(),
         }
+        from apps.billing.models import CodeVendor
+        from apps.billing.vendors import logo_url, statement
+        ctx['my_vendors'] = [
+            {'name': v.name, 'logo_url': logo_url(v), 'commission_percent': v.commission_percent,
+             'statement': statement(v)}
+            for v in CodeVendor.objects.filter(users=user, is_active=True).order_by('name')[:4]
+        ]
     return render(request, 'dashboard/index.html', ctx)
+
+
+def _dashboard_voucher_kpis(user, now):
+    """Voucher stock, sales and vendor money for the admin dashboard (code_scope applies)."""
+    from decimal import Decimal
+
+    from django.db.models import Count, Q, Sum
+
+    from apps.billing.models import CodeVendor
+    from apps.billing.vendors import logo_url, statement
+    from apps.exambank.models import ExamAccessCode
+    from apps.exambank.services import exam_admin
+
+    live = exam_admin.code_scope(ExamAccessCode.objects.all(), user).filter(revoked_at__isnull=True)
+    stock = live.filter(sale_status=ExamAccessCode.SALE_UNSOLD, is_active=True)
+    sold = live.filter(sale_status=ExamAccessCode.SALE_SOLD)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month = (sold.filter(sold_at__gte=month_start).exclude(sale_price__isnull=True).order_by()
+             .values('sale_currency').annotate(n=Count('id'), total=Sum('sale_price')).order_by('sale_currency'))
+    kpis = {
+        'in_stock': stock.count(),
+        'not_printed': stock.filter(print_count=0).count(),
+        'sold_today': sold.filter(sold_at__date=now.date()).count(),
+        'sold_total': sold.count(),
+        'used': live.filter(redemptions__gt=0).count(),
+        'month_sales': [{'currency': r['sale_currency'] or 'SLE', 'count': r['n'],
+                         'total': f"{r['total'] or 0:.2f}"} for r in month],
+        'vendors': [],
+        'vendors_active': 0,
+    }
+    if not exam_admin.is_platform(user):
+        return kpis
+    vendors = list(CodeVendor.objects.filter(is_active=True).annotate(
+        n_sold=Count('access_codes', filter=Q(access_codes__sale_status=ExamAccessCode.SALE_SOLD,
+                                              access_codes__revoked_at__isnull=True)),
+    ).order_by('-n_sold', 'name'))
+    kpis['vendors_active'] = len(vendors)
+    owed = {}
+    for i, v in enumerate(vendors[:50]):
+        st = statement(v)
+        for row in st['all_time']:
+            if Decimal(row['balance']) > 0:
+                owed[row['currency']] = owed.get(row['currency'], Decimal('0')) + Decimal(row['balance'])
+        if i >= 5:
+            continue
+        kpis['vendors'].append({'id': str(v.pk), 'name': v.name, 'logo_url': logo_url(v), 'sold': v.n_sold,
+                                'in_stock': st['in_stock'], 'balances': st['all_time']})
+    kpis['owed'] = [{'currency': c, 'total': f'{t:.2f}'} for c, t in sorted(owed.items())]
+    return kpis
 
 
 def service_worker_view(request):

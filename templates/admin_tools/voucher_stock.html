@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Voucher Stock" %} — PassMark Online{% endblock %}
+{% block nav_admin_voucher_stock %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="voucherStock()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Voucher Stock" %}</h1>
+        <p class="al-page-head__desc">{% trans "Unsold voucher cards that have been generated. See which are printed and which are only generated, print or reprint them, and hand them to vendors." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Generate new codes" %}</a>
+        {% if not request.user.role == 'sales' %}
+        <a href="/admin-tools/finance/vouchers/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher finance" %}</a>
+        <a href="/admin-tools/vendors/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Vendors" %}</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% if not can_print %}
+  <!-- A vendor's own account: what it sold, its commission, what it still owes -->
+  <template x-for="m in mine" :key="m.vendor.id">
+    <section class="bg-surface border border-border rounded-2xl p-4 space-y-3" aria-label="{% trans 'My vendor account' %}">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-text" x-text="m.vendor.name"></h2>
+          <p class="text-xs text-muted">{% trans "Your commission" %}: <span x-text="m.vendor.commission_percent"></span>% ·
+            <span x-text="m.in_stock"></span> {% trans "cards in your stock" %}</p>
+        </div>
+        <a href="/admin-tools/exam-access-codes/?status=unsold" class="al-btn al-btn-primary al-btn-sm">{% trans "Record a sale" %}</a>
+      </div>
+      <p x-show="!m.all_time.length" class="text-sm text-muted">{% trans "No sales yet." %}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" x-show="m.all_time.length">
+        <template x-for="r in m.all_time" :key="r.currency">
+          <div class="contents">
+            <div class="border border-border rounded-xl p-3"><p class="text-xs text-muted">{% trans "Cards sold" %}</p>
+              <p class="text-lg font-bold" x-text="r.sold"></p></div>
+            <div class="border border-border rounded-xl p-3"><p class="text-xs text-muted">{% trans "Commission earned" %}</p>
+              <p class="text-lg font-bold text-green" x-text="r.currency + ' ' + r.commission"></p></div>
+            <div class="border border-border rounded-xl p-3"><p class="text-xs text-muted">{% trans "Paid to PassMark" %}</p>
+              <p class="text-lg font-bold" x-text="r.currency + ' ' + r.remitted"></p></div>
+            <div class="border border-border rounded-xl p-3"><p class="text-xs text-muted">{% trans "Still to pay PassMark" %}</p>
+              <p class="text-lg font-bold" :class="parseFloat(r.balance) > 0 ? 'text-amber' : 'text-green'" x-text="r.currency + ' ' + r.balance"></p></div>
+          </div>
+        </template>
+      </div>
+    </section>
+  </template>
+  {% endif %}
+
+  <!-- Stock KPIs -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <button type="button" class="text-start bg-surface border border-border rounded-2xl p-4" @click="filters.printed=''; reload()">
+      <p class="text-xs text-muted">{% trans "In stock (unsold)" %}</p>
+      <p class="text-2xl font-bold mt-1 text-text" x-text="summary.in_stock ?? '—'"></p>
+    </button>
+    <button type="button" class="text-start bg-surface border border-border rounded-2xl p-4" @click="filters.printed='no'; reload()">
+      <p class="text-xs text-muted">{% trans "Generated, not printed" %}</p>
+      <p class="text-2xl font-bold mt-1 text-amber" x-text="summary.not_printed ?? '—'"></p>
+    </button>
+    <button type="button" class="text-start bg-surface border border-border rounded-2xl p-4" @click="filters.printed='yes'; reload()">
+      <p class="text-xs text-muted">{% trans "Printed" %}</p>
+      <p class="text-2xl font-bold mt-1 text-green" x-text="summary.printed ?? '—'"></p>
+    </button>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "With a vendor" %}</p>
+      <p class="text-2xl font-bold mt-1 text-text" x-text="summary.with_vendor ?? '—'"></p>
+    </div>
+  </div>
+  <div x-show="summary.not_reprintable > 0" x-cloak role="note" class="text-sm text-text bg-warning-subtle border border-amber/30 rounded-2xl p-4">
+    <p class="font-semibold">
+      <span x-text="summary.not_reprintable"></span>
+      {% trans "stock code(s) cannot be printed from this page." %}
+    </p>
+    <p class="text-xs text-muted mt-1">
+      {% trans "They were generated before stock printing was enabled, so only a fingerprint of the code was kept and the full code cannot be recovered. To get printable cards, generate new codes as “Unsold stock”. If the old cards were never handed out, revoke them." %}
+    </p>
+    <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-secondary al-btn-sm mt-2">{% trans "Generate printable stock" %}</a>
+  </div>
+
+  <!-- Filters -->
+  <form class="bg-surface border border-border rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3" @submit.prevent="reload()">
+    <div class="al-field sm:col-span-2">
+      <label class="al-field__label" for="vs-q">{% trans "Search" %}</label>
+      <input id="vs-q" type="search" x-model="filters.q" class="al-field__control" placeholder="{% trans 'Label, last 3 characters, or full code' %}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="vs-printed">{% trans "Print status" %}</label>
+      <select id="vs-printed" x-model="filters.printed" @change="reload()" class="al-field__control">
+        <option value="">{% trans "All" %}</option>
+        <option value="no">{% trans "Generated, not printed" %}</option>
+        <option value="yes">{% trans "Printed" %}</option>
+      </select>
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="vs-vendor">{% trans "Vendor" %}</label>
+      <select id="vs-vendor" x-model="filters.vendor" @change="reload()" class="al-field__control">
+        <option value="">{% trans "All" %}</option>
+        <option value="none">{% trans "Not assigned" %}</option>
+        <template x-for="v in vendors" :key="v.id"><option :value="v.id" x-text="v.name"></option></template>
+      </select>
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="vs-cat">{% trans "Category" %}</label>
+      <select id="vs-cat" x-model="filters.category" @change="reload()" class="al-field__control">
+        <option value="">{% trans "All" %}</option>
+        <option value="exam">{% trans "Exam attempt pack" %}</option>
+        <option value="subscription">{% trans "Subscription pass" %}</option>
+      </select>
+    </div>
+  </form>
+
+  <!-- Bulk actions -->
+  {% if can_print %}
+  <div class="flex flex-wrap items-center gap-2" x-show="selected.length" x-cloak>
+    <span class="text-sm text-muted"><span x-text="selected.length"></span> {% trans "selected" %}</span>
+    <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="busy || !printableIds().length" @click="printSelected('sheet')">
+      {% trans "Print A4 sheet" %} (<span x-text="printableIds().length"></span>)
+    </button>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy || !printableIds().length" @click="printSelected('single')">
+      {% trans "Print single cards" %} (<span x-text="printableIds().length"></span>)
+    </button>
+    <label class="sr-only" for="vs-assign">{% trans "Assign to vendor" %}</label>
+    <select id="vs-assign" x-model="assignTo" class="al-field__control !w-auto !py-1 text-sm">
+      <option value="">{% trans "Assign to vendor…" %}</option>
+      <option value="__none">{% trans "Remove from vendor" %}</option>
+      <template x-for="v in vendors.filter(v => v.is_active)" :key="v.id"><option :value="v.id" x-text="v.name"></option></template>
+    </select>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy || !assignTo" @click="assignSelected()">{% trans "Apply" %}</button>
+    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="selected = []">{% trans "Clear" %}</button>
+    <p x-show="selected.length > printableIds().length" class="w-full text-xs text-muted">
+      <span x-text="selected.length - printableIds().length"></span>
+      {% trans "selected code(s) are not reprintable and will be left out of printing. They can still be assigned to a vendor." %}
+    </p>
+  </div>
+  {% endif %}
+
+  <!-- Table -->
+  <p x-show="!loading && !rows.length" x-cloak class="text-sm text-muted">{% trans "No stock codes match these filters." %}</p>
+  <div x-show="rows.length" class="bg-surface border border-border rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+            {% if can_print %}
+            <th class="px-4 py-3 text-start w-8">
+              <input type="checkbox" aria-label="{% trans 'Select all on this page' %}" :checked="allChecked()" @change="toggleAll($event.target.checked)">
+            </th>
+            {% endif %}
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Code" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Label / plan" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Price" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Print status" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Vendor" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Generated" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="c in rows" :key="c.id">
+            <tr class="border-b border-border last:border-0 align-top">
+              {% if can_print %}
+              <td class="px-4 py-3">
+                <input type="checkbox" :value="c.id" x-model="selected" 
+                       :aria-label="'{{ _("Select code ending")|escapejs }} ' + c.code_hint">
+              </td>
+              {% endif %}
+              <td class="px-4 py-3 font-mono text-xs" data-label="{% trans 'Code' %}">
+                <span x-text="'•••••-••' + c.code_hint"></span>
+                <span x-show="!c.reprintable" class="block text-[11px] text-muted mt-1">{% trans "Not reprintable" %}</span>
+              </td>
+              <td class="px-4 py-3" data-label="{% trans 'Label / plan' %}">
+                <span x-text="c.label || '—'"></span>
+                <span class="block text-xs text-muted" x-text="c.plan_name || (c.code_category === 'subscription' ? '{{ _("Subscription pass")|escapejs }}' : '{{ _("Exam attempt pack")|escapejs }}')"></span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Price' %}" x-text="c.sale_price ? (c.sale_currency + ' ' + c.sale_price) : '—'"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Print status' %}">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                      :class="c.print_count ? 'text-green border-green/30 bg-success-subtle' : 'text-amber border-amber/30 bg-warning-subtle'"
+                      x-text="c.print_count ? '{{ _("Printed")|escapejs }}' : '{{ _("Generated only")|escapejs }}'"></span>
+                <span x-show="c.print_count" class="block text-xs text-muted mt-1">
+                  <span x-text="c.print_count"></span>× · <span x-text="when(c.last_printed_at)"></span>
+                  <span x-show="c.last_printed_by_name" x-text="'· ' + c.last_printed_by_name"></span>
+                </span>
+              </td>
+              <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Vendor' %}" x-text="c.vendor_name || '—'"></td>
+              <td class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" data-label="{% trans 'Generated' %}">
+                <span x-text="when(c.created_at)"></span>
+                <span class="block" x-text="c.created_by_name || ''"></span>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <nav class="flex items-center gap-2 text-sm" aria-label="{% trans 'Pagination' %}" x-show="pages > 1">
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page <= 1" @click="page--; load()">{% trans "Previous" %}</button>
+    <span class="text-muted"><span x-text="page"></span> / <span x-text="pages"></span></span>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page >= pages" @click="page++; load()">{% trans "Next" %}</button>
+  </nav>
+</div>
+
+<script>
+function voucherStock() {
+  const qp = new URLSearchParams(location.search);
+  const initPrinted = qp.get('printed') || '';
+  return {
+    rows: [], known: {}, vendors: [], summary: {}, selected: [], assignTo: '', mine: [],
+    filters: { q: '', printed: initPrinted, vendor: qp.get('vendor') || '', category: '' },
+    page: 1, pages: 1, loading: false, busy: false,
+    async init() {
+      await Promise.all([this.load(), this.loadSummary(), {% if can_print %}this.loadVendors(){% else %}this.loadMine(){% endif %}]);
+    },
+    async loadMine() {
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/mine/');
+      if (res && res.ok) this.mine = (await res.json()).results || [];
+    },
+    when(iso) {
+      if (!iso) return '';
+      try { return new Date(iso).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return iso; }
+    },
+    async fail(res) {
+      AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+    },
+    reload() { this.page = 1; this.selected = []; this.load(); },
+    async load() {
+      this.loading = true;
+      const p = new URLSearchParams({ stock: '1', page: this.page, page_size: 50 });
+      Object.entries(this.filters).forEach(([k, v]) => { if (v) p.set(k === 'category' ? 'category' : k, v); });
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/?' + p.toString());
+      this.loading = false;
+      if (!res || !res.ok) return this.fail(res);
+      const d = await res.json();
+      this.rows = d.results || [];
+      this.rows.forEach(r => { this.known[r.id] = r; });
+      this.pages = Math.max(1, Math.ceil((d.count || 0) / 50));
+    },
+    async loadSummary() {
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/stock-summary/');
+      if (res && res.ok) this.summary = await res.json();
+    },
+    async loadVendors() {
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/');
+      if (res && res.ok) { const d = await res.json(); this.vendors = d.results || d || []; }
+    },
+    printableIds() {
+      return this.selected.filter(id => this.known[id] && this.known[id].reprintable);
+    },
+    allChecked() { return this.rows.length > 0 && this.rows.every(r => this.selected.includes(r.id)); },
+    toggleAll(on) {
+      const ids = this.rows.map(r => r.id);
+      this.selected = on ? Array.from(new Set([...this.selected, ...ids])) : this.selected.filter(i => !ids.includes(i));
+    },
+    async printSelected(layout) {
+      const ids = this.printableIds();
+      if (!ids.length) return;
+      const chosen = ids.map(id => this.known[id]);
+      const already = chosen.filter(r => r.print_count).length;
+      if (already) {
+        const ok = await AlDialog.confirm({
+          icon: 'warning',
+          title: '{{ _("Reprint cards?")|escapejs }}',
+          text: already + ' {{ _("of the selected cards were printed before. Reprinting makes a second copy of a card that may already be in circulation.")|escapejs }}',
+          confirmText: '{{ _("Reprint")|escapejs }}',
+        });
+        if (!ok || !ok.isConfirmed) return;
+      }
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/exam-bank/codes/print-stock/', {
+          method: 'POST',
+          body: JSON.stringify({ code_ids: ids, card_layout: layout, inline: true }),
+        });
+        if (!res || !res.ok) return this.fail(res);
+        const skipped = parseInt(res.headers.get('X-Skipped-Count') || '0', 10);
+        const blob = await res.blob();
+        const cd = res.headers.get('Content-Disposition') || '';
+        const m = /filename="([^"]+)"/.exec(cd);
+        const url = URL.createObjectURL(blob);
+        const title = layout === 'single' ? '{{ _("Voucher cards (85 × 55 mm)")|escapejs }}' : '{{ _("A4 voucher sheet")|escapejs }}';
+        if (window.AlPdf && AlPdf.open) {
+          AlPdf.open(url, title, { download: url, filename: m ? m[1] : 'passmark-stock-vouchers.pdf', revoke: true });
+        } else {
+          window.open(url, '_blank', 'noopener');
+        }
+        if (skipped > 0) {
+          AlDialog.info('{{ _("Some codes were skipped")|escapejs }}',
+            skipped + ' {{ _("selected codes could not be printed (not reprintable or no longer in stock).")|escapejs }}');
+        }
+        this.selected = [];
+        await Promise.all([this.load(), this.loadSummary()]);
+      } finally {
+        this.busy = false;
+      }
+    },
+    async assignSelected() {
+      this.busy = true;
+      try {
+        const vendor = this.assignTo === '__none' ? null : this.assignTo;
+        const res = await Auth.apiFetch('/api/v1/exam-bank/codes/assign-vendor/', {
+          method: 'POST',
+          body: JSON.stringify({ code_ids: this.selected, vendor }),
+        });
+        if (!res || !res.ok) return this.fail(res);
+        this.selected = []; this.assignTo = '';
+        await Promise.all([this.load(), this.loadSummary()]);
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

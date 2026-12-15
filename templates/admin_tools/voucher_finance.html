@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Voucher Finance" %} — PassMark Online{% endblock %}
+{% block nav_admin_voucher_finance %}nav-active{% endblock %}
+
+{% block extra_css %}
+<style>
+  .vx-dlg { border: 1px solid var(--t-border2); border-radius: 14px; padding: 22px; max-width: min(48rem, 95vw); width: 100%; background: var(--t-surface); color: var(--t-text); }
+  .vx-dlg::backdrop { background: var(--t-scrim); }
+  .vx-bar { display: inline-block; height: 8px; border-radius: 9999px; background: var(--t-primary); }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include "partials/voucher_i18n.html" %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="voucherFinance()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Voucher Finance" %}</h1>
+        <p class="al-page-head__desc">{% trans "Every voucher code that has been sold or used, revenue by vendor and payment method, and what is still unsold in stock." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/admin-tools/exam-access-codes/stock/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher stock" %}</a>
+        <a href="/admin-tools/vendors/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Vendors" %}</a>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="exportRows('csv')">{% trans "Export CSV" %}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="exportRows('xlsx')">{% trans "Export Excel" %}</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Period / vendor filter -->
+  <form class="bg-surface border border-border rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3" @submit.prevent="reloadAll()">
+    <div class="al-field">
+      <label class="al-field__label" for="vf-from">{% trans "Sold from" %}</label>
+      <input id="vf-from" type="date" x-model="f.from" class="al-field__control">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="vf-to">{% trans "Sold to" %}</label>
+      <input id="vf-to" type="date" x-model="f.to" class="al-field__control">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="vf-vendor">{% trans "Vendor" %}</label>
+      <select id="vf-vendor" x-model="f.vendor" class="al-field__control">
+        <option value="">{% trans "All vendors" %}</option>
+        <option value="none">{% trans "Sold directly (no vendor)" %}</option>
+        <template x-for="v in vendors" :key="v.id"><option :value="v.id" x-text="v.name"></option></template>
+      </select>
+    </div>
+    <div class="flex items-end gap-2">
+      <button type="submit" class="al-btn al-btn-primary al-btn-sm">{% trans "Apply" %}</button>
+      <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="f = {from:'', to:'', vendor:''}; reloadAll()">{% trans "Reset" %}</button>
+    </div>
+  </form>
+
+  <!-- Sold vs not sold overview -->
+  <section class="space-y-3" aria-labelledby="vf-overview">
+    <h2 id="vf-overview" class="text-base font-bold text-text">{% trans "Sold and not sold" %}</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-surface border border-border rounded-2xl p-4">
+        <p class="text-xs text-muted">{% trans "Codes generated" %}</p>
+        <p class="text-2xl font-bold mt-1 text-text" x-text="s.generated ?? '—'"></p>
+        <p class="text-xs text-muted mt-1"><span x-text="s.complimentary ?? 0"></span> {% trans "complimentary" %}</p>
+      </div>
+      <div class="bg-surface border border-border rounded-2xl p-4">
+        <p class="text-xs text-muted">{% trans "Sold" %}</p>
+        <p class="text-2xl font-bold mt-1 text-green" x-text="s.sold ?? '—'"></p>
+        <p class="text-xs text-muted mt-1"><span x-text="s.sold_revoked ?? 0"></span> {% trans "revoked after sale" %}</p>
+      </div>
+      <div class="bg-surface border border-border rounded-2xl p-4">
+        <p class="text-xs text-muted">{% trans "Not yet sold (in stock)" %}</p>
+        <p class="text-2xl font-bold mt-1 text-amber" x-text="s.in_stock ?? '—'"></p>
+        <p class="text-xs text-muted mt-1">
+          <span x-text="s.stock_printed ?? 0"></span> {% trans "printed" %} ·
+          <span x-text="s.stock_not_printed ?? 0"></span> {% trans "not printed" %}
+        </p>
+      </div>
+      <div class="bg-surface border border-border rounded-2xl p-4">
+        <p class="text-xs text-muted">{% trans "Sold and used" %}</p>
+        <p class="text-2xl font-bold mt-1 text-text"><span x-text="s.sold_used ?? '—'"></span></p>
+        <p class="text-xs text-muted mt-1"><span x-text="s.sold_unused ?? 0"></span> {% trans "sold but not used yet" %}</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" x-show="(s.revenue_by_currency || []).length">
+      <template x-for="r in (s.revenue_by_currency || [])" :key="r.currency">
+        <div class="bg-surface border border-border rounded-2xl p-4">
+          <p class="text-xs text-muted"><span x-text="r.currency"></span> {% trans "revenue" %} (<span x-text="r.count"></span>)</p>
+          <p class="text-2xl font-bold mt-1 text-green" x-text="r.currency + ' ' + r.revenue"></p>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <!-- By vendor -->
+  <section class="bg-surface border border-border rounded-2xl overflow-hidden" aria-labelledby="vf-vendors">
+    <h2 id="vf-vendors" class="text-base font-bold text-text px-4 pt-4">{% trans "Sales by vendor" %}</h2>
+    <p x-show="!(s.by_vendor || []).length" class="text-sm text-muted px-4 py-3">{% trans "No sales in this period." %}</p>
+    <div class="overflow-x-auto" x-show="(s.by_vendor || []).length">
+      <table class="w-full text-sm al-table-cards mt-2">
+        <thead>
+          <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Vendor" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Sold" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Used" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Still in stock" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Revenue" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Commission due" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Paid in (all time)" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Balance owed (all time)" %}</th>
+            <th class="px-4 py-3"><span class="sr-only">{% trans "Statement" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="g in s.by_vendor" :key="g.id || 'direct'">
+            <tr class="border-b border-border last:border-0">
+              <td class="px-4 py-3 font-semibold" data-label="{% trans 'Vendor' %}" x-text="g.name || '{{ _("Direct (no vendor)")|escapejs }}'"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Sold' %}" x-text="g.sold"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Used' %}" x-text="g.used"></td>
+              <td class="px-4 py-3" data-label="{% trans 'Still in stock' %}" x-text="g.in_stock"></td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Revenue' %}" x-text="money(g.revenue)"></td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Commission due' %}">
+                <span x-text="g.commission_due.length ? money(g.commission_due) : '—'"></span>
+                <span x-show="g.commission_percent && g.commission_percent !== '0.00'" class="block text-xs text-muted" x-text="'{{ _("current rate")|escapejs }} ' + g.commission_percent + '%'"></span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Paid in (all time)' %}"
+                  x-text="g.id ? money((g.balance || []).map(b => ({currency: b.currency, amount: b.remitted}))) : '—'"></td>
+              <td class="px-4 py-3 whitespace-nowrap font-semibold" data-label="{% trans 'Balance owed (all time)' %}"
+                  :class="(g.balance || []).some(b => parseFloat(b.amount) > 0) ? 'text-amber' : 'text-green'"
+                  x-text="g.id ? money(g.balance) : '—'"></td>
+              <td class="px-4 py-3">
+                <a x-show="g.id" class="al-btn al-btn-secondary al-btn-sm" :href="'/admin-tools/vendors/' + g.id + '/'">{% trans "Sales & codes" %}</a>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <section class="bg-surface border border-border rounded-2xl p-4" aria-labelledby="vf-methods">
+      <h2 id="vf-methods" class="text-base font-bold text-text mb-2">{% trans "By payment method" %}</h2>
+      <p x-show="!(s.by_payment_method || []).length" class="text-sm text-muted">—</p>
+      <ul class="space-y-1 text-sm">
+        <template x-for="m in (s.by_payment_method || [])" :key="m.method">
+          <li class="flex justify-between"><span x-text="METHODS[m.method] || '{{ _("Not recorded")|escapejs }}'"></span><span class="font-semibold" x-text="m.count"></span></li>
+        </template>
+      </ul>
+    </section>
+    <section class="bg-surface border border-border rounded-2xl p-4" aria-labelledby="vf-sellers">
+      <h2 id="vf-sellers" class="text-base font-bold text-text mb-2">{% trans "By staff seller" %}</h2>
+      <p x-show="!(s.by_seller || []).length" class="text-sm text-muted">—</p>
+      <ul class="space-y-1 text-sm">
+        <template x-for="g in (s.by_seller || [])" :key="g.id || 'none'">
+          <li class="flex justify-between gap-2"><span class="truncate" x-text="g.name || '—'"></span><span class="font-semibold whitespace-nowrap" x-text="g.sold + ' · ' + money(g.revenue)"></span></li>
+        </template>
+      </ul>
+    </section>
+    <section class="bg-surface border border-border rounded-2xl p-4" aria-labelledby="vf-monthly">
+      <h2 id="vf-monthly" class="text-base font-bold text-text mb-2">{% trans "Cards sold per month" %}</h2>
+      <p x-show="!(s.monthly || []).length" class="text-sm text-muted">—</p>
+      <ul class="space-y-1.5 text-sm">
+        <template x-for="m in (s.monthly || [])" :key="m.month">
+          <li class="flex items-center gap-2">
+            <span class="w-16 text-xs text-muted" x-text="m.month"></span>
+            <span class="vx-bar" :style="'width:' + Math.max(4, 100 * m.sold / maxMonth()) + '%'" aria-hidden="true"></span>
+            <span class="text-xs font-semibold" x-text="m.sold"></span>
+          </li>
+        </template>
+      </ul>
+    </section>
+  </div>
+
+  <!-- Every code sold or used -->
+  <section class="space-y-3" aria-labelledby="vf-codes">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h2 id="vf-codes" class="text-base font-bold text-text">{% trans "Codes sold or used" %}</h2>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="{% trans 'Which codes' %}">
+        <template x-for="t in TABS" :key="t.key">
+          <button type="button" role="tab" class="al-btn al-btn-sm" :aria-selected="tab === t.key ? 'true' : 'false'"
+                  :class="tab === t.key ? 'al-btn-primary' : 'al-btn-secondary'" @click="tab = t.key; page = 1; loadRows()" x-text="t.label"></button>
+        </template>
+      </div>
+    </div>
+    <p x-show="!rows.length" class="text-sm text-muted">{% trans "No codes here." %}</p>
+    <div x-show="rows.length" class="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm al-table-cards">
+          <thead>
+            <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Code" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Sale" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Price" %}</th>
+              <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Vendor / seller" %}</th>
+              <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Buyer" %}</th>
+              <th class="px-4 py-3 font-semibold text-start">{% trans "Used" %}</th>
+              <th class="px-4 py-3"><span class="sr-only">{% trans "Actions" %}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="c in rows" :key="c.id">
+              <tr class="border-b border-border last:border-0 align-top">
+                <td class="px-4 py-3 font-mono text-xs" data-label="{% trans 'Code' %}">
+                  <span x-text="'•••••-••' + c.code_hint"></span>
+                  <span class="block font-sans text-muted" x-text="c.label || c.plan_name || ''"></span>
+                </td>
+                <td class="px-4 py-3" data-label="{% trans 'Sale' %}">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border" :class="saleCls(c.sale_status)" x-text="SALE[c.sale_status] || c.sale_status"></span>
+                  <span class="block text-xs text-muted mt-1" x-text="when(c.sold_at)"></span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Price' %}">
+                  <span x-text="c.sale_price ? (c.sale_currency + ' ' + c.sale_price) : '—'"></span>
+                  <span class="block text-xs text-muted" x-text="METHODS[c.payment_method] || ''"></span>
+                </td>
+                <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Vendor / seller' %}">
+                  <a x-show="c.vendor" class="text-primary hover:underline" :href="'/admin-tools/vendors/' + c.vendor + '/'" x-text="c.vendor_name"></a>
+                  <span x-show="!c.vendor">{% trans "Direct" %}</span>
+                  <span class="block text-xs text-muted" x-text="c.sold_by_name || ''"></span>
+                </td>
+                <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Buyer' %}">
+                  <span x-text="c.buyer_name || '—'"></span>
+                  <span class="block text-xs text-muted" x-text="[c.buyer_phone, c.sale_reference].filter(Boolean).join(' · ')"></span>
+                </td>
+                <td class="px-4 py-3" data-label="{% trans 'Used' %}">
+                  <span x-text="c.redemptions + ' / ' + (c.max_redemptions ?? '∞')"></span>
+                  <button type="button" x-show="c.redemptions > 0" class="block text-xs text-primary underline mt-1" @click="showRedemptions(c)">{% trans "Who used it" %}</button>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1.5" x-show="c.sale_status === 'sold'">
+                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
+                    <button type="button" x-show="c.can_send" class="al-btn al-btn-ghost al-btn-sm" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% trans "Send code" %}</button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm" aria-label="{% trans 'Pagination' %}" x-show="pages > 1">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page <= 1" @click="page--; loadRows()">{% trans "Previous" %}</button>
+      <span class="text-muted"><span x-text="page"></span> / <span x-text="pages"></span></span>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="page >= pages" @click="page++; loadRows()">{% trans "Next" %}</button>
+    </nav>
+  </section>
+
+  <dialog id="vf-redemptions" class="vx-dlg" aria-labelledby="vf-red-title">
+    <h2 id="vf-red-title" class="text-base font-bold text-text mb-3">{% trans "Who used this code" %}</h2>
+    <ul class="space-y-2 text-sm">
+      <template x-for="(r, i) in redemptions" :key="i">
+        <li class="border-b border-border pb-2 last:border-0">
+          <span class="font-semibold" x-text="r.holder_label || '—'"></span>
+          <span class="text-muted" x-text="r.email ? ' · ' + r.email : ''"></span>
+          <span class="block text-xs text-muted" x-text="when(r.redeemed_at) + ' · ' + r.attempts_used + ' / ' + (r.attempts_allowed ?? '∞') + ' {{ _("attempts used")|escapejs }}'"></span>
+        </li>
+      </template>
+    </ul>
+    <div class="mt-4 flex justify-end">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="$el.closest('dialog').close()">{% trans "Close" %}</button>
+    </div>
+  </dialog>
+</div>
+
+<script>
+function voucherFinance() {
+  return {
+    METHODS: { cash: '{{ _("Cash")|escapejs }}', orange_money: 'Orange Money', afrimoney: 'Afrimoney',
+               bank_transfer: '{{ _("Bank transfer")|escapejs }}', pos: '{{ _("POS / Card")|escapejs }}' },
+    SALE: { sold: '{{ _("Sold")|escapejs }}', unsold: '{{ _("Unsold")|escapejs }}', complimentary: '{{ _("Complimentary")|escapejs }}' },
+    TABS: [
+      { key: 'sold', label: '{{ _("All sold")|escapejs }}' },
+      { key: 'sold_used', label: '{{ _("Sold and used")|escapejs }}' },
+      { key: 'sold_unused', label: '{{ _("Sold, not used")|escapejs }}' },
+      { key: 'used', label: '{{ _("All used codes")|escapejs }}' },
+    ],
+    f: { from: '', to: '', vendor: '' },
+    s: {}, vendors: [], rows: [], redemptions: [], tab: 'sold', page: 1, pages: 1,
+    async init() {
+      await Promise.all([this.loadVendors(), this.reloadAll()]);
+    },
+    when(iso) {
+      if (!iso) return '';
+      try { return new Date(iso).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return iso; }
+    },
+    money(list) { return (list || []).map(m => m.currency + ' ' + m.amount).join(' + ') || '—'; },
+    maxMonth() { return Math.max(1, ...(this.s.monthly || []).map(m => m.sold)); },
+    saleCls(st) {
+      return ({ sold: 'text-green border-green/30 bg-success-subtle', unsold: 'text-amber border-amber/30 bg-warning-subtle' })[st]
+        || 'text-muted2 border-border bg-surf2';
+    },
+    async fail(res) { AlDialog.apiError(res ? await res.json().catch(() => ({})) : null); },
+    async loadVendors() {
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/');
+      if (res && res.ok) { const d = await res.json(); this.vendors = d.results || d || []; }
+    },
+    async reloadAll() { this.page = 1; await Promise.all([this.loadSummary(), this.loadRows()]); },
+    async loadSummary() {
+      const p = new URLSearchParams();
+      if (this.f.from) p.set('from', this.f.from);
+      if (this.f.to) p.set('to', this.f.to);
+      if (this.f.vendor) p.set('vendor', this.f.vendor);
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/finance/?' + p.toString());
+      if (!res || !res.ok) return this.fail(res);
+      this.s = await res.json();
+    },
+    rowParams() {
+      const p = new URLSearchParams({ ordering: '-sold_at' });
+      if (this.tab !== 'used') p.set('sale_status', 'sold');
+      if (this.tab === 'sold_used' || this.tab === 'used') p.set('used', 'yes');
+      if (this.tab === 'sold_unused') p.set('used', 'no');
+      if (this.tab === 'used') p.set('ordering', '-created_at');
+      if (this.f.from) p.set('sold_from', this.f.from);
+      if (this.f.to) p.set('sold_to', this.f.to);
+      if (this.f.vendor) p.set('vendor', this.f.vendor);
+      return p;
+    },
+    async loadRows() {
+      const p = this.rowParams();
+      p.set('page', this.page); p.set('page_size', 50);
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/?' + p.toString());
+      if (!res || !res.ok) return this.fail(res);
+      const d = await res.json();
+      this.rows = d.results || [];
+      this.pages = Math.max(1, Math.ceil((d.count || 0) / 50));
+    },
+    async exportRows(fmt) {
+      const p = this.rowParams();
+      p.set('fmt', fmt);
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/export/?' + p.toString());
+      if (!res || !res.ok) return this.fail(res);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'passmark-voucher-finance.' + fmt;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+    },
+    async showRedemptions(c) {
+      const res = await Auth.apiFetch('/api/v1/exam-bank/codes/' + c.id + '/redemptions/');
+      if (!res || !res.ok) return this.fail(res);
+      this.redemptions = (await res.json()).results || [];
+      document.getElementById('vf-redemptions').showModal();
+    },
+  };
+}
+</script>
+{% endblock %}

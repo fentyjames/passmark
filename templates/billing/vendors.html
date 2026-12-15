@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block public_page %}{% if not request.user.is_authenticated %}data-public-page{% endif %}{% endblock %}
+{% block title %}{% trans "Where to Buy Voucher Codes" %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="publicVendors()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Where to Buy PassMark Online Voucher Codes" %}</h1>
+        <p class="al-page-head__desc">{% trans "Buy a voucher card from one of our approved vendors, then redeem the 10-character code on the pricing page to unlock your exam attempts or subscription." %}</p>
+      </div>
+      <a href="/pricing/#voucher-redeem-box" class="al-btn al-btn-primary al-btn-sm">{% trans "Redeem a code" %}</a>
+    </div>
+  </header>
+
+  <form class="flex flex-wrap gap-3 items-end" @submit.prevent="load()">
+    <div class="al-field grow max-w-md">
+      <label class="al-field__label" for="pv-q">{% trans "Town, district or vendor" %}</label>
+      <input id="pv-q" type="search" x-model="q" class="al-field__control" placeholder="{% trans 'e.g. Bo, Freetown, Kenema' %}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="pv-country">{% trans "Country" %}</label>
+      <select id="pv-country" x-model="country" @change="load()" class="al-field__control">
+        <option value="">{% trans "All" %}</option>
+        <option value="SL">Sierra Leone</option>
+        <option value="NG">Nigeria</option>
+        <option value="GH">Ghana</option>
+        <option value="LR">Liberia</option>
+        <option value="GM">The Gambia</option>
+      </select>
+    </div>
+    <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Search" %}</button>
+  </form>
+
+  <p x-show="!loading && !rows.length" x-cloak class="text-sm text-muted">{% trans "No vendors found here yet. You can still pay online on the pricing page." %}</p>
+  <ul class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <template x-for="v in rows" :key="v.id">
+      <li class="bg-surface border border-border rounded-2xl p-5 space-y-2">
+        <div class="flex items-center gap-3">
+          <img x-show="v.logo_url" :src="v.logo_url" alt="" width="48" height="48" loading="lazy"
+               class="rounded-xl border border-border bg-surf2" style="width:48px;height:48px;object-fit:cover;object-position:center;">
+          <div>
+            <h2 class="text-base font-bold text-text" x-text="v.name"></h2>
+            <p class="text-xs text-muted" x-text="v.vendor_type_label"></p>
+          </div>
+        </div>
+        <p class="text-sm text-text">
+          <span x-text="v.address"></span>
+          <span class="block text-muted" x-text="[v.city, v.region].filter(Boolean).join(', ')"></span>
+          <span x-show="v.landmark" class="block text-xs text-muted" x-text="v.landmark"></span>
+        </p>
+        <p x-show="v.opening_hours" class="text-xs text-muted" x-text="v.opening_hours"></p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a class="al-btn al-btn-secondary al-btn-sm" :href="'tel:' + v.phone"><span x-text="'{{ _("Call")|escapejs }} ' + v.phone"></span></a>
+          <a x-show="v.whatsapp" class="al-btn al-btn-ghost al-btn-sm" :href="'https://wa.me/' + v.whatsapp.replace(/[^0-9]/g, '')" target="_blank" rel="noopener">WhatsApp</a>
+          <a x-show="v.email" class="al-btn al-btn-ghost al-btn-sm" :href="'mailto:' + v.email">{% trans "Email" %}</a>
+        </div>
+        <p x-show="v.payment_methods && v.payment_methods.length" class="text-xs text-muted">
+          {% trans "Pay with:" %} <span x-text="v.payment_methods.map(m => METHODS[m] || m).join(', ')"></span>
+        </p>
+      </li>
+    </template>
+  </ul>
+</div>
+
+<script>
+function publicVendors() {
+  return {
+    METHODS: { cash: '{{ _("Cash")|escapejs }}', orange_money: 'Orange Money', afrimoney: 'Afrimoney',
+               bank_transfer: '{{ _("Bank transfer")|escapejs }}', pos: '{{ _("POS / Card")|escapejs }}' },
+    rows: [], q: '', country: '', loading: false,
+    async init() { await this.load(); },
+    async load() {
+      this.loading = true;
+      const p = new URLSearchParams();
+      if (this.q.trim()) p.set('q', this.q.trim());
+      if (this.country) p.set('country', this.country);
+      try {
+        const res = await fetch('/api/v1/billing/vendors/public/?' + p.toString(), { credentials: 'same-origin' });
+        if (res.ok) this.rows = (await res.json()).results || [];
+      } finally {
+        this.loading = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

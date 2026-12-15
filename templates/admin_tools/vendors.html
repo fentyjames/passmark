@@ -1,0 +1,511 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Voucher Vendors" %} — PassMark Online{% endblock %}
+{% block nav_admin_vendors %}nav-active{% endblock %}
+
+{% block extra_css %}
+<style>
+  .vx-dlg { border: 1px solid var(--t-border2); border-radius: 14px; padding: 22px; max-width: min(48rem, 95vw); width: 100%; background: var(--t-surface); color: var(--t-text); }
+  .vx-dlg::backdrop { background: var(--t-scrim); }
+  .vx-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; object-position: center; background: var(--t-surf2); border: 1px solid var(--t-border); }
+  .vx-logo--lg { width: 64px; height: 64px; border-radius: 12px; }
+  .vx-bar { display: inline-block; height: 8px; border-radius: 9999px; background: var(--t-primary); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="vendorConsole({{ can_edit|yesno:'true,false' }})">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Voucher Vendors" %}</h1>
+        <p class="al-page-head__desc">{% trans "Shops, agents and schools that sell PassMark Online voucher codes. Active vendors set to show publicly appear on the public “Where to buy” page." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/vendors/" target="_blank" rel="noopener" class="al-btn al-btn-secondary al-btn-sm">{% trans "View public page" %}</a>
+        <a href="/admin-tools/finance/vouchers/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher finance" %}</a>
+        {% if can_edit %}
+        <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="openForm()">{% trans "+ Add vendor" %}</button>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <form class="flex flex-wrap gap-2 items-end" @submit.prevent="load()">
+    <div class="al-field grow max-w-md">
+      <label class="al-field__label" for="vn-q">{% trans "Search" %}</label>
+      <input id="vn-q" type="search" x-model="q" class="al-field__control" placeholder="{% trans 'Name, contact, phone, city' %}">
+    </div>
+    <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Search" %}</button>
+  </form>
+
+  <p x-show="!loading && !rows.length" x-cloak class="text-sm text-muted">{% trans "No vendors yet." %}</p>
+  <div x-show="rows.length" class="bg-surface border border-border rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Vendor" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Contact person" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Address" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Codes" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Status" %}</th>
+            <th class="px-4 py-3"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="v in rows" :key="v.id">
+            <tr class="border-b border-border last:border-0 align-top">
+              <td class="px-4 py-3" data-label="{% trans 'Vendor' %}">
+                <img x-show="v.logo_url" :src="v.logo_url" alt="" class="vx-logo float-start me-2" width="36" height="36" loading="lazy">
+                <a class="font-semibold text-primary hover:underline" :href="'/admin-tools/vendors/' + v.id + '/'" x-text="v.name"></a>
+                <span class="block text-xs text-muted" x-text="TYPES[v.vendor_type] || v.vendor_type"></span>
+              </td>
+              <td class="px-4 py-3" data-label="{% trans 'Contact person' %}">
+                <span x-text="v.contact_person"></span>
+                <a class="block text-xs text-primary" :href="'tel:' + v.phone" x-text="v.phone"></a>
+                <a x-show="v.email" class="block text-xs text-primary break-all" :href="'mailto:' + v.email" x-text="v.email"></a>
+                <span x-show="(v.accounts || []).length" class="block text-xs text-muted mt-1"
+                      x-text="'{{ _("Login:")|escapejs }} ' + v.accounts.map(a => a.email).join(', ')"></span>
+              </td>
+              <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Address' %}">
+                <span x-text="v.address"></span>
+                <span class="block text-xs text-muted" x-text="[v.city, v.region, v.country].filter(Boolean).join(', ')"></span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Codes' %}">
+                <span x-text="v.codes_in_stock"></span> {% trans "in stock" %}
+                <span class="block text-xs text-muted"><span x-text="v.codes_sold"></span> {% trans "sold" %}</span>
+              </td>
+              <td class="px-4 py-3" data-label="{% trans 'Status' %}">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                      :class="v.is_active ? 'text-green border-green/30 bg-success-subtle' : 'text-muted2 border-border bg-surf2'"
+                      x-text="v.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Inactive")|escapejs }}'"></span>
+                <span x-show="v.is_active && !v.show_publicly" class="block text-xs text-muted mt-1">{% trans "Hidden from public page" %}</span>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  <a class="al-btn al-btn-primary al-btn-sm" :href="'/admin-tools/vendors/' + v.id + '/'">{% trans "Sales & codes" %}</a>
+                  <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openStatement(v)">{% trans "Statement" %}</button>
+                  {% if can_edit %}
+                  <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openForm(v)">{% trans "Edit" %}</button>
+                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="remove(v)">{% trans "Delete" %}</button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <dialog id="vn-form" class="vx-dlg" aria-labelledby="vn-form-title">
+    <form @submit.prevent="save()" class="space-y-4">
+      <h2 id="vn-form-title" class="text-base font-bold text-text" x-text="form.id ? '{{ _("Edit vendor")|escapejs }}' : '{{ _("Add vendor")|escapejs }}'"></h2>
+
+      <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <legend class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">{% trans "Business" %}</legend>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-name">{% trans "Vendor / business name" %} *</label>
+          <input id="vn-name" type="text" x-model="form.name" required maxlength="150" class="al-field__control" :aria-invalid="!!errors.name">
+          <p class="text-xs text-error" x-show="errors.name" x-text="errors.name"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-type">{% trans "Type" %}</label>
+          <select id="vn-type" x-model="form.vendor_type" class="al-field__control">
+            <template x-for="(label, key) in TYPES" :key="key"><option :value="key" x-text="label"></option></template>
+          </select>
+        </div>
+        <div class="al-field sm:col-span-2">
+          <span class="al-field__label">{% trans "Logo" %}</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <img x-show="logoPreview || form.logo_url" :src="logoPreview || form.logo_url" alt="" class="vx-logo vx-logo--lg" width="64" height="64">
+            <label class="al-btn al-btn-secondary al-btn-sm cursor-pointer">
+              <span x-text="(logoPreview || form.logo_url) ? '{{ _("Change logo")|escapejs }}' : '{{ _("Upload logo")|escapejs }}'"></span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="pickLogo($event)">
+            </label>
+            <button type="button" x-show="form.id && form.logo_url && !logoPreview" class="al-btn al-btn-ghost al-btn-sm" @click="removeLogo()">{% trans "Remove logo" %}</button>
+            <span class="text-xs text-muted">{% trans "JPEG, PNG or WEBP, up to 2 MB. It fills a square frame, so the middle is shown and the edges may be trimmed." %}</span>
+          </div>
+          <p class="text-xs text-error" x-show="errors.logo" x-text="errors.logo"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-reg">{% trans "Business registration no." %}</label>
+          <input id="vn-reg" type="text" x-model="form.business_reg_number" maxlength="80" class="al-field__control">
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-hours">{% trans "Opening hours" %}</label>
+          <input id="vn-hours" type="text" x-model="form.opening_hours" maxlength="150" class="al-field__control" placeholder="{% trans 'e.g. Mon–Sat 8am–6pm' %}">
+        </div>
+      </fieldset>
+
+      <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <legend class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">{% trans "Contact" %}</legend>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-contact">{% trans "Contact person" %} *</label>
+          <input id="vn-contact" type="text" x-model="form.contact_person" required maxlength="150" class="al-field__control" :aria-invalid="!!errors.contact_person">
+          <p class="text-xs text-error" x-show="errors.contact_person" x-text="errors.contact_person"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-idno">{% trans "Contact person ID / passport no." %}</label>
+          <input id="vn-idno" type="text" x-model="form.id_document_number" maxlength="80" class="al-field__control">
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-phone">{% trans "Phone number" %} *</label>
+          <input id="vn-phone" type="tel" x-model="form.phone" required maxlength="32" class="al-field__control" placeholder="+232 76 123456" :aria-invalid="!!errors.phone">
+          <p class="text-xs text-error" x-show="errors.phone" x-text="errors.phone"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-alt">{% trans "Alternative phone" %}</label>
+          <input id="vn-alt" type="tel" x-model="form.alt_phone" maxlength="32" class="al-field__control" :aria-invalid="!!errors.alt_phone">
+          <p class="text-xs text-error" x-show="errors.alt_phone" x-text="errors.alt_phone"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-wa">{% trans "WhatsApp" %}</label>
+          <input id="vn-wa" type="tel" x-model="form.whatsapp" maxlength="32" class="al-field__control" :aria-invalid="!!errors.whatsapp">
+          <p class="text-xs text-error" x-show="errors.whatsapp" x-text="errors.whatsapp"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-email">{% trans "Email" %}</label>
+          <input id="vn-email" type="email" x-model="form.email" maxlength="254" class="al-field__control" :aria-invalid="!!errors.email">
+          <p class="text-xs text-error" x-show="errors.email" x-text="errors.email"></p>
+        </div>
+      </fieldset>
+
+      <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <legend class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">{% trans "Location" %}</legend>
+        <div class="al-field sm:col-span-2">
+          <label class="al-field__label" for="vn-address">{% trans "Address" %} *</label>
+          <input id="vn-address" type="text" x-model="form.address" required maxlength="255" class="al-field__control" :aria-invalid="!!errors.address">
+          <p class="text-xs text-error" x-show="errors.address" x-text="errors.address"></p>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-city">{% trans "City / town" %}</label>
+          <input id="vn-city" type="text" x-model="form.city" maxlength="100" class="al-field__control">
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-region">{% trans "District / region" %}</label>
+          <input id="vn-region" type="text" x-model="form.region" maxlength="100" class="al-field__control">
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-country">{% trans "Country" %}</label>
+          <select id="vn-country" x-model="form.country" class="al-field__control">
+            <option value="SL">Sierra Leone</option>
+            <option value="NG">Nigeria</option>
+            <option value="GH">Ghana</option>
+            <option value="LR">Liberia</option>
+            <option value="GM">The Gambia</option>
+            <option value="INTL">{% trans "Other / international" %}</option>
+          </select>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-landmark">{% trans "Landmark / directions" %}</label>
+          <input id="vn-landmark" type="text" x-model="form.landmark" maxlength="200" class="al-field__control" placeholder="{% trans 'e.g. opposite the main market' %}">
+        </div>
+      </fieldset>
+
+      <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <legend class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">{% trans "Sales terms" %}</legend>
+        <div class="al-field">
+          <span class="al-field__label">{% trans "Payment methods accepted" %}</span>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <template x-for="(label, key) in METHODS" :key="key">
+              <label class="inline-flex items-center gap-1.5"><input type="checkbox" :value="key" x-model="form.payment_methods"> <span x-text="label"></span></label>
+            </template>
+          </div>
+        </div>
+        <div class="al-field">
+          <label class="al-field__label" for="vn-comm">{% trans "Commission (%)" %}</label>
+          <input id="vn-comm" type="number" min="0" max="100" step="0.01" x-model="form.commission_percent" class="al-field__control" :aria-invalid="!!errors.commission_percent" aria-describedby="vn-comm-help">
+          <p id="vn-comm-help" class="text-xs text-muted">{% trans "Applies to new sales only. Past sales keep the rate they were sold at." %}</p>
+          <p class="text-xs text-error" x-show="errors.commission_percent" x-text="errors.commission_percent"></p>
+        </div>
+        <div class="al-field sm:col-span-2">
+          <label class="al-field__label" for="vn-accounts">{% trans "Vendor login accounts (emails)" %}</label>
+          <input id="vn-accounts" type="text" x-model="form.account_emails_text" class="al-field__control"
+                 placeholder="vendor.shop@example.com, second.seller@example.com" :aria-invalid="!!errors.account_emails"
+                 aria-describedby="vn-accounts-help">
+          <p id="vn-accounts-help" class="text-xs text-muted">{% trans "Existing accounts with the Sales role, separated by commas. They can then sign in, see only this vendor's cards, and record their own sales." %}</p>
+          <p class="text-xs text-error" x-show="errors.account_emails" x-text="errors.account_emails"></p>
+        </div>
+        <div class="al-field sm:col-span-2">
+          <label class="al-field__label" for="vn-notes">{% trans "Internal notes" %}</label>
+          <textarea id="vn-notes" x-model="form.notes" rows="2" class="al-field__control"></textarea>
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.is_active"> {% trans "Active" %}</label>
+        <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.show_publicly"> {% trans "Show on the public “Where to buy” page" %}</label>
+      </fieldset>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="al-btn al-btn-secondary" @click="closeForm()">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary" :disabled="saving" x-text="saving ? '{{ _("Saving…")|escapejs }}' : '{{ _("Save vendor")|escapejs }}'"></button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <dialog id="vn-statement" class="vx-dlg" aria-labelledby="vn-st-title">
+    <div class="space-y-4" x-show="st">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="vn-st-title" class="text-base font-bold text-text" x-text="(st && st.vendor.name) + ' — {{ _("statement")|escapejs }}'"></h2>
+          <p class="text-xs text-muted">
+            {% trans "Current commission rate" %} <span x-text="st && st.vendor.commission_percent"></span>%
+            ({% trans "each sale keeps the rate of the day it was sold" %}) ·
+            <span x-text="st && st.in_stock"></span> {% trans "cards still in stock" %}
+          </p>
+        </div>
+        <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="$el.closest('dialog').close()">{% trans "Close" %}</button>
+      </div>
+
+      <form class="flex flex-wrap items-end gap-2" @submit.prevent="loadStatement()">
+        <div class="al-field"><label class="al-field__label" for="vn-st-from">{% trans "From" %}</label>
+          <input id="vn-st-from" type="date" x-model="stFrom" class="al-field__control"></div>
+        <div class="al-field"><label class="al-field__label" for="vn-st-to">{% trans "To" %}</label>
+          <input id="vn-st-to" type="date" x-model="stTo" class="al-field__control"></div>
+        <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Show period" %}</button>
+      </form>
+
+      <template x-for="block in stBlocks()" :key="block.key">
+        <div>
+          <h3 class="text-sm font-semibold text-text mb-1" x-text="block.title"></h3>
+          <p x-show="!block.rows.length" class="text-sm text-muted">{% trans "No sales or payments." %}</p>
+          <div class="overflow-x-auto" x-show="block.rows.length">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-xs uppercase tracking-wider text-muted border-b border-border">
+                  <th class="py-2 pe-3 text-start">{% trans "Currency" %}</th>
+                  <th class="py-2 pe-3 text-start">{% trans "Cards sold" %}</th>
+                  <th class="py-2 pe-3 text-start">{% trans "Sold value" %}</th>
+                  <th class="py-2 pe-3 text-start">{% trans "Commission" %}</th>
+                  <th class="py-2 pe-3 text-start">{% trans "Owed to us" %}</th>
+                  <th class="py-2 pe-3 text-start">{% trans "Paid in" %}</th>
+                  <th class="py-2 text-start">{% trans "Balance" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="r in block.rows" :key="r.currency">
+                  <tr class="border-b border-border last:border-0">
+                    <td class="py-2 pe-3 font-semibold" x-text="r.currency"></td>
+                    <td class="py-2 pe-3" x-text="r.sold + ' (' + r.used + ' {{ _("used")|escapejs }})'"></td>
+                    <td class="py-2 pe-3" x-text="r.gross"></td>
+                    <td class="py-2 pe-3" x-text="r.commission"></td>
+                    <td class="py-2 pe-3" x-text="r.net_due"></td>
+                    <td class="py-2 pe-3" x-text="r.remitted"></td>
+                    <td class="py-2 font-bold" :class="parseFloat(r.balance) > 0 ? 'text-amber' : 'text-green'" x-text="r.balance"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <form class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end border-t border-border pt-3" @submit.prevent="addRemittance()">
+        <p class="col-span-2 sm:col-span-5 text-sm font-semibold text-text">{% trans "Record money received from this vendor" %}</p>
+        <div class="al-field"><label class="al-field__label" for="vn-rm-amount">{% trans "Amount" %}</label>
+          <input id="vn-rm-amount" type="number" step="0.01" min="0.01" required x-model="rm.amount" class="al-field__control"></div>
+        <div class="al-field"><label class="al-field__label" for="vn-rm-cur">{% trans "Currency" %}</label>
+          <select id="vn-rm-cur" x-model="rm.currency" class="al-field__control">
+            <option>SLE</option><option>NGN</option><option>GHS</option><option>USD</option>
+          </select></div>
+        <div class="al-field"><label class="al-field__label" for="vn-rm-method">{% trans "Method" %}</label>
+          <select id="vn-rm-method" x-model="rm.method" class="al-field__control">
+            <template x-for="(label, key) in METHODS" :key="key"><option :value="key" x-text="label"></option></template>
+          </select></div>
+        <div class="al-field"><label class="al-field__label" for="vn-rm-ref">{% trans "Reference" %}</label>
+          <input id="vn-rm-ref" type="text" maxlength="80" x-model="rm.reference" class="al-field__control"></div>
+        <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="saving">{% trans "Record payment" %}</button>
+      </form>
+      {% endif %}
+
+      <div>
+        <h3 class="text-sm font-semibold text-text mb-1">{% trans "Payments received" %}</h3>
+        <p x-show="!remits.length" class="text-sm text-muted">{% trans "None yet." %}</p>
+        <ul class="space-y-1.5 text-sm">
+          <template x-for="r in remits" :key="r.id">
+            <li class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-1.5 last:border-0"
+                :class="r.voided_at ? 'opacity-60' : ''">
+              <span>
+                <span class="font-semibold" :class="r.voided_at ? 'line-through' : ''" x-text="r.currency + ' ' + r.amount"></span>
+                <span class="text-muted" x-text="' · ' + (METHODS[r.method] || r.method) + (r.reference ? ' · ' + r.reference : '')"></span>
+                <span class="block text-xs text-muted" x-text="when(r.received_at) + (r.recorded_by_name ? ' · ' + r.recorded_by_name : '')"></span>
+                <span x-show="r.voided_at" class="block text-xs text-error" x-text="'{{ _("Voided:")|escapejs }} ' + r.void_reason"></span>
+              </span>
+              {% if can_edit %}
+              <button type="button" x-show="!r.voided_at" class="al-btn al-btn-ghost al-btn-sm" @click="voidRemittance(r)">{% trans "Void" %}</button>
+              {% endif %}
+            </li>
+          </template>
+        </ul>
+      </div>
+    </div>
+  </dialog>
+</div>
+
+<script>
+function vendorConsole(canEdit) {
+  const blank = () => ({
+    id: null, name: '', vendor_type: 'shop', contact_person: '', phone: '', alt_phone: '', whatsapp: '',
+    email: '', address: '', city: '', region: '', country: 'SL', landmark: '', opening_hours: '',
+    payment_methods: ['cash'], business_reg_number: '', id_document_number: '', commission_percent: '0.00',
+    notes: '', is_active: true, show_publicly: true, account_emails_text: '',
+  });
+  return {
+    TYPES: {
+      shop: '{{ _("Shop / Retail outlet")|escapejs }}', agent: '{{ _("Individual sales agent")|escapejs }}',
+      school: '{{ _("School / Coaching centre")|escapejs }}', bookshop: '{{ _("Bookshop / Stationery")|escapejs }}',
+      mobile_money: '{{ _("Mobile money agent")|escapejs }}', other: '{{ _("Other")|escapejs }}',
+    },
+    METHODS: { cash: '{{ _("Cash")|escapejs }}', orange_money: 'Orange Money', afrimoney: 'Afrimoney',
+               bank_transfer: '{{ _("Bank transfer")|escapejs }}', pos: '{{ _("POS / Card")|escapejs }}' },
+    rows: [], q: '', loading: false, saving: false, form: blank(), errors: {}, logoFile: null, logoPreview: '',
+    st: null, stVendor: null, stFrom: '', stTo: '', remits: [],
+    rm: { amount: '', currency: 'SLE', method: 'cash', reference: '' },
+    async init() {
+      await this.load();
+      const want = new URLSearchParams(location.search).get('statement');
+      const v = want && this.rows.find(r => r.id === want);
+      if (v) this.openStatement(v);
+    },
+    when(iso) {
+      if (!iso) return '';
+      try { return new Date(iso).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return iso; }
+    },
+    stBlocks() {
+      if (!this.st) return [];
+      const out = [{ key: 'all', title: '{{ _("All time")|escapejs }}', rows: this.st.all_time || [] }];
+      if (this.st.period) out.push({ key: 'period', title: '{{ _("Selected period")|escapejs }}', rows: this.st.period });
+      return out;
+    },
+    async openStatement(v) {
+      this.stVendor = v; this.st = null; this.stFrom = ''; this.stTo = '';
+      this.rm = { amount: '', currency: 'SLE', method: 'cash', reference: '' };
+      await this.loadStatement();
+      document.getElementById('vn-statement').showModal();
+    },
+    async loadStatement() {
+      const p = new URLSearchParams();
+      if (this.stFrom) p.set('from', this.stFrom);
+      if (this.stTo) p.set('to', this.stTo);
+      const base = '/api/v1/billing/vendors/' + this.stVendor.id + '/';
+      const [a, b] = await Promise.all([Auth.apiFetch(base + 'statement/?' + p.toString()), Auth.apiFetch(base + 'remittances/')]);
+      if (!a || !a.ok) return AlDialog.apiError(a ? await a.json().catch(() => ({})) : null);
+      this.st = await a.json();
+      if (b && b.ok) this.remits = (await b.json()).results || [];
+    },
+    async addRemittance() {
+      this.saving = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/billing/vendors/' + this.stVendor.id + '/remittances/', {
+          method: 'POST', body: JSON.stringify(this.rm),
+        });
+        if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+        this.rm = { amount: '', currency: this.rm.currency, method: this.rm.method, reference: '' };
+        await this.loadStatement();
+      } finally {
+        this.saving = false;
+      }
+    },
+    async voidRemittance(r) {
+      const reason = prompt('{{ _("Reason for voiding this payment:")|escapejs }}', '');
+      if (!reason || !reason.trim()) return;
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + this.stVendor.id + '/remittances/' + r.id + '/void/', {
+        method: 'POST', body: JSON.stringify({ reason }),
+      });
+      if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      await this.loadStatement();
+    },
+    async load() {
+      this.loading = true;
+      const p = new URLSearchParams();
+      if (this.q.trim()) p.set('q', this.q.trim());
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/?' + p.toString());
+      this.loading = false;
+      if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      const d = await res.json();
+      this.rows = d.results || d || [];
+    },
+    pickLogo(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      this.errors.logo = '';
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) { this.errors.logo = '{{ _("The logo must be 2 MB or smaller.")|escapejs }}'; return; }
+      if (this.logoPreview) URL.revokeObjectURL(this.logoPreview);
+      this.logoFile = f;
+      this.logoPreview = URL.createObjectURL(f);
+    },
+    async uploadLogo(id) {
+      const fd = new FormData();
+      fd.append('logo', this.logoFile);
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + id + '/logo/', { method: 'POST', body: fd });
+      if (!res || !res.ok) {
+        const body = res ? await res.json().catch(() => ({})) : {};
+        this.errors.logo = body.detail || '{{ _("The logo could not be uploaded.")|escapejs }}';
+        return false;
+      }
+      return true;
+    },
+    async removeLogo() {
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + this.form.id + '/logo/', { method: 'DELETE' });
+      if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      this.form.logo_url = null;
+      await this.load();
+    },
+    openForm(v) {
+      this.errors = {};
+      if (this.logoPreview) URL.revokeObjectURL(this.logoPreview);
+      this.logoFile = null; this.logoPreview = '';
+      this.form = v ? Object.assign(blank(), JSON.parse(JSON.stringify(v))) : blank();
+      this.form.account_emails_text = v ? (v.accounts || []).map(a => a.email).join(', ') : '';
+      document.getElementById('vn-form').showModal();
+    },
+    closeForm() { document.getElementById('vn-form').close(); },
+    async save() {
+      this.saving = true; this.errors = {};
+      try {
+        const id = this.form.id;
+        const res = await Auth.apiFetch('/api/v1/billing/vendors/' + (id ? id + '/' : ''), {
+          method: id ? 'PATCH' : 'POST',
+          body: JSON.stringify(Object.assign({}, this.form, {
+            account_emails: (this.form.account_emails_text || '').split(/[,\s]+/).map(e => e.trim()).filter(Boolean),
+          })),
+        });
+        if (!res || !res.ok) {
+          const body = res ? await res.json().catch(() => ({})) : {};
+          const errs = body.errors || {};
+          Object.keys(errs).forEach(k => { this.errors[k] = Array.isArray(errs[k]) ? errs[k][0] : errs[k]; });
+          if (!Object.keys(this.errors).length) AlDialog.apiError(body);
+          return;
+        }
+        const saved = await res.json();
+        if (this.logoFile) {
+          this.form.id = saved.id;
+          if (!(await this.uploadLogo(saved.id))) { await this.load(); return; }
+        }
+        this.closeForm();
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+    async remove(v) {
+      const r = await AlDialog.confirm({
+        icon: 'warning', danger: true,
+        title: '{{ _("Delete vendor?")|escapejs }}',
+        text: v.name + ' — {{ _("Unsold stock assigned to this vendor becomes unassigned. A vendor with sales on record can only be deactivated.")|escapejs }}',
+        confirmText: '{{ _("Delete")|escapejs }}',
+      });
+      if (!r || !r.isConfirmed) return;
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + v.id + '/', { method: 'DELETE' });
+      if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      await this.load();
+    },
+  };
+}
+</script>
+{% endblock %}

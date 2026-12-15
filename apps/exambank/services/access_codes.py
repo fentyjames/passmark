@@ -131,6 +131,7 @@ def clean_sale_fields(
     sale_reference='',
     plan=None,
     code_type=ExamAccessCode.TYPE_LIMITED,
+    buyer_email='',
 ) -> dict:
     actor_is_sales = bool(
         actor is not None
@@ -160,6 +161,7 @@ def clean_sale_fields(
             'payment_method': '',
             'buyer_name': '',
             'buyer_phone': '',
+            'buyer_email': '',
             'sale_reference': '',
             'sold_by': None,
             'sold_at': None,
@@ -196,9 +198,11 @@ def clean_sale_fields(
             'payment_method': pm,
             'buyer_name': ' '.join(str(buyer_name or '').split())[:150],
             'buyer_phone': str(buyer_phone or '').strip()[:32],
+            'buyer_email': _clean_email(buyer_email),
             'sale_reference': str(sale_reference or '').strip()[:80],
             'sold_by': actor if getattr(actor, 'pk', None) else None,
             'sold_at': _now(),
+            'sale_receipt_number': new_receipt_number(),
         }
 
     return {
@@ -208,17 +212,34 @@ def clean_sale_fields(
         'payment_method': '',
         'buyer_name': '',
         'buyer_phone': '',
+        'buyer_email': '',
         'sale_reference': '',
         'sold_by': None,
         'sold_at': None,
     }
 
 
+def _clean_email(raw):
+    from django.core.validators import validate_email
+    v = str(raw or '').strip().lower()[:254]
+    if not v:
+        return ''
+    try:
+        validate_email(v)
+    except DjangoValidationError:
+        raise CodeError('invalid_buyer_email', field='buyer_email')
+    return v
+
+
+def new_receipt_number() -> str:
+    return f"PMV-{timezone.localtime():%Y%m%d}-{uuid.uuid4().hex[:8].upper()}"
+
+
 def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1, attempts_per_redemption=1,
                 valid_days=None, expires_at=None, code_category=None, code_type=None,
                 starts_at=None, plan=None, sale_status=None, sale_price=None,
                 sale_currency=None, payment_method=None, buyer_name='',
-                buyer_phone='', sale_reference='') -> dict:
+                buyer_phone='', sale_reference='', buyer_email='') -> dict:
     """Validate the rule and sales fields of a new code. If `plan` is linked, inherits its entitlements by default."""
     resolved_plan = None
     if plan not in (None, ''):
@@ -319,6 +340,7 @@ def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1
         sale_reference=sale_reference,
         plan=resolved_plan,
         code_type=typ,
+        buyer_email=buyer_email,
     )
 
     actor_is_sales = bool(
@@ -389,6 +411,9 @@ def create(actor, *, organization=None, label='', request=None, **rules):
             and cleaned['expires_at'] <= cleaned['starts_at']):
         raise CodeError('expires_before_start', field='expires_at')
 
+    from . import code_vault
+    # Stock and sold cards keep an encrypted copy (print later / send to buyer).
+    is_stock = cleaned.get('sale_status') in (ExamAccessCode.SALE_UNSOLD, ExamAccessCode.SALE_SOLD)
     for _i in range(20):
         plain = ''.join(secrets.choice(JOIN_ALPHABET) for _j in range(CODE_LENGTH))
         display_plain = display(plain)
@@ -396,6 +421,7 @@ def create(actor, *, organization=None, label='', request=None, **rules):
             with transaction.atomic():
                 row = ExamAccessCode.objects.create(
                     code_hash=code_hash(plain), code_hint=plain[-3:],
+                    code_ciphertext=code_vault.seal(display_plain) if is_stock else '',
                     label=str(label or '')[:150], organization=organization,
                     created_by=actor if getattr(actor, 'pk', None) else None,
                     **cleaned)
@@ -527,6 +553,8 @@ def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None) -> Ex
                     )
                     code.is_active = False
                     code.deactivated_at = now
+                    from . import code_vault
+                    code_vault.forget(code.pk)
                 ends = [d for d in (now + timedelta(days=code.valid_days) if code.valid_days else None,
                                     code.expires_at) if d is not None]
                 grant = ExamAccessGrant.objects.create(
@@ -570,7 +598,9 @@ def revoke(actor, code, reason, request=None, *, revoke_grants=False):
         row.revoked_by = actor if getattr(actor, 'pk', None) else None
         row.revoke_reason = reason[:300]
         row.is_active = False
-        row.save(update_fields=['revoked_at', 'revoked_by', 'revoke_reason', 'is_active', 'updated_at'])
+        row.code_ciphertext = ''
+        row.save(update_fields=['revoked_at', 'revoked_by', 'revoke_reason', 'is_active',
+                                'code_ciphertext', 'updated_at'])
         stopped = 0
         if revoke_grants:
             stopped = ExamAccessGrant.objects.filter(code=row, revoked_at__isnull=True).update(revoked_at=now)
@@ -637,8 +667,13 @@ def record_sale(
     buyer_phone='',
     sale_reference='',
     request=None,
+    vendor=None,
+    buyer_email='',
 ):
-    """Record the sale of an unsold access code (>= 2.00 SLE for Sierra Leone currency)."""
+    """Record the sale of an unsold access code (>= 2.00 SLE for Sierra Leone currency).
+
+    ``vendor`` (a ``billing.CodeVendor``) records which outlet sold the card;
+    when omitted the code keeps any vendor it was already assigned to."""
     from apps.accounts.audit_chain import record_admin_action
     now = _now()
     with transaction.atomic():
@@ -657,6 +692,16 @@ def record_sale(
             raise CodeError('cannot_sell_complimentary_code', 400, field='sale_status')
 
         if _is_sales_actor(actor):
+            from .exam_admin import vendor_ids_of
+            own_vendors = vendor_ids_of(actor)
+            if own_vendors:
+                # A vendor's account sells only cards handed to its vendor,
+                # and the sale is always booked to that vendor.
+                if row.vendor_id not in own_vendors:
+                    raise CodeError('not_your_vendor_stock', 403)
+                vendor = row.vendor
+            else:
+                vendor = None
             # clean_rules limits what sales staff can *create*; stock cards
             # made by an admin keep the attempt limit when sales *sell* them.
             # (The value is in the attempts: a single attempt is the starter
@@ -693,6 +738,7 @@ def record_sale(
             sale_reference=sale_reference,
             plan=row.plan,
             code_type=row.code_type,
+            buyer_email=buyer_email,
         )
         before = {
             'sale_status': row.sale_status,
@@ -700,12 +746,24 @@ def record_sale(
             'sale_currency': row.sale_currency,
         }
         new_max_red = row.max_redemptions if row.max_redemptions is not None else 1
+        vendor_fields = {}
+        if vendor is not None:
+            vendor_fields = {'vendor': vendor,
+                             'vendor_assigned_at': row.vendor_assigned_at or now}
+        # Commission is fixed at the vendor's rate on the day of the sale.
+        sale_vendor = vendor if vendor is not None else (row.vendor if row.vendor_id else None)
+        sold_price = sale_fields.get('sale_price')
+        if sale_vendor is not None and sold_price is not None:
+            pct = sale_vendor.commission_percent or Decimal('0')
+            vendor_fields['commission_percent'] = pct
+            vendor_fields['commission_amount'] = (Decimal(sold_price) * pct / 100).quantize(Decimal('0.01'))
         updated = ExamAccessCode.objects.filter(
             pk=row.pk,
             sale_status=ExamAccessCode.SALE_UNSOLD,
         ).update(
             max_redemptions=new_max_red,
             updated_at=now,
+            **vendor_fields,
             **sale_fields,
         )
         if not updated:
@@ -725,7 +783,12 @@ def record_sale(
             'buyer_name': row.buyer_name,
             'buyer_phone': row.buyer_phone,
             'sale_reference': row.sale_reference,
+            'buyer_email': row.buyer_email,
+            'receipt': row.sale_receipt_number,
             'sold_by': str(row.sold_by_id) if row.sold_by_id else None,
+            'vendor': str(row.vendor_id) if row.vendor_id else None,
+            'commission_percent': str(row.commission_percent) if row.commission_percent is not None else None,
+            'commission_amount': str(row.commission_amount) if row.commission_amount is not None else None,
         },
         request=request,
         extra={'hint': row.code_hint},
@@ -748,3 +811,36 @@ def extend_expiration(actor, code, new_expires_at, request=None):
                         before=before, after={'expires_at': row.expires_at},
                         request=request, extra={'hint': row.code_hint})
     return row
+
+
+def mark_printed(actor, rows, request=None, *, reprint=False):
+    """Count a print of each code: print_count + 1, first/last printed time."""
+    from apps.accounts.audit_chain import record_admin_action
+    now = _now()
+    pks = [r.pk for r in rows]
+    if not pks:
+        return 0
+    with transaction.atomic():
+        ExamAccessCode.objects.filter(pk__in=pks, first_printed_at__isnull=True).update(first_printed_at=now)
+        n = ExamAccessCode.objects.filter(pk__in=pks).update(
+            print_count=F('print_count') + 1, last_printed_at=now,
+            last_printed_by=actor if getattr(actor, 'pk', None) else None, updated_at=now)
+    record_admin_action(actor, 'EXAM_CODE_STOCK_PRINT', 'exam_access_code', '', request=request,
+                        extra={'count': n, 'reprint': bool(reprint),
+                               'hints': sorted(r.code_hint for r in rows)[:50]})
+    return n
+
+
+def assign_vendor(actor, rows, vendor, request=None):
+    """Hand stock cards to a vendor (or take them back with ``vendor=None``).
+    Sold, revoked and used-up codes keep their vendor: it is sales history."""
+    from apps.accounts.audit_chain import record_admin_action
+    now = _now()
+    pks = [r.pk for r in rows if r.sale_status == ExamAccessCode.SALE_UNSOLD and not r.revoked_at]
+    if not pks:
+        raise CodeError('no_stock_codes_selected', 400)
+    n = ExamAccessCode.objects.filter(pk__in=pks).update(
+        vendor=vendor, vendor_assigned_at=now if vendor is not None else None, updated_at=now)
+    record_admin_action(actor, 'EXAM_CODE_VENDOR_ASSIGN', 'exam_access_code', '', request=request,
+                        extra={'count': n, 'vendor': str(vendor.pk) if vendor is not None else None})
+    return n

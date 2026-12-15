@@ -56,6 +56,18 @@ def send(subject, body, recipients, *, fail_silently=True):
                           fail_silently=fail_silently, connection=get_connection(fail_silently))
 
 
+def send_with_attachments(subject, body, recipients, attachments=(), *, fail_silently=False):
+    """Like send(), with ``attachments`` as (filename, bytes, mimetype) tuples."""
+    recipients = [r for r in recipients if not str(r).lower().endswith('@pin.invalid')]
+    if not recipients:
+        return 0
+    msg = mail.EmailMessage(subject, body, from_email(), recipients,
+                            connection=get_connection(fail_silently))
+    for name, content, mimetype in attachments:
+        msg.attach(name, content, mimetype)
+    return msg.send(fail_silently=fail_silently)
+
+
 def error_code(exc):
     """A short, secret-free code for a failed send. SMTP server replies can
     echo the user name, so the exception text itself is never shown."""

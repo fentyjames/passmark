@@ -808,10 +808,36 @@ class ExamAccessCode(models.Model):
     payment_method = models.CharField(max_length=24, choices=PAYMENT_METHOD_CHOICES, blank=True, default='')
     buyer_name = models.CharField(max_length=150, blank=True, default='')
     buyer_phone = models.CharField(max_length=32, blank=True, default='')
+    buyer_email = models.EmailField(blank=True, default='')
+    # Issued with every sale (services/code_delivery.receipt_pdf); PMV-YYYYMMDD-XXXXXXXX.
+    sale_receipt_number = models.CharField(max_length=40, unique=True, null=True, blank=True)
+    # Code sent to the buyer by SMS / email (services/code_delivery.send_code).
+    code_send_count = models.PositiveSmallIntegerField(default=0)
+    code_last_sent_at = models.DateTimeField(null=True, blank=True)
+    code_last_sent_to = models.CharField(max_length=200, blank=True, default='',
+                                         help_text='Masked phone / email the code was last sent to')
     sale_reference = models.CharField(max_length=80, blank=True, default='')
     sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='sold_access_codes')
     sold_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # Stock cards and cards sold to a buyer (sale_status 'unsold' / 'sold' at
+    # creation) keep a Fernet-encrypted copy of the code so staff can print
+    # stock later and send a buyer their code again; it is wiped when the
+    # code is revoked or used up. Never
+    # serialized, logged or audited (services/code_vault.py).
+    code_ciphertext = models.TextField(blank=True, default='', editable=False)
+    print_count = models.PositiveIntegerField(default=0)
+    first_printed_at = models.DateTimeField(null=True, blank=True)
+    last_printed_at = models.DateTimeField(null=True, blank=True)
+    last_printed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='+')
+    vendor = models.ForeignKey('billing.CodeVendor', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='access_codes')
+    vendor_assigned_at = models.DateTimeField(null=True, blank=True)
+    # Fixed when the sale is recorded through a vendor, so a later change to
+    # the vendor's rate never rewrites past sales (apps.billing.vendors.statement).
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    commission_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
