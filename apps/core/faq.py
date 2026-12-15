@@ -6,6 +6,7 @@ import logging
 from django.core.cache import cache
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from django.shortcuts import render
 from django.utils.html import _json_script_escapes
 
 from apps.core.models import FAQItem
@@ -87,3 +88,22 @@ def clear_cache():
 @receiver(post_delete, sender=FAQItem)
 def _invalidate_faq_cache(**kwargs):
     clear_cache()
+
+
+def public_faq_page(request):
+    """Public Frequently Asked Questions page (/faq/)."""
+    items = get_public_faqs()
+    counts = {}
+    for item in items:
+        counts[item['category']] = counts.get(item['category'], 0) + 1
+    categories = [
+        {'key': key, 'label': str(label), 'count': counts.get(key, 0)}
+        for key, label in FAQItem.CATEGORY_CHOICES
+        if counts.get(key, 0) > 0
+    ]
+    return render(request, 'faq.html', {
+        'faqs': items,
+        'categories': categories,
+        'faq_jsonld_str': render_faq_jsonld(items),
+    })
+

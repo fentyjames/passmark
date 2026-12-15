@@ -25,7 +25,7 @@ from apps.accounts.permissions import (
 from apps.accounts.session_views import SessionLogoutView, SessionTokenRefreshView
 from apps.accounts.views import organizations_directory_view
 from apps.billing import views as billing_views
-from apps.core import contact_box, hero_views
+from apps.core import contact_box, faq as faq_views, hero_views
 from apps.core import views as core_views
 from apps.core.config_views import (
     PlatformConfigSectionView,
@@ -72,6 +72,7 @@ urlpatterns = [
     path('settings/', auth_page('accounts/settings.html'), name='settings'),
     path('notifications/', auth_page('notifications/index.html'), name='notifications'),
     path('organizations/', organizations_directory_view, name='organizations-list'),
+    path('faq/', faq_views.public_faq_page, name='faq'),
     path('audit/', role_page('dashboard/audit.html', ['auditor', 'admin', 'superadmin']), name='audit'),
     path('contact/', RedirectView.as_view(url='/#help', permanent=False), name='contact-redirect'),
 

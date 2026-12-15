@@ -1034,6 +1034,41 @@
     }
     .lang-form button { min-height: 40px; padding: 6px 12px; }
 
+    /* Shared FAQ accordions (/faq/ and homepage #faq preview) */
+    .pm-faq-list { display: grid; gap: 10px; }
+    .pm-faq-item {
+      background: var(--t-surface); border: 1px solid var(--t-border);
+      border-radius: var(--r-card, 6px); overflow: hidden;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .pm-faq-item[open], .pm-faq-item:hover { border-color: var(--t-primary); }
+    .pm-faq-item[open] { box-shadow: var(--elev-1); }
+    .pm-faq-summary {
+      list-style: none; cursor: pointer; display: flex; align-items: center;
+      justify-content: space-between; gap: 14px; padding: 16px 18px;
+      font-weight: 700; font-size: 0.98rem; color: var(--t-text); line-height: 1.4;
+      user-select: none;
+    }
+    .pm-faq-summary::-webkit-details-marker { display: none; }
+    .pm-faq-summary-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .pm-faq-cat {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--t-primary);
+    }
+    .pm-faq-chev {
+      width: 18px; height: 18px; flex-shrink: 0; color: var(--t-muted2);
+      transition: transform .18s ease;
+    }
+    .pm-faq-item[open] .pm-faq-chev { transform: rotate(180deg); color: var(--t-primary); }
+    .pm-faq-answer {
+      padding: 0 18px 18px; font-size: 0.92rem; line-height: 1.65;
+      color: var(--t-muted2); border-top: 1px solid var(--t-border);
+      padding-top: 14px;
+    }
+    .pm-faq-answer p + p { margin-top: 10px; }
+    html[data-motion="reduce"] .pm-faq-chev,
+    html[data-motion="reduce"] .pm-faq-item { transition: none !important; }
+
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition: none !important; }
