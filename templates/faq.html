@@ -64,6 +64,16 @@
       background: var(--t-surface); border: 1px dashed var(--t-border2);
       border-radius: var(--r-card, 6px); padding: 32px 24px; text-align: center;
     }
+    .pm-faq-status {
+      font-size: 0.84rem; color: var(--t-muted2); margin: -8px 0 14px;
+    }
+    .pm-faq-permalink {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+      font-size: 0.8rem; font-weight: 600; color: var(--t-primary); text-decoration: none;
+    }
+    .pm-faq-permalink:hover { text-decoration: underline; }
+    .pm-faq-item:target, .pm-faq-item.is-target { border-color: var(--t-primary); box-shadow: var(--elev-2, var(--elev-1)); }
+    .pm-faq-item { scroll-margin-top: 88px; }
     .pm-faq-help {
       background: var(--t-surf2); border: 1px solid var(--t-border);
       border-radius: var(--r-card, 6px); padding: 24px;
@@ -78,7 +88,7 @@
 <body>
 {% include "partials/public_header.html" %}
 
-<main id="al-main" tabindex="-1" x-data="faqDirectory()">
+<main id="al-main" tabindex="-1" x-data="faqDirectory()" x-init="init()">
   <section class="pm-faq-hero">
     <div class="container">
       <h1>{% trans "Frequently Asked Questions" %}</h1>
@@ -101,15 +111,15 @@
   <section class="section">
     <div class="container">
       <div class="pm-faq-toolbar">
-        <div class="pm-faq-pills" role="tablist" aria-label="{% trans 'FAQ categories' %}">
+        <div class="pm-faq-pills" role="group" aria-label="{% trans 'FAQ categories' %}">
           <button type="button" class="pm-faq-pill" :class="cat === 'all' ? 'is-active' : ''"
-                  @click="cat = 'all'" :aria-selected="cat === 'all' ? 'true' : 'false'">
+                  @click="cat = 'all'" :aria-pressed="cat === 'all' ? 'true' : 'false'">
             <span>{% trans "All" %}</span>
             <span class="pm-faq-pill-cnt">({{ faqs|length }})</span>
           </button>
           {% for c in categories %}
           <button type="button" class="pm-faq-pill" :class="cat === '{{ c.key }}' ? 'is-active' : ''"
-                  @click="cat = '{{ c.key }}'" :aria-selected="cat === '{{ c.key }}' ? 'true' : 'false'">
+                  @click="cat = '{{ c.key }}'" :aria-pressed="cat === '{{ c.key }}' ? 'true' : 'false'">
             <span>{{ c.label }}</span>
             <span class="pm-faq-pill-cnt">({{ c.count }})</span>
           </button>
@@ -124,9 +134,12 @@
       </div>
 
       {% if faqs %}
+      <p class="pm-faq-status" role="status" aria-live="polite" x-show="q || cat !== 'all'" x-cloak
+         x-text="statusText()"></p>
       <div class="pm-faq-list" x-ref="faqList">
         {% for item in faqs %}
-        <details class="pm-faq-item"
+        <details class="pm-faq-item" id="q-{{ item.id }}"
+                 @toggle="syncOpen()"
                  data-cat="{{ item.category }}"
                  data-search="{{ item.question|lower }} {{ item.answer|lower }} {{ item.category_label|lower }}"
                  x-show="matches($el)"
@@ -142,6 +155,10 @@
           </summary>
           <div class="pm-faq-answer">
             {{ item.answer|linebreaks }}
+            <a class="pm-faq-permalink" href="#q-{{ item.id }}" @click="copyLink($event, '{{ item.id }}')">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.8 10.2a4 4 0 010 5.6l-3 3a4 4 0 01-5.6-5.6l1.5-1.5m3.5-1.5a4 4 0 010-5.6l3-3a4 4 0 015.6 5.6l-1.5 1.5"/></svg>
+              <span x-text="copiedId === '{{ item.id }}' ? '{{ _("Link copied")|escapejs }}' : '{{ _("Copy link to this answer")|escapejs }}'">{% trans "Copy link to this answer" %}</span>
+            </a>
           </div>
         </details>
         {% endfor %}
@@ -180,6 +197,7 @@
           <a href="/exams/free/" class="al-btn al-btn-primary">{% trans "Sit Free Mock Exam" %}</a>
           <a href="/vendors/" class="al-btn al-btn-secondary">{% trans "Find Voucher Vendors" %}</a>
           <a href="/pricing/" class="al-btn al-btn-secondary">{% trans "Plans & Pricing" %}</a>
+          <a href="/#help" class="al-btn al-btn-ghost">{% trans "Contact support" %}</a>
         </div>
       </div>
     </div>
@@ -189,10 +207,33 @@
 {% include "partials/public_footer.html" %}
 <script>
 function faqDirectory() {
+  const T = {
+    showing: '{% translate "Showing %(n)s of %(total)s questions" as faq_showing %}{{ faq_showing|escapejs }}',
+    none: '{{ _("No questions match your search.")|escapejs }}',
+  };
   return {
     q: '',
     cat: 'all',
     allOpen: false,
+    copiedId: '',
+    _autoOpened: [],
+    init() {
+      // Prefill from ?q= / ?category= so other pages can link to a filtered view.
+      const params = new URLSearchParams(window.location.search);
+      const pq = (params.get('q') || '').trim();
+      const pc = (params.get('category') || '').trim();
+      if (pq) this.q = pq.slice(0, 120);
+      if (pc && this.$root.querySelector('details.pm-faq-item[data-cat="' + CSS.escape(pc) + '"]')) this.cat = pc;
+      this.$watch('q', () => { this.autoOpen(); this.syncUrl(); });
+      this.$watch('cat', () => this.syncUrl());
+      if (this.q) this.$nextTick(() => this.autoOpen());
+      this.openFromHash();
+      window.addEventListener('hashchange', () => this.openFromHash());
+    },
+    items() {
+      const list = this.$refs.faqList;
+      return list ? Array.from(list.querySelectorAll('details.pm-faq-item')) : [];
+    },
     matches(el) {
       if (this.cat !== 'all' && el.dataset.cat !== this.cat) return false;
       const needle = this.q.trim().toLowerCase();
@@ -200,21 +241,67 @@ function faqDirectory() {
       return (el.dataset.search || '').includes(needle);
     },
     visibleCount() {
-      const list = this.$refs.faqList;
-      if (!list) return 0;
-      let n = 0;
-      list.querySelectorAll('details.pm-faq-item').forEach((el) => {
-        if (this.matches(el)) n++;
-      });
-      return n;
+      return this.items().filter((el) => this.matches(el)).length;
+    },
+    statusText() {
+      const n = this.visibleCount();
+      if (n === 0) return T.none;
+      return T.showing.replace('%(n)s', n).replace('%(total)s', this.items().length);
+    },
+    // Searches match answer text too, so reveal answers of the matches; restore on clear.
+    autoOpen() {
+      const needle = this.q.trim();
+      this._autoOpened.forEach((el) => { el.open = false; });
+      this._autoOpened = [];
+      if (needle.length < 2) return;
+      const hits = this.items().filter((el) => this.matches(el));
+      if (hits.length > 8) return;
+      hits.forEach((el) => { if (!el.open) { el.open = true; this._autoOpened.push(el); } });
+    },
+    syncOpen() {
+      const vis = this.items().filter((el) => this.matches(el));
+      this.allOpen = vis.length > 0 && vis.every((el) => el.open);
     },
     toggleAll() {
-      this.allOpen = !this.allOpen;
-      const list = this.$refs.faqList;
-      if (!list) return;
-      list.querySelectorAll('details.pm-faq-item').forEach((el) => {
-        if (this.matches(el)) el.open = this.allOpen;
+      const target = !this.allOpen;
+      this._autoOpened = [];
+      this.items().forEach((el) => { if (this.matches(el)) el.open = target; });
+      this.allOpen = target;
+    },
+    syncUrl() {
+      if (!window.history || !history.replaceState) return;
+      const url = new URL(window.location.href);
+      if (this.q) url.searchParams.set('q', this.q); else url.searchParams.delete('q');
+      if (this.cat !== 'all') url.searchParams.set('category', this.cat); else url.searchParams.delete('category');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    },
+    openFromHash() {
+      const id = (window.location.hash || '').slice(1);
+      if (!/^q-[\w-]+$/.test(id)) return;
+      const el = document.getElementById(id);
+      if (!el) return;
+      this.q = '';
+      this.cat = 'all';
+      this.items().forEach((d) => d.classList.remove('is-target'));
+      el.open = true;
+      el.classList.add('is-target');
+      this.$nextTick(() => {
+        el.scrollIntoView({ block: 'start' });
+        const s = el.querySelector('summary');
+        if (s) s.focus({ preventScroll: true });
       });
+    },
+    async copyLink(ev, id) {
+      const url = window.location.origin + window.location.pathname + '#q-' + id;
+      if (!navigator.clipboard) return; // fall back to normal anchor navigation
+      ev.preventDefault();
+      try {
+        await navigator.clipboard.writeText(url);
+        this.copiedId = id;
+        setTimeout(() => { if (this.copiedId === id) this.copiedId = ''; }, 2000);
+      } catch (e) {
+        window.location.hash = 'q-' + id;
+      }
     },
   };
 }

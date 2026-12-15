@@ -36,6 +36,9 @@
     font-size: 0.8rem; font-weight: 600; text-decoration: none;
   }
   .fq-filter-pill:hover { border-color: var(--t-primary); color: var(--t-text); }
+  .fq-danger { color: var(--t-error); }
+  .fq-danger:hover:not(:disabled) { background: var(--t-error-bg); color: var(--t-error); }
+  .fq-search { max-width: 320px; }
   .fq-filter-pill.is-active { background: var(--t-primary); border-color: var(--t-primary); color: var(--t-on-primary, #fff); }
 </style>
 
@@ -141,7 +144,7 @@
     </section>
 
     <!-- Existing FAQ List -->
-    <section aria-labelledby="fq-list-title">
+    <section aria-labelledby="fq-list-title" x-data="{ fq: '', hit(el) { return !this.fq || el.dataset.search.includes(this.fq.toLowerCase()); }, hits() { return Array.from(this.$root.querySelectorAll('.fq-item')).filter((el) => this.hit(el)).length; } }">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 id="fq-list-title" class="text-base font-bold text-text">
           {% trans "All FAQ Items" %} ({{ items|length }})
@@ -164,9 +167,17 @@
       </div>
 
       {% if items %}
+      <div class="mb-3">
+        <label for="fq-search" class="sr-only">{% trans "Search FAQ items" %}</label>
+        <input id="fq-search" type="search" x-model.trim="fq" autocomplete="off"
+               class="al-field__control fq-search"
+               placeholder="{% trans 'Search questions and answers…' %}" />
+      </div>
       <div class="fq-list">
         {% for item in items %}
-        <article class="fq-item {% if not item.is_active %}fq-item--inactive{% endif %}">
+        <article class="fq-item {% if not item.is_active %}fq-item--inactive{% endif %}"
+                 data-search="{{ item.question|lower }} {{ item.answer|lower }}"
+                 x-show="hit($el)">
           <div class="fq-meta">
             <span class="fq-chip fq-chip--primary">{{ item.get_category_display }}</span>
             <span class="fq-chip">#{{ item.display_order }}</span>
@@ -185,6 +196,10 @@
           <div class="fq-actions">
             <a href="{% url 'admin-faq' %}?edit={{ item.id }}{% if active_cat %}&amp;category={{ active_cat }}{% endif %}"
                class="al-btn al-btn-secondary al-btn-sm">{% trans "Edit" %}</a>
+            {% if item.is_active %}
+            <a href="/faq/#q-{{ item.id }}" target="_blank" rel="noopener"
+               class="al-btn al-btn-ghost al-btn-sm">{% trans "View on site" %}</a>
+            {% endif %}
 
             <form method="post" action="{% url 'admin-faq-toggle' item.id %}" style="display:inline;">
               {% csrf_token %}
@@ -203,9 +218,9 @@
             </form>
 
             <form method="post" action="{% url 'admin-faq-delete' item.id %}" style="display:inline;margin-inline-start:auto;"
-                  onsubmit="return confirm('{% trans "Delete this FAQ item permanently?" %}');">
+                  data-fq-delete>
               {% csrf_token %}
-              <button type="submit" class="al-btn al-btn-ghost al-btn-sm text-danger">
+              <button type="submit" class="al-btn al-btn-ghost al-btn-sm fq-danger">
                 {% trans "Delete" %}
               </button>
             </form>
@@ -213,6 +228,9 @@
         </article>
         {% endfor %}
       </div>
+      <p class="al-card p-6 text-center text-sm text-muted2" x-show="fq && hits() === 0" x-cloak>
+        {% trans "No FAQ items match your search." %}
+      </p>
       {% else %}
       <div class="al-card p-6 text-center text-sm text-muted2">
         {% trans "No FAQ items found in this category." %}
@@ -221,4 +239,25 @@
     </section>
   </div>
 </div>
+<script>
+// Destructive confirm via AlDialog (falls back to native confirm). Translations are
+// escapejs'd so apostrophes in any locale cannot break the handler.
+document.addEventListener('submit', async function (ev) {
+  const form = ev.target;
+  if (!form.matches || !form.matches('form[data-fq-delete]') || form.dataset.confirmed === '1') return;
+  ev.preventDefault();
+  const title = '{{ _("Delete this FAQ item?")|escapejs }}';
+  const text = '{{ _("It will be removed from the public FAQ page and homepage permanently. This cannot be undone.")|escapejs }}';
+  let ok;
+  if (window.AlDialog && AlDialog.confirm) {
+    ok = (await AlDialog.confirm({ icon: 'warning', title: title, text: text,
+      confirmText: '{{ _("Delete")|escapejs }}', danger: true })).isConfirmed;
+  } else {
+    ok = window.confirm(title);
+  }
+  if (!ok) return;
+  form.dataset.confirmed = '1';
+  form.submit();
+});
+</script>
 {% endblock %}

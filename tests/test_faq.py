@@ -267,3 +267,61 @@ def test_shell_sidebar_includes_faq_links():
     html = resp.content.decode('utf-8')
     assert 'href="/faq/"' in html
     assert 'href="/admin-tools/faq/"' in html
+
+
+@pytest.mark.django_db
+def test_public_faq_deep_links_and_accessible_filters():
+    from django.test import Client
+    from apps.core.models import FAQItem
+
+    item = FAQItem.objects.create(
+        category=FAQItem.CATEGORY_TECHNICAL,
+        question="Can I link straight to one answer?",
+        answer="Yes — every answer has a permalink.",
+        display_order=1,
+        is_active=True,
+    )
+    html = Client().get('/faq/').content.decode('utf-8')
+    # Per-answer anchor + copy-link control.
+    assert f'id="q-{item.id}"' in html
+    assert f'href="#q-{item.id}"' in html
+    # Category pills are toggle buttons in a group, not a tablist without tabs.
+    assert 'role="tablist"' not in html
+    assert ':aria-pressed=' in html
+    # Live result count for assistive tech; format string arrives with single %.
+    assert 'aria-live="polite"' in html
+    assert 'Showing %(n)s of %(total)s questions' in html
+    assert '%%(n)s' not in html
+
+
+@pytest.mark.django_db
+def test_admin_faq_delete_uses_escaped_dialog_and_search():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+    from apps.core.models import FAQItem
+
+    item = FAQItem.objects.create(
+        category=FAQItem.CATEGORY_TECHNICAL,
+        question='Admin search target?',
+        answer='Visible on the public page.',
+        display_order=1,
+        is_active=True,
+    )
+    User = get_user_model()
+    admin_user = User.objects.create_user(
+        email='faq.ux@passmark.test',
+        password='Password@123',
+        first_name='Admin',
+        last_name='Ux',
+        role='admin',
+    )
+    c = Client()
+    c.force_login(admin_user)
+    html = c.get('/admin-tools/faq/').content.decode('utf-8')
+    # No inline native confirm() with unescaped translations.
+    assert "onsubmit=\"return confirm(" not in html
+    assert 'data-fq-delete' in html
+    assert 'AlDialog.confirm' in html
+    assert 'text-danger' not in html
+    assert 'id="fq-search"' in html
+    assert f'href="/faq/#q-{item.id}"' in html
