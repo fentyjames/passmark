@@ -206,10 +206,11 @@
 
 <script>
 function voucherStock() {
-  const initPrinted = new URLSearchParams(location.search).get('printed') || '';
+  const qp = new URLSearchParams(location.search);
+  const initPrinted = qp.get('printed') || '';
   return {
     rows: [], known: {}, vendors: [], summary: {}, selected: [], assignTo: '', mine: [],
-    filters: { q: '', printed: initPrinted, vendor: '', category: '' },
+    filters: { q: '', printed: initPrinted, vendor: qp.get('vendor') || '', category: '' },
     page: 1, pages: 1, loading: false, busy: false,
     async init() {
       await Promise.all([this.load(), this.loadSummary(), {% if can_print %}this.loadVendors(){% else %}this.loadMine(){% endif %}]);

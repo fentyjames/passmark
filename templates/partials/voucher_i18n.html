@@ -1,0 +1,13 @@
+{% load i18n %}{# Labels for static/js/al-voucher-actions.js (AlVoucher.send / receipt). #}
+<script id="al-voucher-i18n" type="application/json">{
+  "title": "{{ _('Send code to buyer')|escapejs }}",
+  "intro": "{{ _('The full voucher code is sent by SMS and/or email. Enter at least one.')|escapejs }}",
+  "phone": "{{ _('Buyer phone (SMS)')|escapejs }}",
+  "email": "{{ _('Buyer email (receipt attached)')|escapejs }}",
+  "send": "{{ _('Send code')|escapejs }}",
+  "cancel": "{{ _('Cancel')|escapejs }}",
+  "sending": "{{ _('Sending…')|escapejs }}",
+  "sent": "{{ _('Code sent')|escapejs }}",
+  "receipt": "{{ _('Receipt')|escapejs }}",
+  "states": {"queued": "{{ _('queued')|escapejs }}", "sent": "{{ _('sent')|escapejs }}", "failed": "{{ _('failed')|escapejs }}", "disabled": "{{ _('not set up')|escapejs }}", "skipped": "—"}
+}</script>

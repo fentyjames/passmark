@@ -131,6 +131,7 @@ def clean_sale_fields(
     sale_reference='',
     plan=None,
     code_type=ExamAccessCode.TYPE_LIMITED,
+    buyer_email='',
 ) -> dict:
     actor_is_sales = bool(
         actor is not None
@@ -160,6 +161,7 @@ def clean_sale_fields(
             'payment_method': '',
             'buyer_name': '',
             'buyer_phone': '',
+            'buyer_email': '',
             'sale_reference': '',
             'sold_by': None,
             'sold_at': None,
@@ -196,9 +198,11 @@ def clean_sale_fields(
             'payment_method': pm,
             'buyer_name': ' '.join(str(buyer_name or '').split())[:150],
             'buyer_phone': str(buyer_phone or '').strip()[:32],
+            'buyer_email': _clean_email(buyer_email),
             'sale_reference': str(sale_reference or '').strip()[:80],
             'sold_by': actor if getattr(actor, 'pk', None) else None,
             'sold_at': _now(),
+            'sale_receipt_number': new_receipt_number(),
         }
 
     return {
@@ -208,17 +212,34 @@ def clean_sale_fields(
         'payment_method': '',
         'buyer_name': '',
         'buyer_phone': '',
+        'buyer_email': '',
         'sale_reference': '',
         'sold_by': None,
         'sold_at': None,
     }
 
 
+def _clean_email(raw):
+    from django.core.validators import validate_email
+    v = str(raw or '').strip().lower()[:254]
+    if not v:
+        return ''
+    try:
+        validate_email(v)
+    except DjangoValidationError:
+        raise CodeError('invalid_buyer_email', field='buyer_email')
+    return v
+
+
+def new_receipt_number() -> str:
+    return f"PMV-{timezone.localtime():%Y%m%d}-{uuid.uuid4().hex[:8].upper()}"
+
+
 def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1, attempts_per_redemption=1,
                 valid_days=None, expires_at=None, code_category=None, code_type=None,
                 starts_at=None, plan=None, sale_status=None, sale_price=None,
                 sale_currency=None, payment_method=None, buyer_name='',
-                buyer_phone='', sale_reference='') -> dict:
+                buyer_phone='', sale_reference='', buyer_email='') -> dict:
     """Validate the rule and sales fields of a new code. If `plan` is linked, inherits its entitlements by default."""
     resolved_plan = None
     if plan not in (None, ''):
@@ -319,6 +340,7 @@ def clean_rules(*, actor=None, exam_types=None, subjects=None, max_redemptions=1
         sale_reference=sale_reference,
         plan=resolved_plan,
         code_type=typ,
+        buyer_email=buyer_email,
     )
 
     actor_is_sales = bool(
@@ -390,7 +412,8 @@ def create(actor, *, organization=None, label='', request=None, **rules):
         raise CodeError('expires_before_start', field='expires_at')
 
     from . import code_vault
-    is_stock = cleaned.get('sale_status') == ExamAccessCode.SALE_UNSOLD
+    # Stock and sold cards keep an encrypted copy (print later / send to buyer).
+    is_stock = cleaned.get('sale_status') in (ExamAccessCode.SALE_UNSOLD, ExamAccessCode.SALE_SOLD)
     for _i in range(20):
         plain = ''.join(secrets.choice(JOIN_ALPHABET) for _j in range(CODE_LENGTH))
         display_plain = display(plain)
@@ -645,6 +668,7 @@ def record_sale(
     sale_reference='',
     request=None,
     vendor=None,
+    buyer_email='',
 ):
     """Record the sale of an unsold access code (>= 2.00 SLE for Sierra Leone currency).
 
@@ -714,6 +738,7 @@ def record_sale(
             sale_reference=sale_reference,
             plan=row.plan,
             code_type=row.code_type,
+            buyer_email=buyer_email,
         )
         before = {
             'sale_status': row.sale_status,
@@ -758,6 +783,8 @@ def record_sale(
             'buyer_name': row.buyer_name,
             'buyer_phone': row.buyer_phone,
             'sale_reference': row.sale_reference,
+            'buyer_email': row.buyer_email,
+            'receipt': row.sale_receipt_number,
             'sold_by': str(row.sold_by_id) if row.sold_by_id else None,
             'vendor': str(row.vendor_id) if row.vendor_id else None,
             'commission_percent': str(row.commission_percent) if row.commission_percent is not None else None,

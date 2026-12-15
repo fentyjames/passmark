@@ -36,7 +36,7 @@ from .models import (EXAM_TYPES, ExamAccessCode, ExamDuration, ExamMock, ExamSes
                      InstitutionExamPolicy)
 from .services import access_codes, entitlements, exam_admin, purchases, visitors
 from .services.sessions import SessionSpec
-from .views import _err
+from .views import ERROR_MESSAGES, _err
 
 
 # ── Throttles (tolerant: no configured rate -> no throttling, as in dev) ──
@@ -572,6 +572,7 @@ class CodeSerializer(serializers.ModelSerializer):
     last_printed_by_name = serializers.SerializerMethodField()
     print_state = serializers.SerializerMethodField()
     reprintable = serializers.SerializerMethodField()
+    can_send = serializers.SerializerMethodField()
 
     class Meta:
         model = ExamAccessCode
@@ -587,6 +588,8 @@ class CodeSerializer(serializers.ModelSerializer):
             'vendor', 'vendor_name', 'vendor_assigned_at',
             'print_count', 'first_printed_at', 'last_printed_at', 'last_printed_by_name',
             'print_state', 'reprintable', 'commission_percent', 'commission_amount',
+            'buyer_email', 'sale_receipt_number', 'code_send_count', 'code_last_sent_at',
+            'code_last_sent_to', 'can_send',
         ]
         read_only_fields = fields
 
@@ -598,6 +601,11 @@ class CodeSerializer(serializers.ModelSerializer):
 
     def get_reprintable(self, obj):
         return bool(obj.code_ciphertext)
+
+    def get_can_send(self, obj):
+        from .services.code_delivery import MAX_SENDS
+        return bool(obj.sale_status == ExamAccessCode.SALE_SOLD and obj.code_ciphertext and not obj.revoked_at
+                    and obj.code_send_count < MAX_SENDS)
 
     def get_last_printed_by_name(self, obj):
         u = getattr(obj, 'last_printed_by', None)
@@ -643,6 +651,8 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 | Q(buyer_name__icontains=q)
                 | Q(buyer_phone__icontains=q)
                 | Q(sale_reference__icontains=q)
+                | Q(buyer_email__icontains=q)
+                | Q(sale_receipt_number__iexact=q)
             )
             exact = access_codes.find_by_plain(q)
             if exact is not None:
@@ -757,16 +767,20 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 buyer_name=d.get('buyer_name', ''),
                 buyer_phone=d.get('buyer_phone', ''),
                 sale_reference=d.get('sale_reference', ''),
+                buyer_email=d.get('buyer_email', ''),
             )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
 
         base_url = _public_base_for_request(request)
         redeem_url = code_exports.build_redeem_url(plain, base_url=base_url)
-        body = CodeSerializer(row, context={'request': request}).data
+        delivery = _send_if_asked(request, row, plain, base_url)
+        body = CodeSerializer(ExamAccessCode.objects.get(pk=row.pk), context={'request': request}).data
         body['code'] = plain
         body['redeem_url'] = redeem_url
         body['qr_data_uri'] = code_exports.qr_data_uri(redeem_url)
+        if delivery is not None:
+            body['delivery'] = delivery
         resp = Response(body, status=status.HTTP_201_CREATED)
         resp['Cache-Control'] = 'no-store'
         return resp
@@ -795,6 +809,12 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 return _err('invalid_date')
 
         exam_types, subjects = _extract_code_payload_lists(d)
+        if _wants_send(d):
+            try:
+                if int(count) > SEND_BATCH_MAX:
+                    return _err('too_many_to_send', 400, field='count')
+            except (TypeError, ValueError):
+                pass
 
         try:
             results = access_codes.bulk_create(
@@ -820,6 +840,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 buyer_name=d.get('buyer_name', ''),
                 buyer_phone=d.get('buyer_phone', ''),
                 sale_reference=d.get('sale_reference', ''),
+                buyer_email=d.get('buyer_email', ''),
             )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
@@ -829,9 +850,12 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         out = []
         for row, plain in results:
             redeem_url = code_exports.build_redeem_url(plain, base_url=base_url)
-            data = CodeSerializer(row, context={'request': request}).data
+            delivery = _send_if_asked(request, row, plain, base_url)
+            data = CodeSerializer(ExamAccessCode.objects.get(pk=row.pk), context={'request': request}).data
             data['code'] = plain
             data['redeem_url'] = redeem_url
+            if delivery is not None:
+                data['delivery'] = delivery
             if include_qr:
                 data['qr_data_uri'] = code_exports.qr_data_uri(redeem_url)
             out.append(data)
@@ -859,10 +883,15 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 sale_reference=d.get('sale_reference', ''),
                 request=request,
                 vendor=vendor,
+                buyer_email=d.get('buyer_email', ''),
             )
         except access_codes.CodeError as exc:
             return _err(exc.code, exc.http, field=exc.field)
-        return Response(CodeSerializer(row, context={'request': request}).data)
+        delivery = _send_if_asked(request, row, None, _public_base_for_request(request))
+        body = CodeSerializer(ExamAccessCode.objects.get(pk=row.pk), context={'request': request}).data
+        if delivery is not None:
+            body['delivery'] = delivery
+        return Response(body)
 
     @action(detail=False, methods=['post'], url_path='bulk-action', permission_classes=CODE_PERMS)
     def bulk_action(self, request):
@@ -902,6 +931,7 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                                 sale_reference=d.get('sale_reference', ''),
                                 request=request,
                                 vendor=vendor,
+                                buyer_email=d.get('buyer_email', ''),
                             )
                             updated += 1
                     if updated == 0:
@@ -1130,6 +1160,39 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             resp['X-Frame-Options'] = 'SAMEORIGIN'
         resp['Cache-Control'] = 'no-store'
         return resp
+
+    @action(detail=True, methods=['get'], permission_classes=CODE_PERMS)
+    def receipt(self, request, pk=None):
+        """GET codes/<id>/receipt/ (?inline=1): the PDF receipt of a sold code."""
+        from django.http import HttpResponse
+        from .services import code_delivery
+
+        row = self.get_object()
+        if row.sale_status != ExamAccessCode.SALE_SOLD:
+            return _err('code_not_sold', 400)
+        resp = HttpResponse(code_delivery.receipt_pdf(row, _public_base_for_request(request)),
+                            content_type='application/pdf')
+        disp = 'inline' if request.query_params.get('inline') == '1' else 'attachment'
+        resp['Content-Disposition'] = f'{disp}; filename="{code_delivery.receipt_filename(row)}"'
+        resp['X-Frame-Options'] = 'SAMEORIGIN'
+        resp['Cache-Control'] = 'private, no-store'
+        return resp
+
+    @action(detail=True, methods=['post'], permission_classes=CODE_PERMS)
+    def send(self, request, pk=None):
+        """POST codes/<id>/send/ {phone?, email?}: send a sold code to its buyer (SMS / email)."""
+        from .services import code_delivery
+
+        row = self.get_object()
+        try:
+            out = code_delivery.send_code(request.user, row, phone=request.data.get('phone', ''),
+                                          email=request.data.get('email', ''), request=request,
+                                          base_url=_public_base_for_request(request))
+        except access_codes.CodeError as exc:
+            return _err(exc.code, exc.http, field=exc.field)
+        body = CodeSerializer(ExamAccessCode.objects.get(pk=row.pk), context={'request': request}).data
+        body['delivery'] = out
+        return Response(body)
 
     @action(detail=False, methods=['post'], url_path='print-stock', permission_classes=ADMIN_PERMS)
     def print_stock(self, request):
@@ -1379,6 +1442,25 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 'subjects': g.subjects
             })
         return Response({'results': out})
+
+
+SEND_BATCH_MAX = 20
+
+
+def _wants_send(d):
+    return str(d.get('send_to_buyer', '')).lower() in ('1', 'true', 'yes')
+
+
+def _send_if_asked(request, row, plain, base_url):
+    """Send a just-sold code to its buyer when the form asked to. The sale
+    stands even when sending fails; the answer says what happened."""
+    if not _wants_send(request.data) or row.sale_status != ExamAccessCode.SALE_SOLD:
+        return None
+    from .services import code_delivery
+    try:
+        return code_delivery.send_code(request.user, row, plain=plain, request=request, base_url=base_url)
+    except access_codes.CodeError as exc:
+        return {'error': exc.code, 'detail': str(ERROR_MESSAGES.get(exc.code, exc.code))}
 
 
 def _in_stock(qs):

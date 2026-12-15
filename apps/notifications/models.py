@@ -168,6 +168,7 @@ class SmsMessage(models.Model):
         ('announcement', 'Announcement'),
         ('exam_alert', 'Exam & quiz alert'),
         ('study_nudge', 'Study recommendation'),
+        ('voucher', 'Voucher code'),
         ('test', 'Test message'),
     ]
 

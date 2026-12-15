@@ -336,3 +336,123 @@ def test_key_rotation_reencrypts_stock_codes(superadmin, settings):
     row = ExamAccessCode.objects.get(pk=made['id'])
     plains, skipped = code_vault.reveal_for_print([row])
     assert plains[row.pk] == made['code'] and not skipped
+
+
+# ── Receipts, sending codes to buyers, vendor sales page ───────────────────
+
+@pytest.fixture
+def mail_and_sms(settings):
+    settings.EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+    settings.SMS_BACKEND = 'console'
+    return settings
+
+
+def test_every_sale_gets_a_receipt_number_and_pdf(superadmin):
+    api = _api(superadmin)
+    made = _stock(api, 1)[0]
+    assert ExamAccessCode.objects.get(pk=made['id']).sale_receipt_number is None
+    assert api.get(f"{CODES}{made['id']}/receipt/").status_code == 400          # not sold yet
+    res = api.post(f"{CODES}{made['id']}/record-sale/", {'payment_method': 'cash', 'buyer_name': 'Isata',
+                                                          'buyer_email': 'ISATA@Example.test'}, format='json')
+    assert res.status_code == 200, res.content
+    assert res.data['sale_receipt_number'].startswith('PMV-') and res.data['buyer_email'] == 'isata@example.test'
+    pdf = api.get(f"{CODES}{made['id']}/receipt/", {'inline': '1'})
+    assert pdf.status_code == 200 and pdf['Content-Type'] == 'application/pdf'
+    assert pdf['Content-Disposition'].startswith('inline')
+    assert made['code'].encode() not in pdf.content
+    # directly sold codes get one too; receipt numbers are unique
+    sold = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited', 'sale_status': 'sold',
+                            'sale_price': '20.00', 'payment_method': 'orange_money'}, format='json')
+    assert sold.data['sale_receipt_number'] and sold.data['sale_receipt_number'] != res.data['sale_receipt_number']
+    assert api.post(f"{CODES}{_stock(api, 1)[0]['id']}/record-sale/",
+                    {'payment_method': 'cash', 'buyer_email': 'not-an-email'}, format='json').status_code == 400
+
+
+def test_record_sale_can_send_code_by_sms_and_email(superadmin, mail_and_sms):
+    from django.core import mail
+    from apps.notifications.models import SmsMessage
+    api = _api(superadmin)
+    made = _stock(api, 1)[0]
+    res = api.post(f"{CODES}{made['id']}/record-sale/", {
+        'payment_method': 'orange_money', 'buyer_name': 'Isata', 'buyer_phone': '076123456',
+        'buyer_email': 'isata@example.test', 'send_to_buyer': True}, format='json')
+    assert res.status_code == 200, res.content
+    assert res.data['delivery']['sms'] == 'queued' and res.data['delivery']['email'] == 'sent'
+    sent = [m for m in mail.outbox if 'voucher code' in m.subject]
+    assert len(sent) == 1 and made['code'] in sent[0].body
+    assert sent[0].attachments[0][0].startswith('passmark-receipt-PMV-')
+    msg = SmsMessage.objects.get(purpose='voucher')
+    assert msg.phone == '+23276123456'
+    assert made['code'] not in msg.body_preview                 # only the encrypted text holds it
+    row = ExamAccessCode.objects.get(pk=made['id'])
+    assert row.code_send_count == 1 and made['code'] not in row.code_last_sent_to
+    blob = json.dumps(list(AuditLog.objects.values()), default=str)
+    assert made['code'] not in blob and made['code'].replace('-', '') not in blob
+
+
+def test_resend_uses_encrypted_copy_and_is_capped(superadmin, mail_and_sms):
+    from django.core import mail
+    api = _api(superadmin)
+    # Sold straight away (paid by mobile money): the code can be sent again later
+    sold = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited', 'sale_status': 'sold',
+                            'sale_price': '20.00', 'payment_method': 'orange_money',
+                            'buyer_email': 'buyer@example.test', 'send_to_buyer': True}, format='json')
+    assert sold.status_code == 201 and sold.data['delivery']['email'] == 'sent'
+    assert sold.data['can_send'] is True
+    for _ in range(4):
+        assert api.post(f"{CODES}{sold.data['id']}/send/", {}, format='json').status_code == 200
+    sent = [m for m in mail.outbox if 'voucher code' in m.subject]
+    assert len(sent) == 5 and all(sold.data['code'] in m.body for m in sent)
+    res = api.post(f"{CODES}{sold.data['id']}/send/", {}, format='json')
+    assert res.status_code == 429 and res.json()['error_type'] == 'send_limit_reached'
+
+
+def test_send_needs_contact_and_working_channel(superadmin, settings):
+    settings.EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
+    api = _api(superadmin)
+    sold = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited', 'sale_status': 'sold',
+                            'sale_price': '20.00', 'payment_method': 'cash'}, format='json')
+    url = f"{CODES}{sold.data['id']}/send/"
+    assert api.post(url, {}, format='json').json()['error_type'] == 'buyer_contact_required'
+    assert api.post(url, {'phone': 'abc'}, format='json').json()['error_type'] == 'invalid_phone'
+    res = api.post(url, {'email': 'b@example.test'}, format='json')
+    assert res.status_code == 503 and res.json()['error_type'] == 'delivery_unavailable'
+    assert ExamAccessCode.objects.get(pk=sold.data['id']).code_send_count == 0
+    # complimentary codes keep no copy and cannot be sent
+    comp = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited'}, format='json')
+    assert api.post(f"{CODES}{comp.data['id']}/send/", {'email': 'b@example.test'},
+                    format='json').json()['error_type'] == 'code_not_sold'
+
+
+def test_vendor_account_can_send_and_get_receipts_for_its_own_sales_only(superadmin, mail_and_sms):
+    vendor, seller = _vendor_with_account(superadmin)
+    api = _api(superadmin)
+    mine, other = _stock(api, 1)[0], _stock(api, 1)[0]
+    api.post(CODES + 'assign-vendor/', {'code_ids': [mine['id']], 'vendor': str(vendor.pk)}, format='json')
+    api.post(f"{CODES}{other['id']}/record-sale/", {'payment_method': 'cash', 'buyer_email': 'x@example.test'},
+             format='json')
+    sapi = _api(seller)
+    res = sapi.post(f"{CODES}{mine['id']}/record-sale/", {'payment_method': 'cash', 'buyer_phone': '+23276111222',
+                                                          'send_to_buyer': True}, format='json')
+    assert res.data['delivery']['sms'] == 'queued'
+    assert sapi.get(f"{CODES}{mine['id']}/receipt/").status_code == 200
+    assert sapi.get(f"{CODES}{other['id']}/receipt/").status_code == 404
+    assert sapi.post(f"{CODES}{other['id']}/send/", {}, format='json').status_code == 404
+
+
+def test_vendor_sales_page_lists_the_codes_it_sold(superadmin, vendor):
+    api = _api(superadmin)
+    made = _stock(api, 2)
+    api.post(CODES + 'assign-vendor/', {'code_ids': [m['id'] for m in made], 'vendor': str(vendor.pk)},
+             format='json')
+    api.post(f"{CODES}{made[0]['id']}/record-sale/", {'payment_method': 'cash'}, format='json')
+    c = APIClient()
+    c.force_login(superadmin)
+    page = c.get(f'/admin-tools/vendors/{vendor.pk}/')
+    assert page.status_code == 200 and b'Bo Bookshop' in page.content and b'al-voucher-i18n' in page.content
+    sold = api.get(CODES, {'vendor': str(vendor.pk), 'sale_status': 'sold'}).json()['results']
+    assert [r['id'] for r in sold] == [made[0]['id']] and sold[0]['sale_receipt_number']
+    stock = api.get(CODES, {'vendor': str(vendor.pk), 'stock': '1'}).json()['results']
+    assert [r['id'] for r in stock] == [made[1]['id']]
+    import uuid
+    assert c.get(f'/admin-tools/vendors/{uuid.uuid4()}/').status_code == 404

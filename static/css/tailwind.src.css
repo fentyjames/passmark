@@ -4,3 +4,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Send-code dialog (static/js/al-voucher-actions.js) */
+.al-voucher-dlg { border: 1px solid var(--t-border2); border-radius: 14px; padding: 22px; width: min(30rem, 95vw); background: var(--t-surface); color: var(--t-text); }
+.al-voucher-dlg::backdrop { background: var(--t-scrim); }

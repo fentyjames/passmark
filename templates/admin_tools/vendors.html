@@ -55,7 +55,7 @@
           <template x-for="v in rows" :key="v.id">
             <tr class="border-b border-border last:border-0 align-top">
               <td class="px-4 py-3" data-label="{% trans 'Vendor' %}">
-                <span class="font-semibold" x-text="v.name"></span>
+                <a class="font-semibold text-primary hover:underline" :href="'/admin-tools/vendors/' + v.id + '/'" x-text="v.name"></a>
                 <span class="block text-xs text-muted" x-text="TYPES[v.vendor_type] || v.vendor_type"></span>
               </td>
               <td class="px-4 py-3" data-label="{% trans 'Contact person' %}">
@@ -81,6 +81,7 @@
               </td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap gap-1.5">
+                  <a class="al-btn al-btn-primary al-btn-sm" :href="'/admin-tools/vendors/' + v.id + '/'">{% trans "Sales & codes" %}</a>
                   <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openStatement(v)">{% trans "Statement" %}</button>
                   {% if can_edit %}
                   <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openForm(v)">{% trans "Edit" %}</button>

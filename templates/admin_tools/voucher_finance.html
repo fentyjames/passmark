@@ -12,6 +12,7 @@
 {% endblock %}
 
 {% block content %}
+{% include "partials/voucher_i18n.html" %}
 <div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="voucherFinance()">
   <header class="al-page-head">
     <div class="al-page-head__row">
@@ -127,7 +128,7 @@
                   :class="(g.balance || []).some(b => parseFloat(b.amount) > 0) ? 'text-amber' : 'text-green'"
                   x-text="g.id ? money(g.balance) : '—'"></td>
               <td class="px-4 py-3">
-                <a x-show="g.id" class="al-btn al-btn-secondary al-btn-sm" :href="'/admin-tools/vendors/?statement=' + g.id">{% trans "Statement" %}</a>
+                <a x-show="g.id" class="al-btn al-btn-secondary al-btn-sm" :href="'/admin-tools/vendors/' + g.id + '/'">{% trans "Sales & codes" %}</a>
               </td>
             </tr>
           </template>
@@ -193,6 +194,7 @@
               <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Vendor / seller" %}</th>
               <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Buyer" %}</th>
               <th class="px-4 py-3 font-semibold text-start">{% trans "Used" %}</th>
+              <th class="px-4 py-3"><span class="sr-only">{% trans "Actions" %}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -211,7 +213,8 @@
                   <span class="block text-xs text-muted" x-text="METHODS[c.payment_method] || ''"></span>
                 </td>
                 <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Vendor / seller' %}">
-                  <span x-text="c.vendor_name || '{{ _("Direct")|escapejs }}'"></span>
+                  <a x-show="c.vendor" class="text-primary hover:underline" :href="'/admin-tools/vendors/' + c.vendor + '/'" x-text="c.vendor_name"></a>
+                  <span x-show="!c.vendor">{% trans "Direct" %}</span>
                   <span class="block text-xs text-muted" x-text="c.sold_by_name || ''"></span>
                 </td>
                 <td class="px-4 py-3 al-col-lo" data-label="{% trans 'Buyer' %}">
@@ -221,6 +224,12 @@
                 <td class="px-4 py-3" data-label="{% trans 'Used' %}">
                   <span x-text="c.redemptions + ' / ' + (c.max_redemptions ?? '∞')"></span>
                   <button type="button" x-show="c.redemptions > 0" class="block text-xs text-primary underline mt-1" @click="showRedemptions(c)">{% trans "Who used it" %}</button>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1.5" x-show="c.sale_status === 'sold'">
+                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
+                    <button type="button" x-show="c.can_send" class="al-btn al-btn-ghost al-btn-sm" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% trans "Send code" %}</button>
+                  </div>
                 </td>
               </tr>
             </template>

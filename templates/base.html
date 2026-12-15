@@ -319,8 +319,8 @@
        beat the snapshot's base rules (.flex-col, .grid-cols-1, .hidden) instead of
        losing the cascade tie to them. Everything in the <style> below must still
        come after it (theme remaps, utility neutralisers). -->
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=37" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=37" /></noscript>
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=38" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=38" /></noscript>
   <style>
 
     /* Verbatim copy of static/css/mobile.css's :root fluid-type block (lines
@@ -2676,6 +2676,7 @@ generic capitalized fallback. {% endcomment %}
 <!-- Global inline media viewer -->
 {% include "partials/media_viewer.html" %}
 <script defer src="/static/js/al_media_viewer.js?v=5"></script>
+<script defer src="/static/js/al-voucher-actions.js?v=1"></script>
 
 {% if not request.GET.embed %}
 <!-- Focus mode exit -->

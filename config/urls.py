@@ -117,6 +117,7 @@ urlpatterns = [
     path('admin-tools/billing/', billing_views.admin_billing_page, name='admin-billing'),
     path('admin-tools/billing/gateways/', billing_views.admin_gateways_page, name='admin-billing-gateways'),
     path('admin-tools/vendors/', billing_views.admin_vendors_page, name='admin-vendors'),
+    path('admin-tools/vendors/<uuid:vendor_id>/', billing_views.admin_vendor_detail_page, name='admin-vendor-detail'),
     path('admin-tools/finance/vouchers/', billing_views.admin_voucher_finance_page, name='admin-voucher-finance'),
     path('admin-tools/users/', role_page('admin_tools/users.html', ['admin', 'superadmin', 'auditor']), name='admin-users'),
     path('admin-tools/users/<uuid:user_id>/', role_page('admin_tools/user_detail.html', ['admin', 'superadmin', 'auditor']), name='admin-user-detail'),

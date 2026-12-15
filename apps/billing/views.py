@@ -337,6 +337,16 @@ def admin_vendors_page(request):
 
 
 @role_required(allowed_roles=['admin', 'superadmin'])
+def admin_vendor_detail_page(request, vendor_id):
+    """/admin-tools/vendors/<id>/: one vendor's sales, the codes it sold, its stock and payments."""
+    from apps.accounts.permissions import is_platform_staff
+    from .models import CodeVendor
+    vendor = get_object_or_404(CodeVendor, pk=vendor_id)
+    return render(request, 'admin_tools/vendor_detail.html', {
+        'vendor': vendor, 'can_edit': is_platform_staff(request.user)})
+
+
+@role_required(allowed_roles=['admin', 'superadmin'])
 def admin_voucher_finance_page(request):
     """/admin-tools/finance/vouchers/: what has been sold, used, and is still in stock."""
     return render(request, 'admin_tools/voucher_finance.html')

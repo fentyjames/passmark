@@ -560,6 +560,18 @@ first. Reason codes: `visitor_not_verified`, `practice_needs_sign_in`, `free_use
   vendor's rate on the day of the sale; migration `exambank/0015` backfilled earlier vendor sales at
   the then-current rate), net owed, remitted and
   balance; the finance overview's `by_vendor` rows carry the all-time balance.
+- **Receipts and sending codes to buyers** (2026-12-15, `services/code_delivery.py`): every sale
+  gets `sale_receipt_number` (`PMV-YYYYMMDD-XXXXXXXX`; migration `exambank/0016` backfilled older
+  sales) and `GET codes/<id>/receipt/` (`?inline=1`) renders a branded A4 receipt with the code
+  masked. Sold codes now keep the encrypted copy too (same wipe rules as stock), so
+  `POST codes/<id>/send/ {phone?, email?}` -- and `send_to_buyer: true` on create / bulk-create
+  (max 20) / record-sale -- can send the code to a buyer who paid by mobile money, transfer or phone:
+  SMS through the queue (purpose `voucher`, text encrypted at rest, masked preview) and/or email with
+  the receipt attached (`mailer.send_with_attachments`). At most 5 sends per code
+  (`send_limit_reached`); the sale stands when sending fails; audit `EXAM_CODE_SENT` holds the hint
+  and masked contacts only. Front-end: `static/js/al-voucher-actions.js` (`AlVoucher.receipt/send`,
+  labels from `partials/voucher_i18n.html`). Vendor sales page: `/admin-tools/vendors/<id>/`
+  (statement, codes sold with receipt / send, cards in stock, payments).
 - **Purchases** (`services/purchases.py`): `FeeAccount(kind='exam')` (platform revenue:
   only platform-level finance users see it) + one charge of `exam_price`. Pay via the normal
   self-report on `/my/finance/`; `finance.services.verify_payment` calls `purchases.on_paid`

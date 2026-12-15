@@ -57,6 +57,7 @@
 {% endblock %}
 
 {% block content %}
+{% include "partials/voucher_i18n.html" %}
 {# json_script escapes <, >, & so an admin-authored plan name can't close the tag (XSS). #}
 {{ plans|json_script:"xc-plans-data" }}
 <div x-data="accessCodeManager()" class="xc-page" data-testid="superadmin-access-codes">
@@ -237,7 +238,9 @@
                 </div>
               </td>
               <td data-label="{% trans 'Buyer / Seller' %}">
-                <div class="text-xs font-medium text-text" x-text="c.buyer_name || c.buyer_phone || '—'"></div>
+                <div class="text-xs font-medium text-text" x-text="c.buyer_name || c.buyer_phone || c.buyer_email || '—'"></div>
+                <div class="text-[11px] text-muted font-mono" x-show="c.sale_receipt_number" x-text="c.sale_receipt_number"></div>
+                <div class="text-[11px] text-muted" x-show="c.vendor_name" x-text="'{{ _("Vendor:")|escapejs }} ' + c.vendor_name"></div>
                 <div class="text-[11px] text-muted" x-show="c.sold_by_name" x-text="'By ' + (c.sold_by_name || '')"></div>
                 <div class="text-[11px] text-muted" x-show="c.sale_reference" x-text="'Ref: ' + c.sale_reference"></div>
               </td>
@@ -255,6 +258,12 @@
                     <button type="button" class="al-btn al-btn-primary al-btn-sm text-xs" @click="openRecordSaleModal(c)">
                       {% trans "Record Sale" %}
                     </button>
+                  </template>
+                  <template x-if="c.sale_status === 'sold'">
+                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
+                  </template>
+                  <template x-if="c.can_send">
+                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% trans "Send code" %}</button>
                   </template>
                   <template x-if="revealedCodes[c.id]">
                     <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="downloadNew('pdf', 'single', [revealedCodes[c.id].code])" title="{% trans 'Print single complimentary card PDF (85×55 mm)' %}">
@@ -406,6 +415,14 @@
               <label class="al-field__label" for="xg-sref">{% trans "Receipt / Mobile Ref (optional)" %}</label>
               <input id="xg-sref" type="text" class="al-field__control" placeholder="e.g. OM-284910" x-model="draft.sale_reference">
             </div>
+            <div class="al-field sm:col-span-2" style="margin:0">
+              <label class="al-field__label" for="xg-bemail">{% trans "Buyer Email (optional)" %}</label>
+              <input id="xg-bemail" type="email" class="al-field__control" placeholder="buyer@example.com" x-model="draft.buyer_email">
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm self-end pb-2">
+              <input type="checkbox" x-model="draft.send_to_buyer" :disabled="!draft.buyer_phone && !draft.buyer_email">
+              {% trans "Send the code to the buyer by SMS / email" %}
+            </label>
           </div>
         </div>
 
@@ -542,6 +559,14 @@
           <input id="xs-ref" type="text" class="al-field__control" x-model="saleDraft.sale_reference">
         </div>
       </div>
+      <div class="al-field" style="margin:0">
+        <label class="al-field__label" for="xs-email">{% trans "Buyer Email" %}</label>
+        <input id="xs-email" type="email" class="al-field__control" x-model="saleDraft.buyer_email" placeholder="buyer@example.com">
+      </div>
+      <label class="inline-flex items-center gap-2 text-sm" x-show="saleTargetId">
+        <input type="checkbox" x-model="saleDraft.send_to_buyer" :disabled="!saleDraft.buyer_phone && !saleDraft.buyer_email">
+        {% trans "Send the code to the buyer by SMS / email (for buyers who paid by mobile money, transfer or phone)" %}
+      </label>
       <p x-show="saleError" x-cloak class="text-xs font-semibold text-error" x-text="saleError" role="alert"></p>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closeModal('xc-sale-modal')">{% trans "Cancel" %}</button>
@@ -556,6 +581,7 @@
       <div>
         <h3 id="xc-new-title" class="text-lg font-bold text-text" x-text="newCodesTitle()"></h3>
         <p class="text-xs text-muted">{% trans "Print as a single complimentary card (85 × 55 mm PDF) or multi-card A4 sheet, or share directly. Plaintext codes are shown once for security." %}</p>
+        <p x-show="deliveryNotice" class="text-xs font-semibold text-text mt-1" role="status" x-text="deliveryNotice"></p>
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="downloadNew('pdf', 'single')" :disabled="newBusy">
@@ -796,6 +822,8 @@ function accessCodeManager() {
       payment_method: 'cash',
       buyer_name: '',
       buyer_phone: '',
+      buyer_email: '',
+      send_to_buyer: true,
       sale_reference: '',
       code_category: 'exam',
       code_type: 'limited',
@@ -816,8 +844,11 @@ function accessCodeManager() {
     saleSaving: false,
     saleError: '',
     vendors: [],
+    deliveryNotice: '',
     saleDraft: {
       vendor: '',
+      buyer_email: '',
+      send_to_buyer: true,
       sale_currency: 'SLE',
       sale_price: '2.00',
       payment_method: 'cash',
@@ -1031,6 +1062,9 @@ function accessCodeManager() {
           payment_method: effSaleStatus === 'sold' ? this.draft.payment_method : '',
           buyer_name: this.draft.buyer_name,
           buyer_phone: this.draft.buyer_phone,
+          buyer_email: this.draft.buyer_email,
+          send_to_buyer: this.draft.sale_status === 'sold' && this.draft.send_to_buyer
+            && !!(this.draft.buyer_phone || this.draft.buyer_email),
           sale_reference: this.draft.sale_reference,
           code_category: this.draft.code_category,
           code_type: effCodeType,
@@ -1058,6 +1092,7 @@ function accessCodeManager() {
         }
         const made = Array.isArray(body.codes) ? body.codes : [body];
         this.newCodes = made.filter(c => c.code);
+        this.deliveryNotice = this.describeDelivery(made);
         this.newCodes.forEach(n => { this.revealedCodes[n.id] = n; });
         this.closeModal('xc-gen-modal');
         await this.loadCodes(1);
@@ -1075,6 +1110,8 @@ function accessCodeManager() {
       this.saleTargetId = codeRow ? codeRow.id : null;
       this.saleDraft = {
         vendor: (codeRow && codeRow.vendor) || '',
+        buyer_email: '',
+        send_to_buyer: true,
         sale_currency: (codeRow && codeRow.sale_currency) || 'SLE',
         sale_price: (codeRow && codeRow.sale_price) || '2.00',
         payment_method: 'cash',
@@ -1110,11 +1147,27 @@ function accessCodeManager() {
         this.closeModal('xc-sale-modal');
         await this.loadCodes(this.page);
         await this.loadAnalytics();
+        if (this.saleTargetId && data.id) {
+          const notice = this.describeDelivery([data]);
+          AlDialog.success('{{ _("Sale recorded")|escapejs }}',
+            '{{ _("Receipt")|escapejs }} ' + (data.sale_receipt_number || '') + (notice ? ' · ' + notice : ''));
+        }
       } catch {
         this.saleError = '{{ _("Network error while recording sale.")|escapejs }}';
       } finally {
         this.saleSaving = false;
       }
+    },
+
+    describeDelivery(rows) {
+      const parts = [];
+      (rows || []).forEach(r => {
+        const d = r && r.delivery;
+        if (!d) return;
+        if (d.error) parts.push('{{ _("Code not sent:")|escapejs }} ' + (d.detail || d.error));
+        else parts.push('{{ _("Code sent to")|escapejs }} ' + (d.sent_to || '—'));
+      });
+      return Array.from(new Set(parts)).join(' · ');
     },
 
     newCodesTitle() {
