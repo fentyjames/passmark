@@ -12,6 +12,44 @@
   <link rel="stylesheet" href="/static/css/al-dialog.css?v=2" />
   <style>
     .pm-pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    /* Vendor marquee: pauses on hover / keyboard focus; a plain scroller under reduced motion. */
+    .pm-vendor-marquee { position: relative; overflow: hidden; padding: 6px 0 10px;
+      -webkit-mask-image: linear-gradient(90deg, transparent, var(--t-text) 6%, var(--t-text) 94%, transparent);
+              mask-image: linear-gradient(90deg, transparent, var(--t-text) 6%, var(--t-text) 94%, transparent); }
+    .pm-vendor-track { display: flex; gap: 16px; width: max-content; list-style: none; margin: 0; padding: 0; padding-inline-end: 16px;
+      animation: pm-vendor-scroll var(--pm-marquee-duration, 40s) linear infinite; }
+    .pm-vendor-marquee:hover .pm-vendor-track,
+    .pm-vendor-marquee:focus-within .pm-vendor-track { animation-play-state: paused; }
+    [dir="rtl"] .pm-vendor-track { animation-direction: reverse; }
+    @keyframes pm-vendor-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .pm-vendor-card { flex: 0 0 248px; display: flex; align-items: center; gap: 12px; text-align: start;
+      padding: 14px 16px; border-radius: var(--r-card, 8px); background: var(--t-surface);
+      border: 1px solid var(--t-border); color: var(--t-text); cursor: pointer;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .pm-vendor-card:hover, .pm-vendor-card:focus-visible { transform: translateY(-3px);
+      border-color: var(--t-primary); box-shadow: 0 10px 24px var(--t-scrim); outline: none; }
+    .pm-vendor-card:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 2px; }
+    .pm-vendor-logo { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 12px; object-fit: cover; object-position: center;
+      background: var(--t-surf2); border: 1px solid var(--t-border); display: grid; place-items: center;
+      font-weight: 800; font-size: 1.2rem; color: var(--t-primary); }
+    .pm-vendor-name { font-weight: 800; font-size: .95rem; line-height: 1.25; }
+    .pm-vendor-meta { font-size: .78rem; color: var(--t-muted2); margin-top: 2px; }
+    .pm-vendor-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: 90vh; overflow: auto;
+      border: 1px solid var(--t-border2); border-radius: 14px; padding: 22px;
+      width: min(30rem, 94vw); background: var(--t-surface); color: var(--t-text);
+      box-shadow: 0 24px 60px rgba(8,16,40,0.45); }
+    /* ::backdrop does not inherit custom properties in every browser: fixed scrim. */
+    .pm-vendor-dlg::backdrop { background: rgba(8,16,40,0.6); backdrop-filter: blur(2px); }
+    .pm-vendor-dl { display: grid; grid-template-columns: 8.5rem 1fr; gap: 6px 12px; font-size: .88rem; margin: 14px 0; }
+    .pm-vendor-dl dt { color: var(--t-muted2); font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) {
+      .pm-vendor-marquee { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+      .pm-vendor-track { animation: none; }
+      .pm-vendor-card { transition: none; }
+      .pm-vendor-card:hover { transform: none; }
+    }
+    html[data-motion="reduce"] .pm-vendor-marquee { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+    html[data-motion="reduce"] .pm-vendor-track { animation: none; }
     .pm-country-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
       border-radius: 999px; font-size: 0.78rem; font-weight: 700;
@@ -307,6 +345,83 @@
     </div>
   </section>
 
+  {% if vendors %}
+  <!-- Where to buy voucher cards: approved vendors -->
+  <section class="section" id="vendors" x-data="vendorMarquee()" aria-labelledby="vendors-title">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="section-label">{% trans "Buy a Voucher Card" %}</p>
+          <h2 class="section-title" id="vendors-title">{% trans "Approved PassMark Online Vendors Near You" %}</h2>
+          <p class="section-sub">{% trans "Pay cash or mobile money at a shop or agent, get your 10-character code, then redeem it here. Select a vendor for directions and contacts." %}</p>
+        </div>
+        <a href="/vendors/" class="al-btn al-btn-secondary">{% trans "See all vendors" %}</a>
+      </div>
+      {{ vendors|json_script:"pm-vendors-data" }}
+      <div class="pm-vendor-marquee" style="--pm-marquee-duration: {% widthratio vendor_lap|length 1 5 %}s;">
+        <ul class="pm-vendor-track" role="list">
+          {% for copy in "ab" %}
+          {% for v in vendor_lap %}
+          <li{% if copy == "b" or forloop.counter > vendors|length %} aria-hidden="true"{% endif %}>
+            <button type="button" class="pm-vendor-card" @click="open('{{ v.id }}')"
+                    {% if copy == "b" or forloop.counter > vendors|length %}tabindex="-1"{% else %}aria-haspopup="dialog"{% endif %}>
+              {% if v.logo_url %}
+              <img class="pm-vendor-logo" src="{{ v.logo_url }}" alt="" width="52" height="52" loading="lazy">
+              {% else %}
+              <span class="pm-vendor-logo" aria-hidden="true">{{ v.name|slice:":1"|upper }}</span>
+              {% endif %}
+              <span>
+                <span class="pm-vendor-name">{{ v.name }}</span>
+                <span class="pm-vendor-meta" style="display:block;">{{ v.vendor_type_label }}{% if v.city %} · {{ v.city }}{% endif %}</span>
+              </span>
+            </button>
+          </li>
+          {% endfor %}
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <dialog class="pm-vendor-dlg" x-ref="dlg" aria-labelledby="pm-vendor-dlg-title" @close="v = null">
+      <template x-if="v">
+        <div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <template x-if="v.logo_url"><img class="pm-vendor-logo" :src="v.logo_url" alt="" width="52" height="52"></template>
+            <template x-if="!v.logo_url"><span class="pm-vendor-logo" aria-hidden="true" x-text="v.name.charAt(0).toUpperCase()"></span></template>
+            <div>
+              <h3 id="pm-vendor-dlg-title" style="font-size:1.15rem;font-weight:800;" x-text="v.name"></h3>
+              <p class="pm-vendor-meta" x-text="v.vendor_type_label"></p>
+            </div>
+          </div>
+          <dl class="pm-vendor-dl">
+            <dt>{% trans "Address" %}</dt><dd x-text="[v.address, v.city, v.region].filter(Boolean).join(', ')"></dd>
+            <template x-if="v.landmark"><dt>{% trans "Directions" %}</dt></template>
+            <template x-if="v.landmark"><dd x-text="v.landmark"></dd></template>
+            <template x-if="v.opening_hours"><dt>{% trans "Opening hours" %}</dt></template>
+            <template x-if="v.opening_hours"><dd x-text="v.opening_hours"></dd></template>
+            <dt>{% trans "Phone" %}</dt><dd x-text="[v.phone, v.alt_phone].filter(Boolean).join(' · ')"></dd>
+            <template x-if="v.email"><dt>{% trans "Email" %}</dt></template>
+            <template x-if="v.email"><dd x-text="v.email" style="word-break:break-all;"></dd></template>
+            <template x-if="(v.payment_methods || []).length"><dt>{% trans "Pay with" %}</dt></template>
+            <template x-if="(v.payment_methods || []).length"><dd x-text="v.payment_methods.map(m => METHODS[m] || m).join(', ')"></dd></template>
+          </dl>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <a class="al-btn al-btn-primary al-btn-sm" :href="'tel:' + v.phone">{% trans "Call" %}</a>
+            <template x-if="v.whatsapp">
+              <a class="al-btn al-btn-secondary al-btn-sm" :href="'https://wa.me/' + v.whatsapp.replace(/[^0-9]/g, '')" target="_blank" rel="noopener">WhatsApp</a>
+            </template>
+            <template x-if="v.email">
+              <a class="al-btn al-btn-secondary al-btn-sm" :href="'mailto:' + v.email">{% trans "Email" %}</a>
+            </template>
+            <a class="al-btn al-btn-ghost al-btn-sm" href="#redeem" @click="$refs.dlg.close()">{% trans "I have a code" %}</a>
+            <button type="button" class="al-btn al-btn-ghost al-btn-sm" style="margin-inline-start:auto;" @click="$refs.dlg.close()">{% trans "Close" %}</button>
+          </div>
+        </div>
+      </template>
+    </dialog>
+  </section>
+  {% endif %}
+
   <!-- Flexible Subscriptions, Attempt Packs & Multi-Gateway Payments -->
   <section class="section alt" id="pricing-preview" x-data="{ cur: 'ALL' }">
     <div class="container">
@@ -377,6 +492,21 @@
 {% include "partials/public_footer.html" %}
 {% if hero.slides %}<script defer src="/static/js/hero-carousel.js?v=2"></script>{% endif %}
 <script defer src="/static/js/al-dialog.js?v=7"></script>
+<script>
+function vendorMarquee() {
+  const el = document.getElementById('pm-vendors-data');
+  const list = el ? JSON.parse(el.textContent) : [];
+  return {
+    METHODS: { cash: '{{ _("Cash")|escapejs }}', orange_money: 'Orange Money', afrimoney: 'Afrimoney',
+               bank_transfer: '{{ _("Bank transfer")|escapejs }}', pos: '{{ _("POS / Card")|escapejs }}' },
+    v: null,
+    open(id) {
+      this.v = list.find(x => x.id === id) || null;
+      if (this.v) this.$nextTick(() => this.$refs.dlg.showModal());
+    },
+  };
+}
+</script>
 <script defer src="/static/vendor/alpinejs-3.17.5.min.js"></script>
 </body>
 </html>

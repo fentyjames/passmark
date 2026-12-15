@@ -572,6 +572,15 @@ first. Reason codes: `visitor_not_verified`, `practice_needs_sign_in`, `free_use
   and masked contacts only. Front-end: `static/js/al-voucher-actions.js` (`AlVoucher.receipt/send`,
   labels from `partials/voucher_i18n.html`). Vendor sales page: `/admin-tools/vendors/<id>/`
   (statement, codes sold with receipt / send, cards in stock, payments).
+- **Vendor logos, home page vendors, dashboard** (2026-12-15): `CodeVendor.logo` (migration
+  `billing/0004`); `POST/DELETE vendors/<id>/logo/` (platform staff) checks the file with Pillow
+  (JPEG/PNG/WEBP, 2 MB) and stores a fresh WebP (short side 256 px, long side at most 768), deleting the old file; every logo frame is square and uses `object-fit: cover`. The home page shows
+  active, public vendors in a marquee above "Subscriptions & Attempt Packs" (`#vendors`): it pauses
+  on hover / focus, stops under reduced motion, and a click opens a dialog with address, hours,
+  contacts and payment methods (`vendors.public_payload`, the same fields as `/vendors/`). The
+  dashboard gains "Voucher Cards, Sales & Vendors" for admins (stock, unprinted, sold, used, month
+  sales, top vendors with balances owed) and a "my vendor" panel (commission, balance) for vendor
+  sales accounts.
 - **Purchases** (`services/purchases.py`): `FeeAccount(kind='exam')` (platform revenue:
   only platform-level finance users see it) + one charge of `exam_price`. Pay via the normal
   self-report on `/my/finance/`; `finance.services.verify_payment` calls `purchases.on_paid`

@@ -7,6 +7,8 @@
 <style>
   .vx-dlg { border: 1px solid var(--t-border2); border-radius: 14px; padding: 22px; max-width: min(48rem, 95vw); width: 100%; background: var(--t-surface); color: var(--t-text); }
   .vx-dlg::backdrop { background: var(--t-scrim); }
+  .vx-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; object-position: center; background: var(--t-surf2); border: 1px solid var(--t-border); }
+  .vx-logo--lg { width: 64px; height: 64px; border-radius: 12px; }
   .vx-bar { display: inline-block; height: 8px; border-radius: 9999px; background: var(--t-primary); }
 </style>
 {% endblock %}
@@ -55,6 +57,7 @@
           <template x-for="v in rows" :key="v.id">
             <tr class="border-b border-border last:border-0 align-top">
               <td class="px-4 py-3" data-label="{% trans 'Vendor' %}">
+                <img x-show="v.logo_url" :src="v.logo_url" alt="" class="vx-logo float-start me-2" width="36" height="36" loading="lazy">
                 <a class="font-semibold text-primary hover:underline" :href="'/admin-tools/vendors/' + v.id + '/'" x-text="v.name"></a>
                 <span class="block text-xs text-muted" x-text="TYPES[v.vendor_type] || v.vendor_type"></span>
               </td>
@@ -113,6 +116,19 @@
           <select id="vn-type" x-model="form.vendor_type" class="al-field__control">
             <template x-for="(label, key) in TYPES" :key="key"><option :value="key" x-text="label"></option></template>
           </select>
+        </div>
+        <div class="al-field sm:col-span-2">
+          <span class="al-field__label">{% trans "Logo" %}</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <img x-show="logoPreview || form.logo_url" :src="logoPreview || form.logo_url" alt="" class="vx-logo vx-logo--lg" width="64" height="64">
+            <label class="al-btn al-btn-secondary al-btn-sm cursor-pointer">
+              <span x-text="(logoPreview || form.logo_url) ? '{{ _("Change logo")|escapejs }}' : '{{ _("Upload logo")|escapejs }}'"></span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="pickLogo($event)">
+            </label>
+            <button type="button" x-show="form.id && form.logo_url && !logoPreview" class="al-btn al-btn-ghost al-btn-sm" @click="removeLogo()">{% trans "Remove logo" %}</button>
+            <span class="text-xs text-muted">{% trans "JPEG, PNG or WEBP, up to 2 MB. It fills a square frame, so the middle is shown and the edges may be trimmed." %}</span>
+          </div>
+          <p class="text-xs text-error" x-show="errors.logo" x-text="errors.logo"></p>
         </div>
         <div class="al-field">
           <label class="al-field__label" for="vn-reg">{% trans "Business registration no." %}</label>
@@ -345,7 +361,7 @@ function vendorConsole(canEdit) {
     },
     METHODS: { cash: '{{ _("Cash")|escapejs }}', orange_money: 'Orange Money', afrimoney: 'Afrimoney',
                bank_transfer: '{{ _("Bank transfer")|escapejs }}', pos: '{{ _("POS / Card")|escapejs }}' },
-    rows: [], q: '', loading: false, saving: false, form: blank(), errors: {},
+    rows: [], q: '', loading: false, saving: false, form: blank(), errors: {}, logoFile: null, logoPreview: '',
     st: null, stVendor: null, stFrom: '', stTo: '', remits: [],
     rm: { amount: '', currency: 'SLE', method: 'cash', reference: '' },
     async init() {
@@ -413,8 +429,37 @@ function vendorConsole(canEdit) {
       const d = await res.json();
       this.rows = d.results || d || [];
     },
+    pickLogo(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      this.errors.logo = '';
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) { this.errors.logo = '{{ _("The logo must be 2 MB or smaller.")|escapejs }}'; return; }
+      if (this.logoPreview) URL.revokeObjectURL(this.logoPreview);
+      this.logoFile = f;
+      this.logoPreview = URL.createObjectURL(f);
+    },
+    async uploadLogo(id) {
+      const fd = new FormData();
+      fd.append('logo', this.logoFile);
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + id + '/logo/', { method: 'POST', body: fd });
+      if (!res || !res.ok) {
+        const body = res ? await res.json().catch(() => ({})) : {};
+        this.errors.logo = body.detail || '{{ _("The logo could not be uploaded.")|escapejs }}';
+        return false;
+      }
+      return true;
+    },
+    async removeLogo() {
+      const res = await Auth.apiFetch('/api/v1/billing/vendors/' + this.form.id + '/logo/', { method: 'DELETE' });
+      if (!res || !res.ok) return AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      this.form.logo_url = null;
+      await this.load();
+    },
     openForm(v) {
       this.errors = {};
+      if (this.logoPreview) URL.revokeObjectURL(this.logoPreview);
+      this.logoFile = null; this.logoPreview = '';
       this.form = v ? Object.assign(blank(), JSON.parse(JSON.stringify(v))) : blank();
       this.form.account_emails_text = v ? (v.accounts || []).map(a => a.email).join(', ') : '';
       document.getElementById('vn-form').showModal();
@@ -436,6 +481,11 @@ function vendorConsole(canEdit) {
           Object.keys(errs).forEach(k => { this.errors[k] = Array.isArray(errs[k]) ? errs[k][0] : errs[k]; });
           if (!Object.keys(this.errors).length) AlDialog.apiError(body);
           return;
+        }
+        const saved = await res.json();
+        if (this.logoFile) {
+          this.form.id = saved.id;
+          if (!(await this.uploadLogo(saved.id))) { await this.load(); return; }
         }
         this.closeForm();
         await this.load();

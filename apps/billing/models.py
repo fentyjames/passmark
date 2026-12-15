@@ -304,6 +304,8 @@ class CodeVendor(models.Model):
     is_active = models.BooleanField(default=True)
     show_publicly = models.BooleanField(default=True,
                                         help_text=_('List on the public "Where to buy" page'))
+    # 256 px WebP re-encoded from the upload (apps.billing.vendors.save_logo).
+    logo = models.ImageField(upload_to='vendors/logos/', blank=True, default='')
     users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='code_vendors',
                                    help_text=_('Sales-role accounts that sell for this vendor'))
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

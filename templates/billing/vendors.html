@@ -38,9 +38,13 @@
   <ul class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
     <template x-for="v in rows" :key="v.id">
       <li class="bg-surface border border-border rounded-2xl p-5 space-y-2">
-        <div>
-          <h2 class="text-base font-bold text-text" x-text="v.name"></h2>
-          <p class="text-xs text-muted" x-text="v.vendor_type_label"></p>
+        <div class="flex items-center gap-3">
+          <img x-show="v.logo_url" :src="v.logo_url" alt="" width="48" height="48" loading="lazy"
+               class="rounded-xl border border-border bg-surf2" style="width:48px;height:48px;object-fit:cover;object-position:center;">
+          <div>
+            <h2 class="text-base font-bold text-text" x-text="v.name"></h2>
+            <p class="text-xs text-muted" x-text="v.vendor_type_label"></p>
+          </div>
         </div>
         <p class="text-sm text-text">
           <span x-text="v.address"></span>

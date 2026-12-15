@@ -24,6 +24,68 @@ from apps.accounts.permissions import IsAdminOrAbove, IsPlatformStaff
 from .models import CodeVendor, VendorRemittance
 
 PAYMENT_METHODS = ('cash', 'orange_money', 'afrimoney', 'bank_transfer', 'pos')
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+LOGO_SIZE = 256        # short side: logos fill (cover) square frames, so this keeps them sharp
+LOGO_MAX_SIDE = 768    # long side cap for very wide / tall pictures
+LOGO_FORMATS = {'JPEG', 'PNG', 'WEBP'}
+
+
+def logo_url(vendor):
+    try:
+        return vendor.logo.url if vendor.logo else None
+    except ValueError:
+        return None
+
+
+def save_logo(vendor, upload):
+    """Validate an uploaded logo and store a fresh WebP copy (short side up to 256 px).
+
+    Pillow must decode it as JPEG / PNG / WEBP (SVG and anything renamed is
+    refused); re-encoding drops metadata and anything hidden in the file.
+    """
+    import io
+    import uuid as _uuid
+
+    from django.core.exceptions import ValidationError
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps
+
+    if not upload:
+        raise ValidationError('Choose a picture.')
+    if (getattr(upload, 'size', 0) or 0) > LOGO_MAX_BYTES:
+        raise ValidationError('The logo must be 2 MB or smaller.')
+    data = upload.read()
+    try:
+        Image.open(io.BytesIO(data)).verify()
+        img = Image.open(io.BytesIO(data))
+        fmt = (img.format or '').upper()
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        raise ValidationError('This file is not a readable picture.')
+    if fmt not in LOGO_FORMATS:
+        raise ValidationError('Use a JPEG, PNG or WEBP picture.')
+    img = img.convert('RGBA')
+    w, h = img.size
+    scale = min(1.0, LOGO_SIZE / min(w, h), LOGO_MAX_SIDE / max(w, h))
+    if scale < 1.0:
+        img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, 'WEBP', quality=85, method=4)
+    old = vendor.logo.name if vendor.logo else ''
+    vendor.logo.save(f'{vendor.pk}-{_uuid.uuid4().hex[:8]}.webp', ContentFile(out.getvalue()), save=False)
+    vendor.save(update_fields=['logo', 'updated_at'])
+    if old:
+        vendor.logo.storage.delete(old)
+    return vendor
+
+
+def remove_logo(vendor):
+    if vendor.logo:
+        name = vendor.logo.name
+        vendor.logo = ''
+        vendor.save(update_fields=['logo', 'updated_at'])
+        vendor.logo.storage.delete(name)
+    return vendor
 PHONE_RE = re.compile(r'^\+?[0-9 ()\-]{6,20}$')
 AUDIT_FIELDS = ('name', 'vendor_type', 'contact_person', 'phone', 'email', 'address', 'city',
                 'region', 'country', 'commission_percent', 'is_active', 'show_publicly')
@@ -33,6 +95,7 @@ class CodeVendorSerializer(serializers.ModelSerializer):
     codes_in_stock = serializers.IntegerField(read_only=True, default=0)
     codes_sold = serializers.IntegerField(read_only=True, default=0)
     accounts = serializers.SerializerMethodField()
+    logo_url = serializers.SerializerMethodField()
     account_emails = serializers.ListField(child=serializers.EmailField(), write_only=True, required=False)
 
     class Meta:
@@ -42,9 +105,12 @@ class CodeVendorSerializer(serializers.ModelSerializer):
             'address', 'city', 'region', 'country', 'landmark', 'opening_hours', 'payment_methods',
             'business_reg_number', 'id_document_number', 'commission_percent', 'notes',
             'is_active', 'show_publicly', 'codes_in_stock', 'codes_sold', 'created_at', 'updated_at',
-            'accounts', 'account_emails',
+            'accounts', 'account_emails', 'logo_url',
         ]
         read_only_fields = ['id', 'codes_in_stock', 'codes_sold', 'created_at', 'updated_at']
+
+    def get_logo_url(self, obj):
+        return logo_url(obj)
 
     def get_accounts(self, obj):
         return [{'id': str(u.pk), 'email': u.email, 'name': u.get_full_name(), 'is_active': u.is_active}
@@ -266,6 +332,25 @@ class CodeVendorViewSet(viewsets.ModelViewSet):
         record_admin_action(self.request.user, 'BILLING_VENDOR_UPDATE', 'code_vendor', str(v.pk),
                             before=before, after=_snapshot(v), request=self.request)
 
+    @action(detail=True, methods=['post', 'delete'])
+    def logo(self, request, pk=None):
+        """POST (multipart ``logo``): upload / replace the logo. DELETE: remove it."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        vendor = self.get_object()
+        if request.method == 'DELETE':
+            remove_logo(vendor)
+            record_admin_action(request.user, 'BILLING_VENDOR_LOGO_REMOVE', 'code_vendor', str(vendor.pk),
+                                request=request)
+            return Response({'logo_url': None})
+        try:
+            save_logo(vendor, request.FILES.get('logo'))
+        except DjangoValidationError as exc:
+            return Response({'detail': ' '.join(exc.messages), 'error_type': 'validation_error',
+                             'status_code': 400, 'errors': {'logo': exc.messages}}, status=400)
+        record_admin_action(request.user, 'BILLING_VENDOR_LOGO_UPLOAD', 'code_vendor', str(vendor.pk),
+                            after={'logo': vendor.logo.name}, request=request)
+        return Response({'logo_url': logo_url(vendor)})
+
     @action(detail=True, methods=['get'])
     def statement(self, request, pk=None):
         """GET vendors/<id>/statement/?from=YYYY-MM-DD&to=YYYY-MM-DD"""
@@ -322,7 +407,10 @@ class CodeVendorViewSet(viewsets.ModelViewSet):
         if instance.access_codes.filter(sale_status='sold').exists() or instance.remittances.exists():
             raise serializers.ValidationError(
                 {'detail': 'This vendor has sales on record. Deactivate it instead of deleting it.'})
+        logo_name = instance.logo.name if instance.logo else ''
         instance.delete()
+        if logo_name:
+            CodeVendor._meta.get_field('logo').storage.delete(logo_name)
         record_admin_action(self.request.user, 'BILLING_VENDOR_DELETE', 'code_vendor', pk,
                             before=before, request=self.request)
 
@@ -339,14 +427,19 @@ def public_vendors(request):
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(region__icontains=q)
                        | Q(address__icontains=q))
-    out = [{
-        'id': str(v.pk), 'name': v.name, 'vendor_type': v.vendor_type,
+    out = [public_payload(v) for v in qs[:500]]
+    return Response({'results': out, 'count': len(out)})
+
+
+def public_payload(v):
+    """What a buyer may see about a vendor (public page, home marquee)."""
+    return {
+        'id': str(v.pk), 'name': v.name, 'vendor_type': v.vendor_type, 'logo_url': logo_url(v),
         'vendor_type_label': str(v.get_vendor_type_display()),
         'phone': v.phone, 'alt_phone': v.alt_phone, 'whatsapp': v.whatsapp, 'email': v.email,
         'address': v.address, 'city': v.city, 'region': v.region, 'country': v.country,
         'landmark': v.landmark, 'opening_hours': v.opening_hours, 'payment_methods': v.payment_methods,
-    } for v in qs[:500]]
-    return Response({'results': out, 'count': len(out)})
+    }
 
 
 @api_view(['GET'])

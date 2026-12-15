@@ -456,3 +456,96 @@ def test_vendor_sales_page_lists_the_codes_it_sold(superadmin, vendor):
     assert [r['id'] for r in stock] == [made[1]['id']]
     import uuid
     assert c.get(f'/admin-tools/vendors/{uuid.uuid4()}/').status_code == 404
+
+
+# ── Vendor logos, home page vendor marquee, dashboard ──────────────────────
+
+def _png(w=400, h=300, fmt='PNG'):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new('RGB', (w, h), (20, 90, 200)).save(buf, fmt)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def media(settings, tmp_path):
+    settings.MEDIA_ROOT = str(tmp_path)
+    return tmp_path
+
+
+def test_vendor_logo_upload_is_reencoded_and_replaceable(superadmin, vendor, media):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    api = _api(superadmin)
+    url = f'{VENDORS}{vendor.pk}/logo/'
+    res = api.post(url, {'logo': SimpleUploadedFile('shop.png', _png(), 'image/png')}, format='multipart')
+    assert res.status_code == 200, res.content
+    vendor.refresh_from_db()
+    first = vendor.logo.name
+    assert first.endswith('.webp') and res.data['logo_url'].endswith('.webp')
+    from PIL import Image
+    with Image.open(vendor.logo.path) as im:
+        assert im.format == 'WEBP' and im.size == (341, 256)    # 400x300 → short side 256, shape kept
+    assert api.get(f'{VENDORS}{vendor.pk}/').data['logo_url'] == res.data['logo_url']
+    # replacing removes the old file
+    api.post(url, {'logo': SimpleUploadedFile('b.jpg', _png(fmt='JPEG'), 'image/jpeg')}, format='multipart')
+    vendor.refresh_from_db()
+    assert vendor.logo.name != first and not (media / first).exists()
+    # renamed / non-image files are refused
+    bad = api.post(url, {'logo': SimpleUploadedFile('x.png', b'<svg xmlns="http://www.w3.org/2000/svg"/>',
+                                                    'image/png')}, format='multipart')
+    assert bad.status_code == 400 and bad.json()['error_type'] == 'validation_error'
+    assert api.delete(url).data['logo_url'] is None
+    vendor.refresh_from_db()
+    assert not vendor.logo
+    assert AuditLog.objects.filter(action='BILLING_VENDOR_LOGO_UPLOAD').count() == 2
+
+
+def test_sales_accounts_cannot_change_vendor_logo(superadmin, media):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    v, seller = _vendor_with_account(superadmin)
+    res = _api(seller).post(f'{VENDORS}{v.pk}/logo/', {'logo': SimpleUploadedFile('a.png', _png(), 'image/png')},
+                            format='multipart')
+    assert res.status_code in (403, 404)
+
+
+def test_home_page_shows_public_vendor_marquee(superadmin, vendor, media):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.test import Client
+    vendor.show_publicly = True
+    vendor.save()
+    CodeVendor.objects.create(name='Hidden Kiosk', phone='+23276000000', address='x', show_publicly=False)
+    page = Client().get('/')
+    html = page.content.decode()
+    assert page.status_code == 200 and 'id="vendors"' in html and 'Bo Bookshop' in html
+    assert 'Hidden Kiosk' not in html
+    assert html.index('id="vendors"') < html.index('id="pricing-preview"')
+    assert 'pm-vendors-data' in html and 'aria-hidden="true"' in html
+    _api(superadmin).post(f'{VENDORS}{vendor.pk}/logo/',
+                          {'logo': SimpleUploadedFile('a.png', _png(), 'image/png')}, format='multipart')
+    assert '/media/vendors/logos/' in Client().get('/').content.decode()
+    CodeVendor.objects.update(show_publicly=False)
+    assert 'id="vendors"' not in Client().get('/').content.decode()
+
+
+def test_dashboard_shows_voucher_and_vendor_overview(superadmin, vendor):
+    from django.test import Client
+    api = _api(superadmin)
+    made = _stock(api, 3)
+    api.post(CODES + 'assign-vendor/', {'code_ids': [made[0]['id']], 'vendor': str(vendor.pk)}, format='json')
+    api.post(f"{CODES}{made[0]['id']}/record-sale/", {'payment_method': 'cash'}, format='json')
+    c = Client()
+    c.force_login(superadmin)
+    html = c.get('/dashboard/').content.decode()
+    assert 'Voucher Cards, Sales & Vendors' in html and 'Bo Bookshop' in html
+    assert f'/admin-tools/vendors/{vendor.pk}/' in html and 'SLE 18.00' in html   # 20 less 10% commission
+
+
+def test_dashboard_shows_vendor_panel_to_its_sales_account(superadmin):
+    from django.test import Client
+    v, seller = _vendor_with_account(superadmin)
+    c = Client()
+    c.force_login(seller)
+    html = c.get('/dashboard/').content.decode()
+    assert 'Makeni Mart' in html and 'Voucher Cards, Sales & Vendors' not in html

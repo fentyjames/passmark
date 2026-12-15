@@ -9,6 +9,7 @@
   <header class="al-page-head">
     <div class="al-page-head__row">
       <div class="al-page-head__lead">
+        {% if vendor.logo %}<img src="{{ vendor.logo.url }}" alt="" width="56" height="56" class="float-start me-3 rounded-xl border border-border bg-surf2" style="width:56px;height:56px;object-fit:cover;object-position:center;">{% endif %}
         <h1 class="al-page-head__title">{{ vendor.name }}</h1>
         <p class="al-page-head__desc">
           {{ vendor.get_vendor_type_display }} · {{ vendor.contact_person }} ·
