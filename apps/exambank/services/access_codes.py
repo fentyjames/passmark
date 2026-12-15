@@ -656,6 +656,26 @@ def record_sale(
         if row.sale_status != ExamAccessCode.SALE_UNSOLD:
             raise CodeError('cannot_sell_complimentary_code', 400, field='sale_status')
 
+        if _is_sales_actor(actor):
+            # clean_rules limits what sales staff can *create*; stock cards
+            # made by an admin keep the attempt limit when sales *sell* them.
+            # (The value is in the attempts: a single attempt is the starter
+            # pass however long it stays valid.)
+            if row.plan_id is None and (
+                row.code_type == ExamAccessCode.TYPE_UNLIMITED_SINGLE
+                or row.attempts_per_redemption is None
+                or row.attempts_per_redemption > SALES_PLANLESS_ATTEMPTS
+            ):
+                raise CodeError('sales_limit_exceeded', http=403, field='plan')
+            # An admin's list price is a floor for sales staff, in its currency.
+            if row.sale_price is not None:
+                asked_curr = str(sale_currency or row.sale_currency or 'SLE').strip().upper()
+                if asked_curr != (row.sale_currency or 'SLE').upper():
+                    raise CodeError('price_below_list', field='sale_currency')
+                if sale_price not in (None, ''):
+                    if _parse_price(sale_price, asked_curr) < row.sale_price:
+                        raise CodeError('price_below_list', field='sale_price')
+
         eff_currency = sale_currency if sale_currency not in (None, '') else (
             row.sale_currency or (row.plan.currency if row.plan_id else 'SLE')
         )

@@ -155,6 +155,7 @@ ERROR_MESSAGES = {
     'price_below_plan': _l('A voucher sold for a plan must be priced at or above that plan, in the plan currency.'),
     'sales_plan_required': _l('Sales accounts need a linked plan for anything beyond a single SLE starter exam pass.'),
     'sales_limit_exceeded': _l('Sales accounts can sell at most one exam attempt valid for 30 days without a linked plan.'),
+    'price_below_list': _l('This card has a set price: sell it at or above that price, in its own currency.'),
     'invalid_sale_currency': _l('Choose a supported currency (SLE, NGN, GHS, USD, GBP, or EUR).'),
     'payment_method_required': _l('Choose the payment method used for this sale.'),
     'already_sold': _l('This voucher card has already been recorded as sold.'),

@@ -88,7 +88,7 @@ The containers run as the unprivileged `app` user (uid `10001`). The entrypoint 
 
 ### HTTPS behind a reverse proxy
 
-`config.settings.production` sets `SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')` so Django sees HTTPS requests that nginx (or a load balancer) terminated. This is only safe when the proxy is the **only** way into the app and it overwrites `X-Forwarded-Proto` (as `nginx/cloud.conf` does). Without the header, `SECURE_SSL_REDIRECT` causes an endless redirect loop. If your proxy cannot set it, set `TRUST_PROXY_SSL_HEADER=false` and terminate TLS another way.
+`config.settings.production` sets `SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')` so Django sees HTTPS requests that nginx (or a load balancer) terminated. This is only safe when the proxy is the **only** way into the app. `nginx/cloud.conf` keeps an upstream `X-Forwarded-Proto` only from private/loopback addresses (where an edge load balancer or tunnel connects from); for anyone else it sends its own scheme. If your edge connects from a public address, add it to the `geo $passmark_trusted_edge` list. With `docker compose`, set `WEB_BIND_ADDR=127.0.0.1` in production so port 8000 isn't reachable around nginx (LAN installs that use 8000 directly keep the default `0.0.0.0`). Without the header, `SECURE_SSL_REDIRECT` causes an endless redirect loop. If your proxy cannot set it, set `TRUST_PROXY_SSL_HEADER=false` and terminate TLS another way.
 
 Django Channels uses Redis in production: `CHANNEL_REDIS_URL` (falls back to `REDIS_URL`).
 

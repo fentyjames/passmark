@@ -40,7 +40,10 @@ services:
       - chroma:/app/chroma_data
       - logs:/app/logs
     ports:
-      - "8000:8000"
+      # LAN installs reach Django directly on 8000. In production behind the
+      # nginx proxy set WEB_BIND_ADDR=127.0.0.1, so nobody can bypass nginx
+      # (and its X-Forwarded-Proto handling) by hitting 8000 directly.
+      - "${WEB_BIND_ADDR:-0.0.0.0}:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy

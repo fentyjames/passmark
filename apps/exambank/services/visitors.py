@@ -49,7 +49,7 @@ MAX_CODES_PER_HOUR = 3
 MAX_WRONG_TRIES = 5
 IP_MAX_CODES_PER_HOUR = 10
 # Limits that survive re-issuing a code: total wrong guesses per contact, and
-# confirm attempts per IP, in a rolling hour.
+# failed confirm attempts per IP, in a rolling hour.
 MAX_WRONG_PER_CONTACT_PER_HOUR = 10
 IP_MAX_CONFIRMS_PER_HOUR = 30
 TOKEN_DAYS = 30
@@ -148,18 +148,36 @@ def _ip_key(iph):
     return f'exam-visitor-codes:{iph or "unknown"}'
 
 
+def _confirm_rate_key(request):
+    return f'exam-visitor-confirm-fails:{ip_hash(request) or "unknown"}'
+
+
 def _check_confirm_rate(request):
+    """Refuse once an IP has made too many *wrong* confirms this hour.
+    Correct codes don't count: a school or mobile carrier puts many genuine
+    users behind one address (NAT/CGNAT)."""
     from django.conf import settings
-    key = f'exam-visitor-confirms:{ip_hash(request) or "unknown"}'
+    if not settings.DEBUG and (cache.get(_confirm_rate_key(request)) or 0) >= IP_MAX_CONFIRMS_PER_HOUR:
+        raise VisitorError('rate_limited', 429)
+
+
+def _count_failed_confirm(request):
+    key = _confirm_rate_key(request)
     if cache.add(key, 1, 3600):
         return
     try:
-        n = cache.incr(key)
+        cache.incr(key)
     except ValueError:
         cache.set(key, 1, 3600)
-        return
-    if n > IP_MAX_CONFIRMS_PER_HOUR and not settings.DEBUG:
-        raise VisitorError('rate_limited', 429)
+
+
+def _check_code_counted(chash, code, request):
+    try:
+        return _check_code(chash, code)
+    except VisitorError as exc:
+        if exc.code in ('code_invalid', 'code_locked'):
+            _count_failed_confirm(request)
+        raise
 
 
 def _count_ip_send(iph):
@@ -251,7 +269,7 @@ def confirm(contact, code, request=None):
     from apps.core import runtime_config
     kind, value, masked = parse_contact(contact, runtime_config.exams()['visitor_verification'])
     _check_confirm_rate(request)
-    row = _check_code(contact_hash(kind, value), code)
+    row = _check_code_counted(contact_hash(kind, value), code, request)
     token = secrets.token_urlsafe(32)
     visitor, created = _upsert_visitor(row, kind, value, masked, token=token)
     from . import entitlements
@@ -275,7 +293,7 @@ def confirm_for_user(user, contact, code, request=None):
     if existing is not None and existing.linked_user_id and existing.linked_user_id != user.pk:
         raise VisitorError('contact_in_use', 409)
     _check_confirm_rate(request)
-    row = _check_code(chash, code)
+    row = _check_code_counted(chash, code, request)
     visitor, created = _upsert_visitor(row, kind, value, masked, token=None)
     ExamVisitor.objects.filter(pk=visitor.pk, linked_user__isnull=True).update(linked_user=user)
     visitor.refresh_from_db(fields=['linked_user'])

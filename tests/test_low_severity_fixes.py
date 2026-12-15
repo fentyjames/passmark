@@ -282,12 +282,128 @@ def test_new_code_does_not_reset_guess_budget():
 
 
 @pytest.mark.django_db
-def test_confirm_attempts_rate_limited_per_ip():
+def test_failed_confirms_rate_limited_per_ip():
     cache.clear()
     req = RequestFactory().post('/', REMOTE_ADDR='203.0.113.9')
     for _ in range(visitors.IP_MAX_CONFIRMS_PER_HOUR):
         visitors._check_confirm_rate(req)
+        visitors._count_failed_confirm(req)
     with pytest.raises(visitors.VisitorError) as exc:
         visitors._check_confirm_rate(req)
     assert exc.value.code == 'rate_limited'
     cache.clear()
+
+
+@pytest.mark.django_db
+def test_correct_codes_behind_one_ip_are_not_rate_limited():
+    """A school lab behind one NAT address: every student verifies."""
+    cache.clear()
+    req = RequestFactory().post('/', REMOTE_ADDR='203.0.113.10')
+    for n in range(visitors.IP_MAX_CONFIRMS_PER_HOUR + 5):
+        chash = visitors.contact_hash(ExamVisitor.KIND_EMAIL, f'student{n}@example.com')
+        _code(chash, '123456')
+        visitors._check_confirm_rate(req)
+        assert visitors._check_code_counted(chash, '123456', req)
+    cache.clear()
+
+
+@pytest.mark.django_db
+def test_wrong_code_counts_toward_ip_limit():
+    cache.clear()
+    req = RequestFactory().post('/', REMOTE_ADDR='203.0.113.11')
+    chash = visitors.contact_hash(ExamVisitor.KIND_EMAIL, 'wrong@example.com')
+    _code(chash, '123456')
+    with pytest.raises(visitors.VisitorError):
+        visitors._check_code_counted(chash, '000000', req)
+    assert cache.get(visitors._confirm_rate_key(req)) == 1
+    cache.clear()
+
+
+# --- Sales staff selling admin-made stock cards ---
+
+@pytest.fixture
+def seller(db):
+    return User.objects.create_user(email='low-pos@passmark.test', password=PW, role='sales',
+                                    first_name='P', last_name='S')
+
+
+@pytest.fixture
+def boss(db):
+    return User.objects.create_user(email='low-admin@passmark.test', password=PW, role='superadmin',
+                                    is_staff=True, is_superuser=True)
+
+
+def _stock_card(boss, **kw):
+    from apps.exambank.services import access_codes
+    base = dict(sale_status='unsold', sale_price='50.00', sale_currency='SLE', valid_days=30)
+    base.update(kw)
+    row, _ = access_codes.create(boss, **base)
+    return row
+
+
+def test_sales_cannot_sell_below_admin_list_price(seller, boss):
+    from apps.exambank.services import access_codes
+    row = _stock_card(boss)
+    with pytest.raises(access_codes.CodeError) as exc:
+        access_codes.record_sale(seller, row, sale_price='2.00', sale_currency='SLE', payment_method='cash')
+    assert exc.value.code == 'price_below_list'
+    with pytest.raises(access_codes.CodeError) as exc:
+        access_codes.record_sale(seller, row, sale_price='50.00', sale_currency='USD', payment_method='cash')
+    assert exc.value.code == 'price_below_list'
+    sold = access_codes.record_sale(seller, row, sale_price='55.00', sale_currency='SLE', payment_method='cash')
+    assert sold.sale_status == 'sold'
+
+
+def test_sales_cannot_sell_planless_card_beyond_starter_pass(seller, boss):
+    from apps.exambank.services import access_codes
+    row = _stock_card(boss, attempts_per_redemption=20, valid_days=730)
+    with pytest.raises(access_codes.CodeError) as exc:
+        access_codes.record_sale(seller, row, payment_method='cash')
+    assert exc.value.code == 'sales_limit_exceeded'
+
+
+def test_admin_can_still_sell_at_any_price(boss):
+    from apps.exambank.services import access_codes
+    row = _stock_card(boss, attempts_per_redemption=20, valid_days=730)
+    sold = access_codes.record_sale(boss, row, sale_price='2.00', sale_currency='SLE', payment_method='cash')
+    assert sold.sale_status == 'sold'
+
+
+# --- Pinned outbound connections fall back across vetted addresses ---
+
+def test_pinned_adapter_falls_back_to_next_vetted_address():
+    import http.server
+    import threading
+
+    import requests
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'ok')
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        session = requests.Session()
+        session.trust_env = False
+        # Nothing listens on [::1]:port, so the first vetted address refuses
+        # (or is unreachable); the adapter must move on to the next one.
+        session.mount('http://', outbound._pinned_adapter('dual.invalid', ['::1', '127.0.0.1']))
+        resp = session.get(f'http://dual.invalid:{port}/', timeout=5)
+        assert resp.status_code == 200 and resp.text == 'ok'
+    finally:
+        srv.shutdown()
+
+
+def test_vetted_ips_prefers_ipv4():
+    from unittest.mock import patch
+    infos = [(None, None, None, '', ('2001:4860:4860::8888', 443, 0, 0)),
+             (None, None, None, '', ('8.8.8.8', 443))]
+    with patch('socket.getaddrinfo', return_value=infos):
+        assert outbound._vetted_ips('dns.example', 443) == ['8.8.8.8', '2001:4860:4860::8888']

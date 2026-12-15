@@ -87,8 +87,10 @@ class OutboundBlocked(Exception):
         self.code = code
 
 
-def _vetted_ip(host, port):
-    """Resolve `host` once; return one address if *every* answer is public."""
+def _vetted_ips(host, port):
+    """Resolve `host` once; return its addresses (IPv4 first) if *every* answer
+    is public. All are returned so the connection can fall back like urllib3's
+    own create_connection does (e.g. an AAAA answer on a host without IPv6)."""
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (socket.gaierror, UnicodeError, OSError):
@@ -101,14 +103,16 @@ def _vetted_ip(host, port):
             raise OutboundBlocked('blocked_address')
         if _ip_blocked(ip):
             raise OutboundBlocked('blocked_address')
-        ips.append(str(ip))
+        if str(ip) not in ips:
+            ips.append(str(ip))
     if not ips:
         raise OutboundBlocked('dns_failed')
-    return ips[0]
+    return sorted(ips, key=lambda a: ipaddress.ip_address(a).version)
 
 
-def _pinned_adapter(host, ip):
-    """A requests adapter whose connections to `host` dial `ip`.
+def _pinned_adapter(host, ips):
+    """A requests adapter whose connections to `host` dial only `ips`
+    (vetted addresses, tried in order until one connects).
 
     Only the TCP dial is redirected: urllib3 reads `_dns_host` in `_new_conn`
     to open the socket, and `host` (derived from `_dns_host`) everywhere else
@@ -119,7 +123,10 @@ def _pinned_adapter(host, ip):
     from requests.adapters import HTTPAdapter
     from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
+    from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
+
     host = host.lower().rstrip('.')
+    ips = [ips] if isinstance(ips, str) else list(ips)
 
     def pin(conn_cls):
         class Pinned(conn_cls):
@@ -130,11 +137,17 @@ def _pinned_adapter(host, ip):
                 if (self.host or '').lower() != host:
                     return super()._new_conn()
                 original = self._dns_host
-                self._dns_host = ip
+                last_error = None
                 try:
-                    return super()._new_conn()
+                    for ip in ips:
+                        self._dns_host = ip
+                        try:
+                            return super()._new_conn()
+                        except (NewConnectionError, ConnectTimeoutError) as exc:
+                            last_error = exc
                 finally:
                     self._dns_host = original
+                raise last_error
         return Pinned
 
     class HTTPPool(HTTPConnectionPool):
@@ -167,11 +180,11 @@ def safe_request(method, url, **kwargs):
     if _allowlisted(host):
         return requests.request(method, url, **kwargs)
     port = parts.port or (443 if parts.scheme == 'https' else 80)
-    ip = _vetted_ip(host, port)
+    ips = _vetted_ips(host, port)
     session = requests.Session()
     # An env proxy would resolve the name itself and defeat the pin.
     session.trust_env = False
-    session.mount(f'{parts.scheme}://', _pinned_adapter(host, ip))
+    session.mount(f'{parts.scheme}://', _pinned_adapter(host, ips))
     try:
         resp = session.request(method, url, **kwargs)
     except Exception:
