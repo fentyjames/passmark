@@ -45,20 +45,42 @@
       </address>
     </section>
     {% endif %}
+    <nav class="footer-cols" aria-label="{% trans 'Footer navigation' %}">
+      <div class="footer-col">
+        <h3>{% trans "Exams & Practice" %}</h3>
+        <ul>
+          <li><a href="/exams/practice/">{% trans "CBT Exam Hall" %}</a></li>
+          <li><a href="/quizzes/">{% trans "Exam Quizzes" %}</a></li>
+          <li><a href="/exams/free/">{% trans "Free Mock Exam" %}</a></li>
+          <li><a href="/reports/">{% trans "Performance Reports" %}</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>{% trans "Plans & Vouchers" %}</h3>
+        <ul>
+          <li><a href="/pricing/">{% trans "Plans & Pricing" %}</a></li>
+          <li><a href="/billing/">{% trans "Redeem Code" %}</a></li>
+          <li><a href="/vendors/">{% trans "Approved Vendors" %}</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>{% trans "Help & Schools" %}</h3>
+        <ul>
+          <li><a href="/faq/">{% trans "Frequently Asked Questions" %}</a></li>
+          <li><a href="/organizations/">{% trans "Schools & Institutions" %}</a></li>
+          {% if user.is_authenticated %}
+          <li><a href="/dashboard/">{% trans "Dashboard" %}</a></li>
+          {% else %}
+          <li><a href="/login/">{% trans "Sign in" %}</a></li>
+          <li><a href="/register/">{% trans "Create Free Account" %}</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </nav>
     <a href="/" class="nav-logo" style="font-size:1rem;">
       {% if platform_logo_url %}<img src="{{ platform_logo_url }}" alt="PassMark Online" style="height:28px;width:auto;max-width:120px;object-fit:contain">{% else %}<span class="nav-logo-mark" style="width:28px;height:28px;font-size:0.8rem;" aria-hidden="true">P</span>{% endif %}
       <span>PassMark <span class="nav-logo-sub">Online</span></span>
     </a>
-    <ul class="footer-links">
-      <li><a href="/exams/practice/">{% trans "CBT Exam Hall" %}</a></li>
-      <li><a href="/quizzes/">{% trans "Exam Quizzes" %}</a></li>
-      <li><a href="/exams/free/">{% trans "Free Mock Exam" %}</a></li>
-      <li><a href="/pricing/">{% trans "Plans & Pricing" %}</a></li>
-      <li><a href="/billing/">{% trans "Redeem Code" %}</a></li>
-      <li><a href="/reports/">{% trans "Performance Reports" %}</a></li>
-      <li><a href="/organizations/">{% trans "Schools & Institutions" %}</a></li>
-      {% if not user.is_authenticated %}<li><a href="/login/">{% trans "Sign in" %}</a></li>{% endif %}
-    </ul>
     <div class="footer-social" role="region" aria-label="{% trans 'Social media links' %}">
       {% if social_media_links.facebook %}
         <a href="{{ social_media_links.facebook }}" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="Facebook" title="Facebook">

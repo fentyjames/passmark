@@ -225,3 +225,45 @@ def test_admin_faq_crud_and_cache_invalidation():
     assert resp.status_code == 302
     assert not FAQItem.objects.filter(id=item.id).exists()
     assert AuditLog.objects.filter(action='FAQ_ITEM_DELETED', user=admin_user).exists()
+
+
+@pytest.mark.django_db
+def test_homepage_ui_sections_and_help_anchor():
+    from django.test import Client
+
+    client = Client()
+    resp = client.get('/')
+    assert resp.status_code == 200
+    html = resp.content.decode('utf-8')
+    assert 'id="how-it-works"' in html
+    assert 'id="faq"' in html
+    assert 'id="help"' in html
+    assert 'href="/faq/"' in html
+    assert 'No plans currently listed for' in html
+
+    # /contact/ redirects cleanly to /#help
+    c_resp = client.get('/contact/')
+    assert c_resp.status_code == 302
+    assert c_resp['Location'] == '/#help'
+
+
+@pytest.mark.django_db
+def test_shell_sidebar_includes_faq_links():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+
+    User = get_user_model()
+    admin_user = User.objects.create_user(
+        email='shell.admin@passmark.test',
+        password='Password@123',
+        first_name='Shell',
+        last_name='Admin',
+        role='admin',
+    )
+    c = Client()
+    c.force_login(admin_user)
+    resp = c.get('/dashboard/')
+    assert resp.status_code == 200
+    html = resp.content.decode('utf-8')
+    assert 'href="/faq/"' in html
+    assert 'href="/admin-tools/faq/"' in html

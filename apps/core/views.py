@@ -49,6 +49,7 @@ def home_view(request):
     from django.db.models import Count
     from django.shortcuts import render
     from apps.billing.models import ExamPlan
+    from apps.core.faq import get_homepage_faqs
     from apps.exambank.models import COUNTRY_CHOICES, EXAM_TYPE_CHOICES, ExamPaper, ExamQuestion
     from apps.quizzes.models import Quiz
 
@@ -58,6 +59,7 @@ def home_view(request):
         for row in published_q.values('exam_type').annotate(n=Count('id'))
     }
     plans = list(ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')[:12])
+    plan_currencies = sorted({p.currency for p in plans})
     from apps.billing.models import CodeVendor
     from apps.billing.vendors import public_payload
     vendors = [public_payload(v) for v in
@@ -71,9 +73,12 @@ def home_view(request):
         'total_papers': ExamPaper.objects.count(),
         'total_quizzes': Quiz.objects.filter(is_active=True, is_published=True).count(),
         'exam_counts': by_exam,
+        'jamb_neco_count': by_exam.get('JAMB', 0) + by_exam.get('NECO', 0),
         'exam_choices': EXAM_TYPE_CHOICES,
         'country_choices': COUNTRY_CHOICES,
         'plans': plans,
+        'plan_currencies': plan_currencies,
+        'homepage_faqs': get_homepage_faqs(limit=6),
         'contact_box': _home_contact_box(),
         'hero': _home_hero(),
     })

@@ -93,6 +93,11 @@
       border-radius: var(--r-card, 8px); padding: 20px; transition: border-color .15s ease, box-shadow .15s ease;
     }
     .pm-exam-card:hover { border-color: var(--t-primary); box-shadow: var(--elev-1-h); }
+    .pm-exam-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .pm-exam-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; }
+    .pm-exam-desc { font-size: 0.88rem; color: var(--t-muted2); margin-bottom: 12px; }
+    .pm-exam-count { font-size: 0.78rem; font-weight: 700; color: var(--t-primary); margin-bottom: 12px; }
+    .pm-exam-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--t-border); }
     .pm-cur-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: var(--r-control); background: var(--t-surface); border: 1px solid var(--t-border2); }
     .pm-cur-btn {
       padding: 6px 14px; border-radius: var(--r-control); border: none; background: transparent;
@@ -276,16 +281,17 @@
       <div class="pm-exam-grid">
         <article class="pm-exam-card">
           <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="pm-exam-meta">
               <span class="chip" style="color:var(--t-primary);border-color:var(--t-primary);">WAEC · West Africa</span>
               <span class="chip chip-free">SSS 3 / SHS 3</span>
             </div>
-            <h3 style="font-size:1.2rem;font-weight:800;margin-bottom:6px;">WASSCE</h3>
-            <p style="font-size:0.88rem;color:var(--t-muted2);margin-bottom:14px;">
+            <h3 class="pm-exam-title">WASSCE</h3>
+            <p class="pm-exam-desc">
               {% trans "West African Senior School Certificate Examination core & elective papers for Sierra Leone, Ghana, and Nigeria." %}
             </p>
+            {% if exam_counts.WASSCE %}<p class="pm-exam-count">{% blocktrans with n=exam_counts.WASSCE %}{{ n }} verified questions ready{% endblocktrans %}</p>{% endif %}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--t-border);">
+          <div class="pm-exam-actions">
             <a href="/exams/practice/?tier=WASSCE&amp;mode=practice" class="al-btn al-btn-primary" style="flex:1;">{% trans "Practise WASSCE" %}</a>
             <a href="/quizzes/?exam_type=WASSCE" class="al-btn al-btn-secondary">{% trans "Quizzes" %}</a>
           </div>
@@ -293,16 +299,17 @@
 
         <article class="pm-exam-card">
           <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="pm-exam-meta">
               <span class="chip" style="color:var(--t-primary);border-color:var(--t-primary);">SL · GH · NG</span>
               <span class="chip chip-free">JSS 3 / JHS 3</span>
             </div>
-            <h3 style="font-size:1.2rem;font-weight:800;margin-bottom:6px;">BECE</h3>
-            <p style="font-size:0.88rem;color:var(--t-muted2);margin-bottom:14px;">
+            <h3 class="pm-exam-title">BECE</h3>
+            <p class="pm-exam-desc">
               {% trans "Basic Education Certificate Examination papers across Mathematics, Integrated Science, Language Arts, and Social Studies." %}
             </p>
+            {% if exam_counts.BECE %}<p class="pm-exam-count">{% blocktrans with n=exam_counts.BECE %}{{ n }} verified questions ready{% endblocktrans %}</p>{% endif %}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--t-border);">
+          <div class="pm-exam-actions">
             <a href="/exams/practice/?tier=BECE&amp;mode=practice" class="al-btn al-btn-primary" style="flex:1;">{% trans "Practise BECE" %}</a>
             <a href="/quizzes/?exam_type=BECE" class="al-btn al-btn-secondary">{% trans "Quizzes" %}</a>
           </div>
@@ -310,16 +317,17 @@
 
         <article class="pm-exam-card">
           <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="pm-exam-meta">
               <span class="chip" style="color:var(--t-primary);border-color:var(--t-primary);">Sierra Leone</span>
               <span class="chip chip-free">Class 6</span>
             </div>
-            <h3 style="font-size:1.2rem;font-weight:800;margin-bottom:6px;">NPSE</h3>
-            <p style="font-size:0.88rem;color:var(--t-muted2);margin-bottom:14px;">
+            <h3 class="pm-exam-title">NPSE</h3>
+            <p class="pm-exam-desc">
               {% trans "National Primary School Examination Quantitative, Verbal Aptitude, Mathematics, English, and General Paper." %}
             </p>
+            {% if exam_counts.NPSE %}<p class="pm-exam-count">{% blocktrans with n=exam_counts.NPSE %}{{ n }} verified questions ready{% endblocktrans %}</p>{% endif %}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--t-border);">
+          <div class="pm-exam-actions">
             <a href="/exams/practice/?tier=NPSE&amp;mode=practice" class="al-btn al-btn-primary" style="flex:1;">{% trans "Practise NPSE" %}</a>
             <a href="/quizzes/?exam_type=NPSE" class="al-btn al-btn-secondary">{% trans "Quizzes" %}</a>
           </div>
@@ -327,20 +335,52 @@
 
         <article class="pm-exam-card">
           <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="pm-exam-meta">
               <span class="chip" style="color:var(--t-primary);border-color:var(--t-primary);">Nigeria</span>
               <span class="chip chip-free">45s / Question CBT</span>
             </div>
-            <h3 style="font-size:1.2rem;font-weight:800;margin-bottom:6px;">JAMB / UTME &amp; NECO</h3>
-            <p style="font-size:0.88rem;color:var(--t-muted2);margin-bottom:14px;">
+            <h3 class="pm-exam-title">JAMB / UTME &amp; NECO</h3>
+            <p class="pm-exam-desc">
               {% trans "High-speed Nigeria UTME CBT simulation and NECO SSCE objective drills with keyboard shortcuts (A–D) and weak-topic analytics." %}
             </p>
+            {% if jamb_neco_count %}<p class="pm-exam-count">{% blocktrans with n=jamb_neco_count %}{{ n }} verified questions ready{% endblocktrans %}</p>{% endif %}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--t-border);">
+          <div class="pm-exam-actions">
             <a href="/exams/practice/?tier=JAMB&amp;country=NG&amp;mode=exam" class="al-btn al-btn-primary" style="flex:1;">{% trans "Practise JAMB" %}</a>
             <a href="/exams/practice/?tier=NECO&amp;country=NG&amp;mode=practice" class="al-btn al-btn-secondary">{% trans "NECO" %}</a>
           </div>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- How PassMark Online Works -->
+  <section class="section alt" id="how-it-works" aria-labelledby="how-it-works-title">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="section-label">{% trans "How It Works" %}</p>
+          <h2 class="section-title" id="how-it-works-title">{% trans "From First Practice to Exam-Day Confidence in 3 Steps" %}</h2>
+          <p class="section-sub">{% trans "Whether you are studying on your own, preparing with a parent, or running school mocks, getting started takes under a minute." %}</p>
+        </div>
+        <a href="/exams/free/" class="al-btn al-btn-primary">{% trans "Try Free Mock" %} &rarr;</a>
+      </div>
+      <div class="pm-steps-grid">
+        <div class="pm-step-card">
+          <span class="pm-step-num" aria-hidden="true">01</span>
+          <h3>{% trans "Pick Your Exam & Mode" %}</h3>
+          <p>{% trans "Select WASSCE, BECE, NPSE, JAMB, or NECO. Start with untimed Study Practice to learn topic by topic, or jump straight into a Timed CBT sitting." %}</p>
+        </div>
+        <div class="pm-step-card">
+          <span class="pm-step-num" aria-hidden="true">02</span>
+          <h3>{% trans "Practise Under Real Timing" %}</h3>
+          <p>{% trans "Answer verified past-paper questions with official exam countdowns, question navigator flags, keyboard shortcuts, and automatic progress saving." %}</p>
+        </div>
+        <div class="pm-step-card">
+          <span class="pm-step-num" aria-hidden="true">03</span>
+          <h3>{% trans "Review Weak Topics & Export Reports" %}</h3>
+          <p>{% trans "Get instant grading, worked explanations, weak-topic drills, and downloadable PDF & Excel readiness transcripts to share with parents or teachers." %}</p>
+        </div>
       </div>
     </div>
   </section>
@@ -423,7 +463,8 @@
   {% endif %}
 
   <!-- Flexible Subscriptions, Attempt Packs & Multi-Gateway Payments -->
-  <section class="section alt" id="pricing-preview" x-data="{ cur: 'ALL' }">
+  {{ plan_currencies|json_script:"pm-plan-currencies" }}
+  <section class="section alt" id="pricing-preview" x-data="{ cur: 'ALL', currencies: JSON.parse(document.getElementById('pm-plan-currencies').textContent || '[]') }">
     <div class="container">
       <div class="section-head">
         <div>
@@ -441,7 +482,7 @@
       </div>
 
       {% if plans %}
-      <div class="grid-3">
+      <div class="grid-3" x-show="cur === 'ALL' || currencies.includes(cur)">
         {% for plan in plans %}
         <div class="pm-plan-card {% if plan.is_featured %}is-featured{% endif %}"
              x-show="cur === 'ALL' || cur === '{{ plan.currency }}'">
@@ -476,6 +517,21 @@
       </div>
       {% endif %}
 
+      <div class="pm-empty-plans" x-show="cur !== 'ALL' && !currencies.includes(cur)" x-cloak>
+        <div>
+          <strong style="display:block;font-size:1rem;margin-bottom:4px;">
+            {% trans "No plans currently listed for" %} <span x-text="cur"></span>.
+          </strong>
+          <p style="font-size:0.88rem;color:var(--t-muted2);">
+            {% trans "Switch back to All Currencies, visit the full pricing page, or redeem a 10-character voucher code." %}
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="al-btn al-btn-secondary" @click="cur = 'ALL'">{% trans "Show All Currencies" %}</button>
+          <a href="/pricing/" class="al-btn al-btn-primary">{% trans "View Full Pricing" %}</a>
+        </div>
+      </div>
+
       <div class="pm-gateway-strip">
         <span>{% trans "Supported Payment Channels:" %}</span>
         <span class="pm-gw-chip">Monime (Sierra Leone)</span>
@@ -484,6 +540,62 @@
         <span class="pm-gw-chip">Stripe &amp; PayPal</span>
         <span class="pm-gw-chip">Orange Money (*144#)</span>
         <span class="pm-gw-chip">Afrimoney (*161#)</span>
+      </div>
+    </div>
+  </section>
+
+  {% if homepage_faqs %}
+  <!-- Frequently Asked Questions Preview -->
+  <section class="section" id="faq" aria-labelledby="home-faq-title">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="section-label">{% trans "Common Questions" %}</p>
+          <h2 class="section-title" id="home-faq-title">{% trans "Frequently Asked Questions" %}</h2>
+          <p class="section-sub">{% trans "Quick answers on national exam practice, voucher codes, approved vendors, and school cohorts." %}</p>
+        </div>
+        <a href="/faq/" class="al-btn al-btn-secondary">{% trans "View all FAQs" %} &rarr;</a>
+      </div>
+      <div class="pm-faq-list">
+        {% for item in homepage_faqs %}
+        <details class="pm-faq-item"{% if forloop.first %} open{% endif %}>
+          <summary class="pm-faq-summary">
+            <span class="pm-faq-summary-main">
+              <span class="pm-faq-cat">{{ item.category_label }}</span>
+              <span>{{ item.question }}</span>
+            </span>
+            <svg class="pm-faq-chev" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+          <div class="pm-faq-answer">
+            {{ item.answer|linebreaks }}
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Support / Need Help Anchor (also target of /contact/) -->
+  <section class="section alt" id="help" aria-labelledby="home-help-title">
+    <div class="container">
+      <div class="pm-help-band">
+        <div>
+          <p class="section-label" style="margin-bottom:4px;">{% trans "Need Assistance?" %}</p>
+          <h2 id="home-help-title" style="font-size:1.3rem;font-weight:800;margin-bottom:6px;">
+            {% trans "Questions About Exams, Vouchers, or School Onboarding?" %}
+          </h2>
+          <p style="font-size:0.92rem;color:var(--t-muted2);max-width:620px;">
+            {% trans "Browse our full FAQ directory, locate an approved voucher vendor near you, or reach our support team using the contact details below." %}
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a href="/faq/" class="al-btn al-btn-primary">{% trans "Browse Full FAQ" %}</a>
+          <a href="/vendors/" class="al-btn al-btn-secondary">{% trans "Approved Vendors" %}</a>
+          <a href="/exams/free/" class="al-btn al-btn-secondary">{% trans "Try Free Mock" %}</a>
+        </div>
       </div>
     </div>
   </section>

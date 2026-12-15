@@ -58,10 +58,11 @@ is never shown here, only in the footer. Closing hides it in this browser until 
     </a>
 
     <ul class="nav-links">
-      <li><a href="/exams/practice/">{% trans "CBT Exam Hall" %}</a></li>
-      <li><a href="/quizzes/">{% trans "Exam Quizzes" %}</a></li>
-      <li><a href="/exams/free/">{% trans "Free Mock Exam" %}</a></li>
-      <li><a href="/pricing/">{% trans "Plans & Pricing" %}</a></li>
+      <li><a href="/exams/practice/"{% if '/exams/practice/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "CBT Exam Hall" %}</a></li>
+      <li><a href="/quizzes/"{% if '/quizzes/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Exam Quizzes" %}</a></li>
+      <li><a href="/exams/free/"{% if '/exams/free/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a></li>
+      <li><a href="/pricing/"{% if '/pricing/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a></li>
+      <li><a href="/faq/"{% if request.path == '/faq/' %} class="is-active" aria-current="page"{% endif %}>{% trans "FAQ" %}</a></li>
       <li><a href="/#redeem">{% trans "Redeem Code" %}</a></li>
     </ul>
 
@@ -108,10 +109,11 @@ is never shown here, only in the footer. Closing hides it in this browser until 
 </header>
 
 <div class="mobile-nav" id="mobile-nav">
-  <a class="m-link" href="/exams/practice/">{% trans "CBT Exam Hall" %}</a>
-  <a class="m-link" href="/quizzes/">{% trans "Exam Quizzes" %}</a>
-  <a class="m-link" href="/exams/free/">{% trans "Free Mock Exam" %}</a>
-  <a class="m-link" href="/pricing/">{% trans "Plans & Pricing" %}</a>
+  <a class="m-link" href="/exams/practice/"{% if '/exams/practice/' in request.path %} aria-current="page"{% endif %}>{% trans "CBT Exam Hall" %}</a>
+  <a class="m-link" href="/quizzes/"{% if '/quizzes/' in request.path %} aria-current="page"{% endif %}>{% trans "Exam Quizzes" %}</a>
+  <a class="m-link" href="/exams/free/"{% if '/exams/free/' in request.path %} aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a>
+  <a class="m-link" href="/pricing/"{% if '/pricing/' in request.path %} aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a>
+  <a class="m-link" href="/faq/"{% if request.path == '/faq/' %} aria-current="page"{% endif %}>{% trans "FAQ" %}</a>
   <a class="m-link" href="/#redeem">{% trans "Redeem Code" %}</a>
   <div class="m-theme-row">
     <span>{% trans "Theme" %}</span>

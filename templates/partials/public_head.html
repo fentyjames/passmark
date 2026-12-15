@@ -134,6 +134,9 @@
       border-radius: var(--r-control); font-size: 0.9rem; font-weight: 600; color: var(--t-muted2); white-space: nowrap;
     }
     .nav-links > li > a:hover { color: var(--t-text); background: var(--t-surf2); }
+    .nav-links > li > a.is-active {
+      color: var(--t-primary); background: var(--t-info-bg);
+    }
     .nav-item-dropdown { position: relative; }
     .nav-dropdown-btn {
       display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px;
@@ -1068,6 +1071,53 @@
     .pm-faq-answer p + p { margin-top: 10px; }
     html[data-motion="reduce"] .pm-faq-chev,
     html[data-motion="reduce"] .pm-faq-item { transition: none !important; }
+
+    /* Grouped public footer links */
+    .footer-cols {
+      flex: 1 1 100%; display: grid; gap: 20px 32px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      padding-bottom: 20px; border-bottom: 1px solid var(--t-border);
+    }
+    .footer-col h3 {
+      font-size: 0.74rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--t-muted); margin-bottom: 10px;
+    }
+    .footer-col ul { list-style: none; display: grid; gap: 7px; }
+    .footer-col a {
+      font-size: 0.88rem; font-weight: 600; color: var(--t-muted2);
+      transition: color .15s ease;
+    }
+    .footer-col a:hover { color: var(--t-primary); text-decoration: underline; text-underline-offset: 3px; }
+
+    /* How-it-works 3-step strip & Support CTA band */
+    .pm-steps-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 16px;
+    }
+    .pm-step-card {
+      background: var(--t-surface); border: 1px solid var(--t-border);
+      border-radius: var(--r-card, 6px); padding: 20px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .pm-step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px; border-radius: 999px;
+      background: var(--t-info-bg); color: var(--t-primary);
+      font-weight: 800; font-size: 0.85rem;
+    }
+    .pm-step-card h3 { font-size: 1.02rem; font-weight: 800; color: var(--t-text); }
+    .pm-step-card p { font-size: 0.88rem; color: var(--t-muted2); line-height: 1.55; }
+    .pm-help-band {
+      background: var(--t-surface); border: 1px solid var(--t-border);
+      border-radius: var(--r-card, 6px); padding: 28px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 18px; box-shadow: var(--elev-1);
+    }
+    .pm-empty-plans {
+      background: var(--t-surface); border: 1px dashed var(--t-border2);
+      border-radius: var(--r-card, 6px); padding: 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
