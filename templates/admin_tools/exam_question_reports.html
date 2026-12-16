@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Question reports" %} — PassMark Online{% endblock %}
+{% block nav_admin_question_reports %}nav-active{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8 space-y-6" x-data="questionReportsQueue()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Question reports" %}</h1>
+        <p class="al-page-head__desc">{% trans "Problems candidates flagged on questions they sat. Fix the question in the question bank, then mark it fixed — or unpublish it until it is corrected. Reporters are told the outcome." %}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/admin-tools/exam-bank/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Open question bank" %}</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-wrap gap-2" role="tablist" aria-label="{% trans 'Report status' %}">
+    <template x-for="t in tabs" :key="t.key">
+      <button type="button" role="tab" class="al-btn al-btn-sm" :aria-selected="status === t.key ? 'true' : 'false'"
+              :class="status === t.key ? 'al-btn-primary' : 'al-btn-secondary'" @click="load(t.key)" x-text="t.label"></button>
+    </template>
+  </div>
+
+  <p x-show="loading" class="text-sm text-muted" role="status">{% trans "Loading…" %}</p>
+  <section x-show="!loading && !groups.length" x-cloak class="bg-surface border border-border rounded-2xl p-8 text-center">
+    <p class="text-sm text-muted2" x-text="status === 'open' ? '{{ _("No open reports. Nice work.")|escapejs }}' : '{{ _("Nothing here yet.")|escapejs }}'"></p>
+  </section>
+
+  <template x-for="g in groups" :key="g.question.id">
+    <article class="bg-surface border border-border rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs text-muted" x-text="[g.question.exam_type, g.question.subject, g.question.topic, g.question.year].filter(Boolean).join(' · ')"></p>
+          <p class="text-sm font-semibold text-text mt-1 whitespace-pre-line" x-text="g.question.stem"></p>
+        </div>
+        <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full bg-error-subtle text-error"
+              x-text="interpolate(ngettext('%(n)s report', '%(n)s reports', g.report_count), { n: g.report_count }, true)"></span>
+      </div>
+
+      <ul class="grid sm:grid-cols-2 gap-2 text-sm">
+        <template x-for="(o, i) in g.question.options" :key="i">
+          <li class="rounded-lg border px-3 py-2" :class="o.is_correct ? 'border-green bg-success-subtle font-semibold text-text' : 'border-border text-muted2'">
+            <span x-text="String.fromCharCode(65 + i) + '. ' + o.text"></span>
+            <span x-show="o.is_correct" class="text-xs text-green"> — {% trans "marked correct" %}</span>
+          </li>
+        </template>
+      </ul>
+
+      <details class="text-sm" open>
+        <summary class="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted">{% trans "What candidates said" %}</summary>
+        <ul class="divide-y divide-border mt-2">
+          <template x-for="r in g.reports" :key="r.id">
+            <li class="py-2">
+              <p class="text-text"><span class="font-semibold" x-text="r.reason_label"></span><span x-show="r.message" x-text="' — ' + r.message"></span></p>
+              <p class="text-xs text-muted2">
+                <span x-text="r.reporter"></span> · <span x-text="new Date(r.created_at).toLocaleString()"></span>
+                <span x-show="r.chosen_answer"> · {% trans "chose" %} <span class="font-semibold" x-text="r.chosen_answer"></span></span>
+              </p>
+              <p x-show="r.resolution_note" class="text-xs text-muted2"><span>{% trans "Reviewer note:" %}</span> <span x-text="r.resolution_note"></span></p>
+            </li>
+          </template>
+        </ul>
+      </details>
+
+      <template x-if="status === 'open'">
+        <div class="space-y-3 border-t border-border pt-4">
+          <div class="al-field">
+            <label :for="'qrn-' + g.question.id" class="al-field__label">{% trans "Note for the reporters (optional)" %}</label>
+            <input :id="'qrn-' + g.question.id" class="al-field__control" maxlength="500" x-model="notes[g.question.id]" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="busy" @click="resolve(g, 'fixed')">{% trans "Mark fixed" %}</button>
+            {% if can_publish %}
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy || g.question.status === 'draft'" @click="resolve(g, 'unpublish')">{% trans "Unpublish (back to draft)" %}</button>
+            {% endif %}
+            <button type="button" class="al-btn al-btn-ghost al-btn-sm" :disabled="busy" @click="resolve(g, 'dismissed')">{% trans "Dismiss — question is correct" %}</button>
+          </div>
+        </div>
+      </template>
+    </article>
+  </template>
+</div>
+
+<script>
+function questionReportsQueue() {
+  return {
+    tabs: [
+      { key: 'open', label: gettext('Open') },
+      { key: 'fixed', label: gettext('Fixed') },
+      { key: 'dismissed', label: gettext('Dismissed') },
+    ],
+    status: 'open', groups: [], notes: {}, loading: true, busy: false,
+    init() { this.load('open'); },
+    async load(status) {
+      this.status = status; this.loading = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/exam-bank/question-reports/?status=' + encodeURIComponent(status));
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) { this.groups = data.results || []; }
+        else { await AlDialog.apiError(data, { title: gettext('Could not load reports') }); }
+      } finally {
+        this.loading = false;
+      }
+    },
+    async resolve(g, outcome) {
+      if (this.busy) return;
+      if (outcome === 'unpublish') {
+        const r = await AlDialog.confirm({
+          icon: 'warning', title: gettext('Unpublish this question?'),
+          text: gettext('It goes back to draft and stops appearing in practice papers until it is published again.'),
+          confirmText: gettext('Unpublish'), cancelText: gettext('Cancel'), danger: true,
+        });
+        if (!r || !r.isConfirmed) return;
+      }
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/exam-bank/question-reports/resolve/', {
+          method: 'POST',
+          body: JSON.stringify({ question_id: g.question.id, outcome: outcome, note: this.notes[g.question.id] || '' }),
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.groups = this.groups.filter(x => x.question.id !== g.question.id);
+          AlDialog.success(gettext('Saved'), gettext('Reporters have been notified.'));
+        } else {
+          await AlDialog.apiError(data, { title: gettext('Could not save') });
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

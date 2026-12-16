@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "FAQ Management" %} — PassMark Online{% endblock %}
+{% block nav_admin_faq %}nav-active{% endblock %}
+
+{% block content %}
+<style>
+  .fq-layout { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1024px) { .fq-layout { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); } }
+  .fq-note { border: 1px solid var(--t-border2); border-radius: var(--r-card); padding: 10px 14px; font-size: 0.9rem; margin-bottom: 16px; }
+  .fq-note--ok { background: var(--t-success-bg, var(--t-surf2)); color: var(--t-text); border-color: var(--t-border2); }
+  .fq-note--err { background: var(--t-error-bg, var(--t-surf2)); color: var(--t-text); border-color: var(--t-border2); }
+  .fq-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+  .fq-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--t-primary); flex-shrink: 0; }
+  .fq-list { display: grid; gap: 12px; }
+  .fq-item {
+    background: var(--t-surface); border: 1px solid var(--t-border);
+    border-radius: var(--r-card); padding: 16px;
+  }
+  .fq-item--inactive { opacity: 0.72; border-style: dashed; }
+  .fq-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .fq-chip {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 700; border: 1px solid var(--t-border2);
+    background: var(--t-surf2); color: var(--t-muted2);
+  }
+  .fq-chip--primary { color: var(--t-primary); border-color: var(--t-primary); background: var(--t-surface); }
+  .fq-chip--ok { background: var(--t-success-bg); color: var(--t-text); border-color: var(--t-border); }
+  .fq-chip--warn { background: var(--t-warning-bg); color: var(--t-text); border-color: var(--t-border); }
+  .fq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--t-border); }
+  .fq-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .fq-filter-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--t-border2); background: var(--t-surface); color: var(--t-muted2);
+    font-size: 0.8rem; font-weight: 600; text-decoration: none;
+  }
+  .fq-filter-pill:hover { border-color: var(--t-primary); color: var(--t-text); }
+  .fq-danger { color: var(--t-error); }
+  .fq-danger:hover:not(:disabled) { background: var(--t-error-bg); color: var(--t-error); }
+  .fq-search { max-width: 320px; }
+  .fq-filter-pill.is-active { background: var(--t-primary); border-color: var(--t-primary); color: var(--t-on-primary, #fff); }
+</style>
+
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "Frequently Asked Questions" %}</h1>
+        <p class="al-page-head__desc text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">
+          {% trans "Create, edit, organize, and pin questions shown on the public /faq/ directory and the homepage FAQ preview. Every change is logged in the audit trail." %}
+        </p>
+      </div>
+      <div class="al-page-head__actions">
+        <a href="/faq/" target="_blank" rel="noopener" class="al-btn al-btn-secondary">
+          {% trans "View public FAQ" %}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  {% if status_msg %}
+  <p class="fq-note fq-note--ok" role="status">{{ status_msg }}</p>
+  {% endif %}
+  {% if errors %}
+  <p class="fq-note fq-note--err" role="alert">{% trans "Please fix the highlighted fields below." %}</p>
+  {% endif %}
+
+  <div class="fq-layout">
+    <!-- Create / Edit Form -->
+    <section class="al-card p-4" aria-labelledby="fq-form-title">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 id="fq-form-title" class="text-base font-bold text-text">
+          {% if form.id %}{% trans "Edit FAQ Item" %}{% else %}{% trans "Add FAQ Item" %}{% endif %}
+        </h2>
+        {% if form.id %}
+        <a href="{% url 'admin-faq' %}" class="al-btn al-btn-ghost al-btn-sm">{% trans "Cancel edit" %}</a>
+        {% endif %}
+      </div>
+
+      <form method="post" action="{% url 'admin-faq-save' %}" class="space-y-4" novalidate>
+        {% csrf_token %}
+        {% if form.id %}<input type="hidden" name="id" value="{{ form.id }}" />{% endif %}
+
+        <div class="al-field">
+          <label class="al-field__label" for="fq-category">{% trans "Category" %}</label>
+          <select id="fq-category" name="category" class="al-field__control"
+                  {% if errors.category %}aria-invalid="true"{% endif %}>
+            {% for key, label in category_choices %}
+            <option value="{{ key }}" {% if form.category == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.category %}<p class="al-field__error" role="alert">{{ errors.category }}</p>{% endif %}
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="fq-question">{% trans "Question" %}</label>
+          <input id="fq-question" name="question" type="text" maxlength="255" required
+                 class="al-field__control" value="{{ form.question|default:'' }}"
+                 placeholder="{% trans 'e.g. How do I redeem a 10-character voucher code?' %}"
+                 {% if errors.question %}aria-invalid="true"{% endif %} />
+          {% if errors.question %}<p class="al-field__error" role="alert">{{ errors.question }}</p>{% endif %}
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="fq-answer">{% trans "Answer" %}</label>
+          <textarea id="fq-answer" name="answer" rows="5" required class="al-field__control"
+                    placeholder="{% trans 'Write a clear, helpful plain-text answer. Blank lines create separate paragraphs.' %}"
+                    {% if errors.answer %}aria-invalid="true"{% endif %}>{{ form.answer|default:'' }}</textarea>
+          {% if errors.answer %}<p class="al-field__error" role="alert">{{ errors.answer }}</p>{% endif %}
+        </div>
+
+        <div class="al-field">
+          <label class="al-field__label" for="fq-order">{% trans "Display order" %}</label>
+          <input id="fq-order" name="display_order" type="number" min="0" max="9999"
+                 class="al-field__control" value="{{ form.display_order|default:'100' }}"
+                 {% if errors.display_order %}aria-invalid="true"{% endif %} />
+          <p class="text-xs text-muted2 mt-1">{% trans "Lower numbers appear first." %}</p>
+          {% if errors.display_order %}<p class="al-field__error" role="alert">{{ errors.display_order }}</p>{% endif %}
+        </div>
+
+        <div class="space-y-2.5 pt-1">
+          <label class="fq-check">
+            <input type="checkbox" name="is_active" value="on" {% if form.is_active %}checked{% endif %} />
+            <span class="text-sm"><strong>{% trans "Published (Active)" %}</strong><br>
+              <span class="text-xs text-muted2">{% trans "Visible on the public /faq/ page." %}</span></span>
+          </label>
+          <label class="fq-check">
+            <input type="checkbox" name="show_on_homepage" value="on" {% if form.show_on_homepage %}checked{% endif %} />
+            <span class="text-sm"><strong>{% trans "Pin to homepage preview" %}</strong><br>
+              <span class="text-xs text-muted2">{% trans "Shown in the homepage #faq accordion (up to 6 pinned items)." %}</span></span>
+          </label>
+        </div>
+
+        <div class="pt-2 flex flex-wrap gap-2">
+          <button type="submit" class="al-btn al-btn-primary">
+            {% if form.id %}{% trans "Save changes" %}{% else %}{% trans "Add FAQ" %}{% endif %}
+          </button>
+          {% if form.id %}
+          <a href="{% url 'admin-faq' %}" class="al-btn al-btn-secondary">{% trans "Reset" %}</a>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+
+    <!-- Existing FAQ List -->
+    <section aria-labelledby="fq-list-title" x-data="{ fq: '', hit(el) { return !this.fq || el.dataset.search.includes(this.fq.toLowerCase()); }, hits() { return Array.from(this.$root.querySelectorAll('.fq-item')).filter((el) => this.hit(el)).length; } }">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 id="fq-list-title" class="text-base font-bold text-text">
+          {% trans "All FAQ Items" %} ({{ items|length }})
+        </h2>
+        <span class="text-xs text-muted2">
+          {% blocktrans with active=active_count pinned=pinned_count %}{{ active }} active · {{ pinned }} pinned to homepage{% endblocktrans %}
+        </span>
+      </div>
+
+      <div class="fq-filter-bar" aria-label="{% trans 'Filter by category' %}">
+        <a href="{% url 'admin-faq' %}" class="fq-filter-pill {% if not active_cat %}is-active{% endif %}">
+          {% trans "All" %}
+        </a>
+        {% for key, label in category_choices %}
+        <a href="{% url 'admin-faq' %}?category={{ key }}"
+           class="fq-filter-pill {% if active_cat == key %}is-active{% endif %}">
+          {{ label }}
+        </a>
+        {% endfor %}
+      </div>
+
+      {% if items %}
+      <div class="mb-3">
+        <label for="fq-search" class="sr-only">{% trans "Search FAQ items" %}</label>
+        <input id="fq-search" type="search" x-model.trim="fq" autocomplete="off"
+               class="al-field__control fq-search"
+               placeholder="{% trans 'Search questions and answers…' %}" />
+      </div>
+      <div class="fq-list">
+        {% for item in items %}
+        <article class="fq-item {% if not item.is_active %}fq-item--inactive{% endif %}"
+                 data-search="{{ item.question|lower }} {{ item.answer|lower }}"
+                 x-show="hit($el)">
+          <div class="fq-meta">
+            <span class="fq-chip fq-chip--primary">{{ item.get_category_display }}</span>
+            <span class="fq-chip">#{{ item.display_order }}</span>
+            {% if item.is_active %}
+            <span class="fq-chip fq-chip--ok">{% trans "Active" %}</span>
+            {% else %}
+            <span class="fq-chip fq-chip--warn">{% trans "Hidden" %}</span>
+            {% endif %}
+            {% if item.show_on_homepage %}
+            <span class="fq-chip fq-chip--primary">{% trans "Homepage" %}</span>
+            {% endif %}
+          </div>
+          <h3 class="text-sm font-bold text-text mb-1.5">{{ item.question }}</h3>
+          <div class="text-sm text-muted2 leading-relaxed">{{ item.answer|linebreaks }}</div>
+
+          <div class="fq-actions">
+            <a href="{% url 'admin-faq' %}?edit={{ item.id }}{% if active_cat %}&amp;category={{ active_cat }}{% endif %}"
+               class="al-btn al-btn-secondary al-btn-sm">{% trans "Edit" %}</a>
+            {% if item.is_active %}
+            <a href="/faq/#q-{{ item.id }}" target="_blank" rel="noopener"
+               class="al-btn al-btn-ghost al-btn-sm">{% trans "View on site" %}</a>
+            {% endif %}
+
+            <form method="post" action="{% url 'admin-faq-toggle' item.id %}" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="field" value="is_active" />
+              <button type="submit" class="al-btn al-btn-ghost al-btn-sm">
+                {% if item.is_active %}{% trans "Hide" %}{% else %}{% trans "Publish" %}{% endif %}
+              </button>
+            </form>
+
+            <form method="post" action="{% url 'admin-faq-toggle' item.id %}" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="field" value="show_on_homepage" />
+              <button type="submit" class="al-btn al-btn-ghost al-btn-sm">
+                {% if item.show_on_homepage %}{% trans "Unpin homepage" %}{% else %}{% trans "Pin homepage" %}{% endif %}
+              </button>
+            </form>
+
+            <form method="post" action="{% url 'admin-faq-delete' item.id %}" style="display:inline;margin-inline-start:auto;"
+                  data-fq-delete>
+              {% csrf_token %}
+              <button type="submit" class="al-btn al-btn-ghost al-btn-sm fq-danger">
+                {% trans "Delete" %}
+              </button>
+            </form>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="al-card p-6 text-center text-sm text-muted2" x-show="fq && hits() === 0" x-cloak>
+        {% trans "No FAQ items match your search." %}
+      </p>
+      {% else %}
+      <div class="al-card p-6 text-center text-sm text-muted2">
+        {% trans "No FAQ items found in this category." %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+<script>
+// Destructive confirm via AlDialog (falls back to native confirm). Translations are
+// escapejs'd so apostrophes in any locale cannot break the handler.
+document.addEventListener('submit', async function (ev) {
+  const form = ev.target;
+  if (!form.matches || !form.matches('form[data-fq-delete]') || form.dataset.confirmed === '1') return;
+  ev.preventDefault();
+  const title = '{{ _("Delete this FAQ item?")|escapejs }}';
+  const text = '{{ _("It will be removed from the public FAQ page and homepage permanently. This cannot be undone.")|escapejs }}';
+  let ok;
+  if (window.AlDialog && AlDialog.confirm) {
+    ok = (await AlDialog.confirm({ icon: 'warning', title: title, text: text,
+      confirmText: '{{ _("Delete")|escapejs }}', danger: true })).isConfirmed;
+  } else {
+    ok = window.confirm(title);
+  }
+  if (!ok) return;
+  form.dataset.confirmed = '1';
+  form.submit();
+});
+</script>
+{% endblock %}

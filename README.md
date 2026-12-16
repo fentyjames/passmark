@@ -31,7 +31,7 @@
   - Branded **ReportLab PDF receipts** for every fulfilled order.
 
 - **Unified Candidate & Cohort Reporting**
-  - Single `/reports/` hub combining CBT `ExamPracticeAttempt` and standalone `QuizAttempt` scores, accuracy breakdowns by exam/subject, cohort leaderboards (`/exams/class-reports/`), and **PassMark Online** PDF & Excel (`.xlsx`) exports.
+  - Single `/reports/` hub combining CBT `ExamPracticeAttempt` and standalone `QuizAttempt` scores, accuracy breakdowns by exam/subject, staff class & cohort reports (`/exams/reports/`) with in-page PDF preview (`AlPdf`), and **PassMark Online** PDF, Excel (`.xlsx`), and CSV exports.
 
 ---
 

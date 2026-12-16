@@ -129,7 +129,7 @@
         }
         if (!isSameOrigin) return;
 
-        if (anchor.hasAttribute('download')) return;
+        if (anchor.hasAttribute('download') || anchor.hasAttribute('data-pdf-preview')) return;
         var hrefAttr = anchor.getAttribute('href') || '';
         if (hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:')) return;
 
@@ -178,15 +178,17 @@
       } else if (isIOS) {
         AlPwaInstall.showIOSPrompt();
       } else {
-        // Fallback guidance for desktop browsers or other platforms
-        var msg = (typeof gettext === 'function')
-          ? gettext('To install, tap your browser menu (⋮) and select "Add to Home screen" or "Install App".')
-          : 'To install, tap your browser menu (⋮) and select "Add to Home screen" or "Install App".';
-        if (window.AlDialog && window.AlDialog.alert) {
-          window.AlDialog.alert(msg, { title: (typeof gettext === 'function') ? gettext('Install PassMark') : 'Install PassMark' });
-        } else {
-          alert(msg);
+        // No one-tap prompt (Firefox, Samsung Internet before its event, a
+        // dismissed prompt...): show the step-by-step guide instead. On
+        // /install/ that is the steps on the page; elsewhere, go there.
+        var steps = document.getElementById('install-steps');
+        if (steps) {
+          var mine = steps.querySelector('.is-recommended') || steps;
+          mine.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (mine.focus) mine.focus({ preventScroll: true });
+          return;
         }
+        window.location.href = '/install/';
       }
     },
 
@@ -224,7 +226,7 @@
 
       dialog.innerHTML = [
         '<div class="w-full max-w-sm rounded-2xl bg-surface border border-border p-6 shadow-2xl text-center space-y-4" style="background:var(--t-surface);color:var(--t-text);">',
-        '  <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto text-white font-bold text-xl" style="background:var(--t-primary);">A</div>',
+        '  <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto text-white font-bold text-xl" style="background:var(--t-primary);">P</div>',
         '  <h3 id="al-ios-pwa-title" class="text-base font-bold text-text leading-tight">' + title + '</h3>',
         '  <div class="text-start space-y-3 text-xs text-muted2 border-t border-b border-border py-3">',
         '    <div class="flex items-center gap-3">',

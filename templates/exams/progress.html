@@ -4,8 +4,13 @@
 {% block nav_exam_progress %}nav-active{% endblock %}
 
 {% block content %}
+{% if viewing_child %}
+{% blocktrans with name=target_name asvar t_title %}{{ name }}'s exam progress{% endblocktrans %}
+{% trans "Read-only view of your child's marked practice papers and quizzes. Results update as soon as they finish a paper." as t_desc %}
+{% else %}
 {% trans "My exam progress" as t_title %}
 {% trans "Every practice paper you finish on the National CBT Exam page is marked on the server and counted here, on any device you sign in from." as t_desc %}
+{% endif %}
 <div class="al-page pt-2.5 sm:pt-3 pb-8">
   {% print_brand %}
   <header class="al-page-head">
@@ -17,17 +22,46 @@
       <div class="flex flex-wrap gap-2">
         {% if can_view_class_reports %}<a href="/exams/reports/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Student reports" %}</a>{% endif %}
         {% if p.total_attempts or p.total_quiz_attempts %}
+        {% if viewing_child %}
+        <a href="/exams/reports/students/{{ target.pk }}/xlsx/" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download Excel" %}</a>
+        <a href="/exams/reports/students/{{ target.pk }}/pdf/" class="al-btn al-btn-primary al-btn-sm" download>{% trans "Download PDF report" %}</a>
+        {% else %}
         <a href="/exams/progress/report.xlsx" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download Excel" %}</a>
         <a href="/exams/progress/report.pdf" class="al-btn al-btn-primary al-btn-sm" download>{% trans "Download PDF report" %}</a>
+        {% endif %}
         {% endif %}
       </div>
     </div>
   </header>
 
+  {% if children %}
+  <form method="get" action="/reports/" class="flex flex-wrap items-end gap-2 mb-6" data-child-picker>
+    <div class="al-field">
+      <label for="xp-child" class="al-field__label">{% trans "Showing results for" %}</label>
+      <select id="xp-child" name="student" class="al-field__control">
+        {% for c in children %}
+        <option value="{{ c.pk }}"{% if c.pk == target.pk %} selected{% endif %}>{{ c.get_full_name|default:c.display_identifier }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Show" %}</button>
+    <a href="/family/" class="al-btn al-btn-ghost al-btn-sm">{% trans "Manage linked children" %}</a>
+  </form>
+  {% elif request.user.role == 'parent' or request.user.role == 'guardian' %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-muted2">{% trans "Link your child's PassMark account to follow their scores and weak topics here." %}</p>
+    <a href="/family/" class="al-btn al-btn-primary al-btn-sm">{% trans "Link my child" %}</a>
+  </section>
+  {% endif %}
+
   {% if not p.total_attempts and not p.total_quiz_attempts %}
   <section class="bg-surface border border-border rounded-2xl p-8 text-center">
+    {% if viewing_child %}
+    <p class="text-sm text-muted2">{% blocktrans with name=target_name %}{{ name }} hasn't finished a practice paper yet. Their scores, strong topics and weak topics will appear here after their first paper.{% endblocktrans %}</p>
+    {% else %}
     <p class="text-sm text-muted2 mb-4">{% trans "You haven't finished a practice paper yet. Sit one and your scores, strong topics and weak topics will appear here." %}</p>
     <a href="/exams/practice/" class="al-btn al-btn-primary">{% trans "Start a practice paper" %}</a>
+    {% endif %}
   </section>
   {% else %}
 
@@ -64,7 +98,7 @@
             {% if r.kind == 'weak' %}{% blocktrans with acc=r.accuracy n=r.answered %}{{ acc }}% right over {{ n }} questions{% endblocktrans %}{% else %}{% trans "Not practised yet" %}{% endif %}
           </p>
         </div>
-        <a href="{{ r.url }}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Practise 10 questions" %}</a>
+        {% if not viewing_child %}<a href="{{ r.url }}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Practise 10 questions" %}</a>{% endif %}
       </li>
       {% endfor %}
     </ul>
@@ -74,7 +108,7 @@
   <section class="bg-surface border border-border rounded-2xl p-5 mt-6" aria-labelledby="xp-qz">
     <div class="flex items-center justify-between gap-3 mb-3">
       <h2 id="xp-qz" class="font-semibold text-base text-text">{% trans "Standalone Exam Quizzes" %} ({{ p.total_quiz_attempts }})</h2>
-      <a href="/quizzes/" class="text-xs font-semibold text-sky hover:underline">{% trans "Browse quizzes" %} &rarr;</a>
+      {% if not viewing_child %}<a href="/quizzes/" class="text-xs font-semibold text-sky hover:underline">{% trans "Browse quizzes" %} &rarr;</a>{% endif %}
     </div>
     <ul class="divide-y divide-border">
       {% for qa in p.quiz_attempts %}
@@ -120,7 +154,7 @@
               {% else %}<span class="text-xs text-muted">{% trans "One paper so far" %}</span>{% endif %}
             </td>
             <td class="py-2" data-label="">
-              <a href="/exams/practice/?tier={{ s.exam_type|urlencode }}&amp;subject={{ s.subject|urlencode }}" class="text-sm font-semibold text-primary underline">{% trans "New paper" %}</a>
+              {% if not viewing_child %}<a href="/exams/practice/?tier={{ s.exam_type|urlencode }}&amp;subject={{ s.subject|urlencode }}" class="text-sm font-semibold text-primary underline">{% trans "New paper" %}</a>{% endif %}
             </td>
           </tr>
           {% endfor %}
@@ -168,7 +202,7 @@
   <section class="bg-surface border border-border rounded-2xl p-5 mt-6" aria-labelledby="xp-qz">
     <div class="flex items-center justify-between gap-3 mb-3">
       <h2 id="xp-qz" class="font-semibold text-base text-text">{% trans "Standalone Exam Quizzes" %} ({{ p.total_quiz_attempts }})</h2>
-      <a href="/quizzes/" class="text-xs font-semibold text-sky hover:underline">{% trans "Browse quizzes" %} &rarr;</a>
+      {% if not viewing_child %}<a href="/quizzes/" class="text-xs font-semibold text-sky hover:underline">{% trans "Browse quizzes" %} &rarr;</a>{% endif %}
     </div>
     <ul class="divide-y divide-border">
       {% for qa in p.quiz_attempts %}

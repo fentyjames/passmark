@@ -135,6 +135,8 @@
     </button>
   </form>
 
+  {% include "accounts/_google_signin.html" with mode="signup" %}
+
   <p class="text-center text-sm text-muted mt-5">
     {% trans "Already have an account?" %}
     <a href="/login/" class="text-sky hover:text-sky/80 font-medium transition-colors">{% trans "Sign in" %}</a>

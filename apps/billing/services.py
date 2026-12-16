@@ -66,12 +66,24 @@ def _issue_receipt(order: ExamOrder) -> BillingReceipt:
     raise RuntimeError('Could not allocate unique receipt number.')
 
 
-def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url=''):
-    """Create an ExamOrder and initiate online checkout or return manual instructions."""
+def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url='', beneficiary=None,
+                   promo_code=''):
+    """Create an ExamOrder and initiate online checkout or return manual instructions.
+
+    `beneficiary` lets a parent/guardian pay for a linked child: the order is
+    the payer's, the grant goes to the child. Only a child with an APPROVED
+    GuardianLink to the payer is accepted.
+    """
     if not user or not user.is_authenticated:
         raise PermissionDenied('Sign in to purchase a subscription or exam pack.')
     if not plan.is_active or plan.price <= Decimal('0'):
         raise ValidationError('This plan is not currently open for purchase.')
+    if beneficiary is not None and beneficiary.pk == user.pk:
+        beneficiary = None
+    if beneficiary is not None:
+        from apps.accounts import guardians
+        if not guardians.is_guardian_of(user, beneficiary):
+            raise ValidationError('You can only pay for a child whose account is linked to yours and approved.')
 
     gw = registry.get(gateway_key)
     is_super = getattr(user, 'role', '') == 'superadmin' or user.is_superuser
@@ -83,16 +95,28 @@ def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base
     if plan.currency.upper() not in supported:
         raise ValidationError(f'{gw.public_title} does not accept {plan.currency}.')
 
-    order = ExamOrder.objects.create(
-        user=user,
-        organization=getattr(user, 'organization', None),
-        plan=plan,
-        amount=plan.price,
-        currency=plan.currency.upper(),
-        gateway=gateway_key,
-        gateway_mode=mode,
-        is_test=(mode == 'sandbox'),
-    )
+    from . import promos
+    with transaction.atomic():
+        # The promo row is locked while its usage is counted, so two buyers
+        # cannot both take its last redemption.
+        try:
+            q = promos.quote(user, plan, promo_code, lock=True)
+        except promos.PromoError as exc:
+            raise ValidationError(promos.message(exc.code), code=exc.code)
+        order = ExamOrder.objects.create(
+            user=user,
+            beneficiary=beneficiary,
+            organization=getattr(beneficiary or user, 'organization', None),
+            plan=plan,
+            amount=q.amount,
+            list_price=q.list_price,
+            discount_amount=q.discount,
+            promo_code=q.promo,
+            currency=plan.currency.upper(),
+            gateway=gateway_key,
+            gateway_mode=mode,
+            is_test=(mode == 'sandbox'),
+        )
 
     if gw.kind == 'manual':
         creds = gateway_config.credentials(gateway_key, mode)
@@ -128,7 +152,7 @@ def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base
 @transaction.atomic
 def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='', actor=None, request=None) -> ExamAccessGrant:
     """Idempotently mark an order PAID, mint its ExamAccessGrant (stacking active subscriptions), and issue a receipt."""
-    locked = ExamOrder.objects.select_for_update().select_related('plan', 'user', 'grant').get(pk=order.pk)
+    locked = ExamOrder.objects.select_for_update().select_related('plan', 'user', 'beneficiary', 'grant').get(pk=order.pk)
     if locked.grant_id and locked.status == ExamOrder.STATUS_PAID:
         _issue_receipt(locked)
         return locked.grant
@@ -138,6 +162,7 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
 
     now = timezone.now()
     plan = locked.plan
+    recipient = locked.recipient  # the child for a guardian's gift, else the payer
     plan_types = list(plan.exam_types or [])
     plan_subjects = list(plan.subjects or [])
 
@@ -146,13 +171,13 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
         # Serialise fulfilments per user: two renewals settling at once (two
         # orders, or a webhook racing a return-page refresh) must not both
         # read the same subscription end and lose one renewal's days.
-        type(locked.user).objects.select_for_update().filter(pk=locked.user_id).first()
+        type(recipient).objects.select_for_update().filter(pk=recipient.pk).first()
         # Stack renewal onto any currently active unlimited subscription with
         # the same scope (exam types AND subjects, order-insensitive).
         same_types = {str(t).upper() for t in plan_types}
         same_subjects = {str(s).strip().lower() for s in plan_subjects}
         active_subs = ExamAccessGrant.objects.filter(
-            user=locked.user,
+            user=recipient,
             attempts_allowed__isnull=True,
             revoked_at__isnull=True,
             expires_at__gt=now,
@@ -174,7 +199,7 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
     grant = locked.grant
     if grant is None:
         grant = ExamAccessGrant.objects.create(
-            user=locked.user,
+            user=recipient,
             source=ExamAccessGrant.SOURCE_PAYMENT,
             attempts_allowed=attempts_allowed,
             exam_types=plan_types,
@@ -199,6 +224,9 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
     locked.save()
 
     _issue_receipt(locked)
+    if locked.promo_code_id:
+        from . import promos
+        promos.reward_referrer(locked, request=request)
     record_admin_action(
         actor if getattr(actor, 'pk', None) else None,
         'BILLING_ORDER_PAID',
@@ -209,7 +237,10 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
             'plan': plan.code,
             'amount': str(locked.amount),
             'currency': locked.currency,
+            'promo_code': locked.promo_code.code if locked.promo_code_id else None,
+            'discount': str(locked.discount_amount),
             'grant_id': str(grant.pk),
+            'beneficiary_id': str(locked.beneficiary_id) if locked.beneficiary_id else None,
         },
         request=request,
     )
@@ -248,6 +279,8 @@ def refund_order(order: ExamOrder, *, actor=None, reason='', request=None) -> Ex
             request=request,
         )
 
+    from . import promos
+    promos.revoke_reward(locked, actor=actor, request=request)
     record_admin_action(
         actor if getattr(actor, 'pk', None) else None,
         'BILLING_ORDER_REFUNDED',
@@ -511,7 +544,7 @@ def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessG
         raise PermissionDenied('Only platform finance/admin staff can verify manual exam payments.')
     # Lock and re-read: a concurrent reject must not be resurrected into PAID.
     order = ExamOrder.objects.select_for_update().get(pk=order.pk)
-    if order.user_id == actor.pk and not actor.is_superuser:
+    if actor.pk in (order.user_id, order.beneficiary_id) and not actor.is_superuser:
         raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
     if order.status not in _UNSETTLED_STATUSES:
         raise ValidationError('Only pending or awaiting-verification orders can be verified.')
@@ -556,68 +589,206 @@ def reject_manual_order(order: ExamOrder, *, actor, reason: str, request=None) -
     return order
 
 
+def _receipt_rows(order: ExamOrder, receipt: BillingReceipt):
+    recipient = order.recipient
+    rows = [
+        ('Candidate', recipient.get_full_name() or recipient.display_identifier),
+        ('Account', recipient.display_identifier),
+    ]
+    org = getattr(recipient, 'organization', None)
+    if org is not None:
+        rows.append(('Institution', org.name))
+    if order.beneficiary_id:
+        rows.append(('Paid by', f'{order.user.get_full_name() or order.user.email} ({order.user.email})'))
+    rows += [
+        ('Plan / package', order.plan.name),
+        ('Plan type', order.plan.get_plan_kind_display()),
+    ]
+    if order.discount_amount and order.list_price:
+        rows += [
+            ('List price', f'{order.currency} {order.list_price:,.2f}'),
+            ('Discount', f'-{order.currency} {order.discount_amount:,.2f}'
+                         + (f' (code {order.promo_code.code})' if order.promo_code_id else '')),
+        ]
+    rows += [
+        ('Payment method', order.gateway.replace('_', ' ').title()),
+        ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
+        ('Paid at', (order.paid_at or receipt.issued_at).strftime('%d %b %Y, %H:%M UTC')),
+    ]
+    if order.grant:
+        rows.append(('Entitlement', 'Unlimited timed exams & quizzes' if order.grant.attempts_allowed is None
+                     else f'{order.grant.attempts_allowed} timed exam sitting(s)'))
+        if order.grant.starts_at:
+            rows.append(('Valid from', order.grant.starts_at.strftime('%d %b %Y, %H:%M UTC')))
+        if order.grant.expires_at:
+            rows.append(('Valid until', order.grant.expires_at.strftime('%d %b %Y, %H:%M UTC')))
+    return rows
+
+
 def generate_receipt_pdf(order: ExamOrder) -> bytes:
-    """Render an official PassMark Online PDF receipt via ReportLab."""
+    """Render the official PassMark Online PDF receipt (ReportLab).
+
+    Carries the platform logo uploaded on /admin-tools/hero-images/ (else the
+    built-in mark) and the candidate institution's logo, via
+    ``apps.core.pdf_branding``.
+    """
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
+    from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas
 
+    from apps.core.pdf_branding import draw_logo, institution_logo_path, passmark_logo_path
+
+    ink = colors.HexColor('#0f172a')
+    muted = colors.HexColor('#64748b')
+    line = colors.HexColor('#e2e8f0')
+    zebra = colors.HexColor('#f8fafc')
+    brand = colors.HexColor('#1d4ed8')
+    ok = colors.HexColor('#15803d')
+    ok_bg = colors.HexColor('#dcfce7')
+
     receipt = _issue_receipt(order)
+    recipient = order.recipient
+    org = getattr(recipient, 'organization', None)
+
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f'PassMark Online receipt {receipt.receipt_number}')
+    c.setAuthor('PassMark Online')
+    c.setSubject(f'Payment receipt for order {order.reference}')
     w, h = A4
+    left, right = 18 * mm, w - 18 * mm
+    content_w = right - left
 
-    # Header banner
-    c.setFillColor(colors.HexColor('#0f172a'))
-    c.rect(0, h - 38 * mm, w, 38 * mm, stroke=0, fill=1)
-    c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 18)
-    c.drawString(20 * mm, h - 18 * mm, 'PassMark Online')
-    c.setFont('Helvetica', 10)
-    c.drawString(20 * mm, h - 26 * mm, 'Official Examination Subscription & Access Receipt')
-    c.setFont('Helvetica-Bold', 11)
-    c.drawRightString(w - 20 * mm, h - 18 * mm, f'Receipt: {receipt.receipt_number}')
-    c.setFont('Helvetica', 9)
-    c.drawRightString(w - 20 * mm, h - 26 * mm, f'Order Ref: {order.reference}')
+    # ── Header: platform logo · title · institution logo ──
+    top = h - 16 * mm
+    logo_h = 18 * mm
+    lw = draw_logo(c, passmark_logo_path(), left, top - logo_h, 46 * mm, logo_h, 'left')
+    inst_path = institution_logo_path(org)
+    rw = draw_logo(c, inst_path, right - 34 * mm, top - logo_h, 34 * mm, logo_h, 'right') if inst_path else 0
+    text_x = left + (lw + 5 * mm if lw else 0)
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 17)
+    c.drawString(text_x, top - 7 * mm, 'PassMark Online')
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 9.5)
+    c.drawString(text_x, top - 12.5 * mm, 'Official payment receipt')
+    c.setFont('Helvetica', 8)
+    c.drawString(text_x, top - 17 * mm, 'Examination practice, timed CBT & quizzes')
+    if not rw:
+        c.setFillColor(muted)
+        c.setFont('Helvetica', 8)
+        c.drawRightString(right, top - 7 * mm, 'passmark.online')
 
-    # Details table
-    y = h - 55 * mm
-    rows = [
-        ('Candidate', order.user.get_full_name() or order.user.email),
-        ('Email', order.user.email),
-        ('Plan / Package', order.plan.name),
-        ('Plan Type', order.plan.get_plan_kind_display()),
-        ('Amount Paid', f'{order.currency} {order.amount:.2f}'),
-        ('Payment Method', order.gateway.replace('_', ' ').title()),
-        ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
-        ('Paid At', (order.paid_at or receipt.issued_at).strftime('%Y-%m-%d %H:%M UTC')),
-        ('Verification Token', receipt.verification_token),
+    y = top - logo_h - 5 * mm
+    c.setFillColor(brand)
+    c.rect(left, y, content_w, 1.2 * mm, stroke=0, fill=1)
+
+    # ── Title row + PAID badge ──
+    y -= 13 * mm
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 20)
+    c.drawString(left, y, 'RECEIPT')
+    badge_w, badge_h = 26 * mm, 8 * mm
+    c.setFillColor(ok_bg)
+    c.setStrokeColor(ok)
+    c.setLineWidth(0.8)
+    c.roundRect(right - badge_w, y - 1.5 * mm, badge_w, badge_h, 2 * mm, stroke=1, fill=1)
+    c.setFillColor(ok)
+    c.setFont('Helvetica-Bold', 10)
+    c.drawCentredString(right - badge_w / 2, y + 1 * mm, 'PAID')
+
+    # ── Meta boxes: receipt no · order ref · issued ──
+    y -= 9 * mm
+    box_h = 15 * mm
+    gap = 4 * mm
+    box_w = (content_w - 2 * gap) / 3
+    meta = [
+        ('RECEIPT NO.', receipt.receipt_number),
+        ('ORDER REFERENCE', order.reference),
+        ('ISSUED', receipt.issued_at.strftime('%d %b %Y')),
     ]
-    if order.grant:
-        allowance = (
-            'Unlimited Exams & Quizzes'
-            if order.grant.attempts_allowed is None
-            else f'{order.grant.attempts_allowed} Timed Exam Sittings'
-        )
-        rows.append(('Entitlement Granted', allowance))
-        if order.grant.expires_at:
-            rows.append(('Valid Until', order.grant.expires_at.strftime('%Y-%m-%d %H:%M UTC')))
-
-    for label, val in rows:
-        c.setFillColor(colors.HexColor('#475569'))
+    for i, (label, val) in enumerate(meta):
+        bx = left + i * (box_w + gap)
+        c.setFillColor(zebra)
+        c.setStrokeColor(line)
+        c.setLineWidth(0.6)
+        c.roundRect(bx, y - box_h, box_w, box_h, 1.6 * mm, stroke=1, fill=1)
+        c.setFillColor(muted)
+        c.setFont('Helvetica-Bold', 7)
+        c.drawString(bx + 3.5 * mm, y - 5 * mm, label)
+        c.setFillColor(ink)
         c.setFont('Helvetica-Bold', 10)
-        c.drawString(20 * mm, y, label)
-        c.setFillColor(colors.HexColor('#0f172a'))
-        c.setFont('Helvetica', 10)
-        c.drawString(75 * mm, y, str(val or '—'))
-        c.setStrokeColor(colors.HexColor('#e2e8f0'))
-        c.line(20 * mm, y - 3 * mm, w - 20 * mm, y - 3 * mm)
-        y -= 10 * mm
+        text = str(val or '—')
+        if c.stringWidth(text, 'Helvetica-Bold', 10) > box_w - 7 * mm:
+            while len(text) > 4 and c.stringWidth(text + '…', 'Helvetica-Bold', 10) > box_w - 7 * mm:
+                text = text[:-1]
+            text += '…'
+        c.drawString(bx + 3.5 * mm, y - 11 * mm, text)
+    y -= box_h + 10 * mm
 
-    c.setFillColor(colors.HexColor('#64748b'))
-    c.setFont('Helvetica-Oblique', 9)
-    c.drawString(20 * mm, 20 * mm, 'PassMark Online — Sierra Leone & West Africa Examination Practice Platform')
+    # ── Details table ──
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 11)
+    c.drawString(left, y, 'Payment details')
+    y -= 4 * mm
+    label_w = 44 * mm
+    val_w = content_w - label_w - 6 * mm
+    for idx, (label, val) in enumerate(_receipt_rows(order, receipt)):
+        lines = simpleSplit(str(val or '—'), 'Helvetica', 9.5, val_w) or ['—']
+        row_h = max(8 * mm, (len(lines) * 4.4 + 3.6) * mm)
+        if idx % 2 == 0:
+            c.setFillColor(zebra)
+            c.rect(left, y - row_h, content_w, row_h, stroke=0, fill=1)
+        c.setFillColor(muted)
+        c.setFont('Helvetica-Bold', 9)
+        c.drawString(left + 3 * mm, y - 5.3 * mm, label)
+        c.setFillColor(ink)
+        c.setFont('Helvetica', 9.5)
+        for j, ln in enumerate(lines):
+            c.drawString(left + label_w, y - 5.3 * mm - j * 4.4 * mm, ln)
+        y -= row_h
+    c.setStrokeColor(line)
+    c.setLineWidth(0.6)
+    c.line(left, y, right, y)
+
+    # ── Total ──
+    y -= 6 * mm
+    total_w, total_h = 80 * mm, 17 * mm
+    c.setFillColor(ink)
+    c.roundRect(right - total_w, y - total_h, total_w, total_h, 2 * mm, stroke=0, fill=1)
+    c.setFillColor(colors.HexColor('#cbd5e1'))
+    c.setFont('Helvetica-Bold', 8)
+    c.drawString(right - total_w + 5 * mm, y - 6.5 * mm, 'TOTAL PAID')
+    c.setFillColor(colors.white)
+    c.setFont('Helvetica-Bold', 16)
+    c.drawRightString(right - 5 * mm, y - 12.5 * mm, f'{order.currency} {order.amount:,.2f}')
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 8.5)
+    note = simpleSplit('Thank you for your payment. Your access was activated automatically when the '
+                       'payment was confirmed. Keep this receipt for your records.',
+                       'Helvetica', 8.5, content_w - total_w - 8 * mm)
+    for j, ln in enumerate(note):
+        c.drawString(left, y - 5 * mm - j * 4 * mm, ln)
+
+    # ── Footer: verification + brand line ──
+    fy = 36 * mm
+    c.setStrokeColor(line)
+    c.line(left, fy, right, fy)
+    c.setFillColor(muted)
+    c.setFont('Helvetica-Bold', 7.5)
+    c.drawString(left, fy - 5 * mm, 'VERIFICATION TOKEN')
+    c.setFillColor(ink)
+    c.setFont('Courier', 8)
+    c.drawString(left, fy - 9.5 * mm, receipt.verification_token)
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 7.5)
+    c.drawString(left, fy - 14 * mm, 'Quote the receipt number and token to PassMark Online support to confirm '
+                                     'this receipt is genuine.')
+    c.setFont('Helvetica-Oblique', 7.5)
+    c.drawString(left, 12 * mm, 'PassMark Online — Sierra Leone & West Africa examination practice platform')
+    c.drawRightString(right, 12 * mm, f'Generated {timezone.now().strftime("%d %b %Y, %H:%M UTC")}')
     c.showPage()
     c.save()
     return buf.getvalue()

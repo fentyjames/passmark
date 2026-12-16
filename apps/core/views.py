@@ -49,6 +49,7 @@ def home_view(request):
     from django.db.models import Count
     from django.shortcuts import render
     from apps.billing.models import ExamPlan
+    from apps.core.faq import get_homepage_faqs
     from apps.exambank.models import COUNTRY_CHOICES, EXAM_TYPE_CHOICES, ExamPaper, ExamQuestion
     from apps.quizzes.models import Quiz
 
@@ -58,24 +59,42 @@ def home_view(request):
         for row in published_q.values('exam_type').annotate(n=Count('id'))
     }
     plans = list(ExamPlan.objects.filter(is_active=True).order_by('sort_order', 'price')[:12])
+    plan_currencies = sorted({p.currency for p in plans})
     from apps.billing.models import CodeVendor
     from apps.billing.vendors import public_payload
     vendors = [public_payload(v) for v in
                CodeVendor.objects.filter(is_active=True, show_publicly=True).order_by('name')[:24]]
     # One marquee lap holds at least 8 cards so a short list still fills the row.
     lap = vendors * max(1, -(-8 // len(vendors))) if vendors else []
+    from apps.billing.promos import _referral_settings
+    ref_on, ref_pct, _ref_days = _referral_settings()
     return render(request, 'index.html', {
+        'referral': {'enabled': ref_on and ref_pct > 0, 'percent': ref_pct},
         'vendors': vendors,
         'vendor_lap': lap,
         'total_questions': published_q.count(),
         'total_papers': ExamPaper.objects.count(),
         'total_quizzes': Quiz.objects.filter(is_active=True, is_published=True).count(),
         'exam_counts': by_exam,
+        'jamb_neco_count': by_exam.get('JAMB', 0) + by_exam.get('NECO', 0),
         'exam_choices': EXAM_TYPE_CHOICES,
         'country_choices': COUNTRY_CHOICES,
         'plans': plans,
+        'plan_currencies': plan_currencies,
+        'homepage_faqs': get_homepage_faqs(limit=6),
         'contact_box': _home_contact_box(),
         'hero': _home_hero(),
+    })
+
+
+def install_page(request):
+    """Public /install/: one-tap install where the browser supports it, and
+    step-by-step guides for Android, iPhone/iPad and computers. Shareable,
+    so it works signed in or out."""
+    from django.shortcuts import render
+
+    return render(request, 'install.html', {
+        'install_url': request.build_absolute_uri('/install/'),
     })
 
 
@@ -129,6 +148,27 @@ def dashboard_view(request):
         'recent_attempts': summary['attempts'][:6],
         'recent_quizzes': summary['quiz_attempts'][:6],
     }
+    from apps.exambank.services.review import due_qs
+    ctx['review_due'] = due_qs(user).count()
+    role = getattr(user, 'role', 'student')
+    if role == 'student':
+        from apps.exambank.services import study
+        ctx['today_plan'] = study.today_plan(user)
+        ctx['show_plan_prompt'] = True
+        from apps.exambank.models import ResultCertificate
+        ctx['certificates'] = list(ResultCertificate.objects.filter(student=user, revoked_at__isnull=True)
+                                   .order_by('-issued_at')[:5])
+
+    from apps.accounts import guardians
+    from apps.accounts.models import GuardianLink
+
+    if guardians.is_guardian_role(user):
+        ctx['my_children_card'] = True
+        ctx['my_children'] = _dashboard_children(user, now)
+    ctx['guardian_requests'] = list(
+        GuardianLink.objects.filter(student=user, status=GuardianLink.STATUS_PENDING)
+        .select_related('guardian').order_by('-created_at')[:5]
+    )
 
     role = getattr(user, 'role', 'student')
     if user.is_superuser or role in ('admin', 'superadmin', 'auditor'):
@@ -142,6 +182,13 @@ def dashboard_view(request):
         }
         if role in ('admin', 'superadmin') or user.is_superuser:
             ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
+        from apps.billing.seats import dashboard_summary
+        ctx['seat_summary'] = dashboard_summary(user)
+        from apps.accounts.permissions import is_platform_staff
+        if is_platform_staff(user):
+            from apps.analytics.models import DailyAnalytics
+            # Platform-wide totals: never shown to institution-scoped admins.
+            ctx['daily_trends'] = list(DailyAnalytics.objects.order_by('-date')[:14])
     elif role == 'exam_reviewer':
         ctx['reviewer_kpis'] = {
             'draft_queue': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
@@ -179,6 +226,38 @@ def dashboard_view(request):
             for v in CodeVendor.objects.filter(users=user, is_active=True).order_by('name')[:4]
         ]
     return render(request, 'dashboard/index.html', ctx)
+
+
+def _dashboard_children(guardian, now):
+    """One read-only summary per approved child: activity, weakest subject, access."""
+    from django.db.models import Avg, Count, Max, Q
+
+    from apps.accounts import guardians
+    from apps.exambank.models import ExamAccessGrant, ExamPracticeAttempt
+
+    cards = []
+    for child in guardians.children_of(guardian):
+        attempts = ExamPracticeAttempt.objects.filter(student=child)
+        agg = attempts.aggregate(n=Count('id'), avg=Avg('percentage'), last=Max('submitted_at'))
+        weakest = (attempts.values('exam_type', 'subject').annotate(avg=Avg('percentage'))
+                   .order_by('avg').first())
+        grant = (ExamAccessGrant.objects
+                 .filter(user=child, revoked_at__isnull=True, starts_at__lte=now)
+                 .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+                 .order_by('-expires_at').first())
+        if grant is not None and grant.attempts_left is not None and grant.attempts_left <= 0:
+            grant = None
+        cards.append({
+            'id': str(child.pk),
+            'name': child.get_full_name() or child.display_identifier,
+            'papers': agg['n'] or 0,
+            'average': round(float(agg['avg']), 1) if agg['n'] else None,
+            'last_active': agg['last'],
+            'weakest': ({'label': f"{weakest['exam_type']} {weakest['subject']}",
+                         'avg': round(float(weakest['avg'] or 0), 1)} if weakest else None),
+            'grant': grant,
+        })
+    return cards
 
 
 def _dashboard_voucher_kpis(user, now):

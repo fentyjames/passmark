@@ -24,9 +24,19 @@ def notify_published_assessment_task(kind: str, object_id: str):
 
 @shared_task
 def sweep_assessment_alerts_task():
-    """Hourly sweep: 24h closing reminders for mocks/quizzes + daily/weekly weak-topic study nudges."""
-    from .services import sweep_closing_assessments, sweep_study_nudges
+    """Hourly sweep: 24h closing reminders for mocks/quizzes, daily/weekly
+    weak-topic study nudges, and exam access expiry reminders (3 days / 1 day)."""
+    from .expiry_reminders import send_expiry_reminders
+    from .services import _safe, sweep_closing_assessments, sweep_study_nudges
     return {
         'closing_alerts': sweep_closing_assessments(hours=24),
         'study_nudges': sweep_study_nudges(),
+        'expiry_reminders': int(_safe(send_expiry_reminders) or 0),
     }
+
+
+@shared_task(ignore_result=True)
+def send_push_task(notification_id: str, category: str = 'exam'):
+    """Web push for one Notification to the recipient's subscribed devices (push.py)."""
+    from .push import send_for_notification
+    return send_for_notification(notification_id, category)

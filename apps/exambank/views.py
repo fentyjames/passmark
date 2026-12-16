@@ -109,6 +109,8 @@ ERROR_MESSAGES = {
     'session_closed': _l('This exam has already been submitted.'),
     'mock_closed': _l('This mock exam is not open now.'),
     'mock_exam_only': _l('A mock exam can only be sat as a standard exam.'),
+    'review_practice_only': _l('A review of missed questions is always a practice sitting.'),
+    'nothing_due': _l('Nothing is due for review in this subject right now.'),
     'answer_locked': _l('You have already answered this practice question and seen its answer, so it cannot be changed.'),
     'verify_contact': _l('Confirm your phone number or email with a one-time code to use your free exam.'),
     'contact_in_use': _l('This phone number or email is already confirmed for another account.'),
@@ -1645,13 +1647,33 @@ def progress_api(request):
 
 @login_required
 def progress_page(request):
-    data = practice.progress(request.user)
+    from apps.accounts import guardians
+
+    # A parent/guardian reads a linked child's report (read-only); the child
+    # picker lists only APPROVED links. Anyone else only ever sees their own.
+    children = guardians.children_of(request.user) if guardians.is_guardian_role(request.user) else []
+    target = request.user
+    wanted = request.GET.get('student', '')
+    if wanted:
+        child_id = _uuid_or_none(wanted)
+        target = next((c for c in children if str(c.pk) == child_id), None)
+        if target is None:
+            raise Http404
+    elif children:
+        target = children[0]
+    viewing_child = target.pk != request.user.pk
+
+    data = practice.progress(target)
     for s in data['subjects']:
         trend = s['trend']
         s['spark'] = ' '.join(f'{round(i * 100 / max(len(trend) - 1, 1), 1)},{round(40 - p * 0.36, 1)}'
                               for i, p in enumerate(trend))
-    summary = reports.student_summary(request.user)
+    summary = reports.student_summary(target)
     return render(request, 'exams/progress.html', {
+        'children': children,
+        'target': target,
+        'viewing_child': viewing_child,
+        'target_name': reports.student_name(target),
         'p': data,
         'quiz_attempts': summary.get('quiz_attempts', []),
         'quiz_count': summary.get('quiz_count', 0),
@@ -1666,6 +1688,7 @@ def progress_page(request):
 def _pdf(content: bytes, filename: str, inline: bool) -> HttpResponse:
     resp = HttpResponse(content, content_type='application/pdf')
     resp['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+    resp['X-Frame-Options'] = 'SAMEORIGIN'
     resp['Cache-Control'] = 'private, no-store'
     return resp
 
@@ -1712,7 +1735,7 @@ def attempt_pdf(request, attempt_id, fmt='pdf'):
     stem = f'exam-{a.exam_type}-{_slug(a.subject)}-{timezone.localtime(a.submitted_at):%Y%m%d-%H%M}'
     if fmt == 'xlsx':
         return _no_store(xlsx_response(f'{stem}.xlsx', reports.attempt_sheets(a)))
-    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', False)
+    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', request.GET.get('inline') == '1')
 
 
 def _no_store(resp):

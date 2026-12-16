@@ -1,0 +1,25 @@
+{% load i18n %}{# Pending parent/guardian link requests for the signed-in student (approve / decline). #}
+{% if guardian_requests %}
+<section class="bg-surface border-2 rounded-2xl p-5" style="border-color: var(--t-primary)"
+         data-guardian-requests x-data="guardianLinkActions()" aria-labelledby="gr-title">
+  <h2 id="gr-title" class="font-semibold text-base text-text">{% trans "Parent or guardian requests" %}</h2>
+  <p class="text-xs text-muted mb-3">{% trans "Approving lets this person see your exam and quiz results (read-only). Approve only people you know. You can remove them at any time on the Family page." %}</p>
+  <ul class="divide-y divide-border">
+    {% for r in guardian_requests %}
+    <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-sm font-semibold text-text truncate">{{ r.guardian.get_full_name|default:r.guardian.email }}</p>
+        <p class="text-xs text-muted2">{{ r.guardian.email }} · {{ r.relationship|capfirst }} · {{ r.created_at|date:"j M Y" }}</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="busy"
+                @click="decide('{{ r.pk }}', 'approve')">{% trans "Approve" %}</button>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy"
+                @click="decide('{{ r.pk }}', 'reject')">{% trans "Decline" %}</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% include "accounts/_guardian_link_js.html" %}
+{% endif %}

@@ -9,13 +9,20 @@ logger = logging.getLogger(__name__)
 _MARK = os.path.join(str(settings.BASE_DIR), 'static', 'icons', 'icon-512.png')
 
 
-def passmark_logo_path():
+def builtin_logo_path():
     """Built-in PassMark Online mark ('' if absent)."""
     return _MARK if os.path.isfile(_MARK) else ''
 
 
-# Backward-compatible alias
-passmark_logo_path = passmark_logo_path
+def passmark_logo_path():
+    """The platform logo for PDFs: the one uploaded on /admin-tools/hero-images/
+    (``apps.core.branding``), else the built-in mark ('' if neither exists)."""
+    try:
+        from apps.core.branding import logo_path
+        uploaded = logo_path()
+    except Exception:
+        uploaded = ''
+    return uploaded or builtin_logo_path()
 
 
 def institution_logo_path(org):

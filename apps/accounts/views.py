@@ -749,31 +749,80 @@ class GuardianLinkViewSet(viewsets.ModelViewSet):
         return qs.filter(own)
 
     def create(self, request, *args, **kwargs):
+        from . import guardians
+
+        if not (guardians.is_guardian_role(request.user) or _is_platform_staff(request.user)):
+            raise PermissionDenied(_('Only parent or guardian accounts can ask to link to a student.'))
         serializer = GuardianLinkRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
-        student = None
+        identifier = d.get('student_email') or d.get('student_phone')
+        method = GuardianLink.METHOD_EMAIL if d.get('student_email') else GuardianLink.METHOD_PHONE
+        students = User.objects.filter(role=User.ROLE_STUDENT, is_active=True)
         if d.get('student_email'):
-            student = User.objects.filter(email__iexact=d['student_email']).first()
-        elif d.get('student_phone'):
-            student = User.objects.filter(phone=d['student_phone']).first()
-        if student and student.pk != request.user.pk:
-            GuardianLink.objects.get_or_create(
-                guardian=request.user,
-                student=student,
-                defaults={
-                    'relationship': d.get('relationship', 'parent'),
-                    'status': GuardianLink.STATUS_PENDING,
-                },
-            )
+            student = students.filter(email__iexact=d['student_email']).first()
+        else:
+            student = students.filter(phone=d['student_phone']).first()
+        if student is not None and student.pk == request.user.pk:
+            student = None
+        digest = guardians.identifier_digest(identifier)
+        fields = {
+            'relationship': (d.get('relationship') or 'parent')[:50],
+            'status': GuardianLink.STATUS_PENDING,
+            'requested_by': request.user,
+            'match_method': method,
+            'requested_hint': guardians.mask_identifier(identifier),
+            'identifier_digest': digest,
+        }
+        # Same reply, and at most one row, whether or not the identifier
+        # matched a student: the response never confirms an account exists.
+        if student is not None:
+            link, created = GuardianLink.objects.get_or_create(
+                guardian=request.user, student=student, defaults=fields)
+        else:
+            link, created = GuardianLink.objects.get_or_create(
+                guardian=request.user, student=None, identifier_digest=digest, defaults=fields)
+        if created and student is not None:
+            self._notify_student(link)
         return Response({'detail': _('Guardian link request recorded.')}, status=status.HTTP_202_ACCEPTED)
+
+    @staticmethod
+    def _notify_student(link):
+        from apps.notifications.models import Notification
+        name = link.guardian.get_full_name() or link.guardian.display_identifier
+        try:
+            Notification.objects.create(
+                recipient=link.student,
+                notification_type=Notification.TYPE_SYSTEM,
+                title=_('A parent asked to follow your progress'),
+                message=_('%(name)s asked to see your exam and quiz results. '
+                          'Approve only if you know them.') % {'name': name},
+                action_url='/family/',
+                action_text=_('Review request'),
+                related_object_type='guardian_link',
+                related_object_id=str(link.pk),
+                is_important=True,
+            )
+        except Exception:
+            logger.warning('Could not notify student of guardian request', exc_info=True)
 
     def _decide(self, request, pk, action):
         link = self.get_object()
-        if not (request.user.pk == link.student_id or request.user.has_role_or_above('admin')):
+        user = request.user
+        is_child = user.pk == link.student_id
+        if user.pk == link.guardian_id or not (is_child or user.has_role_or_above('admin')):
             raise PermissionDenied(_('Not permitted.'))
-        link.status = GuardianLink.STATUS_APPROVED if action == 'approve' else GuardianLink.STATUS_REJECTED
-        link.save(update_fields=['status'])
+        if link.student_id is None or link.status != GuardianLink.STATUS_PENDING:
+            from rest_framework.exceptions import ValidationError as DRFValidationError
+            raise DRFValidationError(_('This request has already been decided.'))
+        if action == 'approve':
+            link.approve(user)
+        else:
+            link.reject(user)
+        if not is_child:
+            record_admin_action(user, f'GUARDIAN_LINK_{action.upper()}', 'guardian_link', str(link.pk),
+                                after={'guardian_id': str(link.guardian_id), 'student_id': str(link.student_id)},
+                                request=request)
         return Response(GuardianLinkSerializer(link, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])
