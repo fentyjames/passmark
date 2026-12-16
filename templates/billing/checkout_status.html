@@ -11,6 +11,7 @@
       <div>
         <p class="text-xs font-mono text-muted">{{ order.reference }}</p>
         <h1 class="text-xl font-extrabold text-text mt-0.5">{{ order.plan.name }}</h1>
+        {% if order.beneficiary_id %}<p class="text-sm text-muted2">{% blocktrans with name=order.beneficiary.get_full_name|default:order.beneficiary.display_identifier %}For {{ name }}{% endblocktrans %}</p>{% endif %}
       </div>
       <span class="px-3 py-1 rounded-full text-xs font-bold uppercase
         {% if order.status == 'paid' %}bg-success-subtle text-green

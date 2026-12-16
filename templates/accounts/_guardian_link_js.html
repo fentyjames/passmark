@@ -1,0 +1,46 @@
+<script>
+/* Guardian-link actions shared by the dashboard request card and /family/.
+   All calls go through Auth.apiFetch (JWT refresh + DRF error envelope). */
+window.guardianLinkActions = window.guardianLinkActions || function () {
+  return {
+    busy: false,
+    async decide(id, action) {
+      if (this.busy) return;
+      if (action === 'approve') {
+        const r = await AlDialog.confirm({
+          title: gettext('Let this person see your results?'),
+          text: gettext('They will see your exam and quiz scores and weak topics. They cannot change anything.'),
+          confirmText: gettext('Approve'), cancelText: gettext('Cancel'),
+        });
+        if (!r || !r.isConfirmed) return;
+      }
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/guardian-links/' + encodeURIComponent(id) + '/' + action + '/', { method: 'POST' });
+        if (res && res.ok) { window.location.reload(); return; }
+        await AlDialog.apiError(res ? await res.json().catch(() => ({})) : null, { title: gettext('Could not save your decision') });
+      } finally {
+        this.busy = false;
+      }
+    },
+    async unlink(id, name) {
+      if (this.busy) return;
+      const r = await AlDialog.confirm({
+        icon: 'warning', danger: true,
+        title: interpolate(gettext('Remove the link with %(name)s?'), { name: name }, true),
+        text: gettext('Results will no longer be shared. A new request would need approving again.'),
+        confirmText: gettext('Remove'), cancelText: gettext('Cancel'),
+      });
+      if (!r || !r.isConfirmed) return;
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/guardian-links/' + encodeURIComponent(id) + '/', { method: 'DELETE' });
+        if (res && (res.ok || res.status === 204)) { window.location.reload(); return; }
+        await AlDialog.apiError(res ? await res.json().catch(() => ({})) : null, { title: gettext('Could not remove the link') });
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+};
+</script>

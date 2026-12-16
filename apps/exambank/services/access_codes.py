@@ -73,7 +73,9 @@ def code_hash(normalised) -> str:
 
 
 def normalise(raw) -> str:
-    return normalise_code(raw).replace('-', '')
+    # Codes are letters and digits only, so anything else a copy-paste picks up
+    # (dashes, spaces, a trailing full stop, quotes, a line break) is dropped.
+    return ''.join(c for c in normalise_code(raw) if c.isascii() and c.isalnum())
 
 
 def display(plain) -> str:
@@ -502,8 +504,14 @@ def _refuse(request, ip, actor, code_row, reason):
     raise CodeError('code_invalid')
 
 
-def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None) -> ExamAccessGrant:
-    """Turn a code into a grant for a signed-in user or a verified visitor."""
+def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None, redeemed_by=None) -> ExamAccessGrant:
+    """Turn a code into a grant for a signed-in user or a verified visitor.
+
+    `redeemed_by` is set when an approved guardian redeems a code for their
+    child: `user` is then the child (who holds the grant, and whose school a
+    school-only code must match) and the guardian is the audited actor. The
+    caller checks the guardian link (apps.accounts.guardians)."""
+    actor = redeemed_by or user
     from apps.accounts.audit_chain import record_admin_action
     from apps.accounts.net import client_ip
     if plain is None and raw_code is not None:
@@ -515,7 +523,7 @@ def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None) -> Ex
         raise CodeError('code_throttled', 429)
     norm = normalise(plain)
     if len(norm) != CODE_LENGTH or any(c not in JOIN_ALPHABET for c in norm):
-        _refuse(request, ip, user, None, 'malformed')
+        _refuse(request, ip, actor, None, 'malformed')
     now = _now()
     refusal = None
     grant = None
@@ -562,12 +570,14 @@ def redeem(user, visitor=None, plain=None, request=None, *, raw_code=None) -> Ex
                     exam_types=list(code.exam_types or []), subjects=list(code.subjects or []), starts_at=now,
                     expires_at=min(ends) if ends else None, **holder)
     if refusal is not None:
-        _refuse(request, ip, user, refusal[0], refusal[1])
+        _refuse(request, ip, actor, refusal[0], refusal[1])
     holder_info = ({'holder': 'user', 'user_id': str(user.pk)} if user is not None
                    else {'holder': 'visitor', 'visitor_id': str(visitor.pk)})
-    record_admin_action(user, 'EXAM_CODE_REDEEM', 'exam_access_code', str(code.pk), request=request,
+    if redeemed_by is not None:
+        holder_info['redeemed_by'] = str(redeemed_by.pk)
+    record_admin_action(actor, 'EXAM_CODE_REDEEM', 'exam_access_code', str(code.pk), request=request,
                         extra=dict(holder_info, hint=code.code_hint, grant=str(grant.pk)))
-    audit_grant(user, grant, request=request)
+    audit_grant(actor, grant, request=request)
     return grant
 
 

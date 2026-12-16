@@ -1,0 +1,149 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% trans "Install the PassMark app" %} — PassMark Online</title>
+  <meta name="description" content="{% trans 'Install PassMark Online on your Android phone, iPhone, iPad or computer in a few seconds. Free, no app store needed, same account.' %}" />
+  {% include "partials/public_head.html" %}
+  <style>
+    .pm-inst-hero { background: var(--t-hero); color: var(--t-on-hero); padding: 48px 0 40px; }
+    .pm-inst-hero h1 { font-size: clamp(1.75rem, 3vw, 2.45rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .pm-inst-hero p { font-size: 1rem; color: var(--t-on-hero-muted); max-width: 620px; margin-bottom: 22px; }
+    .pm-inst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .pm-inst-status { font-size: .9rem; font-weight: 600; color: var(--t-on-hero-muted); }
+    .pm-inst-body { padding: 36px 0 56px; }
+    .pm-inst-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .pm-inst-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 20px; outline: none; }
+    .pm-inst-card.is-recommended { border: 2px solid var(--t-primary); }
+    .pm-inst-card h2 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 2px; }
+    .pm-inst-card .pm-inst-for { font-size: .8rem; color: var(--t-muted); margin-bottom: 12px; }
+    .pm-inst-badge { display: none; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--t-primary); margin-bottom: 6px; }
+    .pm-inst-card.is-recommended .pm-inst-badge { display: block; }
+    .pm-inst-card ol { padding-inline-start: 1.2rem; display: grid; gap: 8px; color: var(--t-text); font-size: .92rem; list-style: decimal; }
+    .pm-inst-perks { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 28px 0; }
+    .pm-inst-perk { background: var(--t-surf2); border: 1px solid var(--t-border); border-radius: 12px; padding: 14px 16px; font-size: .9rem; color: var(--t-text); }
+    .pm-inst-perk strong { display: block; margin-bottom: 2px; }
+    .pm-inst-share { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 20px; }
+    .pm-inst-share h2 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 4px; }
+    .pm-inst-share p { font-size: .9rem; color: var(--t-muted); margin-bottom: 12px; }
+    .pm-inst-url { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, monospace; font-size: .9rem;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--t-border2);
+      background: var(--t-bg); color: var(--t-text); }
+    html.pwa-standalone [data-hide-when-installed] { display: none !important; }
+    [data-show-when-installed] { display: none; }
+    html.pwa-standalone [data-show-when-installed] { display: block; }
+  </style>
+</head>
+<body>
+{% include "partials/public_header.html" %}
+
+<main id="al-main" tabindex="-1">
+  <section class="pm-inst-hero">
+    <div class="container">
+      <h1>{% trans "Install PassMark on your phone or computer" %}</h1>
+      <p>{% trans "Open PassMark straight from your home screen, full-screen like any other app. It's free, takes a few seconds, needs no app store, and uses the same account." %}</p>
+      <div class="pm-inst-row" data-hide-when-installed>
+        <button type="button" class="al-btn al-btn-primary" data-pwa-install>
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+          {% trans "Install the app" %}
+        </button>
+        <span class="pm-inst-status" id="install-status" role="status">{% trans "If the button doesn't open an install window, follow the steps for your device below." %}</span>
+      </div>
+      <p class="pm-inst-status" data-show-when-installed role="status">{% trans "You're already using the installed PassMark app." %}</p>
+    </div>
+  </section>
+
+  <section class="pm-inst-body">
+    <div class="container">
+      <div class="pm-inst-grid" id="install-steps" tabindex="-1" aria-label="{% trans 'Installation steps' %}">
+        <article class="pm-inst-card" data-install-device="android" tabindex="-1">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "Android phone or tablet" %}</h2>
+          <p class="pm-inst-for">{% trans "Chrome, Edge or Samsung Internet" %}</p>
+          <ol>
+            <li>{% trans "Tap Install the app above, then Install." %}</li>
+            <li>{% trans "No install window? Open the browser menu (⋮ at the top right)." %}</li>
+            <li>{% trans "Tap Install app or Add to Home screen, then Install." %}</li>
+            <li>{% trans "Open PassMark from your home screen or app drawer." %}</li>
+          </ol>
+        </article>
+        <article class="pm-inst-card" data-install-device="ios" tabindex="-1">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "iPhone or iPad" %}</h2>
+          <p class="pm-inst-for">{% trans "Use Safari (other iPhone browsers can't install apps)" %}</p>
+          <ol>
+            <li>{% trans "Open this page in Safari." %}</li>
+            <li>{% trans "Tap the Share button (a square with an arrow pointing up)." %}</li>
+            <li>{% trans "Scroll down and tap Add to Home Screen." %}</li>
+            <li>{% trans "Tap Add. PassMark appears on your home screen." %}</li>
+          </ol>
+        </article>
+        <article class="pm-inst-card" data-install-device="desktop" tabindex="-1">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "Computer or laptop" %}</h2>
+          <p class="pm-inst-for">{% trans "Chrome or Edge on Windows, Mac, Linux or Chromebook" %}</p>
+          <ol>
+            <li>{% trans "Click Install the app above, then Install." %}</li>
+            <li>{% trans "Or click the install icon at the right end of the address bar." %}</li>
+            <li>{% trans "Or open the browser menu and choose Install PassMark (Edge: Apps → Install this site as an app)." %}</li>
+            <li>{% trans "PassMark opens in its own window and gets a desktop or Start menu shortcut." %}</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="pm-inst-perks">
+        <div class="pm-inst-perk"><strong>{% trans "One tap to open" %}</strong>{% trans "Straight to your dashboard, without typing the web address." %}</div>
+        <div class="pm-inst-perk"><strong>{% trans "Full-screen practice" %}</strong>{% trans "Timed CBT papers without browser bars in the way." %}</div>
+        <div class="pm-inst-perk"><strong>{% trans "Always up to date" %}</strong>{% trans "New questions and features arrive automatically. Nothing to update." %}</div>
+        <div class="pm-inst-perk"><strong>{% trans "Tiny download" %}</strong>{% trans "Uses far less storage than an app-store app. An internet connection is still needed to practise." %}</div>
+      </div>
+
+      <section class="pm-inst-share" aria-labelledby="inst-share">
+        <h2 id="inst-share">{% trans "Share with classmates and parents" %}</h2>
+        <p>{% trans "Send this link. It opens the same steps on their phone." %}</p>
+        <div class="pm-inst-row">
+          <label for="install-link" class="sr-only">{% trans "Install link" %}</label>
+          <input id="install-link" class="pm-inst-url" type="text" readonly value="{{ install_url }}" />
+          <button type="button" class="al-btn al-btn-secondary" id="install-copy" data-copied="{% trans 'Link copied' %}">{% trans "Copy link" %}</button>
+          <a class="al-btn al-btn-ghost" href="https://wa.me/?text={{ install_url|urlencode }}" target="_blank" rel="noopener">{% trans "Share on WhatsApp" %}</a>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+{% include "partials/public_footer.html" %}
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var device = ios ? 'ios' : (/Android/i.test(ua) ? 'android' : 'desktop');
+  var card = document.querySelector('[data-install-device="' + device + '"]');
+  if (card) {
+    card.classList.add('is-recommended');
+    card.parentNode.insertBefore(card, card.parentNode.firstChild);   // your device first
+  }
+  var copy = document.getElementById('install-copy');
+  var field = document.getElementById('install-link');
+  if (copy && field) {
+    copy.addEventListener('click', function () {
+      var done = function () { copy.textContent = copy.getAttribute('data-copied'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(field.value).then(done, function () { field.select(); });
+      } else {
+        field.select();
+      }
+    });
+  }
+  window.addEventListener('al:pwa-installed', function () {
+    document.documentElement.classList.add('pwa-standalone');
+  });
+})();
+</script>
+</body>
+</html>

@@ -118,6 +118,16 @@ class ExamOrder(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     reference = models.CharField(max_length=40, unique=True, db_index=True, default=generate_order_reference)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='exam_orders')
+    # Set when a parent/guardian pays for a linked child: `user` is the payer
+    # (receipt, gateway customer, proof uploads), `beneficiary` gets the grant.
+    # Checked against an APPROVED GuardianLink at checkout (services.start_checkout).
+    beneficiary = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='exam_orders_received',
+    )
     organization = models.ForeignKey(
         'accounts.Organization',
         on_delete=models.SET_NULL,
@@ -134,6 +144,12 @@ class ExamOrder(models.Model):
         related_name='billing_order',
     )
     amount = models.DecimalField(max_digits=12, decimal_places=2)
+    # Promo / referral discount (apps/billing/promos.py). amount = list_price - discount_amount;
+    # list_price is null on orders placed before promos existed (then amount was the list price).
+    list_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
+    promo_code = models.ForeignKey('billing.PromoCode', on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name='orders')
     currency = models.CharField(max_length=3)
     gateway = models.CharField(max_length=32, db_index=True)
     gateway_mode = models.CharField(max_length=12, default='live')
@@ -170,6 +186,15 @@ class ExamOrder(models.Model):
 
     def __str__(self):
         return f'{self.reference} — {self.currency} {self.amount} ({self.status})'
+
+    @property
+    def recipient(self):
+        """The account the paid grant belongs to: the child for a gift, else the payer."""
+        return self.beneficiary if self.beneficiary_id else self.user
+
+    @property
+    def recipient_id(self):
+        return self.beneficiary_id or self.user_id
 
 
 class PaymentGatewayConfig(models.Model):
@@ -359,3 +384,135 @@ class VendorRemittance(models.Model):
 
     def __str__(self):
         return f'{self.vendor} {self.currency} {self.amount}'
+
+
+class PromoCode(models.Model):
+    """A checkout discount code (apps/billing/promos.py).
+
+    Staff codes are created at /admin-tools/billing/. A referral code is a
+    PromoCode with `referral_owner` set: one per user, created on first view
+    of /billing/refer/. A discount never makes an order free (at most
+    MAX_PERCENT %, and a fixed discount always leaves MIN_PAYABLE_FRACTION of
+    the price), so every grant still comes from a verified payment."""
+    KIND_PERCENT = 'percent'
+    KIND_FIXED = 'fixed'
+    KIND_CHOICES = [(KIND_PERCENT, _('Percent off')), (KIND_FIXED, _('Fixed amount off'))]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=24, unique=True)
+    description = models.CharField(max_length=200, blank=True)
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES, default=KIND_PERCENT)
+    value = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, blank=True, help_text=_('Fixed codes only: the plan currency it applies to'))
+    plans = models.ManyToManyField(ExamPlan, blank=True, related_name='promo_codes',
+                                   help_text=_('Empty = every plan'))
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    max_redemptions = models.PositiveIntegerField(null=True, blank=True, help_text=_('Empty = unlimited'))
+    max_per_user = models.PositiveSmallIntegerField(default=1)
+    first_purchase_only = models.BooleanField(default=False)
+    referral_owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+                                          related_name='referral_code')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'billing_promo_codes'
+        ordering = ['-created_at']
+        constraints = [models.CheckConstraint(condition=Q(value__gt=0), name='billing_promo_value_positive')]
+
+    def __str__(self):
+        return self.code
+
+
+class ReferralReward(models.Model):
+    """The referrer's reward for one referred friend's first paid order. One
+    per referee, ever. Revoked (with its grant) if that order is refunded."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    referrer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='referral_rewards')
+    referee = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='referred_by_reward')
+    order = models.OneToOneField(ExamOrder, on_delete=models.CASCADE, related_name='referral_reward')
+    grant = models.OneToOneField('exambank.ExamAccessGrant', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='referral_reward')
+    reward_days = models.PositiveSmallIntegerField(default=0)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'billing_referral_rewards'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.referrer_id} <- {self.referee_id}'
+
+
+class SeatLicense(models.Model):
+    """A school's bulk purchase of N seats on one plan (apps/billing/seats.py).
+
+    An institution admin requests it (status 'invoiced', with a numbered
+    pro-forma invoice PDF); the school pays by bank transfer and platform
+    finance staff mark it paid. Only then can seats be assigned: each
+    SeatAssignment mints one student's ExamAccessGrant (source='seat'),
+    valid until `expires_at` (paid_at + plan.valid_days)."""
+    STATUS_INVOICED = 'invoiced'
+    STATUS_PAID = 'paid'
+    STATUS_CANCELLED = 'cancelled'
+    STATUS_CHOICES = [(STATUS_INVOICED, _('Invoiced, awaiting payment')), (STATUS_PAID, _('Paid')),
+                      (STATUS_CANCELLED, _('Cancelled'))]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    invoice_number = models.CharField(max_length=24, unique=True)
+    organization = models.ForeignKey('accounts.Organization', on_delete=models.PROTECT, related_name='seat_licenses')
+    plan = models.ForeignKey(ExamPlan, on_delete=models.PROTECT, related_name='seat_licenses')
+    seats = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_INVOICED, db_index=True)
+    billing_contact = models.CharField(max_length=200, blank=True)
+    purchase_order = models.CharField(max_length=80, blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    payment_reference = models.CharField(max_length=120, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                     related_name='+')
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'billing_seat_licenses'
+        ordering = ['-created_at']
+        constraints = [models.CheckConstraint(condition=Q(seats__gt=0) & Q(amount__gt=0),
+                                              name='billing_seat_license_positive')]
+
+    def __str__(self):
+        return f'{self.invoice_number} {self.organization_id} x{self.seats}'
+
+
+class SeatAssignment(models.Model):
+    """One seat of a SeatLicense given to one student. Unassigning revokes the
+    grant and frees the seat (revoked_at set; a new row is made on reassign)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    license = models.ForeignKey(SeatLicense, on_delete=models.CASCADE, related_name='assignments')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='seat_assignments')
+    grant = models.OneToOneField('exambank.ExamAccessGrant', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='seat_assignment')
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'billing_seat_assignments'
+        ordering = ['-assigned_at']
+        constraints = [models.UniqueConstraint(fields=['license', 'student'], condition=Q(revoked_at__isnull=True),
+                                               name='uniq_active_seat_per_student_license')]
+
+    def __str__(self):
+        return f'{self.license_id} -> {self.student_id}'

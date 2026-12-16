@@ -1,17 +1,96 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% trans "SMS delivery" %} — PassMark Online{% endblock %}
+{% block title %}{% trans "SMS log" %} — PassMark Online{% endblock %}
 {% block nav_admin_sms %}nav-active{% endblock %}
 
 {% block content %}
-{% trans "SMS delivery" as t_title %}
-{% trans "Text messages the platform has queued and what happened to each. “Accepted” means the gateway took the message; only a delivery report from the gateway marks it “Delivered”." as t_desc %}
+{% trans "SMS log" as t_title %}
+{% trans "Every text message the platform has sent and what happened to each. Voucher texts show the value of the code and its receipt. “Accepted” means the gateway took the message; only a delivery report from the gateway marks it “Delivered”." as t_desc %}
 
-<div x-data="smsConsole()" class="al-page pt-2.5 sm:pt-3 pb-8">
+<div x-data="smsConsole()" @sms-alert-sent="reference = $event.detail; page = 1; load()" class="al-page pt-2.5 sm:pt-3 pb-8">
   {% include "partials/page_header.html" with title=t_title description=t_desc %}
 
   <p x-show="denied" x-cloak class="text-sm text-muted2">{% trans "Your account does not have permission to view this page." %}</p>
   <p x-show="error" x-cloak class="text-sm text-error mb-3" role="alert" x-text="error"></p>
+
+  <section x-data="smsAlert()" x-show="config" x-cloak class="bg-surface border border-border rounded-2xl p-5 mb-4" aria-labelledby="sms-alert-h">
+    <h2 id="sms-alert-h" class="font-display font-semibold text-base">{% trans "Send an SMS alert" %}</h2>
+    <p class="text-sm text-muted2 mt-1 mb-4">{% trans "Pick a ready-made message or write your own, check who will get it, then send. Each person gets one text, even if several accounts share a number." %}</p>
+
+    <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="{% trans 'Message type' %}">
+      <template x-for="k in ['maintenance', 'holiday', 'custom']" :key="k">
+        <button type="button" class="al-btn al-btn-sm" :class="kind === k ? 'al-btn-primary' : 'al-btn-secondary'"
+                :aria-pressed="kind === k" @click="pick(k)" x-text="KINDS[k]"></button>
+      </template>
+    </div>
+
+    <div class="grid sm:grid-cols-3 gap-3 mb-3" x-show="kind === 'maintenance'">
+      <div class="al-field"><label for="al-m-date" class="al-field__label">{% trans "Date" %}</label>
+        <input id="al-m-date" type="date" x-model="m.date" @input="compose()" class="al-field__control"></div>
+      <div class="al-field"><label for="al-m-from" class="al-field__label">{% trans "From" %}</label>
+        <input id="al-m-from" type="time" x-model="m.from" @input="compose()" class="al-field__control"></div>
+      <div class="al-field"><label for="al-m-to" class="al-field__label">{% trans "Until" %}</label>
+        <input id="al-m-to" type="time" x-model="m.to" @input="compose()" class="al-field__control"></div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-3 mb-3" x-show="kind === 'holiday'">
+      <div class="al-field"><label for="al-h-name" class="al-field__label">{% trans "Holiday" %}</label>
+        <input id="al-h-name" type="text" x-model="h.name" @input="compose()" maxlength="40" list="al-h-list" class="al-field__control">
+        <datalist id="al-h-list"><option value="Christmas"><option value="New Year"><option value="Independence Day"><option value="Eid al-Fitr"><option value="Eid al-Adha"><option value="Easter"></datalist></div>
+      <div class="al-field"><label for="al-h-date" class="al-field__label">{% trans "Date" %}</label>
+        <input id="al-h-date" type="date" x-model="h.date" @input="compose()" class="al-field__control"></div>
+    </div>
+
+    <div class="al-field mb-1">
+      <label for="al-text" class="al-field__label">{% trans "Message" %}</label>
+      <textarea id="al-text" rows="3" x-model="text" @input="touched = true; schedulePreview()" maxlength="306"
+                class="al-field__control" aria-describedby="al-text-count"></textarea>
+    </div>
+    <p id="al-text-count" class="text-xs mb-4" :class="segments > 1 ? 'text-amber' : 'text-muted2'">
+      <span x-text="text.length"></span>/306 {% trans "characters" %} ·
+      <span x-text="segments === 1 ? '{{ _("1 text per person")|escapejs }}' : segments + ' {{ _("texts per person")|escapejs }}'"></span>
+      <span x-show="!gsm">· {% trans "special letters make each text shorter (70 characters)" %}</span>
+    </p>
+
+    <div class="flex flex-wrap items-end gap-4 mb-4">
+      <div class="al-field">
+        <label for="al-aud" class="al-field__label">{% trans "Send to" %}</label>
+        <select id="al-aud" x-model="audience" @change="schedulePreview()" class="al-field__control">
+          <option value="all">{% trans "Everyone registered" %}</option>
+          <option value="candidates">{% trans "Exam candidates (students)" %}</option>
+          <option value="customers">{% trans "Customers (bought a plan or code)" %}</option>
+        </select>
+      </div>
+      <label class="flex items-start gap-2 text-sm max-w-md pb-2">
+        <input type="checkbox" x-model="service" @change="schedulePreview()" class="mt-0.5">
+        <span>{% trans "Service notice — also send to people who turned SMS notifications off" %}
+          <span class="block text-xs text-muted2">{% trans "Use only for things they need to know, like maintenance. Greetings and promotions go only to people who said yes to SMS." %}</span></span>
+      </label>
+    </div>
+
+    <div class="rounded-xl border border-border bg-surf2 p-3 text-sm mb-4" aria-live="polite">
+      <p x-show="checking" class="text-muted2">{% trans "Counting recipients…" %}</p>
+      <template x-if="!checking && info">
+        <div>
+          <p><strong x-text="info.recipients"></strong> {% trans "people will get this text" %}
+            (<span x-text="info.texts_total"></span> {% trans "SMS in total" %}).</p>
+          <p class="text-xs text-muted2 mt-1">
+            <span x-text="info.users"></span> {% trans "accounts in this group" %} ·
+            <span x-text="info.without_number"></span> {% trans "without a usable number" %} ·
+            <span x-text="info.opted_out"></span> {% trans "turned SMS off" %} ·
+            <span x-text="info.duplicate_numbers"></span> {% trans "share a number" %}</p>
+          <p x-show="info.recipients > info.room_this_hour" class="text-xs text-error mt-1">
+            {% trans "More than the hourly SMS limit allows right now:" %} <span x-text="info.room_this_hour"></span>.
+            {% trans "Raise “All numbers, per hour” in System configuration, or pick a smaller group." %}</p>
+        </div>
+      </template>
+      <p x-show="!checking && alertError" class="text-error" role="alert" x-text="alertError"></p>
+    </div>
+
+    <button type="button" class="al-btn al-btn-primary" @click="send()"
+            :disabled="sending || checking || !info || !info.recipients || !text.trim() || info.recipients > info.room_this_hour">
+      <span x-text="sending ? '{{ _("Sending…")|escapejs }}' : (info && info.recipients ? '{{ _("Send to")|escapejs }} ' + info.recipients + ' ' + (info.recipients === 1 ? '{{ _("person")|escapejs }}' : '{{ _("people")|escapejs }}') : '{{ _("Send")|escapejs }}')"></span>
+    </button>
+  </section>
 
   <template x-if="config">
     <section class="bg-surface border border-border rounded-2xl p-5 mb-4" aria-labelledby="sms-cfg">
@@ -29,9 +108,30 @@
         <div><dt class="text-xs text-muted">{% trans "Limit per number / hour" %}</dt><dd x-text="config.per_recipient_per_hour"></dd></div>
         <div><dt class="text-xs text-muted">{% trans "Limit for all / hour" %}</dt><dd x-text="config.global_per_hour"></dd></div>
       </dl>
-      <p class="text-xs text-muted mt-3">{% trans "Settings come from the server's environment (SMS_BACKEND, SMS_HTTP_URL, SMS_API_KEY, …). Keys are never shown here. See docs/registration.md." %}</p>
+      <p class="text-xs text-muted mt-3">{% trans "Change these in System configuration › SMS. Keys are never shown here." %}</p>
     </section>
   </template>
+
+  <section x-show="summary" x-cloak class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" aria-label="{% trans 'Totals for the messages shown' %}">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Text messages" %}</p>
+      <p class="font-display font-bold text-2xl" x-text="summary ? summary.messages : 0"></p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Voucher texts" %}</p>
+      <p class="font-display font-bold text-2xl" x-text="summary ? summary.voucher_messages : 0"></p>
+      <p class="text-xs text-muted2 mt-0.5" x-text="codes(summary ? summary.voucher_codes : 0)"></p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4 col-span-2">
+      <p class="text-xs text-muted">{% trans "Value of voucher codes sent" %}</p>
+      <template x-for="v in (summary ? summary.voucher_value : [])" :key="v.currency">
+        <p class="font-display font-bold text-2xl"><span x-text="v.currency"></span> <span x-text="money(v.total)"></span>
+          <span class="text-xs font-normal text-muted2" x-text="'· ' + codes(v.codes)"></span></p>
+      </template>
+      <p x-show="summary && !summary.voucher_value.length" class="font-display font-bold text-2xl">—</p>
+      <p class="text-xs text-muted2 mt-0.5">{% trans "Each code counted once; failed or cancelled texts left out." %}</p>
+    </div>
+  </section>
 
   <form class="al-filters al-filters--inline" x-show="config" @submit.prevent="page = 1; load()">
     <div class="al-field">
@@ -48,10 +148,28 @@
         <template x-for="p in Object.keys(PURPOSES)" :key="p"><option :value="p" x-text="PURPOSES[p]"></option></template>
       </select>
     </div>
+    <div class="al-field">
+      <label for="sms-ph" class="al-field__label">{% trans "Phone number" %}</label>
+      <input id="sms-ph" type="search" inputmode="tel" x-model="phone" placeholder="{% trans 'Digits, e.g. 893788' %}" class="al-field__control">
+    </div>
+    <div class="al-field">
+      <label for="sms-ref" class="al-field__label">{% trans "Receipt" %}</label>
+      <input id="sms-ref" type="search" x-model="reference" placeholder="PMV-…" class="al-field__control">
+    </div>
+    <div class="al-field">
+      <label for="sms-from" class="al-field__label">{% trans "From" %}</label>
+      <input id="sms-from" type="date" x-model="dateFrom" @change="page = 1; load()" class="al-field__control">
+    </div>
+    <div class="al-field">
+      <label for="sms-to" class="al-field__label">{% trans "To" %}</label>
+      <input id="sms-to" type="date" x-model="dateTo" @change="page = 1; load()" class="al-field__control">
+    </div>
     <div class="al-filters__actions">
       <span class="al-filters__buttons">
-        <button type="button" class="al-btn al-btn-secondary" :disabled="!status && !purpose" @click="status = ''; purpose = ''; page = 1; load()">{% trans "Clear" %}</button>
-        <button type="submit" class="al-btn al-btn-primary" :disabled="loading">{% trans "Refresh" %}</button>
+        <button type="button" class="al-btn al-btn-secondary" :disabled="!filtered()" @click="clear()">{% trans "Clear" %}</button>
+        <button type="button" class="al-btn al-btn-secondary" :disabled="exporting || !rows.length" @click="exportCsv()">
+          <span x-text="exporting ? '{{ _("Exporting…")|escapejs }}' : '{{ _("Export CSV")|escapejs }}'"></span></button>
+        <button type="submit" class="al-btn al-btn-primary" :disabled="loading">{% trans "Search" %}</button>
       </span>
     </div>
   </form>
@@ -64,10 +182,11 @@
           <tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
             <th class="px-4 py-3 font-semibold text-start">{% trans "To" %}</th>
             <th class="px-4 py-3 font-semibold text-start">{% trans "Purpose" %}</th>
+            <th class="px-4 py-3 font-semibold text-start">{% trans "Amount" %}</th>
             <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Message" %}</th>
             <th class="px-4 py-3 font-semibold text-start">{% trans "Status" %}</th>
             <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Attempts" %}</th>
-            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Queued" %}</th>
+            <th class="px-4 py-3 font-semibold text-start al-col-lo">{% trans "Sent at" %}</th>
             <th class="px-4 py-3 font-semibold text-start"><span class="sr-only">{% trans "Actions" %}</span></th>
           </tr>
         </thead>
@@ -76,6 +195,11 @@
             <tr class="border-b border-border last:border-0 align-top">
               <td class="px-4 py-3 font-mono text-xs" data-label="{% trans 'To' %}" x-text="m.phone"></td>
               <td class="px-4 py-3" data-label="{% trans 'Purpose' %}" x-text="PURPOSES[m.purpose] || m.purpose"></td>
+              <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Amount' %}">
+                <span x-show="m.amount !== null" class="font-semibold"><span x-text="m.currency"></span> <span x-text="money(m.amount)"></span></span>
+                <span x-show="m.amount === null" class="text-muted">—</span>
+                <span x-show="m.reference" class="block font-mono text-[11px] text-muted2 mt-0.5" x-text="m.reference"></span>
+              </td>
               <td class="px-4 py-3 text-muted2 al-col-lo" data-label="{% trans 'Message' %}" x-text="m.preview || '—'"></td>
               <td class="px-4 py-3" data-label="{% trans 'Status' %}">
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border" :class="cls(m.status)" x-text="label(m.status)"></span>
@@ -83,7 +207,7 @@
                 <span class="block text-xs text-muted mt-1" x-show="m.next_attempt_at">{% trans "Next try" %} <span x-text="when(m.next_attempt_at)"></span></span>
               </td>
               <td class="px-4 py-3 font-mono text-xs al-col-lo" data-label="{% trans 'Attempts' %}" x-text="m.attempts"></td>
-              <td class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" data-label="{% trans 'Queued' %}" x-text="when(m.created_at)"></td>
+              <td class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" data-label="{% trans 'Sent at' %}" x-text="when(m.created_at)"></td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap gap-1.5">
                   <button type="button" x-show="m.can_retry" class="al-btn al-btn-secondary al-btn-sm" :disabled="!!busy[m.id]" @click="act(m, 'retry')">{% trans "Retry" %}</button>
@@ -104,6 +228,89 @@
 </div>
 
 <script>
+{% translate "PassMark Online: maintenance on {date}, {from}-{to}. Exams and practice will be unavailable. Sorry for the inconvenience." as t_maint %}
+{% translate "PassMark Online: Happy {holiday}! {date} is a public holiday. Our site stays open, so keep practising for your exams." as t_holiday %}
+function smsAlert() {
+  const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
+  const EXT = '^{}\\[~]|€';
+  const lang = document.documentElement.lang || undefined;
+  return {
+    KINDS: { maintenance: '{{ _("System maintenance")|escapejs }}', holiday: '{{ _("Public holiday")|escapejs }}',
+             custom: '{{ _("Write my own")|escapejs }}' },
+    TPL: { maintenance: '{{ t_maint|escapejs }}', holiday: '{{ t_holiday|escapejs }}' },
+    kind: 'maintenance', text: '', touched: false, audience: 'all', service: true,
+    m: { date: '', from: '22:00', to: '02:00' }, h: { name: 'Christmas', date: '' },
+    info: null, checking: false, sending: false, alertError: '', requestId: '', _t: null,
+    init() {
+      const d = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      this.m.date = d; this.h.date = d;
+      this.newRequest(); this.compose();
+    },
+    newRequest() { this.requestId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-zA-Z0-9-]/g, ''); },
+    get gsm() { return [...this.text].every(c => GSM.includes(c) || EXT.includes(c)); },
+    get segments() {
+      const t = this.text;
+      if (this.gsm) { const n = [...t].reduce((a, c) => a + (EXT.includes(c) ? 2 : 1), 0); return n <= 160 ? 1 : Math.ceil(n / 153); }
+      return t.length <= 70 ? 1 : Math.ceil(t.length / 67);
+    },
+    day(iso) {
+      if (!iso) return '';
+      try { return new Date(iso + 'T12:00:00').toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }); }
+      catch (e) { return iso; }
+    },
+    pick(k) {
+      this.kind = k; this.touched = false;
+      this.service = k === 'maintenance';
+      if (k === 'custom') { this.text = ''; this.info = null; this.newRequest(); this.$nextTick(() => document.getElementById('al-text').focus()); return; }
+      this.compose();
+    },
+    compose() {
+      if (this.kind === 'maintenance') {
+        this.text = this.TPL.maintenance.replace('{date}', this.day(this.m.date)).replace('{from}', this.m.from).replace('{to}', this.m.to);
+      } else if (this.kind === 'holiday') {
+        this.text = this.TPL.holiday.replace('{holiday}', this.h.name.trim()).replace('{date}', this.day(this.h.date));
+      }
+      this.newRequest(); this.schedulePreview();
+    },
+    schedulePreview() { clearTimeout(this._t); this._t = setTimeout(() => this.preview(), 350); },
+    body(extra) { return JSON.stringify({ audience: this.audience, text: this.text, service_notice: this.service, ...extra }); },
+    async preview() {
+      this.alertError = '';
+      if (!this.text.trim()) { this.info = null; return; }
+      this.checking = true;
+      try {
+        const r = await Auth.apiFetch('/api/v1/sms/broadcast/', { method: 'POST', body: this.body({ dry_run: true }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) this.info = d; else { this.info = null; this.alertError = d.detail || '{{ _("Could not count recipients.")|escapejs }}'; }
+      } catch (e) { this.info = null; this.alertError = '{{ _("Could not count recipients.")|escapejs }}'; }
+      this.checking = false;
+    },
+    async send() {
+      const n = this.info.recipients;
+      const ok = await AlDialog.confirm({
+        icon: 'warning', title: '{{ _("Send this text now?")|escapejs }}',
+        text: this.text,
+        details: [['{{ _("People")|escapejs }}', String(n)], ['{{ _("SMS in total")|escapejs }}', String(this.info.texts_total)]],
+        confirmText: '{{ _("Send")|escapejs }} (' + n + ')', cancelText: '{{ _("Cancel")|escapejs }}', focusCancel: true,
+      });
+      if (!ok.isConfirmed) return;
+      this.sending = true; this.alertError = '';
+      try {
+        const r = await Auth.apiFetch('/api/v1/sms/broadcast/', { method: 'POST',
+          body: this.body({ confirm_count: n, request_id: this.requestId }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          AlDialog.success('{{ _("Alert is on its way")|escapejs }}',
+            d.queued + ' {{ _("texts queued. Follow them in the log below under")|escapejs }} ' + d.reference + '.');
+          this.newRequest();
+          this.$dispatch('sms-alert-sent', d.reference);
+        } else { this.alertError = d.detail || '{{ _("The alert was not sent.")|escapejs }}'; if (d.error_type === 'recipients_changed') this.preview(); }
+      } catch (e) { this.alertError = '{{ _("The alert was not sent. Check your connection.")|escapejs }}'; }
+      this.sending = false;
+    },
+  };
+}
+
 function smsConsole() {
   const LABELS = {
     queued: '{{ _("Queued")|escapejs }}', sending: '{{ _("Sending")|escapejs }}',
@@ -116,15 +323,50 @@ function smsConsole() {
       verification: '{{ _("Phone verification")|escapejs }}', registration: '{{ _("Registration")|escapejs }}',
       institution: '{{ _("Institution application")|escapejs }}', teacher: '{{ _("Teacher registration")|escapejs }}',
       enrollment: '{{ _("Enrolment")|escapejs }}', guardian: '{{ _("Parent link")|escapejs }}',
-      announcement: '{{ _("Announcement")|escapejs }}', voucher: '{{ _("Voucher code")|escapejs }}',
+      announcement: '{{ _("Announcement / alert")|escapejs }}', exam_alert: '{{ _("Exam & quiz alert")|escapejs }}',
+      study_nudge: '{{ _("Study recommendation")|escapejs }}', voucher: '{{ _("Voucher code")|escapejs }}',
+      test: '{{ _("Test message")|escapejs }}',
     },
     yes: '{{ _("Yes")|escapejs }}', no: '{{ _("No")|escapejs }}',
-    config: null, counts: {}, rows: [], page: 1, pages: 1, status: '', purpose: '', loading: true, error: '', denied: false, busy: {},
+    config: null, counts: {}, summary: null, rows: [], page: 1, pages: 1, status: '', purpose: '', phone: '', reference: '',
+    dateFrom: '', dateTo: '', loading: true, exporting: false, error: '', denied: false, busy: {},
     async init() {
       if (!Auth.isLoggedIn()) { window.location.href = '/login/?next=/admin-tools/sms/'; return; }
       await this.load();
     },
     label(s) { return LABELS[s] || s; },
+    codes(n) { return n + ' ' + (n === 1 ? '{{ _("code")|escapejs }}' : '{{ _("codes")|escapejs }}'); },
+    money(v) {
+      const n = Number(v);
+      return isNaN(n) ? v : n.toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+    filtered() { return !!(this.status || this.purpose || this.phone || this.reference || this.dateFrom || this.dateTo); },
+    clear() { this.status = ''; this.purpose = ''; this.phone = ''; this.reference = ''; this.dateFrom = ''; this.dateTo = ''; this.page = 1; this.load(); },
+    params() {
+      const p = new URLSearchParams();
+      if (this.status) p.set('status', this.status);
+      if (this.purpose) p.set('purpose', this.purpose);
+      if (this.phone) p.set('phone', this.phone);
+      if (this.reference) p.set('reference', this.reference);
+      if (this.dateFrom) p.set('date_from', this.dateFrom);
+      if (this.dateTo) p.set('date_to', this.dateTo);
+      return p;
+    },
+    async exportCsv() {
+      this.exporting = true; this.error = '';
+      try {
+        const p = this.params(); p.set('export', 'csv');
+        const r = await Auth.apiFetch('/api/v1/sms/messages/?' + p);
+        if (!r || !r.ok) throw new Error();
+        const blob = await r.blob();
+        const m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = m ? m[1] : 'passmark-sms-log.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch (e) { this.error = '{{ _("Could not export the log. Try again.")|escapejs }}'; }
+      this.exporting = false;
+    },
     cls(s) {
       return ({ delivered: 'text-green border-green/30 bg-success-subtle', failed: 'text-error border-error/30 bg-error-subtle',
                 cancelled: 'text-muted2 border-border bg-surf2' })[s] || 'text-amber border-amber/30 bg-warning-subtle';
@@ -136,15 +378,13 @@ function smsConsole() {
     },
     async load() {
       this.loading = true; this.error = '';
-      const p = new URLSearchParams({ page: this.page });
-      if (this.status) p.set('status', this.status);
-      if (this.purpose) p.set('purpose', this.purpose);
+      const p = this.params(); p.set('page', this.page);
       try {
         const r = await Auth.apiFetch('/api/v1/sms/messages/?' + p);
         if (r && r.status === 403) { this.denied = true; this.loading = false; return; }
         if (!r || !r.ok) throw new Error();
         const d = await r.json();
-        this.rows = d.results || []; this.pages = d.pages || 1; this.config = d.config; this.counts = d.counts || {};
+        this.rows = d.results || []; this.pages = d.pages || 1; this.config = d.config; this.counts = d.counts || {}; this.summary = d.summary || null;
       } catch (e) { this.error = '{{ _("Could not load messages. Check your connection.")|escapejs }}'; }
       this.loading = false;
     },

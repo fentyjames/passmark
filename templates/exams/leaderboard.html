@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Weekly leaderboard" %} — PassMark Online{% endblock %}
+{% block nav_exam_leaderboard %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Weekly leaderboard" as t_title %}
+{% trans "One point for every different question you answer correctly this week (Monday to Sunday). Answering the same question again earns nothing, so the only way up is to practise more of the bank." as t_desc %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <form method="get" action="/exams/leaderboard/" class="flex flex-wrap items-end gap-2 mb-6">
+    {% if board.has_school %}
+    <div class="al-field">
+      <label for="lb-scope" class="al-field__label">{% trans "Board" %}</label>
+      <select id="lb-scope" name="scope" class="al-field__control">
+        <option value="school"{% if board.scope == 'school' %} selected{% endif %}>{% trans "My school" %}</option>
+        <option value="all"{% if board.scope == 'all' %} selected{% endif %}>{% trans "Everyone" %}</option>
+      </select>
+    </div>
+    {% endif %}
+    <div class="al-field">
+      <label for="lb-exam" class="al-field__label">{% trans "Exam" %}</label>
+      <select id="lb-exam" name="exam_type" class="al-field__control">
+        {% if board.scope == 'school' %}<option value="">{% trans "All exams" %}</option>{% endif %}
+        {% for code, label in exam_types %}<option value="{{ code }}"{% if code == board.exam_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="al-btn al-btn-secondary al-btn-sm">{% trans "Show" %}</button>
+  </form>
+
+  <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "My points this week" %}</p>
+      <p class="text-2xl font-bold text-text mt-1" data-my-points>{{ board.my_points }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "My rank" %}</p>
+      {% if board.my_rank %}<p class="text-2xl font-bold text-amber mt-1">#{{ board.my_rank }}</p>
+      {% elif not board.opted_in %}<p class="text-sm text-muted2 mt-1">{% trans "You are not on the leaderboard." %} <a href="/exams/plan/" class="text-sky underline">{% trans "Join it" %}</a></p>
+      {% else %}<p class="text-sm text-muted2 mt-1">{% trans "Answer a question correctly to get a rank." %}</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="lb-h">
+    <h2 id="lb-h" class="font-semibold text-base text-text mb-3">
+      {% blocktrans with a=board.week_start|date:"j M" b=board.week_end|date:"j M" %}Week of {{ a }} – {{ b }}{% endblocktrans %}
+    </h2>
+    {% if board.rows %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start w-16">{% trans "Rank" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start">{% trans "Name" %}</th>
+            <th scope="col" class="py-2 text-end">{% trans "Points" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in board.rows %}
+          <tr class="border-b border-border last:border-0{% if r.is_me %} bg-surf2 font-semibold{% endif %}"{% if r.is_me %} aria-current="true"{% endif %}>
+            <td class="py-2 pe-3 font-mono">{{ r.rank }}</td>
+            <td class="py-2 pe-3">{{ r.name }}{% if r.is_me %} <span class="text-xs text-muted">({% trans "you" %})</span>{% endif %}</td>
+            <td class="py-2 text-end font-mono">{{ r.points }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-muted">{% trans "Nobody on this board has scored yet this week. Be the first." %}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -111,6 +111,9 @@ class NotificationPreference(models.Model):
     sms_exam_alerts = models.BooleanField(default=True)
     sms_study_recommendations = models.BooleanField(default=True)
     inapp_study_recommendations = models.BooleanField(default=True)
+    # Web push to this user's subscribed devices (apps/notifications/push.py)
+    push_exam_alerts = models.BooleanField(default=True)
+    push_study_recommendations = models.BooleanField(default=True)
 
     # Digest
     daily_digest = models.BooleanField(default=False)
@@ -189,6 +192,11 @@ class SmsMessage(models.Model):
     last_error = models.CharField(max_length=120, blank=True)
     provider = models.CharField(max_length=30, blank=True)
     provider_message_id = models.CharField(max_length=120, blank=True, db_index=True)
+    # What the text carried, for the outgoing-SMS log: for a voucher, the
+    # price of the code, its currency and the sale receipt number.
+    amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True)
+    reference = models.CharField(max_length=40, blank=True, db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
@@ -206,3 +214,27 @@ class SmsMessage(models.Model):
 
     def __str__(self):
         return f'SMS {self.purpose} ({self.status})'
+
+
+class PushSubscription(models.Model):
+    """One browser/device subscribed to Web Push for one user (apps/notifications/webpush.py).
+    `endpoint` is a push-service URL; p256dh/auth are the browser's public key and secret.
+    Never serialised back to a client beyond the endpoint the browser already has."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='push_subscriptions')
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=64)
+    user_agent = models.CharField(max_length=300, blank=True)
+    is_active = models.BooleanField(default=True)
+    failure_count = models.PositiveSmallIntegerField(default=0)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'notification_push_subscriptions'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'is_active'])]
+
+    def __str__(self):
+        return f'{self.user_id} push {self.endpoint[:40]}'

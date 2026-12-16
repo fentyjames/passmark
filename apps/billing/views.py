@@ -72,17 +72,29 @@ def checkout_start(request):
     plan_id = request.data.get('plan_id') or request.data.get('plan')
     gateway_key = (request.data.get('gateway') or '').strip().lower()
     plan = get_object_or_404(ExamPlan, pk=plan_id, is_active=True)
+    beneficiary = None
+    beneficiary_id = str(request.data.get('beneficiary_id') or '').strip()
+    if beneficiary_id:
+        from apps.accounts import guardians
+        beneficiary = next((c for c in guardians.children_of(request.user) if str(c.pk) == beneficiary_id), None)
+        if beneficiary is None:
+            return Response({'detail': 'You can only pay for a child whose account is linked to yours and approved.',
+                             'error_type': 'invalid_beneficiary', 'status_code': 400}, status=400)
     try:
         order, info = services.start_checkout(
             user=request.user,
             plan=plan,
             gateway_key=gateway_key,
             request=request,
+            beneficiary=beneficiary,
+            promo_code=request.data.get('promo_code') or '',
         )
     except GatewayError as exc:
         return Response({'detail': exc.message, 'error_type': exc.code, 'status_code': 502}, status=502)
     except ValidationError as exc:
-        return Response({'detail': ' '.join(exc.messages), 'error_type': 'invalid_checkout', 'status_code': 400}, status=400)
+        code = getattr(exc, 'code', None)
+        error_type = code if isinstance(code, str) and code.startswith(('promo_', 'referrals_')) else 'invalid_checkout'
+        return Response({'detail': ' '.join(exc.messages), 'error_type': error_type, 'status_code': 400}, status=400)
     return Response({'order': ExamOrderSerializer(order).data, 'checkout': info}, status=status.HTTP_201_CREATED)
 
 
@@ -93,7 +105,7 @@ def my_orders(request):
     from django.utils import timezone
 
     now = timezone.now()
-    orders = ExamOrder.objects.filter(user=request.user).select_related('plan', 'receipt', 'grant')[:50]
+    orders = ExamOrder.objects.filter(user=request.user).select_related('plan', 'receipt', 'grant', 'beneficiary')[:50]
     grants = ExamAccessGrant.objects.filter(user=request.user, revoked_at__isnull=True).order_by('-created_at')[:20]
     active_grants = [
         {
@@ -136,7 +148,7 @@ def submit_proof_api(request, order_id):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def download_receipt(request, order_id):
-    order = get_object_or_404(ExamOrder.objects.select_related('plan', 'user', 'grant'), pk=order_id)
+    order = get_object_or_404(ExamOrder.objects.select_related('plan', 'user', 'beneficiary', 'grant'), pk=order_id)
     if order.user_id != request.user.pk and not services.can_verify_orders(request.user):
         raise Http404
     if order.status != ExamOrder.STATUS_PAID:
@@ -165,7 +177,7 @@ def gateway_webhook(request, provider, mode):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated, IsBillingAdmin])
 def admin_orders_list(request):
-    qs = ExamOrder.objects.select_related('user', 'plan', 'receipt', 'grant').all()
+    qs = ExamOrder.objects.select_related('user', 'beneficiary', 'plan', 'receipt', 'grant').all()
     st = request.query_params.get('status')
     gw = request.query_params.get('gateway')
     q = (request.query_params.get('q') or '').strip()
@@ -287,10 +299,18 @@ def admin_gateway_test_api(request, provider):
 # ── Server-rendered web pages ───────────────────────────────────────────────
 
 def pricing_page(request):
+    from apps.accounts import guardians
+
     if not ExamPlan.objects.exists():
         services.seed_default_plans()
+    children = guardians.children_of(request.user) if guardians.is_guardian_role(request.user) else []
+    preselect = request.GET.get('for', '')
     return render(request, 'billing/pricing.html', {
         'plans': ExamPlan.objects.filter(is_active=True),
+        'pay_for_options': [
+            {'id': str(c.pk), 'name': c.get_full_name() or c.display_identifier} for c in children
+        ],
+        'pay_for_default': preselect if any(str(c.pk) == preselect for c in children) else '',
     })
 
 
@@ -319,6 +339,10 @@ def checkout_return_page(request, reference):
 
 @role_required(allowed_roles=['admin', 'superadmin'])
 def admin_billing_page(request):
+    if not services.can_verify_orders(request.user):
+        # Institution admins: plans & order verification are platform-only; their billing is seats.
+        from django.shortcuts import redirect
+        return redirect('/admin-tools/seats/')
     if not ExamPlan.objects.exists():
         services.seed_default_plans()
     return render(request, 'admin_tools/billing.html')

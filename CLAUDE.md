@@ -111,15 +111,22 @@ Key environment variables (see `.env.example`):
 - `/exams/free/` — OTP-verified guest trial mock exam
 - `/quizzes/`, `/quizzes/<uuid:quiz_id>/` — Standalone quizzes directory & runner
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
-- `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports
+- `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
+- `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
+- `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
+- `/exams/review/` — Missed & bookmarked question review list (Leitner spaced review, `apps/exambank/services/review.py`); review sittings are practice-only
+- `/exams/plan/`, `/exams/leaderboard/` — Exam countdown, daily goal & streak (`services/study.py`); opt-in weekly leaderboard (points = distinct questions answered correctly this week)
+- `/billing/refer/` — Referral code & share link (`apps/billing/promos.py`); promo codes are entered on `/pricing/` (`?promo=CODE`)
+- `/verify/result/<code>/` — Public check of a QR result certificate (`services/certificates.py`); `/exams/certificates/<code>.pdf` is owner/staff only
 
 ### Staff, Reviewer & Admin Consoles
 - `/teach/quizzes/` — Teacher/admin standalone quiz authoring, 1-click ExamBank import (`POST /api/v1/quizzes/<id>/import-from-exambank/`), and manual essay/short-answer grading
-- `/exams/reports/` — Class & institution cohort exam/quiz reports and exports
+- `/exams/reports/` — Class & institution cohort exam/quiz reports with in-page `AlPdf` PDF preview (`?inline=1`, `[data-pdf-preview]`) and CSV/XLSX/PDF exports
 - `/admin-tools/exam-bank/` — Past-paper upload workstation, staging preview, OCR/extraction jobs, AI review & publishing
 - `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
 - `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
-- `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, encrypted gateway configuration & live connection tester
+- `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, promo codes, encrypted gateway configuration & live connection tester
+- `/admin-tools/seats/` — School seat licences (`apps/billing/seats.py`): school admins request N seats → pro-forma invoice PDF → platform finance marks paid → school assigns seats (each mints a `source='seat'` grant; unassign/cancel revokes)
 - `/admin-tools/users/`, `/admin-tools/institutions/`, `/admin-tools/campuses/`, `/admin-tools/sessions/`, `/admin-tools/security/`, `/admin-tools/system-config/`, `/admin-tools/sms/`, `/admin-tools/hero-images/`, `/admin-tools/contact-box/`, `/audit/`
 
 ### Core REST API Prefixes
@@ -127,7 +134,7 @@ Key environment variables (see `.env.example`):
 - `/api/v1/exam-bank/` — Papers, upload-batch, stage-preview, commit-staged, questions, jobs, sessions, practice, access-codes, reports
 - `/api/v1/quizzes/`, `/api/v1/questions/`, `/api/v1/quiz-attempts/`, `/api/v1/question-banks/`
 - `/api/v1/billing/` — Plans, checkout, orders, manual proof upload, admin verification/refund, gateways, webhooks
-- `/api/v1/users/`, `/api/v1/organizations/`, `/api/v1/groups/`, `/api/v1/notifications/`, `/api/v1/analytics/`, `/api/v1/audit-logs/`
+- `/api/v1/users/`, `/api/v1/organizations/`, `/api/v1/groups/`, `/api/v1/notifications/`, `/api/v1/push/` (VAPID Web Push, `apps/notifications/webpush.py`), `/api/v1/analytics/`, `/api/v1/audit-logs/`
 - `/api/docs/` (Swagger UI), `/api/redoc/` (ReDoc), `/api/v1/health/` (Health check)
 
 ---
@@ -137,7 +144,7 @@ Key environment variables (see `.env.example`):
 - **Tailwind CSS (`static/css/tailwind.css`):** Built from `static/css/tailwind.src.css` + `tailwind.config.js` via `npm run build:css` and committed to git (production runs `collectstatic` without Node). Bump `?v=` on `tailwind.css` in `templates/base.html` after rebuilding.
 - **Themes & Accessibility (`THEME.md`, `DESIGN_SYSTEM.md`):** 5 themes (`light`, `dark`, `contrast`, `children`, `elderly`) + 8-step `--al-font-size` scaling (`12px`–`28px`) and `data-width`, `data-readability`, `data-reading-assist`, `data-senior` attributes on `<html>`.
 - **Translations (`locale/`):** No GNU `gettext` binary is required on Windows. Extract strings with `python manage.py al_makemessages` and translate/compile `.mo` catalogs (including `fr`, `kri`, and debug `xx`) with `python manage.py bootstrap_translations`. The JS catalog URL `/jsi18n/?l=<lang>` carries the active language code for cache isolation.
-- **PDF & Print Branding (`docs/pdf_branding.md`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views.
+- **PDF Branding & Inline Preview (`docs/pdf_branding.md`, `static/js/pdf_viewer.js`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views. In-page PDF previews use the global `window.AlPdf` overlay/pop-out viewer (`templates/partials/pdf_viewer.html`, `AlPdf.openAuth` / `[data-pdf-preview]` links backed by `?inline=1` endpoints).
 
 ---
 
@@ -170,6 +177,9 @@ python manage.py migrate
 
 # Seed deterministic demo accounts (student/parent/teacher/reviewer/auditor/admin/superadmin @passmark.test)
 python seed_role_accounts.py
+
+# Roll DailyAnalytics KPIs (Celery beat runs it nightly at 00:20; see config/celery.py PLATFORM_PERIODIC_TASKS)
+python manage.py rollup_daily_analytics --days 30
 
 # Verify tamper-evident audit hash chain
 python manage.py verify_audit_chain

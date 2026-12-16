@@ -116,6 +116,7 @@ def test_authenticated_candidate_pages_render_cleanly(candidate_client):
         '/billing/',
         f'/billing/return/{order.reference}/',
         '/reports/',
+        '/exams/review/',
     ]:
         resp = client.get(path)
         assert resp.status_code == 200, f'{path} returned {resp.status_code}'
