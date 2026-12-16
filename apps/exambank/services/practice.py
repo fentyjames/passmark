@@ -255,6 +255,8 @@ def record_attempt(user, payload: Dict) -> Dict:
                 if it.question_id and it.question_id not in live:
                     it.question_id = None
             ExamAttemptItem.objects.bulk_create(items)
+            from .review import ingest_on_commit
+            ingest_on_commit(attempt)
     except IntegrityError:  # concurrent replay of the same client_id
         return {'attempt': ExamPracticeAttempt.objects.get(student=user, client_id=client_id), 'created': False}
     try:

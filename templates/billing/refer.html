@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Invite friends" %} — PassMark Online{% endblock %}
+{% block nav_refer %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Invite friends" as t_title %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% if enabled %}
+  {% blocktrans asvar t_desc with pct=discount_percent days=reward_days %}Share your code. A friend gets {{ pct }}% off their first plan, and you get {{ days }} days of unlimited exam access when they pay.{% endblocktrans %}
+  {% else %}
+  {% trans "Referral rewards are paused at the moment." as t_desc %}
+  {% endif %}
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  {% if enabled and code %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="ref-h" data-referral
+           x-data="{ copied: '', link: '{{ link|escapejs }}', code: '{{ code.code|escapejs }}',
+                     async copy(text, what) { try { await navigator.clipboard.writeText(text); this.copied = what; } catch (e) { this.copied = ''; } },
+                     share() { if (navigator.share) navigator.share({ title: 'PassMark Online', text: '{{ _('Practise WASSCE, BECE, NPSE, JAMB and NECO past questions on PassMark. Use my code for a discount:')|escapejs }} ' + this.code, url: this.link }).catch(() => {}); else this.copy(this.link, 'link'); } }">
+    <h2 id="ref-h" class="font-semibold text-base text-text mb-3">{% trans "Your referral code" %}</h2>
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <span class="font-mono text-2xl font-black tracking-wider text-text bg-surf2 border border-border rounded-xl px-4 py-2" data-referral-code>{{ code.code }}</span>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="copy(code, 'code')">{% trans "Copy code" %}</button>
+    </div>
+    <div class="al-field mb-3">
+      <label for="ref-link" class="al-field__label">{% trans "Share link" %}</label>
+      <input id="ref-link" type="text" readonly value="{{ link }}" class="al-field__control font-mono text-xs" @focus="$el.select()">
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="share()">{% trans "Share" %}</button>
+      <a class="al-btn al-btn-secondary al-btn-sm" target="_blank" rel="noopener"
+         href="https://wa.me/?text={{ link|urlencode }}">{% trans "Share on WhatsApp" %}</a>
+      <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="copy(link, 'link')">{% trans "Copy link" %}</button>
+    </div>
+    <p class="text-xs text-green font-semibold mt-2" role="status" x-text="copied === 'code' ? '{{ _("Code copied.")|escapejs }}' : (copied === 'link' ? '{{ _("Link copied.")|escapejs }}' : '')"></p>
+  </section>
+  {% endif %}
+
+  <section class="grid grid-cols-2 gap-3">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Friends who bought a plan" %}</p>
+      <p class="text-2xl font-bold text-text mt-1" data-friends>{{ stats.friends_joined }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Days of access earned" %}</p>
+      <p class="text-2xl font-bold text-green mt-1">{{ stats.days_earned }}</p>
+    </div>
+  </section>
+  <p class="text-xs text-muted mt-4">{% trans "Rewards count once per friend, for their first paid plan. A refunded order takes its reward back." %}</p>
+</div>
+{% endblock %}

@@ -43,6 +43,11 @@
                     <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="st.mode === 'exam'" :aria-pressed="!!flags[item.key]" @click="toggleFlag(item.key)">
                       <span x-text="flags[item.key] ? T.flagged : T.flag"></span>
                     </button>
+                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" data-bookmark-btn
+                            x-show="!cfg.visitor && item.key.indexOf('xb-') === 0" :aria-pressed="item.bookmarked ? 'true' : 'false'"
+                            @click="toggleBookmark(item)">
+                      <span x-text="item.bookmarked ? T.bookmarked : T.bookmark"></span>
+                    </button>
                   </div>
                   <p class="xh-sub" x-show="item.instructions" x-text="item.instructions" style="font-style:italic"></p>
                   <h2 id="xh-question" class="xh-q" tabindex="-1" x-text="item.question"></h2>
@@ -202,6 +207,28 @@
                   </div>
                 </template>
               </div>
+            </div>
+          </template>
+
+          <!-- Missed questions feed the review list (services/review.py) -->
+          <template x-if="!cfg.visitor && st.result && (st.result.total - st.result.correct) > 0">
+            <p class="my-3 text-sm text-muted2" data-review-link>
+              <span x-text="st.kind === 'review' ? T.reviewDoneNote : T.reviewAddedNote"></span>
+              <a href="/exams/review/" class="text-sky underline font-semibold">{% trans "Open my review list" %}</a>
+            </p>
+          </template>
+
+          <!-- Shareable result certificate (services/certificates.py): timed exams, paid/enrolled -->
+          <template x-if="!cfg.visitor && st.mode === 'exam' && st.result && st.result.attempt_id && st.result.can_download_pdf && !st.result.is_free">
+            <div class="my-3 flex flex-wrap items-center justify-center gap-2" data-cert-actions>
+              <button type="button" x-show="!cert" class="al-btn al-btn-primary al-btn-sm" :disabled="certBusy" @click="getCertificate()">{% trans "Get a shareable certificate" %}</button>
+              <template x-if="cert">
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <a :href="cert.pdf_url" class="al-btn al-btn-primary al-btn-sm" download>{% trans "Download certificate" %}</a>
+                  <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="copyCertLink()">{% trans "Copy verification link" %}</button>
+                  <span class="text-xs text-muted font-mono" x-text="cert.code"></span>
+                </div>
+              </template>
             </div>
           </template>
 

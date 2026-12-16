@@ -85,7 +85,7 @@
         mock_id: '', topic: cfg.topic || '', difficulty: cfg.difficulty || '', source: cfg.source || 'all',
         count: cfg.count || 20, ecount: cfg.count || 20,
       },
-      access: null, preview: null, busy: false, announce: '',
+      access: null, preview: null, busy: false, announce: '', cert: null, certBusy: false,
       redeem: { code: '', busy: false, err: '', ok: '' }, purchase: { busy: false, res: null },
       vc: { contact: '', code: '', consent: false, sent: '', busy: false, err: '' },
       st: null, items: [], cur: 0, answers: {}, flags: {}, seenIntro: false,
@@ -102,6 +102,11 @@
         });
         this.loadCatalog();
         this.loadSessions();
+        // /exams/practice/?session=<id> opens that sitting (the review list starts drills this way).
+        try {
+          var sid = new URLSearchParams(location.search).get('session');
+          if (sid && /^[0-9a-f-]{36}$/i.test(sid)) this.resume(sid);
+        } catch (e) { /* old browser: stay on the chooser */ }
         var self = this;
         window.addEventListener('keydown', function (e) { self.onKey(e); });
         document.addEventListener('visibilitychange', function () { if (document.hidden) self.flush(); });
@@ -515,6 +520,33 @@
         if (this.st.mode === 'practice' && d.items) this.items = d.items;   // feedback for answered questions
       },
 
+      // Bookmark a bank question into the review list (POST review/bookmark/). Signed-in only.
+      async toggleBookmark(item) {
+        if (!item || anonymous) return;
+        var want = !item.bookmarked;
+        item.bookmarked = want;
+        try {
+          var r = await api('review/bookmark/', { method: 'POST', body: JSON.stringify({ key: item.key, bookmarked: want }) });
+          if (!r.res || !r.res.ok) { item.bookmarked = !want; if (r.res) AlDialog.apiError(r.body, { title: T.bookmarkFail }); }
+          else this.announce = want ? T.bookmarked : T.bookmark;
+        } catch (e) { item.bookmarked = !want; AlDialog.apiError(null, { title: T.bookmarkFail }); }
+      },
+      async getCertificate() {
+        var res = this.st && this.st.result;
+        if (!res || !res.attempt_id || this.certBusy) return;
+        this.certBusy = true;
+        try {
+          var r = await api('certificates/', { method: 'POST', body: JSON.stringify({ attempt_id: res.attempt_id }) });
+          if (r.res && r.res.ok) { this.cert = r.body; this.announce = T.certReady; }
+          else AlDialog.apiError(r.body, { title: T.certFail });
+        } catch (e) { AlDialog.apiError(null, { title: T.certFail }); }
+        finally { this.certBusy = false; }
+      },
+      async copyCertLink() {
+        if (!this.cert) return;
+        try { await navigator.clipboard.writeText(this.cert.verify_url); this.announce = T.certCopied; }
+        catch (e) { window.prompt('', this.cert.verify_url); }
+      },
       toggleFlag(key) {
         this.flags = Object.assign({}, this.flags);
         if (this.flags[key]) delete this.flags[key]; else this.flags[key] = true;

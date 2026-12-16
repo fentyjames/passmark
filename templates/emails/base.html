@@ -1,0 +1,63 @@
+{% load i18n %}<!DOCTYPE html>
+{% comment %}
+  Shared layout for PassMark Online HTML email.
+  Email clients (Gmail, Yahoo, Outlook) ignore <style> blocks and CSS custom
+  properties, so this file is the one sanctioned place for inline styles and
+  literal colours. The values are the light-theme tokens from base.html:
+  --t-bg #f3f4f6, --t-surface #ffffff, --t-surf2 #f9fafb, --t-border #e5e7eb,
+  --t-text #111827, --t-muted #596173, --t-primary #1d4ed8, ribbon #082038.
+  Layout is tables only (Outlook), max 600px wide, single column on phones.
+{% endcomment %}
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{% block title %}PassMark Online{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f4f6;-webkit-text-size-adjust:100%;">
+{% block preheader %}{% endblock %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f4f6;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+
+        <!-- Brand ribbon -->
+        <tr>
+          <td style="background-color:#082038;border-radius:6px 6px 0 0;padding:20px 28px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="36" height="36" align="center" valign="middle"
+                    style="width:36px;height:36px;background-color:#1d4ed8;border-radius:6px;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;color:#ffffff;">P</td>
+                <td style="padding-left:12px;font-family:Arial,Helvetica,sans-serif;font-size:18px;color:#ffffff;">
+                  <strong>PassMark</strong> Online
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- Card -->
+        <tr>
+          <td style="background-color:#ffffff;border:1px solid #e5e7eb;border-top:0;border-radius:0 0 6px 6px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#111827;">
+            {% block content %}{% endblock %}
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td align="center" style="padding:20px 12px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#596173;">
+            {% block footer %}
+            {% translate "PassMark Online · WASSCE, BECE, NPSE, JAMB & NECO exam practice" %}<br>
+            {% translate "You received this email because of a purchase or account activity on PassMark Online." %}
+            {% endblock %}
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

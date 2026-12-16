@@ -90,3 +90,10 @@ def dispatch_processing(paper):
         process_paper(paper)
         return 'inline'
     return 'pending'
+
+
+@shared_task(ignore_result=True)
+def send_study_reminders_task():
+    """Evening streak / review nudges by web push (services/study.py)."""
+    from .services.study import send_study_reminders
+    return send_study_reminders()
