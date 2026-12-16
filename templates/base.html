@@ -1594,6 +1594,8 @@
     .al-nav-group.has-active:not(.is-open) > .al-nav-group__toggle { color: var(--t-primary); font-weight: 600; }
     .al-nav-group__panel { display: none; position: relative; }
     .al-nav-group.is-open > .al-nav-group__panel { display: block; }
+    /* "Install the app" links and cards vanish inside the installed app (al-pwa-install.js sets the class) */
+    html.pwa-standalone [data-hide-when-installed] { display: none !important; }
     /* children: indented, with a thin guide line on the inline-start side */
     .al-nav-group__panel .al-nav-link { margin-inline-start: 22px; padding-inline-start: 12px; }
     .al-nav-group__panel::before { content: ""; position: absolute; top: 2px; bottom: 2px;
@@ -2327,6 +2329,12 @@ generic capitalized fallback. {% endcomment %}
       <span class="al-nav-text">{% trans "FAQ & Help" %}</span>
     </a>
 
+    <a href="/install/" data-tip="{% trans 'Install the app' %}" data-hide-when-installed
+       class="al-nav-link {% block nav_install %}{% endblock %}">
+      <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3M12 8.25v6m0 0l-2.25-2.25M12 14.25l2.25-2.25"/></svg>
+      <span class="al-nav-text">{% trans "Install the app" %}</span>
+    </a>
+
     <!-- Teaching & Review -->
     <div class="al-role-gated" data-roles="teacher exam_reviewer admin superadmin">
       <div>
@@ -2688,6 +2696,7 @@ generic capitalized fallback. {% endcomment %}
 {% include "partials/media_viewer.html" %}
 <script defer src="/static/js/al_media_viewer.js?v=5"></script>
 <script defer src="/static/js/al-voucher-actions.js?v=1"></script>
+<script defer src="/static/js/al-pwa-install.js?v=2"></script>
 
 {% if not request.GET.embed %}
 <!-- Focus mode exit -->

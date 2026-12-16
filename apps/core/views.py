@@ -84,6 +84,17 @@ def home_view(request):
     })
 
 
+def install_page(request):
+    """Public /install/: one-tap install where the browser supports it, and
+    step-by-step guides for Android, iPhone/iPad and computers. Shareable,
+    so it works signed in or out."""
+    from django.shortcuts import render
+
+    return render(request, 'install.html', {
+        'install_url': request.build_absolute_uri('/install/'),
+    })
+
+
 def dashboard_view(request):
     """Role-aware PassMark Online Dashboard (/dashboard/)."""
     from django.contrib.auth.views import redirect_to_login

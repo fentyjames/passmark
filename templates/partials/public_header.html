@@ -63,6 +63,7 @@ is never shown here, only in the footer. Closing hides it in this browser until 
       <li><a href="/exams/free/"{% if '/exams/free/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a></li>
       <li><a href="/pricing/"{% if '/pricing/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a></li>
       <li><a href="/faq/"{% if request.path == '/faq/' %} class="is-active" aria-current="page"{% endif %}>{% trans "FAQ" %}</a></li>
+      <li data-hide-when-installed><a href="/install/"{% if request.path == '/install/' %} class="is-active" aria-current="page"{% endif %}>{% trans "Install app" %}</a></li>
       <li><a href="/#redeem">{% trans "Redeem Code" %}</a></li>
     </ul>
 
@@ -114,6 +115,7 @@ is never shown here, only in the footer. Closing hides it in this browser until 
   <a class="m-link" href="/exams/free/"{% if '/exams/free/' in request.path %} aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a>
   <a class="m-link" href="/pricing/"{% if '/pricing/' in request.path %} aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a>
   <a class="m-link" href="/faq/"{% if request.path == '/faq/' %} aria-current="page"{% endif %}>{% trans "FAQ" %}</a>
+  <a class="m-link" href="/install/" data-hide-when-installed{% if request.path == '/install/' %} aria-current="page"{% endif %}>{% trans "Install app" %}</a>
   <a class="m-link" href="/#redeem">{% trans "Redeem Code" %}</a>
   <div class="m-theme-row">
     <span>{% trans "Theme" %}</span>

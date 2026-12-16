@@ -74,6 +74,7 @@ urlpatterns = [
     path('notifications/', auth_page('notifications/index.html'), name='notifications'),
     path('organizations/', organizations_directory_view, name='organizations-list'),
     path('faq/', faq_views.public_faq_page, name='faq'),
+    path('install/', core_views.install_page, name='install'),
     path('audit/', role_page('dashboard/audit.html', ['auditor', 'admin', 'superadmin']), name='audit'),
     path('contact/', RedirectView.as_view(url='/#help', permanent=False), name='contact-redirect'),
 

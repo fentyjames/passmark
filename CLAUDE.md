@@ -113,6 +113,7 @@ Key environment variables (see `.env.example`):
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
 - `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
+- `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
 
 ### Staff, Reviewer & Admin Consoles
 - `/teach/quizzes/` — Teacher/admin standalone quiz authoring, 1-click ExamBank import (`POST /api/v1/quizzes/<id>/import-from-exambank/`), and manual essay/short-answer grading

@@ -39,6 +39,19 @@
   {% include "dashboard/_guardian_requests.html" %}
   {% include "dashboard/_my_children.html" %}
 
+  {# Shown by al-pwa-install.js only when this browser can install the app; gone inside the installed app. #}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+           data-pwa-install-card data-hide-when-installed hidden aria-labelledby="dash-install-title">
+    <div>
+      <h2 id="dash-install-title" class="font-semibold text-base text-text">{% trans "Install PassMark on this device" %}</h2>
+      <p class="text-xs text-muted">{% trans "Open it from your home screen, full-screen like any other app. Free, and no app store needed." %}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="al-btn al-btn-primary al-btn-sm" data-pwa-install>{% trans "Install the app" %}</button>
+      <a href="/install/" class="al-btn al-btn-secondary al-btn-sm">{% trans "How to install" %}</a>
+    </div>
+  </section>
+
   {% if admin_kpis %}
   <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-admin-h">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">

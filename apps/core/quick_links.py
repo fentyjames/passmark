@@ -25,6 +25,7 @@ QUICK_LINKS = {
         {'href': '/billing/', 'icon': 'key', 'label': _('Subscriptions & redeem code'), 'roles': EVERYONE},
         {'href': '/notifications/', 'icon': 'bell', 'label': _('Notifications'), 'roles': EVERYONE},
         {'href': '/family/', 'icon': 'users', 'label': _('Parents & guardians'), 'roles': ('student',)},
+        {'href': '/install/', 'icon': 'devices', 'label': _('Install the app'), 'roles': EVERYONE},
     ],
     'parent': [
         {'href': '/family/', 'icon': 'users', 'label': _('My children'), 'roles': ('parent', 'guardian')},
@@ -32,6 +33,7 @@ QUICK_LINKS = {
         {'href': '/pricing/', 'icon': 'wallet', 'label': _('Plans & pricing'), 'roles': ('parent', 'guardian')},
         {'href': '/billing/', 'icon': 'key', 'label': _('Subscriptions & codes'), 'roles': ('parent', 'guardian')},
         {'href': '/notifications/', 'icon': 'bell', 'label': _('Notifications'), 'roles': ('parent', 'guardian')},
+        {'href': '/install/', 'icon': 'devices', 'label': _('Install the app'), 'roles': ('parent', 'guardian')},
     ],
     'admin': [
         {'href': '/admin-tools/exam-bank/', 'icon': 'bank', 'label': _('Exam question bank'), 'roles': ADMINS},
