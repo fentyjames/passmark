@@ -46,6 +46,7 @@ from apps.core.views import (
     UploadScanningTestView,
     service_worker_view,
 )
+from apps.exambank import report_views as exambank_report_views
 from apps.exambank import views as exambank_views
 from apps.exambank.views import manage_page as exambank_manage_page
 from apps.exambank.views import progress_page as exambank_progress_page
@@ -92,6 +93,7 @@ urlpatterns = [
     path('exams/progress/attempts/<uuid:attempt_id>/pdf/', exambank_views.attempt_pdf, name='exam-attempt-pdf'),
     path('exams/progress/attempts/<uuid:attempt_id>/xlsx/', exambank_views.attempt_pdf, {'fmt': 'xlsx'}, name='exam-attempt-xlsx'),
     path('exams/reports/', exambank_views.class_reports_page, name='exam-class-reports'),
+    path('admin-tools/exam-question-reports/', exambank_report_views.question_reports_page, name='exam-question-reports'),
     path('exams/reports/export/', exambank_views.class_reports_export, name='exam-class-reports-export'),
     path('exams/reports/students/<uuid:student_id>/pdf/', exambank_views.student_report_pdf, name='exam-student-report-pdf'),
     path('exams/reports/students/<uuid:student_id>/xlsx/', exambank_views.student_report_pdf, {'fmt': 'xlsx'}, name='exam-student-report-xlsx'),

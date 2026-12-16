@@ -941,3 +941,60 @@ class InstitutionExamPolicy(models.Model):
 
     def __str__(self):
         return f'{self.organization_id} {self.mode}'
+
+
+class ExamQuestionReport(models.Model):
+    """A candidate's "there's a problem with this question" report, raised from
+    a paper they sat (services/question_reports.py). Reviewers resolve all open
+    reports on a question at once: fixed, dismissed, or unpublished back to draft."""
+
+    REASON_WRONG_ANSWER = 'wrong_answer'
+    REASON_TYPO = 'typo'
+    REASON_UNCLEAR = 'unclear'
+    REASON_MISSING_DIAGRAM = 'missing_diagram'
+    REASON_OTHER = 'other'
+    REASON_CHOICES = [
+        (REASON_WRONG_ANSWER, 'The marked answer is wrong'),
+        (REASON_TYPO, 'Typo or garbled text'),
+        (REASON_UNCLEAR, 'Question is unclear or has no correct option'),
+        (REASON_MISSING_DIAGRAM, 'A diagram or table is missing'),
+        (REASON_OTHER, 'Something else'),
+    ]
+
+    STATUS_OPEN = 'open'
+    STATUS_FIXED = 'fixed'
+    STATUS_DISMISSED = 'dismissed'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'Open'),
+        (STATUS_FIXED, 'Fixed'),
+        (STATUS_DISMISSED, 'Dismissed'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    question = models.ForeignKey(ExamQuestion, on_delete=models.CASCADE, related_name='reports')
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                 related_name='exam_question_reports')
+    attempt_item = models.ForeignKey(ExamAttemptItem, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='reports')
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    message = models.CharField(max_length=1000, blank=True)
+    # What the candidate saw and chose, kept even if the question is edited later.
+    chosen_answer = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN, db_index=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='resolved_exam_question_reports')
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution_note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'exam_question_reports'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['question', 'reporter'], condition=models.Q(status='open'),
+                                    name='uniq_open_question_report_per_reporter'),
+        ]
+        indexes = [models.Index(fields=['status', '-created_at'])]
+
+    def __str__(self):
+        return f'{self.question_id} {self.reason} ({self.status})'

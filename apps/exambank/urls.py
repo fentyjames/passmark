@@ -2,7 +2,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import access_views, views
+from . import access_views, report_views, views
 
 router = DefaultRouter()
 router.register(r'papers', views.ExamPaperViewSet, basename='exambank-paper')
@@ -43,5 +43,8 @@ urlpatterns = [
     # before the router, so 'public' is never read as a mock id
     path('mocks/public/', access_views.public_mocks, name='exambank-mocks-public'),
     path('exam-reports/summary/', access_views.exam_reports_summary, name='exambank-exam-reports-summary'),
+    path('question-reports/', report_views.question_reports, name='exambank-question-reports'),
+    path('question-reports/resolve/', report_views.question_reports_resolve,
+         name='exambank-question-reports-resolve'),
     path('', include(router.urls)),
 ]

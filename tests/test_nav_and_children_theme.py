@@ -91,6 +91,7 @@ ADMIN_GROUPS = {
     'al-nav-exambank': {
         '/admin-tools/exam-bank/': AD,
         '/admin-tools/exam-settings/': AD,
+        '/admin-tools/exam-question-reports/': AD,
         '/admin-tools/exam-access-codes/': AD,   # plus a server-side superadmin {% if %}
         '/admin-tools/exam-access-codes/stock/': AD,
         '/admin-tools/exam-results/': AD,
