@@ -27,7 +27,8 @@
   <!-- PWA -->
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <meta name="theme-color" content="#1d4ed8" />
-  <link rel="apple-touch-icon" href="/static/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="{{ platform_logo_url|default:'/static/icons/icon.svg' }}" />
+  {% if platform_logo_url %}<link rel="icon" type="image/png" href="{{ platform_logo_url }}" />{% endif %}
   <script>
     // An uploaded image whose file is gone (a logo, avatar, watermark or signature
     // after media loss) showed a broken-image icon and its alt text. Hide it
@@ -319,8 +320,8 @@
        beat the snapshot's base rules (.flex-col, .grid-cols-1, .hidden) instead of
        losing the cascade tie to them. Everything in the <style> below must still
        come after it (theme remaps, utility neutralisers). -->
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=42" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=42" /></noscript>
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=43" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/tailwind.css?v=43" /></noscript>
   <style>
 
     /* Verbatim copy of static/css/mobile.css's :root fluid-type block (lines
@@ -2182,11 +2183,14 @@ generic capitalized fallback. {% endcomment %}
           <p class="px-3 py-0.5 text-[10px] font-semibold text-muted uppercase tracking-wider">{% trans "Platform Admin" %}</p>
           <a href="/admin-tools/exam-bank/" class="flex items-center gap-2 px-3 py-1.5 text-xs text-muted2 hover:text-text hover:bg-surf2 transition-colors">
             <svg class="w-3.5 h-3.5 text-sky shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M3.375 7.5h17.25"/></svg>{% trans "Exam Question Bank" %}</a>
+          {% if not user.is_authenticated or user.is_superuser or user.role == 'superadmin' or not user.organization_id %}
           <a href="/admin-tools/billing/" class="flex items-center gap-2 px-3 py-1.5 text-xs text-muted2 hover:text-text hover:bg-surf2 transition-colors">
             <svg class="w-3.5 h-3.5 text-amber shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{% trans "Billing & Verification" %}</a>
-          {% if not user.is_authenticated or user.is_superuser or user.role == 'superadmin' or not user.organization_id %}
           <a href="/admin-tools/hero-images/" class="flex items-center gap-2 px-3 py-1.5 text-xs text-muted2 hover:text-text hover:bg-surf2 transition-colors">
             <svg class="w-3.5 h-3.5 text-sky shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.91 2.91m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/></svg>{% trans "Homepage Pictures" %}</a>
+          {% else %}
+          <a href="/admin-tools/seats/" class="flex items-center gap-2 px-3 py-1.5 text-xs text-muted2 hover:text-text hover:bg-surf2 transition-colors">
+            <svg class="w-3.5 h-3.5 text-amber shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{% trans "School seats" %}</a>
           {% endif %}
           <template x-if="userRole === 'superadmin'">
             <a href="/admin-tools/billing/gateways/" class="flex items-center gap-2 px-3 py-1.5 text-xs text-muted2 hover:text-text hover:bg-surf2 transition-colors">
@@ -2224,7 +2228,11 @@ generic capitalized fallback. {% endcomment %}
   <!-- Mobile drawer header (phones & tablets) -->
   <div class="lg:hidden flex items-center justify-between px-3 py-2.5 border-b border-border bg-surf2 shrink-0">
     <div class="flex items-center gap-2">
+      {% if platform_logo_url %}
+      <img src="{{ platform_logo_url }}" alt="" class="al-brand-logo" style="height:24px;width:auto;max-width:96px;object-fit:contain">
+      {% else %}
       <div class="w-6 h-6 rounded-md flex items-center justify-center text-white font-bold text-xs" style="background:var(--t-primary)">P</div>
+      {% endif %}
       <span class="font-display font-bold text-xs text-text">PassMark <span class="text-muted font-normal">Online</span></span>
     </div>
     <button type="button" @click="closeMobileSidebar()" aria-label="{% trans 'Close navigation drawer' %}"
@@ -2299,6 +2307,24 @@ generic capitalized fallback. {% endcomment %}
     </a>
 
     {% if user.is_authenticated %}
+    <a href="/exams/review/" data-tip="{% trans 'My Review List' %}"
+       class="al-nav-link {% block nav_exam_review %}{% endblock %}">
+      <svg class="al-nav-icon w-4 h-4 shrink-0 text-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"/></svg>
+      <span class="al-nav-text">{% trans "My Review List" %}</span>
+    </a>
+
+    <a href="/exams/plan/" data-tip="{% trans 'Study Plan & Streak' %}"
+       class="al-nav-link {% block nav_exam_plan %}{% endblock %}">
+      <svg class="al-nav-icon w-4 h-4 shrink-0 text-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+      <span class="al-nav-text">{% trans "Study Plan & Streak" %}</span>
+    </a>
+
+    <a href="/exams/leaderboard/" data-tip="{% trans 'Weekly Leaderboard' %}"
+       class="al-nav-link {% block nav_exam_leaderboard %}{% endblock %}">
+      <svg class="al-nav-icon w-4 h-4 shrink-0 text-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 5.008m-2.748 1.35a6.726 6.726 0 01-2.748-1.35"/></svg>
+      <span class="al-nav-text">{% trans "Weekly Leaderboard" %}</span>
+    </a>
+
     <a href="/reports/" data-tip="{% trans 'Performance & Reports' %}"
        class="al-nav-link {% block nav_exam_progress %}{% endblock %}">
       <svg class="al-nav-icon w-4 h-4 shrink-0 text-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
@@ -2320,6 +2346,12 @@ generic capitalized fallback. {% endcomment %}
        class="al-nav-link {% block nav_billing %}{% endblock %}">
       <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/></svg>
       <span class="al-nav-text">{% trans "Subscriptions & Codes" %}</span>
+    </a>
+
+    <a href="/billing/refer/" data-tip="{% trans 'Invite Friends' %}"
+       class="al-nav-link {% block nav_refer %}{% endblock %}">
+      <svg class="al-nav-icon w-4 h-4 shrink-0 text-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+      <span class="al-nav-text">{% trans "Invite Friends" %}</span>
     </a>
     {% endif %}
 
@@ -2356,6 +2388,11 @@ generic capitalized fallback. {% endcomment %}
            class="al-nav-link {% if request.path == '/admin-tools/exam-bank/' %}nav-active{% endif %}">
           <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m6 4.125l2.25 2.25m0 0l2.25 2.25M12 13.875l2.25-2.25M12 13.875l-2.25 2.25M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
           <span class="al-nav-text">{% trans "Exam Question Bank" %}</span>
+        </a>
+        <a href="/admin-tools/exam-question-reports/" data-tip="{% trans 'Question reports' %}"
+           class="al-nav-link {% if request.path == '/admin-tools/exam-question-reports/' %}nav-active{% endif %}">
+          <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5"/></svg>
+          <span class="al-nav-text">{% trans "Question reports" %}</span>
         </a>
         {% endif %}
       </div>
@@ -2426,6 +2463,11 @@ generic capitalized fallback. {% endcomment %}
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               <span class="al-nav-text">{% trans "Exam settings & mocks" %}</span>
             </a>
+            <a href="/admin-tools/exam-question-reports/" data-tip="{% trans 'Question reports' %}"
+               class="al-nav-link {% block nav_admin_question_reports %}{% endblock %}">
+              <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5"/></svg>
+              <span class="al-nav-text">{% trans "Question reports" %}</span>
+            </a>
             <a href="/admin-tools/exam-access-codes/" data-tip="{% trans 'Subscription & voucher codes' %}"
                class="al-nav-link {% block nav_admin_exam_access_codes %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
@@ -2445,21 +2487,23 @@ generic capitalized fallback. {% endcomment %}
         </div>
 
         <!-- Billing & Gateways -->
-        <div class="al-nav-group {% if '/admin-tools/billing/' in request.path or '/admin-tools/finance/' in request.path or '/admin-tools/vendors/' in request.path %}is-open has-active{% endif %}"
+        <div class="al-nav-group {% if '/admin-tools/billing/' in request.path or '/admin-tools/finance/' in request.path or '/admin-tools/vendors/' in request.path or '/admin-tools/seats/' in request.path %}is-open has-active{% endif %}"
              x-data="{ open: $el.classList.contains('is-open') }" :class="{ 'is-open': open }">
           <button type="button" class="al-nav-link al-nav-group__toggle" @click="open = !open"
-                  :aria-expanded="open ? 'true' : 'false'" aria-expanded="{% if '/admin-tools/billing/' in request.path or '/admin-tools/finance/' in request.path or '/admin-tools/vendors/' in request.path %}true{% else %}false{% endif %}"
+                  :aria-expanded="open ? 'true' : 'false'" aria-expanded="{% if '/admin-tools/billing/' in request.path or '/admin-tools/finance/' in request.path or '/admin-tools/vendors/' in request.path or '/admin-tools/seats/' in request.path %}true{% else %}false{% endif %}"
                   aria-controls="al-nav-billing" data-tip="{% trans 'Billing & Gateways' %}">
             <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <span class="al-nav-text">{% trans "Billing & Gateways" %}</span>
             <svg class="al-nav-group__chev al-nav-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
           </button>
           <div id="al-nav-billing" class="al-nav-group__panel" role="group" aria-label="{% trans 'Billing & Gateways' %}">
+            {% if not user.is_authenticated or user.is_superuser or user.role == 'superadmin' or not user.organization_id %}
             <a href="/admin-tools/billing/" data-tip="{% trans 'Plans, orders & verification' %}"
                class="al-nav-link {% block nav_admin_billing %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/></svg>
               <span class="al-nav-text">{% trans "Plans & orders" %}</span>
             </a>
+            {% endif %}
             <a href="/admin-tools/finance/vouchers/" data-tip="{% trans 'Voucher finance' %}"
                class="al-nav-link {% block nav_admin_voucher_finance %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
@@ -2469,6 +2513,11 @@ generic capitalized fallback. {% endcomment %}
                class="al-nav-link {% block nav_admin_vendors %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z"/></svg>
               <span class="al-nav-text">{% trans "Voucher vendors" %}</span>
+            </a>
+            <a href="/admin-tools/seats/" data-tip="{% trans 'School seats' %}"
+               class="al-nav-link {% block nav_admin_seats %}{% endblock %}">
+              <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg>
+              <span class="al-nav-text">{% trans "School seats" %}</span>
             </a>
             <div class="al-role-gated" data-roles="superadmin">
               <a href="/admin-tools/billing/gateways/" data-tip="{% trans 'Payment gateways' %}"
@@ -2522,10 +2571,10 @@ generic capitalized fallback. {% endcomment %}
         </div>
 
         <!-- Security & System -->
-        <div class="al-nav-group {% if '/admin-tools/sessions/' in request.path or '/admin-tools/security/' in request.path or '/audit/' in request.path or '/admin-tools/system-config/' in request.path or '/admin-tools/sms/' in request.path or '/admin-tools/contact-box/' in request.path or '/admin-tools/hero-images/' in request.path or '/admin-tools/faq/' in request.path %}is-open has-active{% endif %}"
+        <div class="al-nav-group {% if '/admin-tools/sessions/' in request.path or '/admin-tools/analytics/' in request.path or '/admin-tools/security/' in request.path or '/audit/' in request.path or '/admin-tools/system-config/' in request.path or '/admin-tools/sms/' in request.path or '/admin-tools/contact-box/' in request.path or '/admin-tools/hero-images/' in request.path or '/admin-tools/faq/' in request.path %}is-open has-active{% endif %}"
              x-data="{ open: $el.classList.contains('is-open') }" :class="{ 'is-open': open }">
           <button type="button" class="al-nav-link al-nav-group__toggle" @click="open = !open"
-                  :aria-expanded="open ? 'true' : 'false'" aria-expanded="{% if '/admin-tools/sessions/' in request.path or '/admin-tools/security/' in request.path or '/audit/' in request.path or '/admin-tools/system-config/' in request.path or '/admin-tools/sms/' in request.path or '/admin-tools/contact-box/' in request.path or '/admin-tools/hero-images/' in request.path or '/admin-tools/faq/' in request.path %}true{% else %}false{% endif %}"
+                  :aria-expanded="open ? 'true' : 'false'" aria-expanded="{% if '/admin-tools/sessions/' in request.path or '/admin-tools/analytics/' in request.path or '/admin-tools/security/' in request.path or '/audit/' in request.path or '/admin-tools/system-config/' in request.path or '/admin-tools/sms/' in request.path or '/admin-tools/contact-box/' in request.path or '/admin-tools/hero-images/' in request.path or '/admin-tools/faq/' in request.path %}true{% else %}false{% endif %}"
                   aria-controls="al-nav-secsys" data-tip="{% trans 'Security & System' %}">
             <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.25c0 4.6-3.2 8.5-7.5 9.75-4.3-1.25-7.5-5.15-7.5-9.75V6L12 3z"/></svg>
             <span class="al-nav-text">{% trans "Security & System" %}</span>
@@ -2543,6 +2592,11 @@ generic capitalized fallback. {% endcomment %}
               <span class="al-nav-text">{% trans "Audit log" %}</span>
             </a>
             {% if not user.is_authenticated or user.is_superuser or user.role == 'superadmin' or not user.organization_id %}
+            <a href="/admin-tools/analytics/daily/" data-tip="{% trans 'Daily trends' %}"
+               class="al-nav-link {% block nav_admin_daily_trends %}{% endblock %}">
+              <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+              <span class="al-nav-text">{% trans "Daily trends" %}</span>
+            </a>
             <a href="/admin-tools/hero-images/" data-tip="{% trans 'Homepage pictures' %}"
                class="al-nav-link {% block nav_admin_hero_images %}{% endblock %}">
               <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.91 2.91m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>

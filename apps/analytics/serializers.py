@@ -15,6 +15,9 @@ class DailyAnalyticsSerializer(serializers.ModelSerializer):
             'total_lessons_viewed', 'total_quiz_attempts', 'total_assignments_submitted',
             'avg_session_duration_seconds', 'total_logins',
             'total_storage_used_mb',
+            'exam_attempts', 'timed_exam_attempts', 'questions_answered', 'avg_exam_percentage',
+            'quiz_attempts_submitted', 'published_questions', 'guest_trials', 'paid_orders',
+            'revenue_by_currency', 'grants_issued', 'vouchers_redeemed', 'active_grants', 'computed_at',
         ]
 
 

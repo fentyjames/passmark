@@ -212,10 +212,10 @@ That module alone decides who sees and changes what:
 
 - Pages: `/exams/progress/attempts/<id>/` (+ `pdf/`, `xlsx/`), `/exams/progress/report.pdf`
   / `.xlsx`, `/exams/reports/` (filters: student, exam, subject; per-student summary;
-  paginated paper list), `/exams/reports/students/<id>/pdf/` / `xlsx/`,
-  `/exams/reports/export/?file=csv|xlsx|pdf`. Out of scope = 404; the class page is 403
+  paginated paper list; in-page `AlPdf` **Preview PDF** actions via `[data-pdf-preview]` + `?inline=1` alongside direct downloads), `/exams/reports/students/<id>/pdf/` / `xlsx/`,
+  `/exams/reports/export/?file=csv|xlsx|pdf` (`&inline=1` for inline preview). Out of scope = 404; the class page is 403
   for students.
-- PDFs: reportlab, headed by the PassMark and institution logos (`docs/pdf_branding.md`); the report
+- PDFs: reportlab, headed by the PassMark and institution logos (`docs/pdf_branding.md`), served with `X-Frame-Options: SAMEORIGIN` (`inline` when `?inline=1`, `attachment` otherwise) for in-page `AlPdf` preview and direct download; the report
   pages print the same logos. Excel: stdlib `utils/xlsx_export.py` (sheets Papers / Subjects /
   Questions; class: Students / Papers). CSV cells are formula-escaped.
 - Delete: `POST /exams/reports/attempts/<id>/delete/` (`reason`); decision:

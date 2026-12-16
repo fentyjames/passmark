@@ -7,4 +7,4 @@ class CoreConfig(AppConfig):
     verbose_name = 'Core'
 
     def ready(self):
-        from apps.core import contact_box, faq, hero_services  # noqa: F401  (cache-busting signals)
+        from apps.core import branding, contact_box, faq, hero_services  # noqa: F401  (cache-busting signals)

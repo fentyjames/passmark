@@ -1,0 +1,70 @@
+{% load i18n %}
+{# Study plan / countdown / daily goal / streak card (services/study.today_plan). `tp` = today_plan dict. #}
+{% if tp.has_plan %}
+<section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-plan-h" data-study-plan>
+  <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+    <div>
+      <h2 id="dash-plan-h" class="font-semibold text-base text-text">
+        {% if tp.days_left == 0 %}{% blocktrans with exam=tp.exam_type %}{{ exam }} is today. Good luck!{% endblocktrans %}
+        {% elif tp.days_left %}{% blocktrans with exam=tp.exam_type count n=tp.days_left %}{{ n }} day to {{ exam }}{% plural %}{{ n }} days to {{ exam }}{% endblocktrans %}
+        {% else %}{% blocktrans with exam=tp.exam_type %}My {{ exam }} study plan{% endblocktrans %}{% endif %}
+      </h2>
+      {% if tp.exam_date %}<p class="text-xs text-muted">{{ tp.exam_date|date:"l j F Y" }}</p>
+      {% else %}<p class="text-xs text-muted"><a href="/exams/plan/" class="text-sky underline">{% trans "Add your exam date to see a countdown" %}</a></p>{% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/exams/leaderboard/" class="al-btn al-btn-ghost al-btn-sm">{% trans "Leaderboard" %}</a>
+      <a href="/exams/plan/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Edit plan" %}</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+    <div class="bg-surf2 border border-border rounded-xl p-4">
+      <p class="text-xs text-muted">{% trans "Today's goal" %}</p>
+      <p class="text-2xl font-bold mt-1 {% if tp.goal_met %}text-green{% else %}text-text{% endif %}">{{ tp.today_answered }} / {{ tp.daily_goal }}</p>
+      <div class="mt-2 h-2 rounded-full bg-surface border border-border overflow-hidden" role="progressbar"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ tp.goal_pct }}" aria-label="{% trans "Daily goal progress" %}">
+        <div class="h-full" style="width: {{ tp.goal_pct }}%; background: var({% if tp.goal_met %}--t-success{% else %}--t-primary{% endif %})"></div>
+      </div>
+    </div>
+    <div class="bg-surf2 border border-border rounded-xl p-4">
+      <p class="text-xs text-muted">{% trans "Study streak" %}</p>
+      <p class="text-2xl font-bold text-amber mt-1">{% blocktrans count n=tp.streak %}{{ n }} day{% plural %}{{ n }} days{% endblocktrans %}</p>
+      <p class="text-xs text-muted mt-1">{% blocktrans with n=tp.best_streak %}Best: {{ n }}{% endblocktrans %}</p>
+    </div>
+    <div class="bg-surf2 border border-border rounded-xl p-4">
+      <p class="text-xs text-muted mb-2">{% trans "Last 7 days" %}</p>
+      <ol class="flex items-end justify-between gap-1" aria-label="{% trans "Questions answered on each of the last 7 days" %}">
+        {% for d in tp.week %}
+        <li class="flex flex-col items-center gap-1 flex-1">
+          <span class="block w-full h-6 rounded-md border {% if d.met %}bg-green border-green{% elif d.answered %}bg-sky/40 border-border{% else %}bg-surface border-border{% endif %}{% if d.is_today %} ring-2 ring-sky{% endif %}"
+                title="{{ d.date|date:'D j M' }}: {{ d.answered }}"></span>
+          <span class="text-[10px] text-muted">{{ d.date|date:"D"|slice:":2" }}</span>
+          <span class="sr-only">{{ d.date|date:"l" }}: {% blocktrans count n=d.answered %}{{ n }} question{% plural %}{{ n }} questions{% endblocktrans %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+
+  {% if tp.tasks %}
+  <h3 class="text-sm font-semibold text-text mb-2">{% trans "Today's plan" %}</h3>
+  <ul class="space-y-2">
+    {% for t in tp.tasks %}
+    <li class="flex flex-wrap items-center justify-between gap-2 border border-border rounded-xl px-3 py-2">
+      <span class="text-sm text-text">{{ t.label }}</span>
+      <a href="{{ t.url }}" class="al-btn al-btn-sm {% if forloop.first %}al-btn-primary{% else %}al-btn-secondary{% endif %}">{% trans "Start" %}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% elif show_plan_prompt %}
+<section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" data-study-plan-prompt>
+  <div>
+    <h2 class="font-semibold text-base text-text">{% trans "When is your exam?" %}</h2>
+    <p class="text-xs text-muted">{% trans "Set your exam and a daily goal. You get a countdown, a streak and a short plan for each day." %}</p>
+  </div>
+  <a href="/exams/plan/" class="al-btn al-btn-primary al-btn-sm">{% trans "Set my study plan" %}</a>
+</section>
+{% endif %}

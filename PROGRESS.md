@@ -3,11 +3,21 @@
 > **Stack:** Django 5.2 · DRF · PostgreSQL / SQLite (dev) · Alpine.js 3 · Tailwind CSS v3 · Celery · ReportLab  
 > **Server:** `.\venv\Scripts\python.exe manage.py runserver`  
 > **Demo Accounts:** `admin.demo@passmark.test` (`Admin@12345`), `superadmin.demo@passmark.test` (`Super@12345`)  
-> **Last updated:** 2026-12-13
+> **Last updated:** 2026-12-14
 
 ---
 
 ## Sessions
+
+### Session 3 — 2026-12-14
+**Goal:** In-Page PDF Preview (`AlPdf`) and Accessible Action Icons on Class & Cohort Exam Practice Reports (`/exams/reports/`).
+
+| Feature / Fix | Files | Status |
+|---|---|---|
+| Inline PDF Export Headers (`?inline=1`): Enabled `Content-Disposition: inline` on `/exams/reports/export/?file=pdf&inline=1` (matching student and attempt PDF endpoints) and added `X-Frame-Options: SAMEORIGIN` to `_pdf(...)` while keeping `attachment` downloads as the default | `apps/exambank/views.py` | ✅ |
+| Global `AlPdf` Preview Link Interception (`[data-pdf-preview]`): Extended `static/js/pdf_viewer.js` (`?v=5`) to open `[data-pdf-preview]` links via `AlPdf.openAuth` with session-cookie + JWT fallback, login-redirect and `Content-Type` guards, double-click `aria-busy` protection, and server `Content-Disposition` filename preservation; exempted `[data-pdf-preview]` from PWA standalone capture navigation | `static/js/pdf_viewer.js`, `static/js/al-pwa-install.js`, `templates/base.html` | ✅ |
+| `/exams/reports/` Preview PDF Actions & Icons: Added **Preview PDF** actions and accessible SVG icons (`aria-hidden="true"`) across the page header (**All Practice Results**, **Export CSV**, **Export Excel**, **Preview PDF**, **Export PDF**), filter controls (**Apply**, **Clear**), single-student summary card, **By student** table rows, and **Papers** table rows | `templates/exams/class_reports.html` | ✅ |
+| Automated Regression Coverage: Added tests verifying `inline` vs `attachment` headers, `X-Frame-Options: SAMEORIGIN`, and `[data-pdf-preview]` rendering across class and student report views | `tests/test_exambank_reports.py` | ✅ |
 
 ### Session 2 — 2026-12-13
 **Goal:** Homepage Hero Background Carousel, Background Colour & Caption Configuration Console (`/admin-tools/hero-images/`) for Platform Administrators & Superadministrators, Public Landing Page Carousel Integration (`/`), Navigation Wiring, Documentation, and Full Regression Verification.

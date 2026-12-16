@@ -48,7 +48,7 @@ QUICK_LINKS = {
         {'href': '/admin-tools/institution/', 'icon': 'building', 'label': _('Institution dashboard'), 'roles': ADMINS},
         {'href': '/admin-tools/sessions/', 'icon': 'devices', 'label': _('Sessions & devices'), 'roles': OVERSIGHT},
         {'href': '/audit/', 'icon': 'audit', 'label': _('Audit log'), 'roles': OVERSIGHT},
-        {'href': '/admin-tools/sms/', 'icon': 'sms', 'label': _('SMS delivery'), 'roles': ('superadmin',)},
+        {'href': '/admin-tools/sms/', 'icon': 'sms', 'label': _('SMS log'), 'roles': ('superadmin',)},
         {'href': '/admin-tools/hero-images/', 'icon': 'settings', 'label': _('Homepage pictures'), 'roles': ADMINS, 'platform_only': True},
         {'href': '/admin-tools/security/', 'icon': 'shield', 'label': _('Security settings'), 'roles': ('superadmin',)},
         {'href': '/admin-tools/system-config/', 'icon': 'admin', 'label': _('System configuration'), 'roles': ('superadmin',)},

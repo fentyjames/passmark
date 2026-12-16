@@ -40,6 +40,7 @@ Technical and operational guides for **PassMark Online** (`passmark.online`). St
 | **[hero_carousel.md](hero_carousel.md)** | Platform-admin & superadmin homepage hero carousel, WebP photo uploads, captions, and WCAG-checked background colours (`/admin-tools/hero-images/`) |
 | **[guardian_portal.md](guardian_portal.md)** | Parent/guardian portal: consent-based child linking (`/family/`), read-only child reports, dashboard *My children* card, and paying for a linked child's access (`ExamOrder.beneficiary`) |
 | **[install_app.md](install_app.md)** | Installing PassMark as an app (`/install/`): one-tap install, per-device guides, where install links appear, and the service-worker limit on Chrome's install prompt |
+| **[question_reports.md](question_reports.md)** | Candidate "Report a problem with this question" flow and the reviewer triage queue (`/admin-tools/exam-question-reports/`): fixed, dismissed, or unpublish to draft |
 | **[backup_restore.md](backup_restore.md)** | Checksum-verified `passmark_backup_*.tar.gz` archives (`backup_platform`) and safe verified restores (`restore_platform`) |
 | **[clamav.md](clamav.md)** | ClamAV virus scanning on uploaded past papers, diagrams, and payment evidence |
 | **[lan_network.md](lan_network.md)** | Optional school/hub LAN hostname (`passmark.internal` / `passmark.local`) DNS responder & address watcher |

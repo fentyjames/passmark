@@ -46,8 +46,9 @@ def print_brand(context, org=None, institution=True, screen=False, as_template=F
             inst_logo = org.logo.url
         except Exception:
             inst_logo = ''
+    from apps.core.branding import logo_url
     return {
-        'passmark_logo': _abs(request, static('icons/icon-512.png')),
+        'passmark_logo': _abs(request, logo_url() or static('icons/icon-512.png')),
         'institution_logo': _abs(request, inst_logo),
         'institution_name': getattr(org, 'name', '') if org is not None else '',
         'screen': screen,
