@@ -98,6 +98,18 @@
         <p class="text-xs mt-2"><a href="/vendors/" class="text-primary font-semibold underline">{% trans "No code yet? Find a vendor near you" %}</a></p>
       </div>
       <form @submit.prevent="redeemCode()" class="flex flex-wrap gap-2">
+        <template x-if="payForOptions.length">
+          <div class="w-full" data-redeem-for>
+            <label for="pr-redeem-for" class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Who is this code for?" %}</label>
+            <select id="pr-redeem-for" x-model="redeemFor" class="al-field__control mt-1">
+              <option value="">{% trans "Myself" %}</option>
+              <template x-for="c in payForOptions" :key="c.id">
+                <option :value="c.id" x-text="c.name"></option>
+              </template>
+            </select>
+            <p x-show="redeemFor" x-cloak class="text-xs text-muted2 mt-1">{% trans "The access goes to your child's account, and they get a notification." %}</p>
+          </div>
+        </template>
         <label for="pr-voucher-code" class="sr-only">{% trans "Voucher code" %}</label>
         <input id="pr-voucher-code" type="text" x-model="voucherCode" maxlength="20" placeholder="PMK7X9K2M4"
                class="al-field__control font-mono uppercase tracking-widest flex-1 min-w-[180px]" autocomplete="off" />
@@ -223,6 +235,7 @@ function pricingCatalog() {
     quote: null,
     voucherCode: initialCode,
     redeeming: false,
+    redeemFor: '',
     redeemMsg: '',
     redeemOk: false,
     signedIn: {{ request.user.is_authenticated|yesno:"true,false" }},
@@ -326,20 +339,23 @@ function pricingCatalog() {
       try {
         const res = await Auth.apiFetch('/api/v1/exam-bank/access/redeem/', {
           method: 'POST',
-          body: JSON.stringify({ code: this.voucherCode.trim() }),
+          body: JSON.stringify(Object.assign({ code: this.voucherCode.trim() },
+                                             this.redeemFor ? { beneficiary_id: this.redeemFor } : {})),
         });
         const data = res ? await res.json().catch(() => ({})) : {};
         if (res && res.ok) {
           this.redeemOk = true;
-          this.redeemMsg = 'Code redeemed! Your exam access grant is now active.';
+          this.redeemMsg = data.for
+            ? "{% translate 'Code redeemed. %s can start timed exams now.' as t_redeem_child %}{{ t_redeem_child|escapejs }}".replace('%s', data.for.name)
+            : "{{ _('Code redeemed! Your exam access grant is now active.')|escapejs }}";
           this.voucherCode = '';
         } else {
           this.redeemOk = false;
-          this.redeemMsg = data.detail || 'Invalid or expired access code.';
+          this.redeemMsg = data.detail || "{{ _('Invalid or expired access code.')|escapejs }}";
         }
       } catch {
         this.redeemOk = false;
-        this.redeemMsg = 'Could not verify code right now.';
+        this.redeemMsg = "{{ _('Could not verify code right now.')|escapejs }}";
       } finally {
         this.redeeming = false;
       }

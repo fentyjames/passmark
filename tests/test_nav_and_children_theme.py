@@ -113,6 +113,7 @@ ADMIN_GROUPS = {
     'al-nav-secsys': {
         '/admin-tools/sessions/': AD,
         '/audit/': AD,
+        '/admin-tools/analytics/daily/': AD,   # same platform-staff {% if %} as hero-images
         '/admin-tools/hero-images/': AD,   # plus a server-side platform-staff {% if %}
         '/admin-tools/faq/': AD,           # same platform-staff {% if %} as hero-images
         '/admin-tools/security/': SA,

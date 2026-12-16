@@ -339,6 +339,10 @@ def checkout_return_page(request, reference):
 
 @role_required(allowed_roles=['admin', 'superadmin'])
 def admin_billing_page(request):
+    if not services.can_verify_orders(request.user):
+        # Institution admins: plans & order verification are platform-only; their billing is seats.
+        from django.shortcuts import redirect
+        return redirect('/admin-tools/seats/')
     if not ExamPlan.objects.exists():
         services.seed_default_plans()
     return render(request, 'admin_tools/billing.html')

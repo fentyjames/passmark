@@ -216,13 +216,50 @@ def access_status(request):
 @permission_classes([AllowAny])
 @throttle_classes([ExamCodeThrottle])
 def access_redeem(request):
-    """Body {code}. Signed-in user or verified visitor. 201 {grant}."""
+    """Body {code[, beneficiary_id]}. Signed-in user or verified visitor. 201 {grant}.
+
+    With beneficiary_id an approved guardian redeems the code for that child:
+    the grant goes to the child's account and the child is notified."""
     user, visitor = _actor(request)
+    beneficiary_id = str(request.data.get('beneficiary_id') or '').strip()
+    child = None
+    if beneficiary_id:
+        from apps.accounts import guardians
+        if user is None:
+            return _err('visitor_not_verified', 403)
+        child = next((c for c in guardians.children_of(user) if str(c.pk) == beneficiary_id), None)
+        if child is None:
+            return Response({'detail': _('That child is not linked to your account. Link them on the Family page first.'),
+                             'error_type': 'not_your_child', 'status_code': 403, 'errors': {}}, status=403)
     try:
-        grant = access_codes.redeem(user, visitor, request.data.get('code'), request=request)
+        if child is not None:
+            grant = access_codes.redeem(child, None, request.data.get('code'), request=request, redeemed_by=user)
+        else:
+            grant = access_codes.redeem(user, visitor, request.data.get('code'), request=request)
     except access_codes.CodeError as exc:
         return _err(exc.code, exc.http)
-    return Response({'grant': _grant_row(grant)}, status=status.HTTP_201_CREATED)
+    body = {'grant': _grant_row(grant)}
+    if child is not None:
+        body['for'] = {'id': str(child.pk), 'name': child.get_full_name() or child.display_identifier}
+        _notify_child_of_code(child, user, grant)
+    return Response(body, status=status.HTTP_201_CREATED)
+
+
+def _notify_child_of_code(child, guardian, grant):
+    from django.db import transaction
+
+    def _send():
+        from apps.notifications.models import Notification
+        from apps.notifications.services import dispatch_alert
+        who = guardian.get_full_name() or _('Your parent')
+        dispatch_alert(child, notification_type=Notification.TYPE_ASSESSMENT_ALERT,
+                       title=_('Exam access unlocked for you'),
+                       message=_('%(who)s redeemed an access code for your account. Your timed exams are ready.')
+                       % {'who': who},
+                       action_url='/exams/practice/', action_text=_('Start practising'),
+                       related_object_type='exam_access_grant', related_object_id=str(grant.pk),
+                       idempotency_key=f'code-for-child:{grant.pk}')
+    transaction.on_commit(_send)
 
 
 @api_view(['POST'])

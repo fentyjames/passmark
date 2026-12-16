@@ -66,7 +66,10 @@ def home_view(request):
                CodeVendor.objects.filter(is_active=True, show_publicly=True).order_by('name')[:24]]
     # One marquee lap holds at least 8 cards so a short list still fills the row.
     lap = vendors * max(1, -(-8 // len(vendors))) if vendors else []
+    from apps.billing.promos import _referral_settings
+    ref_on, ref_pct, _ref_days = _referral_settings()
     return render(request, 'index.html', {
+        'referral': {'enabled': ref_on and ref_pct > 0, 'percent': ref_pct},
         'vendors': vendors,
         'vendor_lap': lap,
         'total_questions': published_q.count(),
@@ -179,6 +182,8 @@ def dashboard_view(request):
         }
         if role in ('admin', 'superadmin') or user.is_superuser:
             ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
+        from apps.billing.seats import dashboard_summary
+        ctx['seat_summary'] = dashboard_summary(user)
         from apps.accounts.permissions import is_platform_staff
         if is_platform_staff(user):
             from apps.analytics.models import DailyAnalytics

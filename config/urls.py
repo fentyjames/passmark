@@ -28,6 +28,7 @@ from apps.accounts.views import organizations_directory_view
 from apps.billing import views as billing_views
 from apps.billing import promo_views as billing_promo_views
 from apps.billing import seat_views as billing_seat_views
+from apps.analytics import page_views as analytics_page_views
 from apps.notifications import push_views as notification_push_views
 from apps.core import contact_box, faq as faq_views, hero_views
 from apps.core import views as core_views
@@ -135,6 +136,7 @@ urlpatterns = [
     path('admin-tools/exam-results/<uuid:session_id>/', exambank_views.admin_exam_session_detail, name='admin-exam-session-detail'),
     path('admin-tools/billing/', billing_views.admin_billing_page, name='admin-billing'),
     path('admin-tools/seats/', billing_seat_views.seats_page, name='admin-seats'),
+    path('admin-tools/analytics/daily/', analytics_page_views.daily_trends_page, name='admin-daily-trends'),
     path('admin-tools/billing/gateways/', billing_views.admin_gateways_page, name='admin-billing-gateways'),
     path('admin-tools/vendors/', billing_views.admin_vendors_page, name='admin-vendors'),
     path('admin-tools/vendors/<uuid:vendor_id>/', billing_views.admin_vendor_detail_page, name='admin-vendor-detail'),
