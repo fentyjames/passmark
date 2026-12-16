@@ -109,6 +109,8 @@ ERROR_MESSAGES = {
     'session_closed': _l('This exam has already been submitted.'),
     'mock_closed': _l('This mock exam is not open now.'),
     'mock_exam_only': _l('A mock exam can only be sat as a standard exam.'),
+    'review_practice_only': _l('A review of missed questions is always a practice sitting.'),
+    'nothing_due': _l('Nothing is due for review in this subject right now.'),
     'answer_locked': _l('You have already answered this practice question and seen its answer, so it cannot be changed.'),
     'verify_contact': _l('Confirm your phone number or email with a one-time code to use your free exam.'),
     'contact_in_use': _l('This phone number or email is already confirmed for another account.'),
@@ -1686,6 +1688,7 @@ def progress_page(request):
 def _pdf(content: bytes, filename: str, inline: bool) -> HttpResponse:
     resp = HttpResponse(content, content_type='application/pdf')
     resp['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+    resp['X-Frame-Options'] = 'SAMEORIGIN'
     resp['Cache-Control'] = 'private, no-store'
     return resp
 
@@ -1732,7 +1735,7 @@ def attempt_pdf(request, attempt_id, fmt='pdf'):
     stem = f'exam-{a.exam_type}-{_slug(a.subject)}-{timezone.localtime(a.submitted_at):%Y%m%d-%H%M}'
     if fmt == 'xlsx':
         return _no_store(xlsx_response(f'{stem}.xlsx', reports.attempt_sheets(a)))
-    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', False)
+    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', request.GET.get('inline') == '1')
 
 
 def _no_store(resp):

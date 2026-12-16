@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "My review list" %} — PassMark Online{% endblock %}
+{% block nav_exam_review %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "My review list" as t_title %}
+{% trans "Questions you got wrong come back here, spaced out until you know them: tomorrow, then in 3, 7 and 21 days. Bookmarked questions stay here until you remove them." as t_desc %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8" x-data="reviewList()" x-init="load()">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{{ t_title }}</h1>
+        <p class="al-page-head__desc">{{ t_desc }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/exams/practice/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Exam & Practice Hall" %}</a>
+        <a href="/exams/progress/" class="al-btn al-btn-secondary al-btn-sm">{% trans "My progress" %}</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" aria-label="{% trans 'Review summary' %}">
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Due now" %}</p>
+      <p class="text-2xl font-bold mt-1" :class="sum.due_total ? 'text-amber' : 'text-text'" x-text="sum.due_total">{{ summary.due_total }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "In review" %}</p>
+      <p class="text-2xl font-bold text-text mt-1" x-text="sum.in_review_total">{{ summary.in_review_total }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Mastered" %}</p>
+      <p class="text-2xl font-bold text-green mt-1" x-text="sum.mastered_total">{{ summary.mastered_total }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Bookmarked" %}</p>
+      <p class="text-2xl font-bold text-sky mt-1" x-text="sum.bookmarked_total">{{ summary.bookmarked_total }}</p>
+    </div>
+  </section>
+
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="rv-start-h" x-show="(sum.groups || []).length" x-cloak>
+    <h2 id="rv-start-h" class="font-semibold text-base text-text mb-3">{% trans "Start a review" %}</h2>
+    <ul class="divide-y divide-border">
+      <template x-for="g in sum.groups" :key="g.exam_type + g.subject">
+        <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-sm text-text" x-text="g.exam_type + ' · ' + g.subject"></p>
+            <p class="text-xs text-muted" x-text="groupLine(g)"></p>
+          </div>
+          <button type="button" class="al-btn al-btn-sm" :class="g.due ? 'al-btn-primary' : 'al-btn-secondary'"
+                  :disabled="!g.due || busy" @click="startReview(g, $el)"
+                  x-text="g.due ? interp(T.reviewN, [Math.min(g.due, 20)]) : T.nothingDue"></button>
+        </li>
+      </template>
+    </ul>
+    <p x-show="sum.next_due_at && !sum.due_total" class="text-xs text-muted mt-2" x-text="interp(T.nextDue, [fmtDate(sum.next_due_at)])"></p>
+  </section>
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="rv-list-h">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 id="rv-list-h" class="font-semibold text-base text-text">{% trans "Questions" %}</h2>
+      <div class="flex flex-wrap gap-1" role="tablist" aria-label="{% trans 'Show' %}">
+        <template x-for="t in tabs" :key="t.id">
+          <button type="button" role="tab" class="al-btn al-btn-sm" :aria-selected="tab === t.id ? 'true' : 'false'"
+                  :class="tab === t.id ? 'al-btn-primary' : 'al-btn-ghost'" @click="tab = t.id; load()" x-text="t.label"></button>
+        </template>
+      </div>
+    </div>
+
+    <p x-show="loading" class="text-sm text-muted">{% trans "Loading…" %}</p>
+    <p x-show="err" x-cloak class="text-sm text-error" x-text="err" role="alert"></p>
+    <p x-show="!loading && !err && !rows.length" x-cloak class="text-sm text-muted" x-text="emptyText"></p>
+
+    <ul class="space-y-3" x-show="rows.length" x-cloak>
+      <template x-for="r in rows" :key="r.question_id">
+        <li class="border border-border rounded-xl p-4" data-review-card>
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <p class="text-xs text-muted">
+              <span x-text="r.exam_type + ' · ' + r.subject"></span><span x-show="r.topic" x-text="' · ' + r.topic"></span><span x-show="r.year" x-text="' · ' + r.year"></span>
+            </p>
+            <div class="flex flex-wrap gap-1 text-[11px]">
+              <span x-show="r.in_review" class="px-2 py-0.5 rounded-full bg-surf2 text-muted2" x-text="interp(T.stepOf, [r.box, r.boxes])"></span>
+              <span x-show="r.times_missed" class="px-2 py-0.5 rounded-full bg-surf2 text-muted2" x-text="interp(T.missedN, [r.times_missed])"></span>
+              <span x-show="r.is_due" class="px-2 py-0.5 rounded-full font-bold text-amber bg-surf2">{% trans "Due" %}</span>
+              <span x-show="r.in_review && !r.is_due && r.due_at" class="px-2 py-0.5 rounded-full bg-surf2 text-muted2" x-text="interp(T.dueOn, [fmtDate(r.due_at)])"></span>
+            </div>
+          </div>
+          <p class="text-sm text-text whitespace-pre-line" x-text="r.stem"></p>
+          <template x-if="r.correct_answer">
+            <div class="mt-3 text-sm space-y-1">
+              <p x-show="r.last_chosen_answer && r.last_chosen_answer !== r.correct_answer"><span class="text-muted">{% trans "Your last answer:" %}</span> <span class="text-error" x-text="r.last_chosen_answer"></span></p>
+              <p><span class="text-muted">{% trans "Correct answer:" %}</span> <span class="text-green font-semibold" x-text="r.correct_answer"></span></p>
+              <p x-show="r.explanation" class="text-xs text-muted2 whitespace-pre-line" x-text="r.explanation"></p>
+            </div>
+          </template>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" class="al-btn al-btn-ghost al-btn-sm" :aria-pressed="r.is_bookmarked ? 'true' : 'false'"
+                    @click="toggleBookmark(r)" x-text="r.is_bookmarked ? T.unbookmark : T.bookmark"></button>
+            <button type="button" x-show="r.in_review" class="al-btn al-btn-ghost al-btn-sm" @click="dismiss(r)">{% trans "I know this now" %}</button>
+          </div>
+        </li>
+      </template>
+    </ul>
+  </section>
+</div>
+
+{{ summary|json_script:"rv-summary" }}
+<script>
+window.reviewList = function () {
+  var gt = function (s) { return window.gettext ? window.gettext(s) : s; };
+  var T = {
+    reviewN: "{% translate "Review %s now" as t_pct1 %}{{ t_pct1|escapejs }}",
+    nothingDue: "{{ _('Nothing due')|escapejs }}",
+    nextDue: "{% translate "Next question due %s." as t_pct2 %}{{ t_pct2|escapejs }}",
+    stepOf: "{% translate "Step %s of %s" as t_pct3 %}{{ t_pct3|escapejs }}",
+    missedN: "{% translate "Missed %s×" as t_pct4 %}{{ t_pct4|escapejs }}",
+    dueOn: "{% translate "Due %s" as t_pct5 %}{{ t_pct5|escapejs }}",
+    bookmark: "{{ _('Bookmark')|escapejs }}",
+    unbookmark: "{{ _('Remove bookmark')|escapejs }}",
+    groupDue: "{% translate "%s due · %s in review" as t_pct6 %}{{ t_pct6|escapejs }}",
+    cantStart: "{{ _('Could not start the review')|escapejs }}",
+    loadFail: "{{ _('Could not load your review list. Check your connection and try again.')|escapejs }}",
+    empty: {
+      due: "{{ _('Nothing is due right now. Questions you miss in a practice paper or exam will appear here.')|escapejs }}",
+      all: "{{ _('No questions in review yet.')|escapejs }}",
+      bookmarked: "{{ _('No bookmarks yet. Use the bookmark button on any question while you practise.')|escapejs }}",
+      mastered: "{{ _('No mastered questions yet.')|escapejs }}"
+    }
+  };
+  function interp(f, a) { var i = 0; return f.replace(/%s/g, function () { return a[i++]; }); }
+  function csrf() { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+  async function api(path, opts) {
+    opts = Object.assign({ headers: {} }, opts || {});
+    opts.headers = Object.assign({ 'Content-Type': 'application/json', 'X-CSRFToken': csrf() }, opts.headers);
+    var res = await Auth.apiFetch('/api/v1/exam-bank/' + path, opts);
+    if (!res) return { res: null, body: null };
+    var body = null; try { body = await res.json(); } catch (e) { body = null; }
+    return { res: res, body: body };
+  }
+  return {
+    T: T, interp: interp,
+    tab: 'due', rows: [], loading: true, err: '', busy: false,
+    sum: JSON.parse(document.getElementById('rv-summary').textContent),
+    tabs: [
+      { id: 'due', label: "{{ _('Due now')|escapejs }}" },
+      { id: 'all', label: "{{ _('All in review')|escapejs }}" },
+      { id: 'bookmarked', label: "{{ _('Bookmarked')|escapejs }}" },
+      { id: 'mastered', label: "{{ _('Mastered')|escapejs }}" }
+    ],
+    get emptyText() { return T.empty[this.tab] || ''; },
+    groupLine(g) { return interp(T.groupDue, [g.due, g.in_review]); },
+    fmtDate(iso) { try { return new Date(iso).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return iso; } },
+    async load() {
+      this.loading = true; this.err = '';
+      try {
+        var r = await api('review/?tab=' + encodeURIComponent(this.tab));
+        if (!r.res) return;
+        if (!r.res.ok) throw new Error('load');
+        this.rows = r.body.results || [];
+        this.sum = r.body.summary || this.sum;
+      } catch (e) { this.err = T.loadFail; } finally { this.loading = false; }
+    },
+    async startReview(g, opener) {
+      this.busy = true;
+      try {
+        var r = await api('sessions/', { method: 'POST', body: JSON.stringify({ mode: 'practice', kind: 'review', exam_type: g.exam_type, subject: g.subject, count: 20 }) });
+        if (!r.res) return;
+        if (!r.res.ok) { AlDialog.apiError(r.body, { title: T.cantStart, returnFocus: opener }); return; }
+        location.href = '/exams/practice/?session=' + encodeURIComponent(r.body.id);
+      } catch (e) { AlDialog.apiError(null, { title: T.cantStart, returnFocus: opener }); }
+      finally { this.busy = false; }
+    },
+    async toggleBookmark(r) {
+      var want = !r.is_bookmarked;
+      var res = await api('review/bookmark/', { method: 'POST', body: JSON.stringify({ question_id: r.question_id, bookmarked: want }) });
+      if (res.res && res.res.ok) {
+        r.is_bookmarked = want;
+        this.sum.bookmarked_total += want ? 1 : -1;
+        if (this.tab === 'bookmarked' && !want) this.rows = this.rows.filter(function (x) { return x !== r; });
+      } else if (res.res) { AlDialog.apiError(res.body); }
+    },
+    async dismiss(r) {
+      var res = await api('review/dismiss/', { method: 'POST', body: JSON.stringify({ question_id: r.question_id }) });
+      if (res.res && res.res.ok) { this.load(); } else if (res.res) { AlDialog.apiError(res.body); }
+    }
+  };
+};
+</script>
+{% endblock %}

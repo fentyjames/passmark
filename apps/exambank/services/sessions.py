@@ -62,7 +62,7 @@ from .practice import _grade_letter, _origin_tag, answer_basis, min_answers, stu
 logger = logging.getLogger(__name__)
 
 MODES = (ExamSession.MODE_PRACTICE, ExamSession.MODE_EXAM)
-KINDS = (ExamSession.KIND_SET, ExamSession.KIND_PAPER, ExamSession.KIND_MOCK)
+KINDS = (ExamSession.KIND_SET, ExamSession.KIND_PAPER, ExamSession.KIND_MOCK, ExamSession.KIND_REVIEW)
 MAX_PAPER_ITEMS = 150
 PRACTICE_IDLE_DAYS = 30
 MAX_ACTIVE_PRACTICE = 20
@@ -153,6 +153,9 @@ def parse_spec(data) -> SessionSpec:
                        paper_id=_uuid_or_none(data.get('paper_id')), seed=seed)
     if kind == ExamSession.KIND_PAPER and not spec.paper_id and spec.year is None:
         raise SessionError('invalid_paper')
+    if kind == ExamSession.KIND_REVIEW:
+        # Only exam type, subject and count matter: the due cards are the paper.
+        spec = SessionSpec(exam_type=exam_type, subject=subject, kind=kind, count=count, seed=seed)
     return spec
 
 
@@ -302,7 +305,11 @@ def _build(user, spec: SessionSpec, mode: Optional[str] = None):
     # replayed as the exam.
     seed = spec.seed if (spec.seed is not None and mode == ExamSession.MODE_PRACTICE) \
         else secrets.randbelow(1 << 32)
-    if whole:
+    if spec.kind == ExamSession.KIND_REVIEW:
+        from .review import review_items
+        items = review_items(user, spec.exam_type, spec.subject, spec.count) if user is not None else []
+        seed_text = ''
+    elif whole:
         items = _paper_items(user, spec.exam_type, spec.subject, paper_id=spec.paper_id, year=spec.year,
                              paper_label=spec.paper_label)
         seed_text = ''
@@ -311,7 +318,7 @@ def _build(user, spec: SessionSpec, mode: Optional[str] = None):
                            year=spec.year, difficulty=spec.difficulty, source=spec.source)
         seed_text = f'{seed:08x}'
     if not items:
-        raise SessionError('empty_paper')
+        raise SessionError('nothing_due' if spec.kind == ExamSession.KIND_REVIEW else 'empty_paper')
     shuffle_options(items)
 
     paper_id, year, label = None, spec.year, spec.paper_label
@@ -330,6 +337,8 @@ def _build(user, spec: SessionSpec, mode: Optional[str] = None):
         dur = durations.resolve(spec.exam_type, spec.subject, label, len(items), whole_paper=bool(whole))
     if mock is not None:
         title = mock.title
+    elif spec.kind == ExamSession.KIND_REVIEW:
+        title = _('Review: %(exam)s %(subject)s') % {'exam': spec.exam_type, 'subject': spec.subject}
     elif whole:
         title = ' '.join(str(p) for p in (spec.exam_type, spec.subject, year or '', label) if p)
     else:
@@ -338,6 +347,8 @@ def _build(user, spec: SessionSpec, mode: Optional[str] = None):
                                  ('difficulty', spec.difficulty),
                                  ('source', '' if spec.source == 'all' else spec.source)) if v}
     filters['title'] = title[:200]
+    if spec.kind == ExamSession.KIND_REVIEW:
+        filters['review'] = 1   # copied onto the attempt: review.ingest_attempt promotes on a right answer
     fields = dict(kind=spec.kind, exam_type=spec.exam_type, subject=spec.subject, year=year,
                   paper_label=label or '', paper_id=paper_id, mock=mock,
                   filters=filters, seed=seed_text)
@@ -394,6 +405,8 @@ def start(user, spec: SessionSpec, mode: str, *, visitor=None, request=None) -> 
         raise SessionError('invalid_mode')
     if spec.kind == ExamSession.KIND_MOCK and mode == ExamSession.MODE_PRACTICE:
         raise SessionError('mock_exam_only')   # practice would reveal the mock's key
+    if spec.kind == ExamSession.KIND_REVIEW and mode != ExamSession.MODE_PRACTICE:
+        raise SessionError('review_practice_only')
     signed_in = bool(user is not None and getattr(user, 'is_authenticated', False))
     if signed_in:
         visitor = None          # a signed-in user always acts as themselves
@@ -537,6 +550,11 @@ def state(s: ExamSession, now=None) -> Dict:
                      answer_basis=_basis(it), answer_verified=it.get('answer_status') == ExamQuestion.ANSWER_VERIFIED,
                      is_correct=chosen is not None and chosen == it['correct_index'])
         out_items.append(d)
+    if s.user_id and out_items:
+        from .review import bookmarked_keys
+        marked = set(bookmarked_keys(s.user, [d['key'] for d in out_items]))
+        for d in out_items:
+            d['bookmarked'] = d['key'] in marked
     remaining = None
     if s.deadline_at:
         remaining = 0 if closed else max(0, int((s.deadline_at - now).total_seconds()))
@@ -669,6 +687,9 @@ def _write_attempt(s: ExamSession, items_scored, time_used, timed_out) -> ExamPr
             chosen_answer=(opts[chosen] if chosen is not None and 0 <= chosen < len(opts) else '')[:2000],
             correct_answer=str(opts[it['correct_index']])[:2000]))
     ExamAttemptItem.objects.bulk_create(rows)
+    if s.user_id:
+        from .review import ingest_on_commit
+        ingest_on_commit(attempt)
     return attempt
 
 

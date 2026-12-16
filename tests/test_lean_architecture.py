@@ -67,13 +67,16 @@ def test_no_offline_or_captive_middlewares_or_decommissioned_context_processors(
 
 
 @pytest.mark.django_db
-def test_service_worker_is_self_unregistering_cleanup_script():
+def test_service_worker_never_caches_and_only_handles_push():
+    """Online-first: the worker evicts legacy caches and has no fetch handler, so it can
+    never serve stale pages. It stays registered only to receive Web Push."""
     resp = Client().get('/sw.js')
     assert resp.status_code == 200
     assert 'application/javascript' in resp['Content-Type']
     body = resp.content.decode('utf-8')
-    assert 'unregister' in body
-    assert 'caches.keys' in body
+    assert 'caches.keys' in body and 'caches.delete' in body
+    assert "addEventListener('fetch'" not in body and 'caches.open' not in body and 'cache.put' not in body
+    assert "addEventListener('push'" in body and "addEventListener('notificationclick'" in body
 
 
 def test_decommissioned_app_directories_and_root_debug_clutter_removed():

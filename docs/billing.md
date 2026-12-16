@@ -70,3 +70,22 @@ Payment proof upload and staff verification apply **only** to these manual gatew
 Gateway secrets resolve in strict precedence order:
 1. Environment variable `PASSMARK_<PROVIDER>_<SANDBOX|LIVE>_<FIELD>` (e.g. `PASSMARK_MONIME_LIVE_ACCESS_TOKEN`, `PASSMARK_PAYSTACK_LIVE_SECRET_KEY`). When set in `.env`, the UI marks the secret as environment-managed.
 2. Fernet-encrypted `PaymentGatewaySecret` row saved via `/admin-tools/billing/gateways/`.
+
+## 6. Access Expiry Reminders
+
+`apps/notifications/expiry_reminders.py` reminds people **3 days and 1 day** before an
+active `ExamAccessGrant` (subscription or attempt pack) ends:
+
+- **Recipients:** the student, and every approved parent/guardian
+  (`docs/guardian_portal.md`). A guardian's reminder names the child and links to
+  `/pricing/?for=<child>`.
+- **Once per window:** idempotency key `expiry:<grant>:<window>d:user:<recipient>`. A
+  grant first seen inside the 1-day window gets only that reminder.
+- **Skipped:** revoked grants, packs with no sittings left, inactive students, and
+  access already covered past its end by a live grant with the same exam/subject scope
+  (for example a stacked renewal).
+- **Channels:** in-app `reminder` notification, plus email/SMS per the recipient's
+  exam-alert preferences (`dispatch_alert`).
+- **Schedule:** runs inside the hourly `apps.notifications.tasks.sweep_assessment_alerts_task`
+  (result key `expiry_reminders`), and on demand with
+  `python manage.py send_expiry_reminders [--dry-run]`.

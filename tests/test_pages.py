@@ -35,7 +35,7 @@ def test_page_renders(path, superadmin_client):
 
 @pytest.mark.django_db
 def test_service_worker_served_at_root():
-    """sw.js is still served at the origin root (it now unregisters old offline caches)."""
+    """sw.js is served at the origin root (it evicts old offline caches and handles Web Push)."""
     response = Client().get('/sw.js')
     assert response.status_code == 200
     assert 'javascript' in response['Content-Type']

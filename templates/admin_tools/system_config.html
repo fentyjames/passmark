@@ -160,6 +160,7 @@
               <option value="disabled">{% trans "Off — don't send SMS" %}</option>
               <option value="console">{% trans "Test mode — log only, nothing is sent" %}</option>
               <option value="http">{% trans "HTTP / JSON gateway" %}</option>
+              <option value="smsgate">{% trans "Android phone — SMSGate app" %}</option>
             </select>
             <p class="al-field__hint" id="sms-backend-hint" x-text="hint('sms','backend')"></p>
             <p class="al-field__error" role="alert" x-show="errors.sms.backend" x-text="errors.sms.backend"></p>
@@ -170,6 +171,24 @@
                    :aria-invalid="!!errors.sms.sender_id" aria-describedby="sms-sender_id-hint" autocomplete="off">
             <p class="al-field__hint" id="sms-sender_id-hint">{% trans "Up to 11 letters or digits, or a phone number." %} <span x-text="hint('sms','sender_id')"></span></p>
             <p class="al-field__error" role="alert" x-show="errors.sms.sender_id" x-text="errors.sms.sender_id"></p>
+          </div>
+        </div>
+        <div x-show="forms.sms.backend === 'smsgate'" class="al-cfg-sub mb-3">
+          <h3>{% trans "Send from your Android phone" %}</h3>
+          <ol class="text-sm text-muted list-decimal ps-5 space-y-1">
+            <li>{% trans "Install “SMS Gateway for Android” (SMSGate, sms-gate.app) on the phone whose SIM will send the texts." %}</li>
+            <li>{% trans "In the app, turn on Cloud server and start the gateway. Keep the phone charged and online." %}</li>
+            <li>{% trans "Copy the username and password the app shows. Under Keys below, save the SMS API key as username:password." %}</li>
+            <li>{% trans "Save these settings, then send a test SMS." %}</li>
+          </ol>
+          <p class="text-sm text-muted mt-2">{% trans "Texts are charged to that SIM at its normal rates, including international rates. Leave Gateway URL empty to use the SMSGate cloud." %}</p>
+          <div class="al-field mt-3">
+            <label class="al-field__label" for="sms-smsgate_url">{% trans "Gateway URL (optional)" %}</label>
+            <input id="sms-smsgate_url" class="al-field__control" type="url" inputmode="url" spellcheck="false" autocomplete="off"
+                   placeholder="https://api.sms-gate.app/3rdparty/v1/messages" x-model.trim="forms.sms.http_url"
+                   :aria-invalid="!!errors.sms.http_url" aria-describedby="sms-smsgate_url-hint">
+            <p class="al-field__hint" id="sms-smsgate_url-hint">{% trans "Only for a private SMSGate server: https://your-server/api/3rdparty/v1/messages" %}</p>
+            <p class="al-field__error" role="alert" x-show="errors.sms.http_url" x-text="errors.sms.http_url"></p>
           </div>
         </div>
         <div x-show="forms.sms.backend === 'http'">
@@ -394,6 +413,16 @@
           {% include "admin_tools/_exam_number_field.html" with name="exams_per_purchase" label=l_epp help=h_epp lo=1 hi=100 %}
           {% include "admin_tools/_exam_number_field.html" with name="purchase_valid_days" label=l_pvd help=h_pvd lo=1 hi=730 %}
           {% include "admin_tools/_exam_number_field.html" with name="grace_seconds" label=l_gs help=h_gs lo=0 hi=120 %}
+          {% trans "Referral discount (%)" as l_rdp %}{% trans "Off a referred friend's first plan. 0 turns the discount off." as h_rdp %}
+          {% trans "Referral reward (days)" as l_rrd %}{% trans "Days of unlimited exam access the referrer earns per paying friend." as h_rrd %}
+          {% include "admin_tools/_exam_number_field.html" with name="referral_discount_percent" label=l_rdp help=h_rdp lo=0 hi=50 %}
+          {% include "admin_tools/_exam_number_field.html" with name="referral_reward_days" label=l_rrd help=h_rrd lo=0 hi=90 %}
+          <div class="al-field">
+            <label class="al-cfg-check"><input type="checkbox" x-model="forms.exams.referral_enabled" aria-describedby="exams-referral_enabled-hint">
+              {% trans "Referral codes on" %}</label>
+            <p class="al-field__hint" id="exams-referral_enabled-hint">{% trans "Each student gets a personal code at /billing/refer/." %} <span x-text="hint('exams','referral_enabled')"></span></p>
+            <p class="al-field__error" role="alert" x-show="errors.exams.referral_enabled" x-text="errors.exams.referral_enabled"></p>
+          </div>
           <div class="al-field">
             <label class="al-field__label" for="exams-visitor_verification">{% trans "Visitor verification" %}</label>
             <select id="exams-visitor_verification" class="al-field__control" x-model="forms.exams.visitor_verification" aria-describedby="exams-visitor_verification-hint">

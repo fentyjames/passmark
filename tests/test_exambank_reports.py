@@ -194,6 +194,20 @@ def test_class_exports_csv_and_pdf(world):
     assert 'c@a.test' in only and 's@a.test' not in only
     pdf = c.get('/exams/reports/export/', {'file': 'pdf'})
     assert pdf.status_code == 200 and pdf.content[:4] == b'%PDF'
+    assert pdf['Content-Disposition'].startswith('attachment;')
+    inline_pdf = c.get('/exams/reports/export/', {'file': 'pdf', 'inline': '1'})
+    assert inline_pdf.status_code == 200 and inline_pdf.content[:4] == b'%PDF'
+    assert inline_pdf['Content-Disposition'].startswith('inline;')
+    assert inline_pdf['X-Frame-Options'] == 'SAMEORIGIN'
+
+    reports_html = c.get('/exams/reports/').content.decode()
+    assert 'data-pdf-preview' in reports_html
+    assert '/exams/reports/export/?file=pdf&amp;inline=1' in reports_html
+    assert f"/exams/reports/students/{world['student'].pk}/pdf/?inline=1" in reports_html
+    student_html = c.get('/exams/reports/', {'student': world['student'].pk}).content.decode()
+    assert 'Preview PDF' in student_html and 'data-pdf-preview' in student_html
+    student_inline = c.get(f"/exams/reports/students/{world['student'].pk}/pdf/", {'inline': '1'})
+    assert student_inline.status_code == 200 and student_inline['Content-Disposition'].startswith('inline;')
 
     p = Client()
     p.force_login(world['platform'])

@@ -364,6 +364,44 @@ class HeroCarouselConfig(models.Model):
         return obj
 
 
+def platform_logo_upload_path(instance, filename):
+    return _validated_image_upload_path("branding", filename)
+
+
+class PlatformBrandingConfig(models.Model):
+    """Singleton: the platform logo (/admin-tools/hero-images/, "Platform logo").
+
+    When a logo is uploaded it replaces the built-in "P" mark in the app
+    header, the mobile drawer, the public header/footer, the sign-in pages,
+    printed pages (``{% print_brand %}``) and every generated PDF
+    (``apps.core.pdf_branding``). With no logo the built-in mark is used.
+    Read it through ``apps.core.branding`` (cached), not directly.
+    """
+    logo = models.ImageField(upload_to=platform_logo_upload_path, blank=True, verbose_name=_("Platform logo"))
+    width = models.PositiveIntegerField(default=0, verbose_name=_("Width (px)"))
+    height = models.PositiveIntegerField(default=0, verbose_name=_("Height (px)"))
+    file_size = models.PositiveIntegerField(default=0, verbose_name=_("File size (bytes)"))
+    checksum = models.CharField(max_length=64, blank=True, default='', verbose_name=_("SHA-256 checksum"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated at"))
+
+    class Meta:
+        db_table = 'platform_branding_config'
+        verbose_name = _("Platform branding")
+        verbose_name_plural = _("Platform branding")
+
+    def __str__(self):
+        return 'Platform branding'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+
 class ContactBoxConfig(models.Model):
     """Singleton: the dismissible contact box on the homepage (/admin-tools/contact-box/).
 

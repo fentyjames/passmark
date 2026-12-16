@@ -169,7 +169,7 @@
     .al-action-dock__btn--social { display: none; }
   }
 </style>
-<div x-data="loginForm()" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
+<div x-data="loginForm()" @al-google-mfa.window="mfaToken = $event.detail; error = ''; stage = 'challenge'" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
   <div x-show="stage === 'login'">
   <div class="mb-6 text-center">
     <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Welcome back" %}</h1>
@@ -242,6 +242,8 @@
       <span x-text="loading ? gettext('Signing in...') : gettext('Sign in')"></span>
     </button>
   </form>
+
+  {% include "accounts/_google_signin.html" with mode="signin" %}
 
   <div class="lg-alt">
     <p class="lg-alt__lead">{% trans "Don't have an account?" %}</p>
