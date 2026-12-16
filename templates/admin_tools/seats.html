@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "School seats" %} — PassMark Online{% endblock %}
+{% block nav_admin_seats %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "School seats" as t_title %}
+{% trans "Buy exam access for many students at once. Request seats to get a pro-forma invoice, pay by bank transfer, and assign the seats to your students once PassMark confirms the payment." as t_desc %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" x-data="seatConsole()" x-init="load()">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <section x-show="canBuy" x-cloak class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="st-new-h">
+    <h2 id="st-new-h" class="text-base font-bold text-text mb-3">{% trans "Request seats" %}</h2>
+    <form @submit.prevent="requestSeats()" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end" novalidate>
+      <div class="al-field sm:col-span-2">
+        <label for="st-plan" class="al-field__label">{% trans "Plan" %}</label>
+        <select id="st-plan" x-model="form.plan_id" class="al-field__control">
+          <template x-for="p in plans" :key="p.id"><option :value="p.id" x-text="p.name + ' · ' + p.currency + ' ' + p.price + ' / ' + T.seat"></option></template>
+        </select>
+      </div>
+      <div class="al-field">
+        <label for="st-seats" class="al-field__label">{% trans "Number of seats" %}</label>
+        <input id="st-seats" type="number" min="1" max="5000" x-model.number="form.seats" class="al-field__control" inputmode="numeric">
+      </div>
+      <div class="al-field">
+        <p class="al-field__label">{% trans "Total" %}</p>
+        <p class="text-lg font-extrabold text-text" x-text="total"></p>
+      </div>
+      <div class="al-field sm:col-span-2">
+        <label for="st-contact" class="al-field__label">{% trans "Billing contact (name, email or phone)" %}</label>
+        <input id="st-contact" x-model="form.billing_contact" maxlength="200" class="al-field__control">
+      </div>
+      <div class="al-field">
+        <label for="st-po" class="al-field__label">{% trans "Purchase order no. (optional)" %}</label>
+        <input id="st-po" x-model="form.purchase_order" maxlength="80" class="al-field__control">
+      </div>
+      <button type="submit" class="al-btn al-btn-primary" :disabled="busy || !form.plan_id || !(form.seats > 0)">{% trans "Get invoice" %}</button>
+    </form>
+  </section>
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="st-list-h">
+    <h2 id="st-list-h" class="text-base font-bold text-text mb-3">{% trans "Licences" %}</h2>
+    <p x-show="!rows.length && !loading" class="text-sm text-muted">{% trans "No seat licences yet." %}</p>
+    <div class="overflow-x-auto" x-show="rows.length">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th class="py-2 pe-3 text-start">{% trans "Invoice" %}</th>
+            <th class="py-2 pe-3 text-start" x-show="isFinance">{% trans "Institution" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Plan" %}</th>
+            <th class="py-2 pe-3 text-end">{% trans "Seats used" %}</th>
+            <th class="py-2 pe-3 text-end">{% trans "Amount" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Status" %}</th>
+            <th class="py-2 text-start">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="r in rows" :key="r.id">
+            <tr class="border-b border-border last:border-0 text-xs align-top">
+              <td class="py-2 pe-3 font-mono font-bold" x-text="r.invoice_number"></td>
+              <td class="py-2 pe-3" x-show="isFinance" x-text="r.organization"></td>
+              <td class="py-2 pe-3" x-text="r.plan"></td>
+              <td class="py-2 pe-3 text-end font-mono" x-text="r.used + ' / ' + r.seats"></td>
+              <td class="py-2 pe-3 text-end font-mono" x-text="r.currency + ' ' + r.amount"></td>
+              <td class="py-2 pe-3">
+                <span class="font-semibold" :class="r.status === 'paid' ? 'text-green' : (r.status === 'cancelled' ? 'text-muted' : 'text-amber')" x-text="r.status_label"></span>
+                <span x-show="r.expires_at" class="block text-muted" x-text="T.until + ' ' + fmt(r.expires_at)"></span>
+                <span x-show="r.status === 'invoiced' && r.due_date" class="block text-muted" x-text="T.due + ' ' + r.due_date"></span>
+              </td>
+              <td class="py-2">
+                <div class="flex flex-wrap gap-1">
+                  <a :href="'/api/v1/billing/seats/' + r.id + '/invoice.pdf?inline=1'" data-pdf-preview class="al-btn al-btn-secondary al-btn-sm">{% trans "Invoice" %}</a>
+                  <button type="button" x-show="r.status === 'paid'" class="al-btn al-btn-primary al-btn-sm" @click="open(r)">{% trans "Assign seats" %}</button>
+                  <button type="button" x-show="isFinance && r.status === 'invoiced'" class="al-btn al-btn-primary al-btn-sm" @click="markPaid(r, $el)">{% trans "Mark paid" %}</button>
+                  <button type="button" x-show="r.status === 'invoiced' || (isFinance && r.status === 'paid')" class="al-btn al-btn-ghost al-btn-sm" @click="cancelLicense(r, $el)">{% trans "Cancel" %}</button>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section x-show="detail" x-cloak class="bg-surface border border-border2 rounded-2xl p-5 space-y-4" aria-labelledby="st-detail-h" data-seat-detail>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="st-detail-h" class="text-base font-bold text-text" x-text="detail ? (detail.license.invoice_number + ' · ' + detail.license.used + ' / ' + detail.license.seats + ' ' + T.used) : ''"></h2>
+      <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="detail = null">{% trans "Close" %}</button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-semibold text-text">{% trans "Students without a seat" %}</h3>
+          <input type="search" x-model="filter" class="al-field__control max-w-[12rem]" aria-label="{% trans 'Filter students' %}" placeholder="{% trans 'Filter' %}">
+        </div>
+        <ul class="max-h-80 overflow-y-auto border border-border rounded-xl divide-y divide-border">
+          <template x-for="s in filteredEligible" :key="s.id">
+            <li class="px-3 py-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" :value="s.id" x-model="picked">
+              <span x-text="s.name"></span><span class="text-xs text-muted" x-text="s.identifier"></span></label></li>
+          </template>
+          <li x-show="detail && !detail.eligible.length" class="px-3 py-2 text-xs text-muted">{% trans "Every student already has a seat." %}</li>
+        </ul>
+        <button type="button" class="al-btn al-btn-primary al-btn-sm mt-2" :disabled="busy || !picked.length" @click="assign()"
+                x-text="T.assignN.replace('%s', picked.length)"></button>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-text mb-2">{% trans "Students with a seat" %}</h3>
+        <ul class="max-h-80 overflow-y-auto border border-border rounded-xl divide-y divide-border">
+          <template x-for="a in (detail ? detail.assigned : [])" :key="a.id">
+            <li class="px-3 py-2 flex items-center justify-between gap-2 text-sm">
+              <span><span x-text="a.name"></span> <span class="text-xs text-muted" x-text="a.identifier"></span></span>
+              <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="unassign(a)">{% trans "Remove" %}</button>
+            </li>
+          </template>
+          <li x-show="detail && !detail.assigned.length" class="px-3 py-2 text-xs text-muted">{% trans "No seats assigned yet." %}</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+function seatConsole() {
+  const T = {
+    seat: "{{ _('seat')|escapejs }}", until: "{{ _('Valid until')|escapejs }}", due: "{{ _('Due')|escapejs }}",
+    used: "{{ _('seats used')|escapejs }}", assignN: "{% translate "Give a seat to %s student(s)" as t_pct1 %}{{ t_pct1|escapejs }}",
+    refPrompt: "{{ _('Bank or payment reference for this invoice:')|escapejs }}",
+    cancelPrompt: "{{ _('Reason for cancelling (seats already given will be taken back):')|escapejs }}",
+  };
+  async function call(url, opts) {
+    const res = await Auth.apiFetch(url, opts || {});
+    const body = res ? await res.json().catch(() => ({})) : {};
+    return { ok: !!(res && res.ok), body };
+  }
+  return {
+    T, rows: [], plans: [], isFinance: false, canBuy: false, loading: true, busy: false,
+    form: { plan_id: '', seats: 30, billing_contact: '', purchase_order: '' },
+    detail: null, picked: [], filter: '',
+    get total() {
+      const p = this.plans.find(x => x.id === this.form.plan_id);
+      if (!p || !(this.form.seats > 0)) return '—';
+      return p.currency + ' ' + (Number(p.price) * this.form.seats).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+    get filteredEligible() {
+      const list = this.detail ? this.detail.eligible : [];
+      const f = this.filter.trim().toLowerCase();
+      return f ? list.filter(s => (s.name + ' ' + s.identifier).toLowerCase().includes(f)) : list;
+    },
+    fmt(iso) { try { return new Date(iso).toLocaleDateString(); } catch (e) { return iso; } },
+    async load() {
+      this.loading = true;
+      const r = await call('/api/v1/billing/seats/');
+      this.loading = false;
+      if (!r.ok) { AlDialog.apiError(r.body); return; }
+      this.rows = r.body.results; this.plans = r.body.plans; this.isFinance = r.body.is_finance; this.canBuy = r.body.can_buy;
+      if (!this.form.plan_id && this.plans.length) this.form.plan_id = this.plans[0].id;
+    },
+    async requestSeats() {
+      this.busy = true;
+      const r = await call('/api/v1/billing/seats/', { method: 'POST', body: JSON.stringify(this.form) });
+      this.busy = false;
+      if (!r.ok) { AlDialog.apiError(r.body); return; }
+      await this.load();
+      if (window.AlPdf && AlPdf.openAuth) AlPdf.openAuth('/api/v1/billing/seats/' + r.body.id + '/invoice.pdf?inline=1');
+    },
+    async open(r) {
+      this.picked = []; this.filter = '';
+      const d = await call('/api/v1/billing/seats/' + r.id + '/');
+      if (!d.ok) { AlDialog.apiError(d.body); return; }
+      this.detail = d.body;
+      this.$nextTick(() => { const h = document.getElementById('st-detail-h'); if (h) h.scrollIntoView({ block: 'start' }); });
+    },
+    async assign() {
+      this.busy = true;
+      const r = await call('/api/v1/billing/seats/' + this.detail.license.id + '/assign/', { method: 'POST', body: JSON.stringify({ student_ids: this.picked }) });
+      this.busy = false;
+      if (!r.ok) { AlDialog.apiError(r.body); return; }
+      await this.open(this.detail.license); await this.load();
+    },
+    async unassign(a) {
+      const r = await call('/api/v1/billing/seats/assignments/' + a.id + '/unassign/', { method: 'POST', body: '{}' });
+      if (!r.ok) { AlDialog.apiError(r.body); return; }
+      await this.open(this.detail.license); await this.load();
+    },
+    async markPaid(row, opener) {
+      const ref = window.prompt(T.refPrompt, '');
+      if (!ref) return;
+      const r = await call('/api/v1/billing/seats/' + row.id + '/mark-paid/', { method: 'POST', body: JSON.stringify({ payment_reference: ref }) });
+      if (!r.ok) { AlDialog.apiError(r.body, { returnFocus: opener }); return; }
+      await this.load();
+    },
+    async cancelLicense(row, opener) {
+      const reason = window.prompt(T.cancelPrompt, '');
+      if (reason === null) return;
+      const r = await call('/api/v1/billing/seats/' + row.id + '/cancel/', { method: 'POST', body: JSON.stringify({ reason }) });
+      if (!r.ok) { AlDialog.apiError(r.body, { returnFocus: opener }); return; }
+      if (this.detail && this.detail.license.id === row.id) this.detail = null;
+      await this.load();
+    },
+  };
+}
+</script>
+{% endblock %}

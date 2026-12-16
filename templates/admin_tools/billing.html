@@ -185,6 +185,81 @@
       </table>
     </div>
   </section>
+
+  <!-- Promo codes (apps/billing/promo_views.py) -->
+  <section class="bg-surface border border-border rounded-2xl p-5 space-y-4" aria-labelledby="ab-promo-h" data-promo-admin>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 id="ab-promo-h" class="text-base font-bold text-text">{% trans "Promo Codes" %}</h2>
+        <p class="text-xs text-muted">{% trans "Discounts never make an order free: at most 90% off, and a fixed discount always leaves 10% of the price to pay." %}
+          <span x-show="referrals.codes" x-text="'{{ _("Referral codes issued:")|escapejs }} ' + referrals.codes + ' · {{ _("paid referred orders:")|escapejs }} ' + referrals.paid"></span></p>
+      </div>
+      <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="showPromoForm = !showPromoForm" :aria-expanded="showPromoForm ? 'true' : 'false'">{% trans "New promo code" %}</button>
+    </div>
+
+    <form x-show="showPromoForm" x-cloak @submit.prevent="createPromo()" class="grid grid-cols-1 sm:grid-cols-3 gap-3 border border-border rounded-xl p-4" novalidate>
+      <div class="al-field"><label for="pr-code" class="al-field__label">{% trans "Code" %}</label>
+        <input id="pr-code" x-model="newPromo.code" maxlength="24" class="al-field__control font-mono uppercase" :aria-invalid="promoErrors.code ? 'true' : 'false'">
+        <p class="text-xs text-error" x-text="promoErrors.code || ''"></p></div>
+      <div class="al-field"><label for="pr-kind" class="al-field__label">{% trans "Kind" %}</label>
+        <select id="pr-kind" x-model="newPromo.kind" class="al-field__control"><option value="percent">{% trans "Percent off" %}</option><option value="fixed">{% trans "Fixed amount off" %}</option></select></div>
+      <div class="al-field"><label for="pr-value" class="al-field__label" x-text="newPromo.kind === 'percent' ? '{{ _("Percent (1–90)")|escapejs }}' : '{{ _("Amount off")|escapejs }}'"></label>
+        <input id="pr-value" x-model="newPromo.value" inputmode="decimal" class="al-field__control" :aria-invalid="promoErrors.value ? 'true' : 'false'">
+        <p class="text-xs text-error" x-text="promoErrors.value || ''"></p></div>
+      <div class="al-field" x-show="newPromo.kind === 'fixed'"><label for="pr-cur" class="al-field__label">{% trans "Currency" %}</label>
+        <input id="pr-cur" x-model="newPromo.currency" maxlength="3" class="al-field__control uppercase" :aria-invalid="promoErrors.currency ? 'true' : 'false'">
+        <p class="text-xs text-error" x-text="promoErrors.currency || ''"></p></div>
+      <div class="al-field"><label for="pr-max" class="al-field__label">{% trans "Total uses (empty = unlimited)" %}</label>
+        <input id="pr-max" x-model="newPromo.max_redemptions" inputmode="numeric" class="al-field__control"></div>
+      <div class="al-field"><label for="pr-per" class="al-field__label">{% trans "Uses per person" %}</label>
+        <input id="pr-per" x-model="newPromo.max_per_user" inputmode="numeric" class="al-field__control"></div>
+      <div class="al-field"><label for="pr-start" class="al-field__label">{% trans "Starts (optional)" %}</label>
+        <input id="pr-start" type="datetime-local" x-model="newPromo.starts_at" class="al-field__control"></div>
+      <div class="al-field"><label for="pr-end" class="al-field__label">{% trans "Ends (optional)" %}</label>
+        <input id="pr-end" type="datetime-local" x-model="newPromo.ends_at" class="al-field__control" :aria-invalid="promoErrors.ends_at ? 'true' : 'false'">
+        <p class="text-xs text-error" x-text="promoErrors.ends_at || ''"></p></div>
+      <div class="al-field"><label for="pr-desc" class="al-field__label">{% trans "Note (staff only)" %}</label>
+        <input id="pr-desc" x-model="newPromo.description" maxlength="200" class="al-field__control"></div>
+      <fieldset class="sm:col-span-3"><legend class="al-field__label mb-1">{% trans "Plans (none ticked = every plan)" %}</legend>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="p in plans" :key="p.id"><label class="flex items-center gap-2 text-xs border border-border rounded-lg px-2 py-1">
+            <input type="checkbox" :value="p.id" x-model="newPromo.plans"><span x-text="p.name + ' (' + p.currency + ')'"></span></label></template>
+        </div></fieldset>
+      <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" x-model="newPromo.first_purchase_only">{% trans "First purchase only" %}</label>
+      <div class="flex justify-end gap-2 sm:col-span-1">
+        <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="showPromoForm = false">{% trans "Cancel" %}</button>
+        <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="promoBusy">{% trans "Create" %}</button>
+      </div>
+    </form>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th class="py-2 pe-3 text-start">{% trans "Code" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Discount" %}</th>
+            <th class="py-2 pe-3 text-start al-col-lo">{% trans "Window" %}</th>
+            <th class="py-2 pe-3 text-end">{% trans "Used / Paid" %}</th>
+            <th class="py-2 pe-3 text-start">{% trans "Status" %}</th>
+            <th class="py-2 text-start">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="p in promosList" :key="p.id">
+            <tr class="border-b border-border last:border-0 text-xs">
+              <td class="py-2 pe-3 font-mono font-bold" x-text="p.code"></td>
+              <td class="py-2 pe-3" x-text="p.kind === 'percent' ? (p.value + '%') : (p.currency + ' ' + p.value)"></td>
+              <td class="py-2 pe-3 al-col-lo" x-text="(p.starts_at ? new Date(p.starts_at).toLocaleDateString() : '—') + ' → ' + (p.ends_at ? new Date(p.ends_at).toLocaleDateString() : '—')"></td>
+              <td class="py-2 pe-3 text-end font-mono" x-text="p.used + (p.max_redemptions ? ' / ' + p.max_redemptions : '') + ' · ' + p.paid"></td>
+              <td class="py-2 pe-3"><span class="font-semibold" :class="p.is_active ? 'text-green' : 'text-muted'" x-text="p.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Off")|escapejs }}'"></span></td>
+              <td class="py-2"><button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="togglePromo(p)" x-text="p.is_active ? '{{ _("Turn off")|escapejs }}' : '{{ _("Turn on")|escapejs }}'"></button></td>
+            </tr>
+          </template>
+          <tr x-show="!promosList.length"><td colspan="6" class="py-3 text-xs text-muted">{% trans "No promo codes yet." %}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -199,8 +274,42 @@ function adminBillingConsole() {
     searchQ: '',
     showPlanForm: false,
     newPlan: { code: '', name: '', plan_kind: 'subscription', billing_interval: 'monthly', currency: 'SLE', price: '150.00', valid_days: 30, attempts_count: 10, country_focus: 'SL', is_active: true },
+    promosList: [],
+    referrals: { codes: 0, paid: 0 },
+    showPromoForm: false,
+    promoBusy: false,
+    promoErrors: {},
+    newPromo: { code: '', kind: 'percent', value: '10', currency: 'SLE', max_redemptions: '', max_per_user: '1', starts_at: '', ends_at: '', description: '', plans: [], first_purchase_only: false },
     async init() {
-      await Promise.all([this.loadOrders(), this.loadPlans()]);
+      await Promise.all([this.loadOrders(), this.loadPlans(), this.loadPromos()]);
+    },
+    async loadPromos() {
+      const res = await Auth.apiFetch('/api/v1/billing/admin/promos/');
+      if (res && res.ok) {
+        const d = await res.json();
+        this.promosList = d.results || [];
+        this.referrals = d.referrals || { codes: 0, paid: 0 };
+      }
+    },
+    async createPromo() {
+      this.promoBusy = true; this.promoErrors = {};
+      try {
+        const res = await Auth.apiFetch('/api/v1/billing/admin/promos/', { method: 'POST', body: JSON.stringify(this.newPromo) });
+        const d = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.showPromoForm = false;
+          this.newPromo = Object.assign({}, this.newPromo, { code: '', description: '', plans: [] });
+          await this.loadPromos();
+        } else {
+          this.promoErrors = d.errors || {};
+          if (!Object.keys(this.promoErrors).length) AlDialog.apiError(d);
+        }
+      } finally { this.promoBusy = false; }
+    },
+    async togglePromo(p) {
+      const res = await Auth.apiFetch('/api/v1/billing/admin/promos/' + p.id + '/toggle/', { method: 'POST', body: JSON.stringify({ is_active: !p.is_active }) });
+      if (res && res.ok) await this.loadPromos();
+      else AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
     },
     async loadOrders() {
       const p = new URLSearchParams();

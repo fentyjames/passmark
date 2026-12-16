@@ -1,0 +1,70 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{% trans "Verify a result certificate" %} — PassMark Online</title>
+  {% include "partials/public_head.html" %}
+  <style>
+    .pm-vr { padding: 40px 0 56px; }
+    .pm-vr-card { max-width: 640px; margin: 0 auto; background: var(--t-surface); border: 1px solid var(--t-border);
+      border-radius: 18px; padding: 24px; }
+    .pm-vr-card h1 { font-size: 1.5rem; font-weight: 800; color: var(--t-text); margin-bottom: 6px; }
+    .pm-vr-lead { color: var(--t-muted); font-size: .95rem; margin-bottom: 18px; }
+    .pm-vr-status { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 12px 14px;
+      font-weight: 700; margin-bottom: 18px; color: var(--t-text); }
+    .pm-vr-status.is-valid { background: var(--t-success-bg); }
+    .pm-vr-status.is-bad { background: var(--t-error-bg); }
+    .pm-vr-status.is-unknown { background: var(--t-warning-bg); }
+    .pm-vr-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: .95rem; }
+    .pm-vr-dl dt { color: var(--t-muted); }
+    .pm-vr-dl dd { color: var(--t-text); font-weight: 600; }
+    .pm-vr-form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .pm-vr-form input { flex: 1 1 220px; min-width: 0; font-family: ui-monospace, monospace; text-transform: uppercase;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--t-border2); background: var(--t-bg); color: var(--t-text); }
+    .pm-vr-note { margin-top: 18px; font-size: .82rem; color: var(--t-muted); }
+  </style>
+</head>
+<body>
+{% include "partials/public_header.html" %}
+<main id="al-main" tabindex="-1" class="pm-vr">
+  <div class="container">
+    <div class="pm-vr-card" data-verify-result>
+      <h1>{% trans "Verify a result certificate" %}</h1>
+      <p class="pm-vr-lead">{% trans "Check that a PassMark Online result certificate is genuine. Enter the certificate number printed on it, or scan its QR code." %}</p>
+
+      {% if cert %}
+        {% if cert.revoked_at %}
+          <div class="pm-vr-status is-bad" role="status" data-status="revoked">✕ {% trans "This certificate has been withdrawn by PassMark Online and is no longer valid." %}</div>
+        {% else %}
+          <div class="pm-vr-status is-valid" role="status" data-status="valid">✓ {% trans "Genuine certificate. The details below match our records." %}</div>
+        {% endif %}
+        <dl class="pm-vr-dl">
+          <dt>{% trans "Certificate no." %}</dt><dd class="font-mono">{{ cert.code }}</dd>
+          <dt>{% trans "Candidate" %}</dt><dd>{{ cert.candidate_name }}</dd>
+          <dt>{% trans "Examination" %}</dt><dd>{{ exam_label }}</dd>
+          <dt>{% trans "Subject" %}</dt><dd>{{ cert.subject }}</dd>
+          <dt>{% trans "Score" %}</dt><dd>{{ cert.percentage }}%{% if cert.grade %} · {% trans "Grade" %} {{ cert.grade }}{% endif %} ({{ cert.correct }} / {{ cert.total }})</dd>
+          <dt>{% trans "Date sat" %}</dt><dd>{{ cert.sat_at|date:"j F Y" }}</dd>
+          <dt>{% trans "Issued" %}</dt><dd>{{ cert.issued_at|date:"j F Y" }}</dd>
+        </dl>
+      {% elif searched %}
+        <div class="pm-vr-status is-unknown" role="status" data-status="not-found">{% trans "No certificate has this number. Check it was typed exactly as printed (for example PM-ABCD-2345)." %}</div>
+      {% endif %}
+
+      <form class="pm-vr-form" method="get" action="/verify/result/">
+        <label for="vr-code" class="sr-only">{% trans "Certificate number" %}</label>
+        <input id="vr-code" name="code" value="{{ code_input }}" placeholder="PM-XXXX-XXXX" maxlength="20" autocomplete="off" spellcheck="false" required>
+        <button type="submit" class="al-btn al-btn-primary">{% trans "Verify" %}</button>
+      </form>
+      <p class="pm-vr-note">{% trans "PassMark certificates record a timed practice examination taken on PassMark Online. They are not official examination certificates." %}</p>
+    </div>
+  </div>
+</main>
+{% include "partials/public_footer.html" %}
+</body>
+</html>

@@ -34,6 +34,22 @@ class DailyAnalytics(models.Model):
     # Storage
     total_storage_used_mb = models.PositiveIntegerField(default=0)
 
+    # PassMark exam KPIs (filled by apps.analytics.rollup.rollup_day).
+    exam_attempts = models.PositiveIntegerField(default=0)
+    timed_exam_attempts = models.PositiveIntegerField(default=0)
+    questions_answered = models.PositiveIntegerField(default=0)
+    avg_exam_percentage = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    quiz_attempts_submitted = models.PositiveIntegerField(default=0)
+    published_questions = models.PositiveIntegerField(default=0)
+    guest_trials = models.PositiveIntegerField(default=0)
+    paid_orders = models.PositiveIntegerField(default=0)
+    # {"SLE": "120.00", "USD": "5.00"}: amounts never mix across currencies.
+    revenue_by_currency = models.JSONField(default=dict, blank=True)
+    grants_issued = models.PositiveIntegerField(default=0)
+    vouchers_redeemed = models.PositiveIntegerField(default=0)
+    active_grants = models.PositiveIntegerField(default=0)
+    computed_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

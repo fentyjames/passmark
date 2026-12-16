@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Daily trends" %} — PassMark Online{% endblock %}
+{% block nav_admin_daily_trends %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "Daily trends" as t_title %}
+{% trans "Platform-wide figures for each day, rolled up nightly at 00:20. Revenue is shown per currency." as t_desc %}
+<div class="al-page pt-2.5 sm:pt-3 pb-10 space-y-6" data-daily-trends-page>
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  <nav class="flex flex-wrap items-center gap-2" aria-label="{% trans 'Date range' %}">
+    {% for n in ranges %}
+    <a href="?days={{ n }}" class="al-btn al-btn-sm {% if n == days %}al-btn-primary{% else %}al-btn-secondary{% endif %}"
+       {% if n == days %}aria-current="page"{% endif %}>{% blocktrans %}Last {{ n }} days{% endblocktrans %}</a>
+    {% endfor %}
+    {% if latest %}<span class="text-xs text-muted ms-auto">{% blocktrans with when=latest.computed_at|date:"j M Y, H:i" %}Last rolled up {{ when }}{% endblocktrans %}</span>{% endif %}
+  </nav>
+
+  {% if rows %}
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="{% trans 'Totals for this range' %}" data-trend-totals>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "New users" %}</p>
+      <p class="text-2xl font-extrabold text-text font-mono">{{ totals.new_users }}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Exam attempts" %}</p>
+      <p class="text-2xl font-extrabold text-text font-mono">{{ totals.exam_attempts }}</p>
+      <p class="text-xs text-muted">{% if totals.avg_exam_percentage is not None %}{% blocktrans with avg=totals.avg_exam_percentage %}Average score {{ avg }}%{% endblocktrans %}{% else %}—{% endif %}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Paid orders" %}</p>
+      <p class="text-2xl font-extrabold text-text font-mono">{{ totals.paid_orders }}</p>
+      <p class="text-xs text-muted">{% blocktrans with n=totals.vouchers_redeemed %}{{ n }} vouchers redeemed{% endblocktrans %}</p>
+    </div>
+    <div class="bg-surface border border-border rounded-2xl p-4">
+      <p class="text-xs text-muted">{% trans "Revenue" %}</p>
+      {% for cur, amt in totals.revenue.items %}
+      <p class="text-lg font-extrabold text-text font-mono">{{ cur }} {{ amt }}</p>
+      {% empty %}
+      <p class="text-2xl font-extrabold text-muted">—</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-label="{% trans 'Day by day' %}">
+    {% include "partials/daily_trends_table.html" with rows=rows %}
+  </section>
+</div>
+{% endblock %}

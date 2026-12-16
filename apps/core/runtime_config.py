@@ -260,6 +260,11 @@ def _exam_defaults():
         'exams_per_purchase': 5,
         'purchase_valid_days': 90,
         'grace_seconds': 20,
+        # Referrals (apps/billing/promos.py): friend's discount on a first
+        # purchase, and the referrer's unlimited-access reward in days.
+        'referral_enabled': True,
+        'referral_discount_percent': 10,
+        'referral_reward_days': 7,
     }
 
 
@@ -568,6 +573,9 @@ SECTIONS = {
             'exams_per_purchase': _number(int, 1, 100),
             'purchase_valid_days': _number(int, 1, 730),
             'grace_seconds': _number(int, 0, 120),
+            'referral_enabled': _boolean,
+            'referral_discount_percent': _number(int, 0, 50),
+            'referral_reward_days': _number(int, 0, 90),
         },
     },
     'social_media': {
