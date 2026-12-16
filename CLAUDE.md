@@ -117,7 +117,7 @@ Key environment variables (see `.env.example`):
 
 ### Staff, Reviewer & Admin Consoles
 - `/teach/quizzes/` — Teacher/admin standalone quiz authoring, 1-click ExamBank import (`POST /api/v1/quizzes/<id>/import-from-exambank/`), and manual essay/short-answer grading
-- `/exams/reports/` — Class & institution cohort exam/quiz reports and exports
+- `/exams/reports/` — Class & institution cohort exam/quiz reports with in-page `AlPdf` PDF preview (`?inline=1`, `[data-pdf-preview]`) and CSV/XLSX/PDF exports
 - `/admin-tools/exam-bank/` — Past-paper upload workstation, staging preview, OCR/extraction jobs, AI review & publishing
 - `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
 - `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
@@ -139,7 +139,7 @@ Key environment variables (see `.env.example`):
 - **Tailwind CSS (`static/css/tailwind.css`):** Built from `static/css/tailwind.src.css` + `tailwind.config.js` via `npm run build:css` and committed to git (production runs `collectstatic` without Node). Bump `?v=` on `tailwind.css` in `templates/base.html` after rebuilding.
 - **Themes & Accessibility (`THEME.md`, `DESIGN_SYSTEM.md`):** 5 themes (`light`, `dark`, `contrast`, `children`, `elderly`) + 8-step `--al-font-size` scaling (`12px`–`28px`) and `data-width`, `data-readability`, `data-reading-assist`, `data-senior` attributes on `<html>`.
 - **Translations (`locale/`):** No GNU `gettext` binary is required on Windows. Extract strings with `python manage.py al_makemessages` and translate/compile `.mo` catalogs (including `fr`, `kri`, and debug `xx`) with `python manage.py bootstrap_translations`. The JS catalog URL `/jsi18n/?l=<lang>` carries the active language code for cache isolation.
-- **PDF & Print Branding (`docs/pdf_branding.md`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views.
+- **PDF Branding & Inline Preview (`docs/pdf_branding.md`, `static/js/pdf_viewer.js`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views. In-page PDF previews use the global `window.AlPdf` overlay/pop-out viewer (`templates/partials/pdf_viewer.html`, `AlPdf.openAuth` / `[data-pdf-preview]` links backed by `?inline=1` endpoints).
 
 ---
 

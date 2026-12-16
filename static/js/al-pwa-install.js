@@ -129,7 +129,7 @@
         }
         if (!isSameOrigin) return;
 
-        if (anchor.hasAttribute('download')) return;
+        if (anchor.hasAttribute('download') || anchor.hasAttribute('data-pdf-preview')) return;
         var hrefAttr = anchor.getAttribute('href') || '';
         if (hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:')) return;
 

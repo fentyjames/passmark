@@ -10,6 +10,12 @@ _PREFIXES = (
 )
 
 
+def google_signin(request):
+    """The public Google OAuth client ID ('' turns "Continue with Google" off)."""
+    from django.conf import settings
+    return {'GOOGLE_OAUTH_CLIENT_ID': getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '')}
+
+
 def workspace(request):
     path = request.path or '/'
     for prefix, (key, label) in _PREFIXES:

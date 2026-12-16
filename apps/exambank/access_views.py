@@ -1189,7 +1189,12 @@ class CodeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                                           email=request.data.get('email', ''), request=request,
                                           base_url=_public_base_for_request(request))
         except access_codes.CodeError as exc:
-            return _err(exc.code, exc.http, field=exc.field)
+            channels = getattr(exc, 'channels', None)
+            if channels is None:
+                return _err(exc.code, exc.http, field=exc.field)
+            resp = _err(exc.code, exc.http, field=exc.field, channels=channels)
+            resp.data['detail'] = code_delivery.delivery_failure_detail(channels)
+            return resp
         body = CodeSerializer(ExamAccessCode.objects.get(pk=row.pk), context={'request': request}).data
         body['delivery'] = out
         return Response(body)
@@ -1460,6 +1465,10 @@ def _send_if_asked(request, row, plain, base_url):
     try:
         return code_delivery.send_code(request.user, row, plain=plain, request=request, base_url=base_url)
     except access_codes.CodeError as exc:
+        channels = getattr(exc, 'channels', None)
+        if channels is not None:
+            return {'error': exc.code, 'channels': channels,
+                    'detail': code_delivery.delivery_failure_detail(channels)}
         return {'error': exc.code, 'detail': str(ERROR_MESSAGES.get(exc.code, exc.code))}
 
 

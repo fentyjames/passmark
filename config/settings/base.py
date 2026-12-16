@@ -118,6 +118,7 @@ TEMPLATES = [
                 'apps.core.context_processors.social_media',
                 'apps.core.context_processors.contact_details',
                 'apps.core.context_processors.countries',
+                'apps.core.context_processors.google_signin',
             ],
         },
     },
@@ -402,6 +403,10 @@ REST_FRAMEWORK = {
 
 # JWT Settings
 from datetime import timedelta
+
+# Sign in with Google (Google Identity Services ID-token flow). Only the client
+# ID is needed; empty turns the Google button and /api/v1/auth/google/ off.
+GOOGLE_OAUTH_CLIENT_ID = env('GOOGLE_OAUTH_CLIENT_ID', default='').strip()
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(seconds=env('JWT_ACCESS_TOKEN_LIFETIME', default=3600)),

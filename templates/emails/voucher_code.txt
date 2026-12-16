@@ -1,0 +1,20 @@
+{% load i18n %}{% autoescape off %}{% if buyer_name %}{% blocktranslate %}Hello {{ buyer_name }},{% endblocktranslate %}{% else %}{% translate "Hello," %}{% endif %}
+
+{% blocktranslate %}Thank you for buying {{ item }}.{% endblocktranslate %}
+
+{% translate "YOUR VOUCHER CODE" %}:  *{{ code }}*
+
+{% translate "Redeem it here" %}: {{ redeem_url }}
+
+{% translate "What you bought" %}
+{% for label, value in details %}  {{ label }}: {{ value }}
+{% endfor %}
+{% translate "How to use your code" %}
+{% for step in steps %}  {{ forloop.counter }}. {{ step }}
+{% endfor %}
+{% translate "Keep this code private. Anyone who has it can use it, and it works only once." %}
+
+{% blocktranslate %}Receipt number: {{ receipt_number }} (attached as a PDF).{% endblocktranslate %}
+
+PassMark Online
+{% endautoescape %}

@@ -487,7 +487,7 @@ SECTIONS = {
         'description': 'SMS gateway and limits (System configuration). The API key is a SystemSecret.',
         'defaults': _sms_defaults,
         'fields': {
-            'backend': _choice('disabled', 'console', 'http'),
+            'backend': _choice('disabled', 'console', 'http', 'smsgate'),
             'http_url': _server_url,
             'auth_header': _text(_HEADER_RE, 'Use a header name such as Authorization or X-API-Key.'),
             'sender_id': _text(_SENDER_RE, 'Use up to 11 letters or digits, or a phone number.'),

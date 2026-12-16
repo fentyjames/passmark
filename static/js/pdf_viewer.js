@@ -44,8 +44,19 @@
     async openAuth(url, title, opts) {
       opts = opts || {};
       try {
-        const res = await Auth.apiFetch(url);
+        const res = (window.Auth && Auth.apiFetch)
+          ? await Auth.apiFetch(url)
+          : await fetch(url, { credentials: 'same-origin' });
         if (!res || !res.ok) {
+          if (opts.errorToast) window.dispatchEvent(new CustomEvent('al:toast', { detail: opts.errorToast }));
+          return false;
+        }
+        if (res.redirected && /\/login\b/i.test(res.url)) {
+          window.location.href = res.url;
+          return false;
+        }
+        const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+        if (ct && !ct.includes('pdf') && !ct.includes('octet-stream')) {
           if (opts.errorToast) window.dispatchEvent(new CustomEvent('al:toast', { detail: opts.errorToast }));
           return false;
         }
@@ -142,7 +153,8 @@
             return clean.endsWith('.pdf') ? clean : (clean + '.pdf');
           }
           const base = (this.url || '').split('#')[0].split('?')[0].split('/').pop();
-          const name = decodeURIComponent(base) || 'document.pdf';
+          const fallback = ((this.title || 'document').replace(/[^\w\-]+/g, '_')) || 'document';
+          const name = decodeURIComponent(base) || fallback;
           return name.endsWith('.pdf') ? name : (name + '.pdf');
         } catch { return 'document.pdf'; }
       },
@@ -340,9 +352,23 @@
     let abs;
     try { abs = new URL(href, location.href); } catch { return; }
     if (abs.origin !== location.origin) return;        // CORS would block PDF.js
-    if (!/\.pdf$/i.test(abs.pathname)) return;
+    const explicit = a.hasAttribute('data-pdf-preview');
+    if (!explicit && !/\.pdf$/i.test(abs.pathname)) return;
     e.preventDefault();
     const label = (a.dataset.pdfTitle || a.textContent || '').trim();
-    AlPdf.open(abs.href, label || decodeURIComponent(abs.pathname.split('/').pop()));
+    const title = label || decodeURIComponent(abs.pathname.split('/').filter(Boolean).pop() || 'report');
+    if (explicit) {
+      if (a.getAttribute('aria-busy') === 'true') return;
+      a.setAttribute('aria-busy', 'true');
+      AlPdf.openAuth(abs.href, title, {
+        errorToast: a.dataset.pdfError || '',
+      }).then((ok) => {
+        if (!ok && !a.dataset.pdfError) window.location.href = abs.href;
+      }).finally(() => {
+        a.removeAttribute('aria-busy');
+      });
+      return;
+    }
+    AlPdf.open(abs.href, title);
   });
 })();

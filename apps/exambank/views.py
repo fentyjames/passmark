@@ -1686,6 +1686,7 @@ def progress_page(request):
 def _pdf(content: bytes, filename: str, inline: bool) -> HttpResponse:
     resp = HttpResponse(content, content_type='application/pdf')
     resp['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+    resp['X-Frame-Options'] = 'SAMEORIGIN'
     resp['Cache-Control'] = 'private, no-store'
     return resp
 
@@ -1732,7 +1733,7 @@ def attempt_pdf(request, attempt_id, fmt='pdf'):
     stem = f'exam-{a.exam_type}-{_slug(a.subject)}-{timezone.localtime(a.submitted_at):%Y%m%d-%H%M}'
     if fmt == 'xlsx':
         return _no_store(xlsx_response(f'{stem}.xlsx', reports.attempt_sheets(a)))
-    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', False)
+    return _pdf(reports.attempt_pdf(a, request.user), f'{stem}.pdf', request.GET.get('inline') == '1')
 
 
 def _no_store(resp):

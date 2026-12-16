@@ -189,6 +189,11 @@ class SmsMessage(models.Model):
     last_error = models.CharField(max_length=120, blank=True)
     provider = models.CharField(max_length=30, blank=True)
     provider_message_id = models.CharField(max_length=120, blank=True, db_index=True)
+    # What the text carried, for the outgoing-SMS log: for a voucher, the
+    # price of the code, its currency and the sale receipt number.
+    amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True)
+    reference = models.CharField(max_length=40, blank=True, db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     submitted_at = models.DateTimeField(null=True, blank=True)

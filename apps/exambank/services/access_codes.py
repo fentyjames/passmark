@@ -73,7 +73,9 @@ def code_hash(normalised) -> str:
 
 
 def normalise(raw) -> str:
-    return normalise_code(raw).replace('-', '')
+    # Codes are letters and digits only, so anything else a copy-paste picks up
+    # (dashes, spaces, a trailing full stop, quotes, a line break) is dropped.
+    return ''.join(c for c in normalise_code(raw) if c.isascii() and c.isalnum())
 
 
 def display(plain) -> str:

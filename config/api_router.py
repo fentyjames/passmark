@@ -106,6 +106,8 @@ pref_singleton = NotificationPreferenceViewSet.as_view({
     'put': 'update_me',
 })
 
+from apps.accounts.google_views import GoogleSignInView  # noqa: E402
+
 urlpatterns = [
     path('notification-preferences/', pref_singleton, name='notification-preference-me'),
 ] + router.urls + [
@@ -114,6 +116,7 @@ urlpatterns = [
     path('auth/password-reset/mfa/', PasswordResetMFAView.as_view(), name='password-reset-mfa'),
     path('auth/password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password-reset-confirm'),
     path('auth/mfa/verify/', MFALoginVerifyView.as_view(), name='mfa-login-verify'),
+    path('auth/google/', GoogleSignInView.as_view(), name='google-sign-in'),
     path('users/<uuid:pk>/id-document/', IdDocumentView.as_view(), name='user-id-document'),
     path('users/me/mfa/', MFAStatusView.as_view(), name='mfa-status'),
     path('users/me/mfa/setup/', MFASetupView.as_view(), name='mfa-setup'),

@@ -15,6 +15,7 @@ import logging
 
 from django.core.exceptions import ValidationError
 from django.db.models import F
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from apps.accounts.phone import mask_phone, normalize_phone
@@ -26,6 +27,67 @@ from .access_codes import CodeError, _clean_email
 logger = logging.getLogger(__name__)
 MAX_SENDS = 5
 METHOD_LABELS = dict(ExamAccessCode.PAYMENT_METHOD_CHOICES)
+
+
+SMS_LIMIT = 160   # one GSM-7 message; longer texts are sent (and billed) as several
+
+
+def voucher_sms_text(plain, item, redeem_url, base, receipt):
+    """The voucher SMS: the richest wording that still fits one message.
+
+    SMS has no bold, so the code stands out by layout: alone on its own line,
+    with nothing before or after it and no dash, so one tap or long-press
+    selects all of it for copy and paste (a dash splits the selection). The
+    receipt is always there; the item name and the link that fills in the
+    code are dropped first when space runs out."""
+    from .access_codes import normalise
+    code = normalise(plain)
+    item = item.encode('ascii', 'ignore').decode()
+    head = 'PassMark Online voucher code:\n' + code + '\n'
+    rcpt = f'Receipt {receipt}' if receipt else ''
+    options = [
+        f'{head}Redeem: {redeem_url}\n{item}. {rcpt}',
+        f'{head}Redeem: {redeem_url}\n{rcpt}',
+        f'{head}Redeem at {base}/billing/\n{item}. {rcpt}',
+        f'{head}Redeem at {base}/billing/\n{rcpt}',
+        f'{head}{rcpt}',
+    ]
+    options = [t.strip() for t in options]
+    return next((t for t in options if len(t) <= SMS_LIMIT), options[-1])
+
+
+def _sms_state(msg):
+    """sent (the gateway has it) / queued (will be retried) / failed."""
+    if msg is None:
+        return 'failed'
+    if msg.status == msg.STATUS_FAILED and msg.last_error == 'rate_limited':
+        return 'rate_limited'
+    if msg.status in (msg.STATUS_SUBMITTED, msg.STATUS_ACCEPTED, msg.STATUS_DELIVERED):
+        return 'sent'
+    return 'queued' if msg.status in (msg.STATUS_QUEUED, msg.STATUS_SENDING) else 'failed'
+
+
+def _channel_reasons():
+    from django.utils.translation import gettext as _
+    return {
+        ('sms', 'skipped'): _('No buyer phone number, so no SMS was sent.'),
+        ('sms', 'disabled'): _('SMS is switched off: no SMS gateway is set up in System configuration.'),
+        ('sms', 'failed'): _('The SMS gateway did not accept the message.'),
+        ('sms', 'rate_limited'): _('No SMS was sent: this number has reached the hourly SMS limit '
+                                   '(System configuration, "per number, per hour"). Try again later.'),
+        ('email', 'skipped'): _('No buyer email address, so no email was sent.'),
+        ('email', 'disabled'): _('Email is switched off in System configuration.'),
+        ('email', 'failed'): _('Email could not be sent: the mail server refused the message or the login. '
+                               'Check the SMTP settings and password in System configuration.'),
+    }
+
+
+def delivery_failure_detail(channels):
+    """One sentence per channel saying why the code did not go out."""
+    from django.utils.translation import gettext as _
+    reasons = _channel_reasons()
+    parts = [str(reasons[(ch, channels[ch])]) for ch in ('email', 'sms') if (ch, channels.get(ch)) in reasons]
+    return ' '.join([str(_('The code was not sent.'))] + parts)
 
 
 def mask_email(email):
@@ -49,6 +111,26 @@ def _entitlement(code):
         what += f', valid {code.valid_days} days from redemption'
     exams = ', '.join(code.exam_types or []) or 'All examinations'
     return what, exams
+
+
+def _email_context(code, plain, item, redeem_url):
+    """What the voucher email templates show (emails/voucher_code.html / .txt)."""
+    from django.utils.translation import gettext as _
+    what, exams = _entitlement(code)
+    details = [(_('Item'), item), (_('Entitlement'), what), (_('Examinations'), exams)]
+    if code.sale_price is not None:
+        details.append((_('Amount paid'), f'{code.sale_currency} {code.sale_price:.2f}'))
+    if code.expires_at:
+        details.append((_('Redeem before'), timezone.localtime(code.expires_at).strftime('%d %b %Y')))
+    details.append((_('Receipt number'), code.sale_receipt_number or '—'))
+    steps = [
+        _('Click "Redeem my code", or open PassMark Online and go to Subscriptions & Codes.'),
+        _('Sign in, or create a free account with this email address.'),
+        _('Enter your voucher code and press Redeem Code.'),
+        _('Open the CBT Exam Hall and start your timed exam.'),
+    ]
+    return {'code': plain, 'item': item, 'buyer_name': code.buyer_name or '', 'redeem_url': redeem_url,
+            'receipt_number': code.sale_receipt_number or '—', 'details': details, 'steps': steps}
 
 
 def receipt_pdf(code, base_url='') -> bytes:
@@ -183,43 +265,48 @@ def send_code(actor, code, *, phone='', email='', plain=None, request=None, base
     out = {'sms': 'skipped', 'email': 'skipped'}
 
     if phone:
-        text = (f'PassMark Online: your voucher code is {plain} ({item}). '
-                f'Redeem: {redeem_url} Receipt {code.sale_receipt_number or ""}')
+        from .code_exports import public_base_url
+        text = voucher_sms_text(plain, item, redeem_url, public_base_url(base_url),
+                                code.sale_receipt_number or '')
         preview = f'PassMark Online voucher •••••-••{code.code_hint} receipt {code.sale_receipt_number or ""}'
         if not sms.is_enabled():
             out['sms'] = 'disabled'
         else:
-            msg = sms.queue_sms(phone, text, 'voucher', preview=preview)
-            out['sms'] = 'queued' if msg is not None and msg.status == msg.STATUS_QUEUED else 'failed'
+            msg = sms.queue_sms(phone, text, 'voucher', preview=preview,
+                                amount=code.sale_price,
+                                currency=code.sale_currency if code.sale_price is not None else '',
+                                reference=code.sale_receipt_number or '')
+            if msg is not None and msg.status == msg.STATUS_QUEUED:
+                # The buyer is usually waiting at the counter: try once now. A
+                # temporary failure leaves it queued for the dispatcher to retry.
+                try:
+                    msg = sms.deliver(msg.pk) or msg
+                except Exception:
+                    logger.warning('Voucher SMS to %s: immediate send failed', mask_phone(phone), exc_info=True)
+            out['sms'] = _sms_state(msg)
 
     if email:
         if not mailer.is_enabled():
             out['email'] = 'disabled'
         else:
-            body = (
-                f'Hello {code.buyer_name or ""},\n\n'
-                f'Thank you for buying {item}.\n\n'
-                f'Your PassMark Online voucher code: {plain}\n\n'
-                f'Redeem it here: {redeem_url}\n'
-                '(Sign in or create a free account, then enter the code on the pricing page.)\n\n'
-                f'Receipt number: {code.sale_receipt_number or "—"} (attached).\n\n'
-                'Keep this code private: anyone who has it can use it.\n\n'
-                'PassMark Online'
-            )
+            ctx = _email_context(code, plain, item, redeem_url)
             try:
                 sent = mailer.send_with_attachments(
                     f'Your PassMark Online voucher code — receipt {code.sale_receipt_number or ""}'.strip(),
-                    body, [email],
-                    [(receipt_filename(code), receipt_pdf(code, base_url), 'application/pdf')])
+                    render_to_string('emails/voucher_code.txt', ctx).strip() + '\n', [email],
+                    [(receipt_filename(code), receipt_pdf(code, base_url), 'application/pdf')],
+                    html=render_to_string('emails/voucher_code.html', ctx))
                 out['email'] = 'sent' if sent else 'failed'
             except Exception:
                 logger.warning('Voucher email to %s failed', mask_email(email), exc_info=True)
                 out['email'] = 'failed'
 
     if 'queued' not in out.values() and 'sent' not in out.values():
-        raise CodeError('delivery_unavailable', 503)
+        err = CodeError('delivery_unavailable', 503)
+        err.channels = out
+        raise err
 
-    sent_to = ', '.join(x for x in (mask_phone(phone) if out['sms'] == 'queued' else '',
+    sent_to = ', '.join(x for x in (mask_phone(phone) if out['sms'] in ('queued', 'sent') else '',
                                      mask_email(email) if out['email'] == 'sent' else '') if x)
     updates = {'code_send_count': F('code_send_count') + 1, 'code_last_sent_at': timezone.now(),
                'code_last_sent_to': sent_to[:200]}
