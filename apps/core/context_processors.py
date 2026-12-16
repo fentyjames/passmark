@@ -10,6 +10,15 @@ _PREFIXES = (
 )
 
 
+def platform_branding(request):
+    """``platform_logo_url``: the uploaded platform logo ('' keeps the built-in "P" mark)."""
+    try:
+        from apps.core.branding import logo_url
+        return {'platform_logo_url': logo_url()}
+    except Exception:
+        return {'platform_logo_url': ''}
+
+
 def google_signin(request):
     """The public Google OAuth client ID ('' turns "Continue with Google" off)."""
     from django.conf import settings

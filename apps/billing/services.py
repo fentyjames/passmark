@@ -570,70 +570,198 @@ def reject_manual_order(order: ExamOrder, *, actor, reason: str, request=None) -
     return order
 
 
+def _receipt_rows(order: ExamOrder, receipt: BillingReceipt):
+    recipient = order.recipient
+    rows = [
+        ('Candidate', recipient.get_full_name() or recipient.display_identifier),
+        ('Account', recipient.display_identifier),
+    ]
+    org = getattr(recipient, 'organization', None)
+    if org is not None:
+        rows.append(('Institution', org.name))
+    if order.beneficiary_id:
+        rows.append(('Paid by', f'{order.user.get_full_name() or order.user.email} ({order.user.email})'))
+    rows += [
+        ('Plan / package', order.plan.name),
+        ('Plan type', order.plan.get_plan_kind_display()),
+        ('Payment method', order.gateway.replace('_', ' ').title()),
+        ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
+        ('Paid at', (order.paid_at or receipt.issued_at).strftime('%d %b %Y, %H:%M UTC')),
+    ]
+    if order.grant:
+        rows.append(('Entitlement', 'Unlimited timed exams & quizzes' if order.grant.attempts_allowed is None
+                     else f'{order.grant.attempts_allowed} timed exam sitting(s)'))
+        if order.grant.starts_at:
+            rows.append(('Valid from', order.grant.starts_at.strftime('%d %b %Y, %H:%M UTC')))
+        if order.grant.expires_at:
+            rows.append(('Valid until', order.grant.expires_at.strftime('%d %b %Y, %H:%M UTC')))
+    return rows
+
+
 def generate_receipt_pdf(order: ExamOrder) -> bytes:
-    """Render an official PassMark Online PDF receipt via ReportLab."""
+    """Render the official PassMark Online PDF receipt (ReportLab).
+
+    Carries the platform logo uploaded on /admin-tools/hero-images/ (else the
+    built-in mark) and the candidate institution's logo, via
+    ``apps.core.pdf_branding``.
+    """
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
+    from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas
 
+    from apps.core.pdf_branding import draw_logo, institution_logo_path, passmark_logo_path
+
+    ink = colors.HexColor('#0f172a')
+    muted = colors.HexColor('#64748b')
+    line = colors.HexColor('#e2e8f0')
+    zebra = colors.HexColor('#f8fafc')
+    brand = colors.HexColor('#1d4ed8')
+    ok = colors.HexColor('#15803d')
+    ok_bg = colors.HexColor('#dcfce7')
+
     receipt = _issue_receipt(order)
+    recipient = order.recipient
+    org = getattr(recipient, 'organization', None)
+
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f'PassMark Online receipt {receipt.receipt_number}')
+    c.setAuthor('PassMark Online')
+    c.setSubject(f'Payment receipt for order {order.reference}')
     w, h = A4
+    left, right = 18 * mm, w - 18 * mm
+    content_w = right - left
 
-    # Header banner
-    c.setFillColor(colors.HexColor('#0f172a'))
-    c.rect(0, h - 38 * mm, w, 38 * mm, stroke=0, fill=1)
-    c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 18)
-    c.drawString(20 * mm, h - 18 * mm, 'PassMark Online')
-    c.setFont('Helvetica', 10)
-    c.drawString(20 * mm, h - 26 * mm, 'Official Examination Subscription & Access Receipt')
-    c.setFont('Helvetica-Bold', 11)
-    c.drawRightString(w - 20 * mm, h - 18 * mm, f'Receipt: {receipt.receipt_number}')
-    c.setFont('Helvetica', 9)
-    c.drawRightString(w - 20 * mm, h - 26 * mm, f'Order Ref: {order.reference}')
+    # ── Header: platform logo · title · institution logo ──
+    top = h - 16 * mm
+    logo_h = 18 * mm
+    lw = draw_logo(c, passmark_logo_path(), left, top - logo_h, 46 * mm, logo_h, 'left')
+    inst_path = institution_logo_path(org)
+    rw = draw_logo(c, inst_path, right - 34 * mm, top - logo_h, 34 * mm, logo_h, 'right') if inst_path else 0
+    text_x = left + (lw + 5 * mm if lw else 0)
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 17)
+    c.drawString(text_x, top - 7 * mm, 'PassMark Online')
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 9.5)
+    c.drawString(text_x, top - 12.5 * mm, 'Official payment receipt')
+    c.setFont('Helvetica', 8)
+    c.drawString(text_x, top - 17 * mm, 'Examination practice, timed CBT & quizzes')
+    if not rw:
+        c.setFillColor(muted)
+        c.setFont('Helvetica', 8)
+        c.drawRightString(right, top - 7 * mm, 'passmark.online')
 
-    # Details table
-    y = h - 55 * mm
-    rows = [
-        ('Candidate', order.recipient.get_full_name() or order.recipient.display_identifier),
-        ('Email', order.recipient.display_identifier),
-        *([('Paid By', f'{order.user.get_full_name() or order.user.email} ({order.user.email})')]
-          if order.beneficiary_id else []),
-        ('Plan / Package', order.plan.name),
-        ('Plan Type', order.plan.get_plan_kind_display()),
-        ('Amount Paid', f'{order.currency} {order.amount:.2f}'),
-        ('Payment Method', order.gateway.replace('_', ' ').title()),
-        ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
-        ('Paid At', (order.paid_at or receipt.issued_at).strftime('%Y-%m-%d %H:%M UTC')),
-        ('Verification Token', receipt.verification_token),
+    y = top - logo_h - 5 * mm
+    c.setFillColor(brand)
+    c.rect(left, y, content_w, 1.2 * mm, stroke=0, fill=1)
+
+    # ── Title row + PAID badge ──
+    y -= 13 * mm
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 20)
+    c.drawString(left, y, 'RECEIPT')
+    badge_w, badge_h = 26 * mm, 8 * mm
+    c.setFillColor(ok_bg)
+    c.setStrokeColor(ok)
+    c.setLineWidth(0.8)
+    c.roundRect(right - badge_w, y - 1.5 * mm, badge_w, badge_h, 2 * mm, stroke=1, fill=1)
+    c.setFillColor(ok)
+    c.setFont('Helvetica-Bold', 10)
+    c.drawCentredString(right - badge_w / 2, y + 1 * mm, 'PAID')
+
+    # ── Meta boxes: receipt no · order ref · issued ──
+    y -= 9 * mm
+    box_h = 15 * mm
+    gap = 4 * mm
+    box_w = (content_w - 2 * gap) / 3
+    meta = [
+        ('RECEIPT NO.', receipt.receipt_number),
+        ('ORDER REFERENCE', order.reference),
+        ('ISSUED', receipt.issued_at.strftime('%d %b %Y')),
     ]
-    if order.grant:
-        allowance = (
-            'Unlimited Exams & Quizzes'
-            if order.grant.attempts_allowed is None
-            else f'{order.grant.attempts_allowed} Timed Exam Sittings'
-        )
-        rows.append(('Entitlement Granted', allowance))
-        if order.grant.expires_at:
-            rows.append(('Valid Until', order.grant.expires_at.strftime('%Y-%m-%d %H:%M UTC')))
-
-    for label, val in rows:
-        c.setFillColor(colors.HexColor('#475569'))
+    for i, (label, val) in enumerate(meta):
+        bx = left + i * (box_w + gap)
+        c.setFillColor(zebra)
+        c.setStrokeColor(line)
+        c.setLineWidth(0.6)
+        c.roundRect(bx, y - box_h, box_w, box_h, 1.6 * mm, stroke=1, fill=1)
+        c.setFillColor(muted)
+        c.setFont('Helvetica-Bold', 7)
+        c.drawString(bx + 3.5 * mm, y - 5 * mm, label)
+        c.setFillColor(ink)
         c.setFont('Helvetica-Bold', 10)
-        c.drawString(20 * mm, y, label)
-        c.setFillColor(colors.HexColor('#0f172a'))
-        c.setFont('Helvetica', 10)
-        c.drawString(75 * mm, y, str(val or '—'))
-        c.setStrokeColor(colors.HexColor('#e2e8f0'))
-        c.line(20 * mm, y - 3 * mm, w - 20 * mm, y - 3 * mm)
-        y -= 10 * mm
+        text = str(val or '—')
+        if c.stringWidth(text, 'Helvetica-Bold', 10) > box_w - 7 * mm:
+            while len(text) > 4 and c.stringWidth(text + '…', 'Helvetica-Bold', 10) > box_w - 7 * mm:
+                text = text[:-1]
+            text += '…'
+        c.drawString(bx + 3.5 * mm, y - 11 * mm, text)
+    y -= box_h + 10 * mm
 
-    c.setFillColor(colors.HexColor('#64748b'))
-    c.setFont('Helvetica-Oblique', 9)
-    c.drawString(20 * mm, 20 * mm, 'PassMark Online — Sierra Leone & West Africa Examination Practice Platform')
+    # ── Details table ──
+    c.setFillColor(ink)
+    c.setFont('Helvetica-Bold', 11)
+    c.drawString(left, y, 'Payment details')
+    y -= 4 * mm
+    label_w = 44 * mm
+    val_w = content_w - label_w - 6 * mm
+    for idx, (label, val) in enumerate(_receipt_rows(order, receipt)):
+        lines = simpleSplit(str(val or '—'), 'Helvetica', 9.5, val_w) or ['—']
+        row_h = max(8 * mm, (len(lines) * 4.4 + 3.6) * mm)
+        if idx % 2 == 0:
+            c.setFillColor(zebra)
+            c.rect(left, y - row_h, content_w, row_h, stroke=0, fill=1)
+        c.setFillColor(muted)
+        c.setFont('Helvetica-Bold', 9)
+        c.drawString(left + 3 * mm, y - 5.3 * mm, label)
+        c.setFillColor(ink)
+        c.setFont('Helvetica', 9.5)
+        for j, ln in enumerate(lines):
+            c.drawString(left + label_w, y - 5.3 * mm - j * 4.4 * mm, ln)
+        y -= row_h
+    c.setStrokeColor(line)
+    c.setLineWidth(0.6)
+    c.line(left, y, right, y)
+
+    # ── Total ──
+    y -= 6 * mm
+    total_w, total_h = 80 * mm, 17 * mm
+    c.setFillColor(ink)
+    c.roundRect(right - total_w, y - total_h, total_w, total_h, 2 * mm, stroke=0, fill=1)
+    c.setFillColor(colors.HexColor('#cbd5e1'))
+    c.setFont('Helvetica-Bold', 8)
+    c.drawString(right - total_w + 5 * mm, y - 6.5 * mm, 'TOTAL PAID')
+    c.setFillColor(colors.white)
+    c.setFont('Helvetica-Bold', 16)
+    c.drawRightString(right - 5 * mm, y - 12.5 * mm, f'{order.currency} {order.amount:,.2f}')
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 8.5)
+    note = simpleSplit('Thank you for your payment. Your access was activated automatically when the '
+                       'payment was confirmed. Keep this receipt for your records.',
+                       'Helvetica', 8.5, content_w - total_w - 8 * mm)
+    for j, ln in enumerate(note):
+        c.drawString(left, y - 5 * mm - j * 4 * mm, ln)
+
+    # ── Footer: verification + brand line ──
+    fy = 36 * mm
+    c.setStrokeColor(line)
+    c.line(left, fy, right, fy)
+    c.setFillColor(muted)
+    c.setFont('Helvetica-Bold', 7.5)
+    c.drawString(left, fy - 5 * mm, 'VERIFICATION TOKEN')
+    c.setFillColor(ink)
+    c.setFont('Courier', 8)
+    c.drawString(left, fy - 9.5 * mm, receipt.verification_token)
+    c.setFillColor(muted)
+    c.setFont('Helvetica', 7.5)
+    c.drawString(left, fy - 14 * mm, 'Quote the receipt number and token to PassMark Online support to confirm '
+                                     'this receipt is genuine.')
+    c.setFont('Helvetica-Oblique', 7.5)
+    c.drawString(left, 12 * mm, 'PassMark Online — Sierra Leone & West Africa examination practice platform')
+    c.drawRightString(right, 12 * mm, f'Generated {timezone.now().strftime("%d %b %Y, %H:%M UTC")}')
     c.showPage()
     c.save()
     return buf.getvalue()

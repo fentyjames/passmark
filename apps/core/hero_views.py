@@ -21,8 +21,9 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.audit_chain import record_admin_action
 from apps.accounts.permissions import is_platform_staff, resolve_request_user
+from apps.core import branding
 from apps.core import hero_services as hs
-from apps.core.models import CAPTION_MAX, HeroBackgroundImage, HeroCarouselConfig
+from apps.core.models import CAPTION_MAX, HeroBackgroundImage, HeroCarouselConfig, PlatformBrandingConfig
 
 
 def _error(detail, status=400, error_type='validation_error', **extra):
@@ -92,6 +93,9 @@ def hero_images_page(request):
             'max_mb': hs.MAX_BYTES // (1024 * 1024),
             'min_width': hs.MIN_WIDTH,
             'max_files': hs.MAX_FILES_PER_UPLOAD,
+            'logo': branding.payload(PlatformBrandingConfig.get_solo()),
+            'logo_max_mb': branding.MAX_BYTES // (1024 * 1024),
+            'logo_min_side': branding.MIN_SIDE,
         },
     })
 
@@ -270,3 +274,49 @@ def hero_carousel_settings(request):
     record_admin_action(request.user, 'HERO_CAROUSEL_SETTINGS', 'hero_carousel_config', '1',
                         before=before, after=_config_payload(cfg), request=request)
     return JsonResponse({'config': _config_payload(cfg)})
+
+
+# ── Platform logo (shown across the app and on every PDF) ─────────────────
+
+@superadmin_page
+@require_POST
+def platform_logo_upload(request):
+    f = request.FILES.get('logo')
+    if not f:
+        return _error(_("Choose a logo file."), field='logo')
+    try:
+        meta = branding.validate_logo(f)
+    except ValidationError as err:
+        return _error(' '.join(err.messages), field='logo')
+    cfg = PlatformBrandingConfig.get_solo()
+    before = {'checksum': cfg.checksum, 'has_logo': bool(cfg.logo)}
+    try:
+        old_files = branding.apply_logo(cfg, f, meta)
+    except Exception:
+        return _error(_("This file is not a readable picture."), field='logo')
+    cfg.save()
+    if old_files:
+        transaction.on_commit(lambda: branding.delete_files(old_files))
+    record_admin_action(request.user, 'PLATFORM_LOGO_UPLOAD', 'platform_branding_config', '1',
+                        before=before,
+                        after={'checksum': cfg.checksum, 'width': cfg.width, 'height': cfg.height},
+                        request=request)
+    return JsonResponse({'logo': branding.payload(cfg)})
+
+
+@superadmin_page
+@require_POST
+def platform_logo_remove(request):
+    cfg = PlatformBrandingConfig.get_solo()
+    if not cfg.logo:
+        return JsonResponse({'logo': branding.payload(cfg)})
+    old_files = [cfg.logo.name]
+    before = {'checksum': cfg.checksum, 'has_logo': True}
+    cfg.logo = None
+    cfg.width = cfg.height = cfg.file_size = 0
+    cfg.checksum = ''
+    cfg.save()
+    transaction.on_commit(lambda: branding.delete_files(old_files))
+    record_admin_action(request.user, 'PLATFORM_LOGO_REMOVE', 'platform_branding_config', '1',
+                        before=before, after={'has_logo': False}, request=request)
+    return JsonResponse({'logo': branding.payload(cfg)})

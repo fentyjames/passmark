@@ -27,7 +27,8 @@
   <!-- PWA -->
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <meta name="theme-color" content="#1d4ed8" />
-  <link rel="apple-touch-icon" href="/static/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="{{ platform_logo_url|default:'/static/icons/icon.svg' }}" />
+  {% if platform_logo_url %}<link rel="icon" type="image/png" href="{{ platform_logo_url }}" />{% endif %}
   <script>
     // An uploaded image whose file is gone (a logo, avatar, watermark or signature
     // after media loss) showed a broken-image icon and its alt text. Hide it
@@ -2224,7 +2225,11 @@ generic capitalized fallback. {% endcomment %}
   <!-- Mobile drawer header (phones & tablets) -->
   <div class="lg:hidden flex items-center justify-between px-3 py-2.5 border-b border-border bg-surf2 shrink-0">
     <div class="flex items-center gap-2">
+      {% if platform_logo_url %}
+      <img src="{{ platform_logo_url }}" alt="" class="al-brand-logo" style="height:24px;width:auto;max-width:96px;object-fit:contain">
+      {% else %}
       <div class="w-6 h-6 rounded-md flex items-center justify-center text-white font-bold text-xs" style="background:var(--t-primary)">P</div>
+      {% endif %}
       <span class="font-display font-bold text-xs text-text">PassMark <span class="text-muted font-normal">Online</span></span>
     </div>
     <button type="button" @click="closeMobileSidebar()" aria-label="{% trans 'Close navigation drawer' %}"
