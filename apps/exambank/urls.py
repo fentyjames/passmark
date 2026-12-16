@@ -2,7 +2,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import access_views, report_views, views
+from . import access_views, certificate_views, report_views, review_views, views
 
 router = DefaultRouter()
 router.register(r'papers', views.ExamPaperViewSet, basename='exambank-paper')
@@ -22,6 +22,11 @@ urlpatterns = [
     path('ai-generate/', views.ai_generate, name='exambank-ai-generate'),
     path('attempts/', views.attempts, name='exambank-attempts'),
     path('progress/', views.progress_api, name='exambank-progress'),
+    path('certificates/', certificate_views.certificate_list, name='exambank-certificates'),
+    path('certificates/<str:code>/revoke/', certificate_views.certificate_revoke, name='exambank-certificate-revoke'),
+    path('review/', review_views.review_list, name='exambank-review'),
+    path('review/bookmark/', review_views.review_bookmark, name='exambank-review-bookmark'),
+    path('review/dismiss/', review_views.review_dismiss, name='exambank-review-dismiss'),
     path('catalog/', views.catalog_api, name='exambank-catalog'),
     path('sessions/', views.sessions_api, name='exambank-sessions'),
     path('sessions/<uuid:session_id>/', views.session_detail, name='exambank-session'),

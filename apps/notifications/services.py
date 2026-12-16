@@ -183,6 +183,11 @@ def dispatch_alert(
             note.delivered_via_sms = True
 
     if note is not None:
+        try:
+            from .push import queue_for_notification
+            queue_for_notification(note, 'study' if is_study else 'exam')
+        except Exception:
+            logger.warning('Could not queue web push', exc_info=True)
         note.refresh_from_db()
     return note
 

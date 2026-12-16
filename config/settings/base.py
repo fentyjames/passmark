@@ -119,6 +119,7 @@ TEMPLATES = [
                 'apps.core.context_processors.contact_details',
                 'apps.core.context_processors.countries',
                 'apps.core.context_processors.google_signin',
+                'apps.core.context_processors.platform_branding',
             ],
         },
     },
