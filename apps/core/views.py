@@ -179,6 +179,8 @@ def dashboard_view(request):
         }
         if role in ('admin', 'superadmin') or user.is_superuser:
             ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
+        from apps.billing.seats import dashboard_summary
+        ctx['seat_summary'] = dashboard_summary(user)
         from apps.accounts.permissions import is_platform_staff
         if is_platform_staff(user):
             from apps.analytics.models import DailyAnalytics

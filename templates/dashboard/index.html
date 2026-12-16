@@ -88,7 +88,7 @@
       <h2 id="dash-admin-h" class="font-semibold text-base text-text">{% trans "Platform Operations Overview" %}</h2>
       <div class="flex flex-wrap gap-2">
         <a href="/admin-tools/exam-bank/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Question Bank" %}</a>
-        <a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Billing & Verification" %}</a>
+        {% if seat_summary %}<a href="/admin-tools/seats/" class="al-btn al-btn-secondary al-btn-sm">{% trans "School seats" %}</a>{% else %}<a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Billing & Verification" %}</a>{% endif %}
         <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher Codes" %}</a>
       </div>
     </div>
@@ -117,48 +117,29 @@
   </section>
   {% endif %}
 
+  {% if seat_summary %}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" data-seat-summary aria-labelledby="dash-seats-h">
+    <div>
+      <h2 id="dash-seats-h" class="font-semibold text-base text-text">{% trans "School seats" %}</h2>
+      {% if seat_summary.licences %}
+      <p class="text-sm text-text"><strong class="font-mono">{{ seat_summary.used }} / {{ seat_summary.seats }}</strong> {% trans "seats given to students" %} · <span class="font-mono">{{ seat_summary.free }}</span> {% trans "free" %}</p>
+      {% if seat_summary.awaiting_payment %}<p class="text-xs text-muted">{% blocktrans count n=seat_summary.awaiting_payment %}{{ n }} invoice is waiting for payment confirmation.{% plural %}{{ n }} invoices are waiting for payment confirmation.{% endblocktrans %}</p>{% endif %}
+      {% else %}
+      <p class="text-xs text-muted">{% trans "Buy exam access for your students in one invoice, then give each student a seat." %}</p>
+      {% endif %}
+    </div>
+    <a href="/admin-tools/seats/" class="al-btn al-btn-primary al-btn-sm">{% if seat_summary.licences %}{% trans "Manage seats" %}{% else %}{% trans "Request seats" %}{% endif %}</a>
+  </section>
+  {% endif %}
+
   {% if daily_trends is not None %}
   <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-trends-h" data-daily-trends>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
       <h2 id="dash-trends-h" class="font-semibold text-base text-text">{% trans "Daily Platform Trends" %}</h2>
       <p class="text-xs text-muted">{% trans "Rolled up nightly. Revenue is shown per currency." %}</p>
     </div>
-    {% if daily_trends %}
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-xs text-muted border-b border-border">
-            <th scope="col" class="py-2 pe-3 text-start whitespace-nowrap">{% trans "Date" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "New users" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Active users" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Exam attempts" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap al-col-lo">{% trans "Avg score" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap al-col-lo">{% trans "Quizzes" %}</th>
-            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Paid orders" %}</th>
-            <th scope="col" class="py-2 pe-3 text-start whitespace-nowrap">{% trans "Revenue" %}</th>
-            <th scope="col" class="py-2 text-end whitespace-nowrap al-col-lo">{% trans "Vouchers redeemed" %}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for d in daily_trends %}
-          <tr class="border-b border-border last:border-0">
-            <th scope="row" class="py-2 pe-3 text-start font-medium text-text whitespace-nowrap">{{ d.date|date:"D j M" }}</th>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.new_users }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.active_users }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.exam_attempts }}</td>
-            <td class="py-2 pe-3 text-end font-mono al-col-lo">{% if d.exam_attempts %}{{ d.avg_exam_percentage }}%{% else %}—{% endif %}</td>
-            <td class="py-2 pe-3 text-end font-mono al-col-lo">{{ d.quiz_attempts_submitted }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.paid_orders }}</td>
-            <td class="py-2 pe-3 text-start font-mono text-xs">{% for cur, amt in d.revenue_by_currency.items %}<span class="block">{{ cur }} {{ amt }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
-            <td class="py-2 text-end font-mono al-col-lo">{{ d.vouchers_redeemed }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="text-sm text-muted">{% trans "No daily figures yet. They appear after the first nightly rollup, or run manage.py rollup_daily_analytics --days 14." %}</p>
-    {% endif %}
+    {% include "partials/daily_trends_table.html" with rows=daily_trends %}
+    <p class="mt-3 text-xs"><a href="/admin-tools/analytics/daily/" class="text-sky underline font-semibold">{% trans "Open full daily trends" %}</a></p>
   </section>
   {% endif %}
 

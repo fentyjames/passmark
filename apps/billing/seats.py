@@ -336,3 +336,21 @@ def invoice_pdf(lic: SeatLicense) -> bytes:
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+def dashboard_summary(user):
+    """Seat totals for an institution admin's dashboard card (None for anyone else)."""
+    if not can_buy_seats(user):
+        return None
+    from django.db.models import Count, Q, Sum
+    from django.utils import timezone
+    now = timezone.now()
+    base = SeatLicense.objects.filter(organization_id=user.organization_id)
+    live = base.filter(status=SeatLicense.STATUS_PAID).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+    seats_total = live.aggregate(n=Sum('seats'))['n'] or 0
+    used = SeatAssignment.objects.filter(license__in=live, revoked_at__isnull=True).count()
+    return {
+        'seats': seats_total, 'used': used, 'free': max(seats_total - used, 0),
+        'awaiting_payment': base.filter(status=SeatLicense.STATUS_INVOICED).count(),
+        'licences': base.count(),
+    }
