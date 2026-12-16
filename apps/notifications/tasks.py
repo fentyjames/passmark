@@ -33,3 +33,10 @@ def sweep_assessment_alerts_task():
         'study_nudges': sweep_study_nudges(),
         'expiry_reminders': int(_safe(send_expiry_reminders) or 0),
     }
+
+
+@shared_task(ignore_result=True)
+def send_push_task(notification_id: str, category: str = 'exam'):
+    """Web push for one Notification to the recipient's subscribed devices (push.py)."""
+    from .push import send_for_notification
+    return send_for_notification(notification_id, category)

@@ -87,11 +87,14 @@ def checkout_start(request):
             gateway_key=gateway_key,
             request=request,
             beneficiary=beneficiary,
+            promo_code=request.data.get('promo_code') or '',
         )
     except GatewayError as exc:
         return Response({'detail': exc.message, 'error_type': exc.code, 'status_code': 502}, status=502)
     except ValidationError as exc:
-        return Response({'detail': ' '.join(exc.messages), 'error_type': 'invalid_checkout', 'status_code': 400}, status=400)
+        code = getattr(exc, 'code', None)
+        error_type = code if isinstance(code, str) and code.startswith(('promo_', 'referrals_')) else 'invalid_checkout'
+        return Response({'detail': ' '.join(exc.messages), 'error_type': error_type, 'status_code': 400}, status=400)
     return Response({'order': ExamOrderSerializer(order).data, 'checkout': info}, status=status.HTTP_201_CREATED)
 
 

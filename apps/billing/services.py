@@ -66,7 +66,8 @@ def _issue_receipt(order: ExamOrder) -> BillingReceipt:
     raise RuntimeError('Could not allocate unique receipt number.')
 
 
-def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url='', beneficiary=None):
+def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url='', beneficiary=None,
+                   promo_code=''):
     """Create an ExamOrder and initiate online checkout or return manual instructions.
 
     `beneficiary` lets a parent/guardian pay for a linked child: the order is
@@ -94,17 +95,28 @@ def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base
     if plan.currency.upper() not in supported:
         raise ValidationError(f'{gw.public_title} does not accept {plan.currency}.')
 
-    order = ExamOrder.objects.create(
-        user=user,
-        beneficiary=beneficiary,
-        organization=getattr(beneficiary or user, 'organization', None),
-        plan=plan,
-        amount=plan.price,
-        currency=plan.currency.upper(),
-        gateway=gateway_key,
-        gateway_mode=mode,
-        is_test=(mode == 'sandbox'),
-    )
+    from . import promos
+    with transaction.atomic():
+        # The promo row is locked while its usage is counted, so two buyers
+        # cannot both take its last redemption.
+        try:
+            q = promos.quote(user, plan, promo_code, lock=True)
+        except promos.PromoError as exc:
+            raise ValidationError(promos.message(exc.code), code=exc.code)
+        order = ExamOrder.objects.create(
+            user=user,
+            beneficiary=beneficiary,
+            organization=getattr(beneficiary or user, 'organization', None),
+            plan=plan,
+            amount=q.amount,
+            list_price=q.list_price,
+            discount_amount=q.discount,
+            promo_code=q.promo,
+            currency=plan.currency.upper(),
+            gateway=gateway_key,
+            gateway_mode=mode,
+            is_test=(mode == 'sandbox'),
+        )
 
     if gw.kind == 'manual':
         creds = gateway_config.credentials(gateway_key, mode)
@@ -212,6 +224,9 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
     locked.save()
 
     _issue_receipt(locked)
+    if locked.promo_code_id:
+        from . import promos
+        promos.reward_referrer(locked, request=request)
     record_admin_action(
         actor if getattr(actor, 'pk', None) else None,
         'BILLING_ORDER_PAID',
@@ -222,6 +237,8 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
             'plan': plan.code,
             'amount': str(locked.amount),
             'currency': locked.currency,
+            'promo_code': locked.promo_code.code if locked.promo_code_id else None,
+            'discount': str(locked.discount_amount),
             'grant_id': str(grant.pk),
             'beneficiary_id': str(locked.beneficiary_id) if locked.beneficiary_id else None,
         },
@@ -262,6 +279,8 @@ def refund_order(order: ExamOrder, *, actor=None, reason='', request=None) -> Ex
             request=request,
         )
 
+    from . import promos
+    promos.revoke_reward(locked, actor=actor, request=request)
     record_admin_action(
         actor if getattr(actor, 'pk', None) else None,
         'BILLING_ORDER_REFUNDED',
@@ -584,6 +603,14 @@ def _receipt_rows(order: ExamOrder, receipt: BillingReceipt):
     rows += [
         ('Plan / package', order.plan.name),
         ('Plan type', order.plan.get_plan_kind_display()),
+    ]
+    if order.discount_amount and order.list_price:
+        rows += [
+            ('List price', f'{order.currency} {order.list_price:,.2f}'),
+            ('Discount', f'-{order.currency} {order.discount_amount:,.2f}'
+                         + (f' (code {order.promo_code.code})' if order.promo_code_id else '')),
+        ]
+    rows += [
         ('Payment method', order.gateway.replace('_', ' ').title()),
         ('Transaction ID', order.provider_transaction_id or order.payer_reference or order.reference),
         ('Paid at', (order.paid_at or receipt.issued_at).strftime('%d %b %Y, %H:%M UTC')),

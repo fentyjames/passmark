@@ -100,6 +100,7 @@ ADMIN_GROUPS = {
         '/admin-tools/billing/': AD,
         '/admin-tools/finance/vouchers/': AD,
         '/admin-tools/vendors/': AD,
+        '/admin-tools/seats/': AD,
         '/admin-tools/billing/gateways/': SA,
     },
     'al-nav-people': {

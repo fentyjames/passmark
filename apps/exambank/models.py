@@ -561,7 +561,9 @@ class ExamSession(models.Model):
     KIND_SET = 'set'
     KIND_PAPER = 'paper'
     KIND_MOCK = 'mock'
-    KIND_CHOICES = [(KIND_SET, 'Question set'), (KIND_PAPER, 'Past paper'), (KIND_MOCK, 'Configured mock')]
+    KIND_REVIEW = 'review'
+    KIND_CHOICES = [(KIND_SET, 'Question set'), (KIND_PAPER, 'Past paper'), (KIND_MOCK, 'Configured mock'),
+                    (KIND_REVIEW, 'Review of missed questions')]
 
     STATUS_ACTIVE = 'active'
     STATUS_SUBMITTED = 'submitted'
@@ -857,7 +859,10 @@ class ExamAccessGrant(models.Model):
     SOURCE_CODE = 'code'
     SOURCE_PAYMENT = 'payment'
     SOURCE_STAFF = 'staff'
-    SOURCE_CHOICES = [(SOURCE_CODE, 'Access code'), (SOURCE_PAYMENT, 'Payment'), (SOURCE_STAFF, 'Staff')]
+    SOURCE_REFERRAL = 'referral'
+    SOURCE_SEAT = 'seat'
+    SOURCE_CHOICES = [(SOURCE_CODE, 'Access code'), (SOURCE_PAYMENT, 'Payment'), (SOURCE_STAFF, 'Staff'),
+                      (SOURCE_REFERRAL, 'Referral reward'), (SOURCE_SEAT, 'School seat')]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
@@ -998,3 +1003,99 @@ class ExamQuestionReport(models.Model):
 
     def __str__(self):
         return f'{self.question_id} {self.reason} ({self.status})'
+
+
+class ReviewCard(models.Model):
+    """One student's review state for one bank question (services/review.py).
+
+    A question the student got wrong in any submitted sitting enters review
+    (box 0, due now). Answering it right when it is due moves it up a Leitner
+    box (due again after REVIEW_INTERVAL_DAYS[box]); past the last box it
+    graduates (in_review=False). A wrong answer sends it back to box 0.
+    Bookmarks live on the same row, independent of review."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='review_cards')
+    question = models.ForeignKey(ExamQuestion, on_delete=models.CASCADE, related_name='review_cards')
+    exam_type = models.CharField(max_length=12, choices=EXAM_TYPE_CHOICES)
+    subject = models.CharField(max_length=100)
+    topic = models.CharField(max_length=150, blank=True)
+    in_review = models.BooleanField(default=False)
+    box = models.PositiveSmallIntegerField(default=0)
+    due_at = models.DateTimeField(null=True, blank=True)
+    is_bookmarked = models.BooleanField(default=False)
+    bookmarked_at = models.DateTimeField(null=True, blank=True)
+    times_missed = models.PositiveIntegerField(default=0)
+    times_correct = models.PositiveIntegerField(default=0)
+    last_chosen_answer = models.TextField(blank=True)
+    last_result = models.CharField(max_length=8, blank=True)   # '' | 'wrong' | 'right'
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    last_attempt_id = models.UUIDField(null=True, blank=True)   # ingest idempotency
+    mastered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'exam_review_cards'
+        ordering = ['due_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['user', 'question'], name='uniq_review_card_user_question')]
+        indexes = [
+            models.Index(fields=['user', 'in_review', 'due_at']),
+            models.Index(fields=['user', 'is_bookmarked']),
+        ]
+
+    def __str__(self):
+        return f'{self.user_id} {self.question_id} box={self.box}'
+
+
+class StudyPlan(models.Model):
+    """A student's target exam, its date, daily question goal and leaderboard
+    choice (services/study.py). One row per user, created on first save."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='study_plan')
+    exam_type = models.CharField(max_length=12, choices=EXAM_TYPE_CHOICES)
+    exam_date = models.DateField(null=True, blank=True)
+    subjects = models.JSONField(default=list, blank=True)
+    daily_goal = models.PositiveSmallIntegerField(default=20)
+    # Leaderboards list only students who opted in (many are minors).
+    leaderboard_opt_in = models.BooleanField(default=False)
+    leaderboard_name = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'exam_study_plans'
+
+    def __str__(self):
+        return f'{self.user_id} {self.exam_type} {self.exam_date}'
+
+
+class ResultCertificate(models.Model):
+    """A shareable, QR-verifiable certificate for one timed exam result
+    (services/certificates.py). The figures are a snapshot taken at issue time;
+    the public page /verify/result/<code>/ shows exactly these, nothing else
+    about the student. Deleting the attempt deletes the certificate."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=16, unique=True)
+    attempt = models.OneToOneField(ExamPracticeAttempt, on_delete=models.CASCADE, related_name='certificate')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='result_certificates')
+    candidate_name = models.CharField(max_length=150)
+    exam_type = models.CharField(max_length=12, choices=EXAM_TYPE_CHOICES)
+    subject = models.CharField(max_length=100)
+    correct = models.PositiveIntegerField()
+    total = models.PositiveIntegerField()
+    percentage = models.DecimalField(max_digits=5, decimal_places=1)
+    grade = models.CharField(max_length=4, blank=True)
+    sat_at = models.DateTimeField()
+    issued_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    revoke_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        db_table = 'exam_result_certificates'
+        ordering = ['-issued_at']
+
+    def __str__(self):
+        return f'{self.code} {self.exam_type} {self.subject}'

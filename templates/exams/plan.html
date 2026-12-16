@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "My study plan" %} — PassMark Online{% endblock %}
+{% block nav_exam_plan %}nav-active{% endblock %}
+
+{% block content %}
+{% trans "My study plan" as t_title %}
+{% trans "Tell us which exam you are sitting and when. Your dashboard then counts down the days, tracks a daily question goal and your streak, and suggests what to practise each day." as t_desc %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+
+  {% if saved %}<p class="mb-4 p-3 rounded-xl text-sm bg-success-subtle text-green font-semibold" role="status">{% trans "Your study plan is saved." %}</p>{% endif %}
+  {% if error %}<p class="mb-4 p-3 rounded-xl text-sm bg-error-subtle text-error font-semibold" role="alert" id="plan-error">{{ error }}</p>{% endif %}
+
+  {% if today_plan %}<div class="mb-6">{% include "dashboard/_study_plan.html" with tp=today_plan %}</div>{% endif %}
+
+  {{ options|json_script:"plan-options" }}
+  <form method="post" action="/exams/plan/" class="bg-surface border border-border rounded-2xl p-5 space-y-5" novalidate
+        x-data="{ opts: JSON.parse(document.getElementById('plan-options').textContent), exam: '{{ current.exam_type|escapejs }}',
+                  get subjects() { var e = this.opts.find(o => o.exam_type === this.exam); return e ? e.subjects : []; } }">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="al-field">
+        <label for="plan-exam" class="al-field__label">{% trans "Exam" %}</label>
+        <select id="plan-exam" name="exam_type" class="al-field__control" x-model="exam"
+                {% if error_field == 'exam_type' %}aria-invalid="true" aria-describedby="plan-error"{% endif %}>
+          {% for o in options %}<option value="{{ o.exam_type }}"{% if o.exam_type == current.exam_type %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="al-field">
+        <label for="plan-date" class="al-field__label">{% trans "Exam date (optional)" %}</label>
+        <input id="plan-date" type="date" name="exam_date" value="{{ current.exam_date }}" class="al-field__control"
+               {% if error_field == 'exam_date' %}aria-invalid="true" aria-describedby="plan-error"{% endif %}>
+      </div>
+    </div>
+
+    <fieldset {% if error_field == 'subjects' %}aria-invalid="true" aria-describedby="plan-error"{% endif %}>
+      <legend class="al-field__label mb-2">{% trans "Subjects you are sitting" %}</legend>
+      <p class="text-xs text-muted mb-2" x-show="!subjects.length">{% trans "No practice questions are published for this exam yet." %}</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {{ current.subjects|json_script:"plan-chosen" }}
+        <template x-for="s in subjects" :key="s">
+          <label class="flex items-center gap-2 text-sm border border-border rounded-xl px-3 py-2 cursor-pointer">
+            <input type="checkbox" name="subjects" :value="s"
+                   :checked="JSON.parse(document.getElementById('plan-chosen').textContent).includes(s)">
+            <span x-text="s"></span>
+          </label>
+        </template>
+      </div>
+    </fieldset>
+
+    <div class="al-field max-w-xs">
+      <label for="plan-goal" class="al-field__label">{% trans "Daily goal (questions)" %}</label>
+      <input id="plan-goal" type="number" name="daily_goal" min="{{ min_goal }}" max="{{ max_goal }}" step="5"
+             value="{{ current.daily_goal }}" class="al-field__control" inputmode="numeric"
+             {% if error_field == 'daily_goal' %}aria-invalid="true" aria-describedby="plan-error"{% endif %}>
+      <p class="text-xs text-muted mt-1">{% trans "20 questions a day is about 25 minutes of practice." %}</p>
+    </div>
+
+    <fieldset class="border-t border-border pt-4">
+      <legend class="al-field__label mb-2">{% trans "Weekly leaderboard" %}</legend>
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="leaderboard_opt_in" value="1" class="mt-1"{% if current.leaderboard_opt_in %} checked{% endif %}>
+        <span>{% trans "Show me on the weekly leaderboards. Only your display name and your points are shown, never your email, phone or school." %}</span>
+      </label>
+      <div class="al-field max-w-xs mt-3">
+        <label for="plan-alias" class="al-field__label">{% trans "Display name (optional)" %}</label>
+        <input id="plan-alias" type="text" name="leaderboard_name" maxlength="40" value="{{ current.leaderboard_name }}"
+               placeholder="{{ default_name }}" class="al-field__control" autocomplete="off">
+      </div>
+    </fieldset>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" class="al-btn al-btn-primary">{% trans "Save my plan" %}</button>
+      <a href="/dashboard/" class="al-btn al-btn-secondary">{% trans "Back to dashboard" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

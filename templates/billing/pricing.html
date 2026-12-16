@@ -166,6 +166,21 @@
         </div>
       </template>
 
+      <div class="space-y-1" data-promo-box>
+        <label for="pm-promo" class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Promo or referral code (optional)" %}</label>
+        <div class="flex flex-wrap gap-2">
+          <input id="pm-promo" type="text" x-model="promoCode" maxlength="24" autocomplete="off" autocapitalize="characters"
+                 class="al-field__control flex-1 min-w-0 font-mono uppercase" :aria-invalid="promoError ? 'true' : 'false'"
+                 aria-describedby="pm-promo-msg" @keydown.enter.prevent="applyPromo()">
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="promoBusy || !promoCode.trim()" @click="applyPromo()">{% trans "Apply" %}</button>
+        </div>
+        <p id="pm-promo-msg" class="text-xs" :class="promoError ? 'text-error font-semibold' : 'text-green font-semibold'" x-text="promoError || promoNote" role="status"></p>
+        <p x-show="quote && quote.discount !== '0.00'" x-cloak class="text-sm text-text">
+          <span class="line-through text-muted" x-text="quote ? quote.currency + ' ' + quote.list_price : ''"></span>
+          <span class="font-extrabold ms-2" x-text="quote ? quote.currency + ' ' + quote.amount : ''"></span>
+        </p>
+      </div>
+
       <p x-show="checkoutError" x-cloak class="text-xs text-error font-semibold" x-text="checkoutError" role="alert"></p>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-border">
@@ -184,6 +199,12 @@ function pricingCatalog() {
   const payForOptions = JSON.parse(document.getElementById('pm-pay-for-options').textContent || '[]');
   const initialCur = (new URLSearchParams(window.location.search).get('currency') || 'ALL').toUpperCase();
   const initialCode = (new URLSearchParams(window.location.search).get('code') || '').trim().toUpperCase();
+  // ?promo=CODE (referral links) is remembered on this device, so it survives signing up first.
+  let initialPromo = (new URLSearchParams(window.location.search).get('promo') || '').trim().toUpperCase().slice(0, 24);
+  try {
+    if (initialPromo) localStorage.setItem('pm-promo', initialPromo);
+    else initialPromo = (localStorage.getItem('pm-promo') || '').slice(0, 24);
+  } catch (e) { /* private mode */ }
   return {
     plans: [],
     methods: [],
@@ -195,6 +216,11 @@ function pricingCatalog() {
     payFor: '{{ pay_for_default|escapejs }}',
     busy: false,
     checkoutError: '',
+    promoCode: initialPromo,
+    promoBusy: false,
+    promoError: '',
+    promoNote: '',
+    quote: null,
     voucherCode: initialCode,
     redeeming: false,
     redeemMsg: '',
@@ -233,13 +259,31 @@ function pricingCatalog() {
     },
     openCheckout(plan) {
       if (!this.signedIn && !Auth.isLoggedIn()) {
-        window.location.href = '/login/?next=' + encodeURIComponent('/pricing/?currency=' + plan.currency);
+        window.location.href = '/login/?next=' + encodeURIComponent('/pricing/?currency=' + plan.currency
+          + (this.promoCode.trim() ? '&promo=' + this.promoCode.trim() : ''));
         return;
       }
       this.selectedPlan = plan;
       this.checkoutError = '';
+      this.quote = null; this.promoError = ''; this.promoNote = '';
       const avail = this.methodsForSelected;
       this.chosenGateway = avail.length ? avail[0].key : '';
+      if (this.promoCode.trim()) this.applyPromo();
+    },
+    async applyPromo() {
+      if (!this.selectedPlan || !this.promoCode.trim()) return;
+      this.promoBusy = true; this.promoError = ''; this.promoNote = ''; this.quote = null;
+      try {
+        const res = await Auth.apiFetch('/api/v1/billing/promo/quote/', {
+          method: 'POST',
+          body: JSON.stringify({ plan_id: this.selectedPlan.id, promo_code: this.promoCode.trim() }),
+        });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) { this.promoError = data.detail || '{{ _("That promo code is not valid.")|escapejs }}'; return; }
+        this.quote = data;
+        this.promoNote = '{{ _("Code applied.")|escapejs }}';
+      } catch { this.promoError = '{{ _("Network error while checking the code.")|escapejs }}'; }
+      finally { this.promoBusy = false; }
     },
     async startCheckout() {
       if (!this.selectedPlan || !this.chosenGateway) return;
@@ -250,13 +294,15 @@ function pricingCatalog() {
           method: 'POST',
           body: JSON.stringify(Object.assign(
             { plan_id: this.selectedPlan.id, gateway: this.chosenGateway },
-            this.payFor ? { beneficiary_id: this.payFor } : {})),
+            this.payFor ? { beneficiary_id: this.payFor } : {},
+            this.promoCode.trim() ? { promo_code: this.promoCode.trim() } : {})),
         });
         const data = res ? await res.json().catch(() => ({})) : {};
         if (!res || !res.ok) {
           this.checkoutError = data.detail || 'Could not start checkout.';
           return;
         }
+        try { localStorage.removeItem('pm-promo'); } catch (e) { /* ignore */ }
         if (data.checkout && data.checkout.redirect_url) {
           window.location.href = data.checkout.redirect_url;
           return;

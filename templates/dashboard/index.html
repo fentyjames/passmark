@@ -39,6 +39,36 @@
   {% include "dashboard/_guardian_requests.html" %}
   {% include "dashboard/_my_children.html" %}
 
+  {% if today_plan %}{% include "dashboard/_study_plan.html" with tp=today_plan %}{% endif %}
+
+  {% if review_due %}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" data-review-due aria-labelledby="dash-review-h">
+    <div>
+      <h2 id="dash-review-h" class="font-semibold text-base text-text">{% blocktrans count n=review_due %}{{ n }} question is due for review{% plural %}{{ n }} questions are due for review{% endblocktrans %}</h2>
+      <p class="text-xs text-muted">{% trans "Questions you missed come back on a spaced schedule. A few minutes now makes them stick." %}</p>
+    </div>
+    <a href="/exams/review/" class="al-btn al-btn-primary al-btn-sm">{% trans "Review now" %}</a>
+  </section>
+  {% endif %}
+
+  {% if certificates %}
+  <section class="bg-surface border border-border rounded-2xl p-5" data-certificates aria-labelledby="dash-cert-h">
+    <h2 id="dash-cert-h" class="font-semibold text-base text-text mb-1">{% trans "My result certificates" %}</h2>
+    <p class="text-xs text-muted mb-3">{% trans "Share the verification link with a school or sponsor; they can check the result is genuine." %}</p>
+    <ul class="divide-y divide-border">
+      {% for c in certificates %}
+      <li class="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span><strong class="text-text">{{ c.exam_type }} {{ c.subject }}</strong> <span class="text-muted">· {{ c.percentage }}%{% if c.grade %} · {{ c.grade }}{% endif %} · {{ c.sat_at|date:"j M Y" }}</span></span>
+        <span class="flex flex-wrap gap-2">
+          <a href="/exams/certificates/{{ c.code }}.pdf" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download" %}</a>
+          <a href="/verify/result/{{ c.code }}/" class="al-btn al-btn-ghost al-btn-sm font-mono" target="_blank" rel="noopener">{{ c.code }}</a>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {# Shown by al-pwa-install.js only when this browser can install the app; gone inside the installed app. #}
   <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
            data-pwa-install-card data-hide-when-installed hidden aria-labelledby="dash-install-title">
@@ -84,6 +114,51 @@
         <p class="text-2xl font-bold text-text mt-1">{{ admin_kpis.draft_questions }}</p>
       </a>
     </div>
+  </section>
+  {% endif %}
+
+  {% if daily_trends is not None %}
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-trends-h" data-daily-trends>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <h2 id="dash-trends-h" class="font-semibold text-base text-text">{% trans "Daily Platform Trends" %}</h2>
+      <p class="text-xs text-muted">{% trans "Rolled up nightly. Revenue is shown per currency." %}</p>
+    </div>
+    {% if daily_trends %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start whitespace-nowrap">{% trans "Date" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "New users" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Active users" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Exam attempts" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap al-col-lo">{% trans "Avg score" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap al-col-lo">{% trans "Quizzes" %}</th>
+            <th scope="col" class="py-2 pe-3 text-end whitespace-nowrap">{% trans "Paid orders" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start whitespace-nowrap">{% trans "Revenue" %}</th>
+            <th scope="col" class="py-2 text-end whitespace-nowrap al-col-lo">{% trans "Vouchers redeemed" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in daily_trends %}
+          <tr class="border-b border-border last:border-0">
+            <th scope="row" class="py-2 pe-3 text-start font-medium text-text whitespace-nowrap">{{ d.date|date:"D j M" }}</th>
+            <td class="py-2 pe-3 text-end font-mono">{{ d.new_users }}</td>
+            <td class="py-2 pe-3 text-end font-mono">{{ d.active_users }}</td>
+            <td class="py-2 pe-3 text-end font-mono">{{ d.exam_attempts }}</td>
+            <td class="py-2 pe-3 text-end font-mono al-col-lo">{% if d.exam_attempts %}{{ d.avg_exam_percentage }}%{% else %}—{% endif %}</td>
+            <td class="py-2 pe-3 text-end font-mono al-col-lo">{{ d.quiz_attempts_submitted }}</td>
+            <td class="py-2 pe-3 text-end font-mono">{{ d.paid_orders }}</td>
+            <td class="py-2 pe-3 text-start font-mono text-xs">{% for cur, amt in d.revenue_by_currency.items %}<span class="block">{{ cur }} {{ amt }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
+            <td class="py-2 text-end font-mono al-col-lo">{{ d.vouchers_redeemed }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-muted">{% trans "No daily figures yet. They appear after the first nightly rollup, or run manage.py rollup_daily_analytics --days 14." %}</p>
+    {% endif %}
   </section>
   {% endif %}
 

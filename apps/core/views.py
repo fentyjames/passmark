@@ -145,6 +145,16 @@ def dashboard_view(request):
         'recent_attempts': summary['attempts'][:6],
         'recent_quizzes': summary['quiz_attempts'][:6],
     }
+    from apps.exambank.services.review import due_qs
+    ctx['review_due'] = due_qs(user).count()
+    role = getattr(user, 'role', 'student')
+    if role == 'student':
+        from apps.exambank.services import study
+        ctx['today_plan'] = study.today_plan(user)
+        ctx['show_plan_prompt'] = True
+        from apps.exambank.models import ResultCertificate
+        ctx['certificates'] = list(ResultCertificate.objects.filter(student=user, revoked_at__isnull=True)
+                                   .order_by('-issued_at')[:5])
 
     from apps.accounts import guardians
     from apps.accounts.models import GuardianLink
@@ -169,6 +179,11 @@ def dashboard_view(request):
         }
         if role in ('admin', 'superadmin') or user.is_superuser:
             ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
+        from apps.accounts.permissions import is_platform_staff
+        if is_platform_staff(user):
+            from apps.analytics.models import DailyAnalytics
+            # Platform-wide totals: never shown to institution-scoped admins.
+            ctx['daily_trends'] = list(DailyAnalytics.objects.order_by('-date')[:14])
     elif role == 'exam_reviewer':
         ctx['reviewer_kpis'] = {
             'draft_queue': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),
