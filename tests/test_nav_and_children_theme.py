@@ -112,6 +112,7 @@ ADMIN_GROUPS = {
         '/admin-tools/sessions/': AD,
         '/audit/': AD,
         '/admin-tools/hero-images/': AD,   # plus a server-side platform-staff {% if %}
+        '/admin-tools/faq/': AD,           # same platform-staff {% if %} as hero-images
         '/admin-tools/security/': SA,
         '/admin-tools/system-config/': SA,
         '/admin-tools/sms/': SA,
