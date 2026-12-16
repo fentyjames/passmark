@@ -35,6 +35,7 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
             'push_grades', 'push_announcements',
             'sms_exam_alerts', 'sms_study_recommendations',
             'inapp_study_recommendations',
+            'push_exam_alerts', 'push_study_recommendations',
             'daily_digest', 'weekly_digest',
             'last_digest_sent_at', 'sms_consent',
         ]

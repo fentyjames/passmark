@@ -526,7 +526,7 @@ function examSettings() {
       expired: "{% filter escapejs %}{{ _("Expired")|escapejs }}{% endfilter %}",
       used_up: "{% filter escapejs %}{{ _("Used up")|escapejs }}{% endfilter %}",
     },
-    fRule: "{% filter escapejs %}{{ _("%s exams %s")|escapejs }}{% endfilter %}",
+    fRule: "{% translate "%s exams %s" as pct_msg %}{{ pct_msg|escapejs }}",
     unlimited: "{% filter escapejs %}{{ _("Any number of exams")|escapejs }}{% endfilter %}",
     noExams: "{% filter escapejs %}{{ _("No standard exams")|escapejs }}{% endfilter %}",
     allCovered: "{% filter escapejs %}{{ _("All exams and subjects")|escapejs }}{% endfilter %}",
@@ -543,7 +543,7 @@ function examSettings() {
       mocks: "{% filter escapejs %}{{ _("Mock exams")|escapejs }}{% endfilter %}",
       reports: "{% filter escapejs %}{{ _("Reports")|escapejs }}{% endfilter %}",
     },
-    fCodeRules: "{% filter escapejs %}{{ _("For %s people, %s each.")|escapejs }}{% endfilter %}",
+    fCodeRules: "{% translate "For %s people, %s each." as pct_msg %}{{ pct_msg|escapejs }}",
   };
   function gt(s) { return window.gettext ? window.gettext(s) : s; }
   function ngt(a, b, n) { return window.ngettext ? window.ngettext(a, b, n) : (n === 1 ? a : b); }

@@ -39,13 +39,56 @@
   {% include "dashboard/_guardian_requests.html" %}
   {% include "dashboard/_my_children.html" %}
 
+  {% if today_plan %}{% include "dashboard/_study_plan.html" with tp=today_plan %}{% endif %}
+
+  {% if review_due %}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" data-review-due aria-labelledby="dash-review-h">
+    <div>
+      <h2 id="dash-review-h" class="font-semibold text-base text-text">{% blocktrans count n=review_due %}{{ n }} question is due for review{% plural %}{{ n }} questions are due for review{% endblocktrans %}</h2>
+      <p class="text-xs text-muted">{% trans "Questions you missed come back on a spaced schedule. A few minutes now makes them stick." %}</p>
+    </div>
+    <a href="/exams/review/" class="al-btn al-btn-primary al-btn-sm">{% trans "Review now" %}</a>
+  </section>
+  {% endif %}
+
+  {% if certificates %}
+  <section class="bg-surface border border-border rounded-2xl p-5" data-certificates aria-labelledby="dash-cert-h">
+    <h2 id="dash-cert-h" class="font-semibold text-base text-text mb-1">{% trans "My result certificates" %}</h2>
+    <p class="text-xs text-muted mb-3">{% trans "Share the verification link with a school or sponsor; they can check the result is genuine." %}</p>
+    <ul class="divide-y divide-border">
+      {% for c in certificates %}
+      <li class="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span><strong class="text-text">{{ c.exam_type }} {{ c.subject }}</strong> <span class="text-muted">· {{ c.percentage }}%{% if c.grade %} · {{ c.grade }}{% endif %} · {{ c.sat_at|date:"j M Y" }}</span></span>
+        <span class="flex flex-wrap gap-2">
+          <a href="/exams/certificates/{{ c.code }}.pdf" class="al-btn al-btn-secondary al-btn-sm" download>{% trans "Download" %}</a>
+          <a href="/verify/result/{{ c.code }}/" class="al-btn al-btn-ghost al-btn-sm font-mono" target="_blank" rel="noopener">{{ c.code }}</a>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {# Shown by al-pwa-install.js only when this browser can install the app; gone inside the installed app. #}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+           data-pwa-install-card data-hide-when-installed hidden aria-labelledby="dash-install-title">
+    <div>
+      <h2 id="dash-install-title" class="font-semibold text-base text-text">{% trans "Install PassMark on this device" %}</h2>
+      <p class="text-xs text-muted">{% trans "Open it from your home screen, full-screen like any other app. Free, and no app store needed." %}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="al-btn al-btn-primary al-btn-sm" data-pwa-install>{% trans "Install the app" %}</button>
+      <a href="/install/" class="al-btn al-btn-secondary al-btn-sm">{% trans "How to install" %}</a>
+    </div>
+  </section>
+
   {% if admin_kpis %}
   <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-admin-h">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <h2 id="dash-admin-h" class="font-semibold text-base text-text">{% trans "Platform Operations Overview" %}</h2>
       <div class="flex flex-wrap gap-2">
         <a href="/admin-tools/exam-bank/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Question Bank" %}</a>
-        <a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Billing & Verification" %}</a>
+        {% if seat_summary %}<a href="/admin-tools/seats/" class="al-btn al-btn-secondary al-btn-sm">{% trans "School seats" %}</a>{% else %}<a href="/admin-tools/billing/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Billing & Verification" %}</a>{% endif %}
         <a href="/admin-tools/exam-access-codes/" class="al-btn al-btn-secondary al-btn-sm">{% trans "Voucher Codes" %}</a>
       </div>
     </div>
@@ -71,6 +114,32 @@
         <p class="text-2xl font-bold text-text mt-1">{{ admin_kpis.draft_questions }}</p>
       </a>
     </div>
+  </section>
+  {% endif %}
+
+  {% if seat_summary %}
+  <section class="bg-surface border border-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4" data-seat-summary aria-labelledby="dash-seats-h">
+    <div>
+      <h2 id="dash-seats-h" class="font-semibold text-base text-text">{% trans "School seats" %}</h2>
+      {% if seat_summary.licences %}
+      <p class="text-sm text-text"><strong class="font-mono">{{ seat_summary.used }} / {{ seat_summary.seats }}</strong> {% trans "seats given to students" %} · <span class="font-mono">{{ seat_summary.free }}</span> {% trans "free" %}</p>
+      {% if seat_summary.awaiting_payment %}<p class="text-xs text-muted">{% blocktrans count n=seat_summary.awaiting_payment %}{{ n }} invoice is waiting for payment confirmation.{% plural %}{{ n }} invoices are waiting for payment confirmation.{% endblocktrans %}</p>{% endif %}
+      {% else %}
+      <p class="text-xs text-muted">{% trans "Buy exam access for your students in one invoice, then give each student a seat." %}</p>
+      {% endif %}
+    </div>
+    <a href="/admin-tools/seats/" class="al-btn al-btn-primary al-btn-sm">{% if seat_summary.licences %}{% trans "Manage seats" %}{% else %}{% trans "Request seats" %}{% endif %}</a>
+  </section>
+  {% endif %}
+
+  {% if daily_trends is not None %}
+  <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-trends-h" data-daily-trends>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <h2 id="dash-trends-h" class="font-semibold text-base text-text">{% trans "Daily Platform Trends" %}</h2>
+      <p class="text-xs text-muted">{% trans "Rolled up nightly. Revenue is shown per currency." %}</p>
+    </div>
+    {% include "partials/daily_trends_table.html" with rows=daily_trends %}
+    <p class="mt-3 text-xs"><a href="/admin-tools/analytics/daily/" class="text-sky underline font-semibold">{% trans "Open full daily trends" %}</a></p>
   </section>
   {% endif %}
 

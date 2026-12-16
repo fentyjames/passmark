@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Homepage hero pictures" %} — PassMark Online{% endblock %}
+{% block title %}{% trans "Logo & homepage pictures" %} — PassMark Online{% endblock %}
 {% block nav_admin_hero_images %}nav-active{% endblock %}
 
 {% block content %}
-{% trans "Homepage hero pictures" as t_title %}
-{% trans "Background pictures that slide behind the homepage hero section. With none shown, the homepage keeps its default background." as t_desc %}
+{% trans "Logo & homepage pictures" as t_title %}
+{% trans "The platform logo shown across the app and on every PDF, and the background pictures that slide behind the homepage hero section." as t_desc %}
 
 <style>
   /* Scoped: layout pieces the committed tailwind.css may not carry. */
@@ -106,6 +106,21 @@
     color: var(--t-text); padding: 0; width: min(520px, calc(100vw - 32px)); box-shadow: var(--elev-4, 0 20px 40px rgba(0,0,0,.25)); }
   dialog.hx-modal::backdrop { background: rgba(10, 15, 30, .55); }
   @media (prefers-reduced-motion: reduce) { .hx-card, .hx-drop { transition: none; } }
+
+  /* Platform logo */
+  .hx-logo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 900px) { .hx-logo { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); } }
+  .hx-logo__drop { min-height: 170px; }
+  .hx-logo__drop img { max-height: 96px; max-width: 100%; object-fit: contain; }
+  .hx-logo__previews { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .hx-logo__spot { border: 1px solid var(--t-border); border-radius: var(--r-card); overflow: hidden; background: var(--t-surface); }
+  .hx-logo__spot-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--t-muted); padding: 6px 10px; border-bottom: 1px solid var(--t-border); background: var(--t-surf2); }
+  .hx-logo__spot-body { display: flex; align-items: center; gap: 8px; padding: 12px 10px; min-height: 56px; }
+  .hx-logo__spot-body--dark { background: var(--t-hero, linear-gradient(160deg, #0f1f4d 0%, #1d4ed8 100%)); color: #fff; }
+  .hx-logo__spot-body--paper { background: #fff; color: #0f172a; justify-content: space-between; }
+  .hx-logo__mark { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px; color: #fff; background: var(--t-primary); flex-shrink: 0; }
 </style>
 
 <div class="al-page pt-2.5 sm:pt-3 pb-8" x-data="heroImagesAdmin()">
@@ -127,6 +142,69 @@
       </div>
     </div>
   </header>
+
+  <!-- ── Platform logo ── -->
+  <section class="al-card p-4 mb-4" aria-labelledby="hx-logo-title">
+    <div class="hx-toolbar mb-3">
+      <div>
+        <h2 id="hx-logo-title" class="font-semibold text-base">{% trans "Platform logo" %}</h2>
+        <p class="text-sm text-muted2 mt-0.5">{% trans "Shown in the app header, the menu, the public pages, the sign-in pages, printed pages and every PDF (receipts, reports, voucher cards). Without a logo, the built-in “P” mark is used." %}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" class="al-btn al-btn-secondary" x-show="logo.has_logo" x-cloak
+                @click="removeLogo($event)" :disabled="logoBusy">{% trans "Remove logo" %}</button>
+        <button type="button" class="al-btn al-btn-primary" @click="$refs.logoFile.click()" :disabled="logoBusy"
+                x-text="logo.has_logo ? T.replaceLogo : T.uploadLogo"></button>
+      </div>
+    </div>
+    <div class="hx-logo">
+      <label class="hx-drop hx-logo__drop" :class="{ 'is-over': dragOverLogo }"
+             @dragover.prevent="dragOverLogo = true" @dragleave.prevent="dragOverLogo = false"
+             @drop.prevent="dragOverLogo = false; uploadLogo($event.dataTransfer.files)">
+        <input type="file" x-ref="logoFile" class="sr-only" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+               aria-describedby="hx-logo-hint" @change="uploadLogo($event.target.files); $event.target.value = ''" :disabled="logoBusy">
+        <template x-if="logo.has_logo"><img :src="logo.url" alt="{% trans 'Current platform logo' %}"></template>
+        <template x-if="!logo.has_logo">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+        </template>
+        <span class="font-semibold text-sm" x-text="logoBusy ? T.uploading : (logo.has_logo ? logoMeta() : T.dropLogo)"></span>
+        <span id="hx-logo-hint" class="text-xs text-muted">
+          {% blocktrans with mb=hero_state.logo_max_mb px=hero_state.logo_min_side %}PNG (best, with a transparent background), JPEG or WEBP, up to {{ mb }} MB and at least {{ px }} px on each side. A wide logo with its name works well.{% endblocktrans %}
+        </span>
+      </label>
+      <div>
+        <p class="text-xs font-semibold text-muted mb-2">{% trans "How it will look" %}</p>
+        <div class="hx-logo__previews">
+          <div class="hx-logo__spot">
+            <div class="hx-logo__spot-label">{% trans "App header" %}</div>
+            <div class="hx-logo__spot-body">
+              <template x-if="logo.has_logo"><img :src="logo.url" alt="" style="height:28px;width:auto;max-width:112px;object-fit:contain"></template>
+              <template x-if="!logo.has_logo"><span class="hx-logo__mark" aria-hidden="true">P</span></template>
+              <span class="font-display font-bold text-sm">PassMark <span class="text-muted font-normal">Online</span></span>
+            </div>
+          </div>
+          <div class="hx-logo__spot">
+            <div class="hx-logo__spot-label">{% trans "Sign-in page" %}</div>
+            <div class="hx-logo__spot-body hx-logo__spot-body--dark">
+              <template x-if="logo.has_logo"><img :src="logo.url" alt="" style="height:30px;width:auto;max-width:112px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:3px"></template>
+              <template x-if="!logo.has_logo"><span class="hx-logo__mark" aria-hidden="true" style="background:rgba(255,255,255,.14)">P</span></template>
+              <span class="font-display font-bold text-sm">PassMark <span style="color:rgba(255,255,255,.75);font-weight:400">Online</span></span>
+            </div>
+          </div>
+          <div class="hx-logo__spot">
+            <div class="hx-logo__spot-label">{% trans "PDF receipt" %}</div>
+            <div class="hx-logo__spot-body hx-logo__spot-body--paper">
+              <span class="flex items-center gap-2">
+                <img :src="logo.has_logo ? logo.url : '/static/icons/icon-512.png'" alt="" style="height:30px;width:auto;max-width:90px;object-fit:contain">
+                <span><span class="block font-bold text-xs">PassMark Online</span><span class="block" style="font-size:10px;color:#64748b">{% trans "Official payment receipt" %}</span></span>
+              </span>
+              <span style="font-size:10px;font-weight:700;color:#15803d;border:1px solid #15803d;background:#dcfce7;border-radius:6px;padding:1px 6px">PAID</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- ── What visitors see + settings ── -->
   <div class="hx-grid2 mb-4">
@@ -527,6 +605,14 @@ function heroImagesAdmin() {
     uploadFailed: '{{ _("Could not add the pictures")|escapejs }}',
     saveFailed: '{{ _("Could not save")|escapejs }}',
     tooMany: '{{ _("Choose at most {n} pictures at a time.")|escapejs }}',
+    uploadLogo: '{{ _("Upload logo")|escapejs }}',
+    replaceLogo: '{{ _("Replace logo")|escapejs }}',
+    dropLogo: '{{ _("Drop the logo here, or click to choose")|escapejs }}',
+    logoSaved: '{{ _("Logo updated. It now shows across the app and on PDFs.")|escapejs }}',
+    logoFailed: '{{ _("Could not upload the logo")|escapejs }}',
+    logoRemoveTitle: '{{ _("Remove the platform logo?")|escapejs }}',
+    logoRemoveText: '{{ _("The app and PDFs will go back to the built-in “P” mark.")|escapejs }}',
+    logoRemoved: '{{ _("Logo removed")|escapejs }}',
   };
   const state = JSON.parse(document.getElementById('hero-state').textContent);
   const VIEW_KEY = 'al-hero-images-view';
@@ -536,6 +622,9 @@ function heroImagesAdmin() {
     T,
     images: state.images,
     config: state.config,
+    logo: state.logo,
+    logoBusy: false,
+    dragOverLogo: false,
     intervals: state.intervals,
     angles: state.angles,
     draft: {
@@ -676,6 +765,46 @@ function heroImagesAdmin() {
       let body = null;
       if (res) { try { body = await res.json(); } catch (e) { body = {}; } }
       AlDialog.apiError(body, { title: title || T.saveFailed, returnFocus: returnFocus });
+    },
+
+    // ── platform logo ──
+    logoMeta() {
+      const l = this.logo;
+      return [l.width && l.height ? l.width + ' × ' + l.height + ' px' : '', this.fmtSize(l.file_size)].filter(Boolean).join(' · ');
+    },
+    applyLogo(logo) {
+      this.logo = logo;
+      // Swap the header/drawer logo on this page right away (other pages pick it up on load).
+      document.querySelectorAll('img.al-brand-logo').forEach(el => { if (logo.has_logo) el.src = logo.url; });
+    },
+    async uploadLogo(fileList) {
+      const file = (fileList || [])[0];
+      if (!file || this.logoBusy) return;
+      const fd = new FormData();
+      fd.append('logo', file);
+      this.logoBusy = true;
+      try {
+        const res = await this.post('/admin-tools/hero-images/logo/', fd);
+        if (res.status === 499) return;
+        if (!res.ok) return this.fail(res, T.logoFailed);
+        this.applyLogo((await res.json()).logo);
+        this.toast(T.logoSaved);
+      } catch (e) { this.fail(null, T.logoFailed); }
+      finally { this.logoBusy = false; }
+    },
+    async removeLogo(ev) {
+      const btn = ev && ev.currentTarget;
+      const r = await AlDialog.confirm({ icon: 'warning', title: T.logoRemoveTitle, text: T.logoRemoveText,
+                                         confirmText: T.removeConfirm, cancelText: T.cancel, danger: true, returnFocus: btn });
+      if (!r.isConfirmed) return;
+      this.logoBusy = true;
+      try {
+        const res = await this.post('/admin-tools/hero-images/logo/remove/', new FormData());
+        if (!res.ok) return this.fail(res);
+        this.applyLogo((await res.json()).logo);
+        this.toast(T.logoRemoved);
+      } catch (e) { this.fail(null); }
+      finally { this.logoBusy = false; }
     },
 
     // ── settings ──

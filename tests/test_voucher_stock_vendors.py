@@ -377,7 +377,7 @@ def test_record_sale_can_send_code_by_sms_and_email(superadmin, mail_and_sms):
         'payment_method': 'orange_money', 'buyer_name': 'Isata', 'buyer_phone': '076123456',
         'buyer_email': 'isata@example.test', 'send_to_buyer': True}, format='json')
     assert res.status_code == 200, res.content
-    assert res.data['delivery']['sms'] == 'queued' and res.data['delivery']['email'] == 'sent'
+    assert res.data['delivery']['sms'] == 'sent' and res.data['delivery']['email'] == 'sent'
     sent = [m for m in mail.outbox if 'voucher code' in m.subject]
     assert len(sent) == 1 and made['code'] in sent[0].body
     assert sent[0].attachments[0][0].startswith('passmark-receipt-PMV-')
@@ -407,6 +407,47 @@ def test_resend_uses_encrypted_copy_and_is_capped(superadmin, mail_and_sms):
     assert res.status_code == 429 and res.json()['error_type'] == 'send_limit_reached'
 
 
+def test_voucher_email_is_html_with_bold_code(superadmin):
+    """The buyer gets a branded HTML email (code in bold, redeem button) with a
+    plain-text copy and the receipt PDF attached."""
+    from django.core import mail
+    api = _api(superadmin)
+    sold = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited', 'sale_status': 'sold',
+                            'sale_price': '20.00', 'payment_method': 'cash', 'buyer_name': 'Fenty James',
+                            'buyer_email': 'buyer@example.test', 'send_to_buyer': True}, format='json')
+    assert sold.data['delivery']['email'] == 'sent'
+    msg = [m for m in mail.outbox if 'voucher code' in m.subject][-1]
+    plain = sold.data['code']
+    html = dict((mt, body) for body, mt in msg.alternatives)['text/html']
+    assert f'<strong>{plain}</strong>' in html
+    assert 'Hello Fenty James' in html and 'Redeem my code' in html
+    assert sold.data['redeem_url'].replace('&', '&amp;') in html
+    assert f'*{plain}*' in msg.body and '<' not in msg.body       # readable plain-text part
+    assert any(a[0].endswith('.pdf') for a in msg.attachments)
+
+
+def test_failed_email_says_which_channel_failed(superadmin, monkeypatch):
+    """A sale whose email bounces at the mail server names the failing channel,
+    both when sold-and-sent at once and on a later re-send."""
+    from apps.core import mailer
+
+    def refuse(*a, **k):
+        raise ConnectionError('server closed the connection')
+    monkeypatch.setattr(mailer, 'send_with_attachments', refuse)
+    api = _api(superadmin)
+    sold = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited', 'sale_status': 'sold',
+                            'sale_price': '20.00', 'payment_method': 'cash',
+                            'buyer_email': 'buyer@example.test', 'send_to_buyer': True}, format='json')
+    assert sold.status_code == 201
+    d = sold.data['delivery']
+    assert d['error'] == 'delivery_unavailable' and d['channels'] == {'sms': 'skipped', 'email': 'failed'}
+    assert 'Email could not be sent' in d['detail'] and 'SMTP' in d['detail']
+    assert 'No buyer phone number' in d['detail']
+    res = api.post(f"{CODES}{sold.data['id']}/send/", {}, format='json')
+    assert res.status_code == 503 and res.json()['channels']['email'] == 'failed'
+    assert ExamAccessCode.objects.get(pk=sold.data['id']).code_send_count == 0
+
+
 def test_send_needs_contact_and_working_channel(superadmin, settings):
     settings.EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
     api = _api(superadmin)
@@ -417,6 +458,8 @@ def test_send_needs_contact_and_working_channel(superadmin, settings):
     assert api.post(url, {'phone': 'abc'}, format='json').json()['error_type'] == 'invalid_phone'
     res = api.post(url, {'email': 'b@example.test'}, format='json')
     assert res.status_code == 503 and res.json()['error_type'] == 'delivery_unavailable'
+    assert res.json()['channels'] == {'sms': 'skipped', 'email': 'disabled'}
+    assert 'Email is switched off' in res.json()['detail']
     assert ExamAccessCode.objects.get(pk=sold.data['id']).code_send_count == 0
     # complimentary codes keep no copy and cannot be sent
     comp = api.post(CODES, {'code_category': 'exam', 'code_type': 'limited'}, format='json')
@@ -434,7 +477,7 @@ def test_vendor_account_can_send_and_get_receipts_for_its_own_sales_only(superad
     sapi = _api(seller)
     res = sapi.post(f"{CODES}{mine['id']}/record-sale/", {'payment_method': 'cash', 'buyer_phone': '+23276111222',
                                                           'send_to_buyer': True}, format='json')
-    assert res.data['delivery']['sms'] == 'queued'
+    assert res.data['delivery']['sms'] == 'sent'
     assert sapi.get(f"{CODES}{mine['id']}/receipt/").status_code == 200
     assert sapi.get(f"{CODES}{other['id']}/receipt/").status_code == 404
     assert sapi.post(f"{CODES}{other['id']}/send/", {}, format='json').status_code == 404

@@ -66,7 +66,10 @@ def home_view(request):
                CodeVendor.objects.filter(is_active=True, show_publicly=True).order_by('name')[:24]]
     # One marquee lap holds at least 8 cards so a short list still fills the row.
     lap = vendors * max(1, -(-8 // len(vendors))) if vendors else []
+    from apps.billing.promos import _referral_settings
+    ref_on, ref_pct, _ref_days = _referral_settings()
     return render(request, 'index.html', {
+        'referral': {'enabled': ref_on and ref_pct > 0, 'percent': ref_pct},
         'vendors': vendors,
         'vendor_lap': lap,
         'total_questions': published_q.count(),
@@ -81,6 +84,17 @@ def home_view(request):
         'homepage_faqs': get_homepage_faqs(limit=6),
         'contact_box': _home_contact_box(),
         'hero': _home_hero(),
+    })
+
+
+def install_page(request):
+    """Public /install/: one-tap install where the browser supports it, and
+    step-by-step guides for Android, iPhone/iPad and computers. Shareable,
+    so it works signed in or out."""
+    from django.shortcuts import render
+
+    return render(request, 'install.html', {
+        'install_url': request.build_absolute_uri('/install/'),
     })
 
 
@@ -134,6 +148,16 @@ def dashboard_view(request):
         'recent_attempts': summary['attempts'][:6],
         'recent_quizzes': summary['quiz_attempts'][:6],
     }
+    from apps.exambank.services.review import due_qs
+    ctx['review_due'] = due_qs(user).count()
+    role = getattr(user, 'role', 'student')
+    if role == 'student':
+        from apps.exambank.services import study
+        ctx['today_plan'] = study.today_plan(user)
+        ctx['show_plan_prompt'] = True
+        from apps.exambank.models import ResultCertificate
+        ctx['certificates'] = list(ResultCertificate.objects.filter(student=user, revoked_at__isnull=True)
+                                   .order_by('-issued_at')[:5])
 
     from apps.accounts import guardians
     from apps.accounts.models import GuardianLink
@@ -158,6 +182,13 @@ def dashboard_view(request):
         }
         if role in ('admin', 'superadmin') or user.is_superuser:
             ctx['voucher_kpis'] = _dashboard_voucher_kpis(user, now)
+        from apps.billing.seats import dashboard_summary
+        ctx['seat_summary'] = dashboard_summary(user)
+        from apps.accounts.permissions import is_platform_staff
+        if is_platform_staff(user):
+            from apps.analytics.models import DailyAnalytics
+            # Platform-wide totals: never shown to institution-scoped admins.
+            ctx['daily_trends'] = list(DailyAnalytics.objects.order_by('-date')[:14])
     elif role == 'exam_reviewer':
         ctx['reviewer_kpis'] = {
             'draft_queue': ExamQuestion.objects.filter(status=ExamQuestion.STATUS_DRAFT).count(),

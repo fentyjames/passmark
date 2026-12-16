@@ -1,0 +1,90 @@
+{% extends "emails/base.html" %}{% load i18n %}
+{% block title %}{% translate "Your PassMark Online voucher code" %}{% endblock %}
+
+{% block preheader %}
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3f4f6;">
+  {% blocktranslate %}Your voucher for {{ item }} is ready. Redeem it to start your timed exams.{% endblocktranslate %}
+</div>
+{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 6px 0;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#1d4ed8;font-weight:bold;">
+  {% translate "Voucher purchase" %}
+</p>
+<h1 style="margin:0 0 16px 0;font-size:24px;line-height:32px;color:#111827;font-weight:bold;">
+  {% if buyer_name %}{% blocktranslate %}Hello {{ buyer_name }}, your code is ready{% endblocktranslate %}{% else %}{% translate "Your code is ready" %}{% endif %}
+</h1>
+<p style="margin:0 0 24px 0;color:#374151;">
+  {% blocktranslate %}Thank you for buying <strong>{{ item }}</strong>. Enter the code below on PassMark Online to unlock your exams.{% endblocktranslate %}
+</p>
+
+<!-- The code -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+  <tr>
+    <td align="center" style="background-color:#f9fafb;border:2px dashed #1d4ed8;border-radius:6px;padding:20px 12px;">
+      <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#596173;font-weight:bold;">
+        {% translate "Your voucher code" %}
+      </p>
+      <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:32px;line-height:40px;letter-spacing:0.12em;color:#111827;">
+        <strong>{{ code }}</strong>
+      </p>
+    </td>
+  </tr>
+</table>
+
+<!-- Button -->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 28px auto;">
+  <tr>
+    <td align="center" style="background-color:#1d4ed8;border-radius:4px;">
+      <a href="{{ redeem_url }}" target="_blank"
+         style="display:inline-block;padding:13px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:4px;">
+        {% translate "Redeem my code" %}
+      </a>
+    </td>
+  </tr>
+</table>
+
+<!-- What you bought -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;border:1px solid #e5e7eb;border-radius:6px;">
+  <tr>
+    <td colspan="2" style="padding:12px 16px;border-bottom:1px solid #e5e7eb;font-size:14px;font-weight:bold;color:#111827;">
+      {% translate "What you bought" %}
+    </td>
+  </tr>
+  {% for label, value in details %}
+  <tr>
+    <td valign="top" style="padding:10px 16px;{% if not forloop.last %}border-bottom:1px solid #e5e7eb;{% endif %}font-size:13px;color:#596173;width:40%;">{{ label }}</td>
+    <td valign="top" style="padding:10px 16px;{% if not forloop.last %}border-bottom:1px solid #e5e7eb;{% endif %}font-size:14px;color:#111827;font-weight:bold;">{{ value }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<!-- How to redeem -->
+<p style="margin:0 0 8px 0;font-size:15px;font-weight:bold;color:#111827;">{% translate "How to use your code" %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+  {% for step in steps %}
+  <tr>
+    <td width="28" valign="top" style="padding:0 0 8px 0;">
+      <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background-color:#1d4ed8;color:#ffffff;font-size:12px;font-weight:bold;">{{ forloop.counter }}</span>
+    </td>
+    <td valign="top" style="padding:1px 0 8px 6px;font-size:14px;line-height:21px;color:#374151;">{{ step }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<!-- Keep it safe -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;">
+  <tr>
+    <td style="background-color:#f7ede3;border-radius:6px;padding:12px 16px;font-size:13px;line-height:20px;color:#9a4708;">
+      <strong>{% translate "Keep this code private." %}</strong>
+      {% translate "Anyone who has it can use it, and it works only once." %}
+    </td>
+  </tr>
+</table>
+
+<p style="margin:0;font-size:13px;line-height:20px;color:#596173;">
+  {% blocktranslate %}Your receipt <strong>{{ receipt_number }}</strong> is attached as a PDF. Quote it if you contact us about this purchase.{% endblocktranslate %}<br>
+  {% translate "If the button does not work, copy this link into your browser:" %}<br>
+  <a href="{{ redeem_url }}" style="color:#1d4ed8;word-break:break-all;">{{ redeem_url }}</a>
+</p>
+{% endblock %}

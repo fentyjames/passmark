@@ -503,7 +503,7 @@ const CBT_T = {
   waecGrade: "{% filter escapejs %}{{ _("WAEC Grade")|escapejs }}{% endfilter %}",
   newBest: "{% filter escapejs %}{{ _("Your best score on this subject so far!")|escapejs }}{% endfilter %}",
   bestSoFar: "{% filter escapejs %}{{ _("Your best so far:")|escapejs }}{% endfilter %}",
-  retryMissed: "{% filter escapejs %}{{ _("Practise the %s I missed")|escapejs }}{% endfilter %}",
+  retryMissed: "{% translate "Practise the %s I missed" as pct_msg %}{{ pct_msg|escapejs }}",
   timed: "{% filter escapejs %}{{ _("Timed")|escapejs }}{% endfilter %}",
   study: "{% filter escapejs %}{{ _("Study")|escapejs }}{% endfilter %}",
   srcSchool: "{% filter escapejs %}{{ _("School bank")|escapejs }}{% endfilter %}",

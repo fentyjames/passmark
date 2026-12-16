@@ -2148,7 +2148,7 @@ const XB_T = {
   fiveMinutes: "{% filter escapejs %}{{ _("Five minutes left.")|escapejs }}{% endfilter %}",
   preview: {
     page: "{% filter escapejs %}{{ _("Page")|escapejs }}{% endfilter %}",
-    pagesShown: "{% filter escapejs %}{{ _("Only the first %s of %s pages are shown. Download the file to see the rest.")|escapejs }}{% endfilter %}",
+    pagesShown: "{% translate "Only the first %s of %s pages are shown. Download the file to see the rest." as pct_msg %}{{ pct_msg|escapejs }}",
     failed: "{% filter escapejs %}{{ _("This file could not be shown here. Download it to check it.")|escapejs }}{% endfilter %}",
     altImage: "{% filter escapejs %}{{ _("Uploaded exam paper")|escapejs }}{% endfilter %}",
   },

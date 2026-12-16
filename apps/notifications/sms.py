@@ -159,7 +159,58 @@ class HttpJsonBackend:
                           status=SmsMessage.STATUS_ACCEPTED if ref else SmsMessage.STATUS_SUBMITTED)
 
 
-BACKENDS = {'disabled': DisabledBackend, 'console': ConsoleBackend, 'http': HttpJsonBackend}
+SMSGATE_CLOUD_URL = 'https://api.sms-gate.app/3rdparty/v1/messages'
+
+
+class SmsGateBackend:
+    """SMSGate -- "SMS Gateway for Android" (sms-gate.app). Texts leave from the
+    SIM of an Android phone running the SMSGate app. In the app's Cloud server
+    mode it shows a username and password: save them as the SMS API key in the
+    form ``username:password``. The gateway URL defaults to the SMSGate cloud;
+    for a private SMSGate server use ``https://<host>/api/3rdparty/v1/messages``.
+    202 + {"id": ...} means the phone has the message (accepted, not delivered)."""
+    name = 'smsgate'
+    enabled = True
+
+    def send(self, phone, text, reference):
+        import requests
+        from apps.core import outbound, runtime_config
+        cfg = _cfg()
+        key = _api_key() or ''
+        user, sep, password = key.partition(':')
+        if not (sep and user.strip() and password):
+            return SendResult(ok=False, error='smsgate_credentials_missing')
+        url = cfg['http_url'] or SMSGATE_CLOUD_URL
+        overridden = runtime_config.is_overridden('sms', 'http_url') and bool(cfg['http_url'])
+        token = base64.b64encode(f'{user.strip()}:{password}'.encode()).decode()
+        headers = {'Content-Type': 'application/json', 'Authorization': f'Basic {token}'}
+        payload = {'phoneNumbers': [phone], 'textMessage': {'text': text}}
+        try:
+            if overridden:
+                resp = outbound.safe_request('POST', url, data=json.dumps(payload), headers=headers,
+                                             timeout=cfg['timeout'], allow_redirects=False)
+            else:
+                resp = requests.post(url, data=json.dumps(payload), headers=headers,
+                                     timeout=cfg['timeout'], allow_redirects=False)
+        except outbound.OutboundBlocked as exc:
+            return SendResult(ok=False, error=f'gateway_{exc.code}', transient=exc.code == 'dns_failed')
+        except requests.RequestException as e:
+            return SendResult(ok=False, error=f'network:{type(e).__name__}'[:120], transient=True)
+        if resp.status_code == 429 or resp.status_code >= 500:
+            return SendResult(ok=False, error=f'http_{resp.status_code}', transient=True)
+        if resp.status_code >= 300:
+            return SendResult(ok=False, error=f'http_{resp.status_code}')
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        ref = str(body.get('id') or '')[:120] if isinstance(body, dict) else ''
+        return SendResult(ok=True, provider_message_id=ref,
+                          status=SmsMessage.STATUS_ACCEPTED if ref else SmsMessage.STATUS_SUBMITTED)
+
+
+BACKENDS = {'disabled': DisabledBackend, 'console': ConsoleBackend, 'http': HttpJsonBackend,
+            'smsgate': SmsGateBackend}
 
 
 def get_backend():
@@ -179,7 +230,8 @@ def configuration():
         'backend': backend.name,
         'enabled': backend.enabled,
         'sender_id': cfg['sender_id'],
-        'gateway_configured': bool(cfg['http_url']) if backend.name == 'http' else None,
+        'gateway_configured': (bool(cfg['http_url']) if backend.name == 'http'
+                               else ':' in (_api_key() or '') if backend.name == 'smsgate' else None),
         'delivery_reports_configured': bool(webhook_secret()),
         'require_verified_numbers': cfg['require_verified'],
         'per_recipient_per_hour': cfg['per_recipient_per_hour'],
@@ -199,7 +251,7 @@ def _over_limit(phone):
 
 
 def queue_sms(phone, text, purpose, *, user=None, preview=None, idempotency_key=None,
-              expires_at=None):
+              expires_at=None, amount=None, currency='', reference=''):
     """Queue one SMS. Returns the SmsMessage (possibly an existing one for the
     same idempotency key), or None when SMS is disabled or `phone` is blank.
     `preview` replaces the stored readable text -- pass it whenever `text`
@@ -217,6 +269,7 @@ def queue_sms(phone, text, purpose, *, user=None, preview=None, idempotency_key=
         body_preview=(preview if preview is not None else text)[:320],
         idempotency_key=idempotency_key or None,
         expires_at=expires_at or now + DEFAULT_MAX_AGE,
+        amount=amount, currency=(currency or '')[:3], reference=(reference or '')[:40],
     )
     if limited:
         fields.update(status=SmsMessage.STATUS_FAILED, last_error='rate_limited', failed_at=now)

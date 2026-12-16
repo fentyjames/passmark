@@ -206,8 +206,13 @@ def _attempt_item_qs(attempt):
 
 
 def attempt_items(attempt) -> List[Dict]:
+    items = list(_attempt_item_qs(attempt))
+    # Open "problem with this question" reports by the candidate who sat it
+    # (services/question_reports.py); only they see the Report button.
+    from .question_reports import reported_question_ids
+    reported = reported_question_ids(attempt.student, {it.question_id for it in items if it.question_id})
     rows = []
-    for i, it in enumerate(_attempt_item_qs(attempt)):
+    for i, it in enumerate(items):
         text = it.question_text or (it.question.stem if it.question_id and it.question else '')
         rows.append({
             'number': i + 1, 'topic': it.topic, 'question': text,
@@ -215,6 +220,7 @@ def attempt_items(attempt) -> List[Dict]:
             'answered': it.answered, 'is_correct': it.is_correct,
             'status': 'correct' if it.is_correct else ('wrong' if it.answered else 'skipped'),
             'snapshot': bool(it.question_text),
+            'item_id': it.pk, 'reportable': bool(it.question_id), 'reported': it.question_id in reported,
         })
     return rows
 

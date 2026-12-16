@@ -26,6 +26,10 @@ from apps.accounts.session_views import SessionLogoutView, SessionTokenRefreshVi
 from apps.accounts.family_views import family_page
 from apps.accounts.views import organizations_directory_view
 from apps.billing import views as billing_views
+from apps.billing import promo_views as billing_promo_views
+from apps.billing import seat_views as billing_seat_views
+from apps.analytics import page_views as analytics_page_views
+from apps.notifications import push_views as notification_push_views
 from apps.core import contact_box, faq as faq_views, hero_views
 from apps.core import views as core_views
 from apps.core.config_views import (
@@ -46,6 +50,10 @@ from apps.core.views import (
     UploadScanningTestView,
     service_worker_view,
 )
+from apps.exambank import report_views as exambank_report_views
+from apps.exambank import review_views as exambank_review_views
+from apps.exambank import certificate_views as exambank_certificate_views
+from apps.exambank import study_views as exambank_study_views
 from apps.exambank import views as exambank_views
 from apps.exambank.views import manage_page as exambank_manage_page
 from apps.exambank.views import progress_page as exambank_progress_page
@@ -74,6 +82,10 @@ urlpatterns = [
     path('notifications/', auth_page('notifications/index.html'), name='notifications'),
     path('organizations/', organizations_directory_view, name='organizations-list'),
     path('faq/', faq_views.public_faq_page, name='faq'),
+    path('install/', core_views.install_page, name='install'),
+    path('verify/result/', exambank_certificate_views.verify_result, name='verify-result-form'),
+    path('verify/result/<str:code>/', exambank_certificate_views.verify_result, name='verify-result'),
+    path('exams/certificates/<str:code>.pdf', exambank_certificate_views.certificate_pdf, name='exam-certificate-pdf'),
     path('audit/', role_page('dashboard/audit.html', ['auditor', 'admin', 'superadmin']), name='audit'),
     path('contact/', RedirectView.as_view(url='/#help', permanent=False), name='contact-redirect'),
 
@@ -85,12 +97,16 @@ urlpatterns = [
     path('reports/', exambank_progress_page, name='reports'),
     path('family/', family_page, name='family'),
     path('exams/progress/', exambank_progress_page, name='exam-progress'),
+    path('exams/review/', exambank_review_views.review_page, name='exam-review'),
+    path('exams/plan/', exambank_study_views.plan_page, name='exam-plan'),
+    path('exams/leaderboard/', exambank_study_views.leaderboard_page, name='exam-leaderboard'),
     path('exams/progress/report.pdf', exambank_views.student_report_pdf, name='exam-progress-pdf'),
     path('exams/progress/report.xlsx', exambank_views.student_report_pdf, {'fmt': 'xlsx'}, name='exam-progress-xlsx'),
     path('exams/progress/attempts/<uuid:attempt_id>/', exambank_views.attempt_page, name='exam-attempt-report'),
     path('exams/progress/attempts/<uuid:attempt_id>/pdf/', exambank_views.attempt_pdf, name='exam-attempt-pdf'),
     path('exams/progress/attempts/<uuid:attempt_id>/xlsx/', exambank_views.attempt_pdf, {'fmt': 'xlsx'}, name='exam-attempt-xlsx'),
     path('exams/reports/', exambank_views.class_reports_page, name='exam-class-reports'),
+    path('admin-tools/exam-question-reports/', exambank_report_views.question_reports_page, name='exam-question-reports'),
     path('exams/reports/export/', exambank_views.class_reports_export, name='exam-class-reports-export'),
     path('exams/reports/students/<uuid:student_id>/pdf/', exambank_views.student_report_pdf, name='exam-student-report-pdf'),
     path('exams/reports/students/<uuid:student_id>/xlsx/', exambank_views.student_report_pdf, {'fmt': 'xlsx'}, name='exam-student-report-xlsx'),
@@ -107,6 +123,7 @@ urlpatterns = [
     path('pricing/', billing_views.pricing_page, name='pricing'),
     path('vendors/', billing_views.public_vendors_page, name='public-vendors'),
     path('billing/', billing_views.my_billing_page, name='my-billing'),
+    path('billing/refer/', billing_promo_views.refer_page, name='billing-refer'),
     path('billing/return/<str:reference>/', billing_views.checkout_return_page, name='billing-checkout-return'),
 
     # Admin & Reviewer Consoles
@@ -118,6 +135,8 @@ urlpatterns = [
     path('admin-tools/exam-results/export/', exambank_views.admin_exam_results_export, name='admin-exam-results-export'),
     path('admin-tools/exam-results/<uuid:session_id>/', exambank_views.admin_exam_session_detail, name='admin-exam-session-detail'),
     path('admin-tools/billing/', billing_views.admin_billing_page, name='admin-billing'),
+    path('admin-tools/seats/', billing_seat_views.seats_page, name='admin-seats'),
+    path('admin-tools/analytics/daily/', analytics_page_views.daily_trends_page, name='admin-daily-trends'),
     path('admin-tools/billing/gateways/', billing_views.admin_gateways_page, name='admin-billing-gateways'),
     path('admin-tools/vendors/', billing_views.admin_vendors_page, name='admin-vendors'),
     path('admin-tools/vendors/<uuid:vendor_id>/', billing_views.admin_vendor_detail_page, name='admin-vendor-detail'),
@@ -132,6 +151,8 @@ urlpatterns = [
     path('admin-tools/hero-images/upload/', hero_views.hero_images_upload, name='admin-hero-images-upload'),
     path('admin-tools/hero-images/reorder/', hero_views.hero_images_reorder, name='admin-hero-images-reorder'),
     path('admin-tools/hero-images/settings/', hero_views.hero_carousel_settings, name='admin-hero-carousel-settings'),
+    path('admin-tools/hero-images/logo/', hero_views.platform_logo_upload, name='admin-platform-logo-upload'),
+    path('admin-tools/hero-images/logo/remove/', hero_views.platform_logo_remove, name='admin-platform-logo-remove'),
     path('admin-tools/hero-images/<uuid:pk>/update/', hero_views.hero_image_update, name='admin-hero-image-update'),
     path('admin-tools/hero-images/<uuid:pk>/toggle/', hero_views.hero_image_toggle, name='admin-hero-image-toggle'),
     path('admin-tools/hero-images/<uuid:pk>/delete/', hero_views.hero_image_delete, name='admin-hero-image-delete'),
@@ -179,6 +200,10 @@ urlpatterns = [
 
     # Domain APIs
     path('api/v1/sms/', include('apps.notifications.sms_urls')),
+    path('api/v1/push/key/', notification_push_views.push_key, name='push-key'),
+    path('api/v1/push/subscribe/', notification_push_views.push_subscribe, name='push-subscribe'),
+    path('api/v1/push/unsubscribe/', notification_push_views.push_unsubscribe, name='push-unsubscribe'),
+    path('api/v1/push/test/', notification_push_views.push_test, name='push-test'),
     path('api/v1/exam-bank/', include('apps.exambank.urls')),
     path('api/v1/billing/', include('apps.billing.urls')),
     path('api/v1/institution/dashboard/', InstitutionDashboardApiView.as_view(), name='api-institution-dashboard'),
