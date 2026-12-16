@@ -118,6 +118,16 @@ class ExamOrder(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     reference = models.CharField(max_length=40, unique=True, db_index=True, default=generate_order_reference)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='exam_orders')
+    # Set when a parent/guardian pays for a linked child: `user` is the payer
+    # (receipt, gateway customer, proof uploads), `beneficiary` gets the grant.
+    # Checked against an APPROVED GuardianLink at checkout (services.start_checkout).
+    beneficiary = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='exam_orders_received',
+    )
     organization = models.ForeignKey(
         'accounts.Organization',
         on_delete=models.SET_NULL,
@@ -170,6 +180,15 @@ class ExamOrder(models.Model):
 
     def __str__(self):
         return f'{self.reference} — {self.currency} {self.amount} ({self.status})'
+
+    @property
+    def recipient(self):
+        """The account the paid grant belongs to: the child for a gift, else the payer."""
+        return self.beneficiary if self.beneficiary_id else self.user
+
+    @property
+    def recipient_id(self):
+        return self.beneficiary_id or self.user_id
 
 
 class PaymentGatewayConfig(models.Model):

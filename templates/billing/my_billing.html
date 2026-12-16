@@ -76,7 +76,7 @@
             <template x-for="o in orders" :key="o.id">
               <tr class="border-b border-border last:border-0">
                 <td class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
-                <td class="py-2.5 pe-3 font-semibold text-text" x-text="o.plan_name"></td>
+                <td class="py-2.5 pe-3 font-semibold text-text"><span x-text="o.plan_name"></span><span x-show="o.beneficiary_name" x-cloak class="block text-xs font-normal text-muted2" x-text="'{{ _("For")|escapejs }} ' + o.beneficiary_name"></span></td>
                 <td class="py-2.5 pe-3" x-text="o.currency + ' ' + o.amount"></td>
                 <td class="py-2.5 pe-3 uppercase text-xs text-muted2" x-text="o.gateway"></td>
                 <td class="py-2.5 pe-3">

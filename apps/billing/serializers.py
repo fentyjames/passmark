@@ -38,6 +38,7 @@ class ExamOrderSerializer(serializers.ModelSerializer):
     receipt = BillingReceiptSerializer(read_only=True)
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_name = serializers.SerializerMethodField()
+    beneficiary_name = serializers.SerializerMethodField()
     has_evidence = serializers.SerializerMethodField()
 
     class Meta:
@@ -48,6 +49,8 @@ class ExamOrderSerializer(serializers.ModelSerializer):
             'user',
             'user_email',
             'user_name',
+            'beneficiary',
+            'beneficiary_name',
             'plan',
             'grant',
             'amount',
@@ -69,6 +72,10 @@ class ExamOrderSerializer(serializers.ModelSerializer):
 
     def get_user_name(self, obj):
         return obj.user.get_full_name() or obj.user.email
+
+    def get_beneficiary_name(self, obj):
+        b = obj.beneficiary
+        return (b.get_full_name() or b.display_identifier) if b else ''
 
     def get_has_evidence(self, obj):
         return bool(obj.evidence_file)

@@ -66,12 +66,23 @@ def _issue_receipt(order: ExamOrder) -> BillingReceipt:
     raise RuntimeError('Could not allocate unique receipt number.')
 
 
-def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url=''):
-    """Create an ExamOrder and initiate online checkout or return manual instructions."""
+def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base_url='', beneficiary=None):
+    """Create an ExamOrder and initiate online checkout or return manual instructions.
+
+    `beneficiary` lets a parent/guardian pay for a linked child: the order is
+    the payer's, the grant goes to the child. Only a child with an APPROVED
+    GuardianLink to the payer is accepted.
+    """
     if not user or not user.is_authenticated:
         raise PermissionDenied('Sign in to purchase a subscription or exam pack.')
     if not plan.is_active or plan.price <= Decimal('0'):
         raise ValidationError('This plan is not currently open for purchase.')
+    if beneficiary is not None and beneficiary.pk == user.pk:
+        beneficiary = None
+    if beneficiary is not None:
+        from apps.accounts import guardians
+        if not guardians.is_guardian_of(user, beneficiary):
+            raise ValidationError('You can only pay for a child whose account is linked to yours and approved.')
 
     gw = registry.get(gateway_key)
     is_super = getattr(user, 'role', '') == 'superadmin' or user.is_superuser
@@ -85,7 +96,8 @@ def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base
 
     order = ExamOrder.objects.create(
         user=user,
-        organization=getattr(user, 'organization', None),
+        beneficiary=beneficiary,
+        organization=getattr(beneficiary or user, 'organization', None),
         plan=plan,
         amount=plan.price,
         currency=plan.currency.upper(),
@@ -128,7 +140,7 @@ def start_checkout(*, user, plan: ExamPlan, gateway_key: str, request=None, base
 @transaction.atomic
 def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='', actor=None, request=None) -> ExamAccessGrant:
     """Idempotently mark an order PAID, mint its ExamAccessGrant (stacking active subscriptions), and issue a receipt."""
-    locked = ExamOrder.objects.select_for_update().select_related('plan', 'user', 'grant').get(pk=order.pk)
+    locked = ExamOrder.objects.select_for_update().select_related('plan', 'user', 'beneficiary', 'grant').get(pk=order.pk)
     if locked.grant_id and locked.status == ExamOrder.STATUS_PAID:
         _issue_receipt(locked)
         return locked.grant
@@ -138,6 +150,7 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
 
     now = timezone.now()
     plan = locked.plan
+    recipient = locked.recipient  # the child for a guardian's gift, else the payer
     plan_types = list(plan.exam_types or [])
     plan_subjects = list(plan.subjects or [])
 
@@ -146,13 +159,13 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
         # Serialise fulfilments per user: two renewals settling at once (two
         # orders, or a webhook racing a return-page refresh) must not both
         # read the same subscription end and lose one renewal's days.
-        type(locked.user).objects.select_for_update().filter(pk=locked.user_id).first()
+        type(recipient).objects.select_for_update().filter(pk=recipient.pk).first()
         # Stack renewal onto any currently active unlimited subscription with
         # the same scope (exam types AND subjects, order-insensitive).
         same_types = {str(t).upper() for t in plan_types}
         same_subjects = {str(s).strip().lower() for s in plan_subjects}
         active_subs = ExamAccessGrant.objects.filter(
-            user=locked.user,
+            user=recipient,
             attempts_allowed__isnull=True,
             revoked_at__isnull=True,
             expires_at__gt=now,
@@ -174,7 +187,7 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
     grant = locked.grant
     if grant is None:
         grant = ExamAccessGrant.objects.create(
-            user=locked.user,
+            user=recipient,
             source=ExamAccessGrant.SOURCE_PAYMENT,
             attempts_allowed=attempts_allowed,
             exam_types=plan_types,
@@ -210,6 +223,7 @@ def fulfill_paid_order(order: ExamOrder, *, transaction_id='', subscription_id='
             'amount': str(locked.amount),
             'currency': locked.currency,
             'grant_id': str(grant.pk),
+            'beneficiary_id': str(locked.beneficiary_id) if locked.beneficiary_id else None,
         },
         request=request,
     )
@@ -511,7 +525,7 @@ def verify_manual_order(order: ExamOrder, *, actor, request=None) -> ExamAccessG
         raise PermissionDenied('Only platform finance/admin staff can verify manual exam payments.')
     # Lock and re-read: a concurrent reject must not be resurrected into PAID.
     order = ExamOrder.objects.select_for_update().get(pk=order.pk)
-    if order.user_id == actor.pk and not actor.is_superuser:
+    if actor.pk in (order.user_id, order.beneficiary_id) and not actor.is_superuser:
         raise PermissionDenied('Separation of duties: another administrator must verify your own order.')
     if order.status not in _UNSETTLED_STATUSES:
         raise ValidationError('Only pending or awaiting-verification orders can be verified.')
@@ -584,8 +598,10 @@ def generate_receipt_pdf(order: ExamOrder) -> bytes:
     # Details table
     y = h - 55 * mm
     rows = [
-        ('Candidate', order.user.get_full_name() or order.user.email),
-        ('Email', order.user.email),
+        ('Candidate', order.recipient.get_full_name() or order.recipient.display_identifier),
+        ('Email', order.recipient.display_identifier),
+        *([('Paid By', f'{order.user.get_full_name() or order.user.email} ({order.user.email})')]
+          if order.beneficiary_id else []),
         ('Plan / Package', order.plan.name),
         ('Plan Type', order.plan.get_plan_kind_display()),
         ('Amount Paid', f'{order.currency} {order.amount:.2f}'),

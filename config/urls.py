@@ -23,6 +23,7 @@ from apps.accounts.permissions import (
     role_page,
 )
 from apps.accounts.session_views import SessionLogoutView, SessionTokenRefreshView
+from apps.accounts.family_views import family_page
 from apps.accounts.views import organizations_directory_view
 from apps.billing import views as billing_views
 from apps.core import contact_box, faq as faq_views, hero_views
@@ -82,6 +83,7 @@ urlpatterns = [
     path('curriculum/exam-practice/', exambank_views.national_exam_simulator_view, name='curriculum-exam-practice-alias'),
     path('exams/free/', exambank_views.free_exam_page, name='exam-free'),
     path('reports/', exambank_progress_page, name='reports'),
+    path('family/', family_page, name='family'),
     path('exams/progress/', exambank_progress_page, name='exam-progress'),
     path('exams/progress/report.pdf', exambank_views.student_report_pdf, name='exam-progress-pdf'),
     path('exams/progress/report.xlsx', exambank_views.student_report_pdf, {'fmt': 'xlsx'}, name='exam-progress-xlsx'),

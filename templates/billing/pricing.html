@@ -122,6 +122,25 @@
         <button type="button" @click="selectedPlan = null" class="text-muted hover:text-text text-xl leading-none">&times;</button>
       </div>
 
+      <template x-if="payForOptions.length">
+        <fieldset class="space-y-2" data-pay-for>
+          <legend class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Who is this for?" %}</legend>
+          <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition"
+                 :class="payFor === '' ? 'border-sky bg-surf2' : 'border-border hover:bg-surf2'">
+            <input type="radio" name="pm_pay_for" value="" x-model="payFor" />
+            <span class="text-sm font-bold text-text">{% trans "Myself" %}</span>
+          </label>
+          <template x-for="c in payForOptions" :key="c.id">
+            <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition"
+                   :class="payFor === c.id ? 'border-sky bg-surf2' : 'border-border hover:bg-surf2'">
+              <input type="radio" name="pm_pay_for" :value="c.id" x-model="payFor" />
+              <span class="text-sm font-bold text-text" x-text="c.name"></span>
+              <span class="text-xs text-muted2">{% trans "Access goes to your child's account" %}</span>
+            </label>
+          </template>
+        </fieldset>
+      </template>
+
       <template x-if="methodsForSelected.length">
         <div class="space-y-2">
           <p class="text-xs font-bold uppercase tracking-wider text-muted">{% trans "Choose Payment Method" %}</p>
@@ -159,8 +178,10 @@
   </div>
 </div>
 
+{{ pay_for_options|json_script:"pm-pay-for-options" }}
 <script>
 function pricingCatalog() {
+  const payForOptions = JSON.parse(document.getElementById('pm-pay-for-options').textContent || '[]');
   const initialCur = (new URLSearchParams(window.location.search).get('currency') || 'ALL').toUpperCase();
   const initialCode = (new URLSearchParams(window.location.search).get('code') || '').trim().toUpperCase();
   return {
@@ -170,6 +191,8 @@ function pricingCatalog() {
     kind: 'all',
     selectedPlan: null,
     chosenGateway: '',
+    payForOptions: payForOptions,
+    payFor: '{{ pay_for_default|escapejs }}',
     busy: false,
     checkoutError: '',
     voucherCode: initialCode,
@@ -225,7 +248,9 @@ function pricingCatalog() {
       try {
         const res = await Auth.apiFetch('/api/v1/billing/checkout/', {
           method: 'POST',
-          body: JSON.stringify({ plan_id: this.selectedPlan.id, gateway: this.chosenGateway }),
+          body: JSON.stringify(Object.assign(
+            { plan_id: this.selectedPlan.id, gateway: this.chosenGateway },
+            this.payFor ? { beneficiary_id: this.payFor } : {})),
         });
         const data = res ? await res.json().catch(() => ({})) : {};
         if (!res || !res.ok) {

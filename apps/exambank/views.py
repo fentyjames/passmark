@@ -1645,13 +1645,33 @@ def progress_api(request):
 
 @login_required
 def progress_page(request):
-    data = practice.progress(request.user)
+    from apps.accounts import guardians
+
+    # A parent/guardian reads a linked child's report (read-only); the child
+    # picker lists only APPROVED links. Anyone else only ever sees their own.
+    children = guardians.children_of(request.user) if guardians.is_guardian_role(request.user) else []
+    target = request.user
+    wanted = request.GET.get('student', '')
+    if wanted:
+        child_id = _uuid_or_none(wanted)
+        target = next((c for c in children if str(c.pk) == child_id), None)
+        if target is None:
+            raise Http404
+    elif children:
+        target = children[0]
+    viewing_child = target.pk != request.user.pk
+
+    data = practice.progress(target)
     for s in data['subjects']:
         trend = s['trend']
         s['spark'] = ' '.join(f'{round(i * 100 / max(len(trend) - 1, 1), 1)},{round(40 - p * 0.36, 1)}'
                               for i, p in enumerate(trend))
-    summary = reports.student_summary(request.user)
+    summary = reports.student_summary(target)
     return render(request, 'exams/progress.html', {
+        'children': children,
+        'target': target,
+        'viewing_child': viewing_child,
+        'target_name': reports.student_name(target),
         'p': data,
         'quiz_attempts': summary.get('quiz_attempts', []),
         'quiz_count': summary.get('quiz_count', 0),

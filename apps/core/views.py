@@ -135,6 +135,17 @@ def dashboard_view(request):
         'recent_quizzes': summary['quiz_attempts'][:6],
     }
 
+    from apps.accounts import guardians
+    from apps.accounts.models import GuardianLink
+
+    if guardians.is_guardian_role(user):
+        ctx['my_children_card'] = True
+        ctx['my_children'] = _dashboard_children(user, now)
+    ctx['guardian_requests'] = list(
+        GuardianLink.objects.filter(student=user, status=GuardianLink.STATUS_PENDING)
+        .select_related('guardian').order_by('-created_at')[:5]
+    )
+
     role = getattr(user, 'role', 'student')
     if user.is_superuser or role in ('admin', 'superadmin', 'auditor'):
         today = now.date()
@@ -184,6 +195,38 @@ def dashboard_view(request):
             for v in CodeVendor.objects.filter(users=user, is_active=True).order_by('name')[:4]
         ]
     return render(request, 'dashboard/index.html', ctx)
+
+
+def _dashboard_children(guardian, now):
+    """One read-only summary per approved child: activity, weakest subject, access."""
+    from django.db.models import Avg, Count, Max, Q
+
+    from apps.accounts import guardians
+    from apps.exambank.models import ExamAccessGrant, ExamPracticeAttempt
+
+    cards = []
+    for child in guardians.children_of(guardian):
+        attempts = ExamPracticeAttempt.objects.filter(student=child)
+        agg = attempts.aggregate(n=Count('id'), avg=Avg('percentage'), last=Max('submitted_at'))
+        weakest = (attempts.values('exam_type', 'subject').annotate(avg=Avg('percentage'))
+                   .order_by('avg').first())
+        grant = (ExamAccessGrant.objects
+                 .filter(user=child, revoked_at__isnull=True, starts_at__lte=now)
+                 .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+                 .order_by('-expires_at').first())
+        if grant is not None and grant.attempts_left is not None and grant.attempts_left <= 0:
+            grant = None
+        cards.append({
+            'id': str(child.pk),
+            'name': child.get_full_name() or child.display_identifier,
+            'papers': agg['n'] or 0,
+            'average': round(float(agg['avg']), 1) if agg['n'] else None,
+            'last_active': agg['last'],
+            'weakest': ({'label': f"{weakest['exam_type']} {weakest['subject']}",
+                         'avg': round(float(weakest['avg'] or 0), 1)} if weakest else None),
+            'grant': grant,
+        })
+    return cards
 
 
 def _dashboard_voucher_kpis(user, now):

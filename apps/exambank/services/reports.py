@@ -4,7 +4,9 @@ and the class view teachers and admins use.
 Who sees what (the only place that decides it):
 * a student sees their own papers;
 * superadmin / platform admin (admin with no organisation) see every student;
-* teachers and institution admins see students of their own organisation.
+* teachers and institution admins see students of their own organisation;
+* a parent/guardian sees, read-only, each child whose GuardianLink is
+  APPROVED (apps/accounts/guardians.py) -- never class reports or deletes.
 Anything else is out of scope and the views answer 404.
 
 Deleting results (students never can):
@@ -22,6 +24,7 @@ from django.db.models import Avg, Count, Max, Prefetch, Q, prefetch_related_obje
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.accounts import guardians
 from apps.accounts.permissions import is_platform_staff, organization_suspended
 
 from ..models import ExamAttemptItem, ExamPracticeAttempt
@@ -139,11 +142,15 @@ def attempts_in_scope(viewer):
     q = Q(student=viewer)
     if can_view_class_reports(viewer):
         q |= Q(student__organization_id=viewer.organization_id)
+    if guardians.is_guardian_role(viewer):
+        q |= Q(student_id__in=guardians.child_ids_of(viewer))
     return qs.filter(q)
 
 
 def can_view_student(viewer, student) -> bool:
     if student.pk == viewer.pk:
+        return True
+    if guardians.is_guardian_role(viewer) and guardians.is_guardian_of(viewer, student):
         return True
     if not can_view_class_reports(viewer):
         return False

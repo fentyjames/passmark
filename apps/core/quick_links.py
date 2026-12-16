@@ -24,8 +24,10 @@ QUICK_LINKS = {
         {'href': '/pricing/', 'icon': 'wallet', 'label': _('Plans & pricing'), 'roles': EVERYONE},
         {'href': '/billing/', 'icon': 'key', 'label': _('Subscriptions & redeem code'), 'roles': EVERYONE},
         {'href': '/notifications/', 'icon': 'bell', 'label': _('Notifications'), 'roles': EVERYONE},
+        {'href': '/family/', 'icon': 'users', 'label': _('Parents & guardians'), 'roles': ('student',)},
     ],
     'parent': [
+        {'href': '/family/', 'icon': 'users', 'label': _('My children'), 'roles': ('parent', 'guardian')},
         {'href': '/reports/', 'icon': 'chart', 'label': _('Performance & reports'), 'roles': ('parent', 'guardian')},
         {'href': '/pricing/', 'icon': 'wallet', 'label': _('Plans & pricing'), 'roles': ('parent', 'guardian')},
         {'href': '/billing/', 'icon': 'key', 'label': _('Subscriptions & codes'), 'roles': ('parent', 'guardian')},

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% if is_guardian %}{% trans "My children" %}{% else %}{% trans "Parents & guardians" %}{% endif %} — PassMark Online{% endblock %}
+
+{% block content %}
+<div class="al-page pt-2.5 sm:pt-3 pb-8 space-y-6">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        {% if is_guardian %}
+        <h1 class="al-page-head__title">{% trans "My children" %}</h1>
+        <p class="al-page-head__desc">{% trans "Link your child's PassMark account to follow their results and pay for their exam access. Your child approves each request from their own account." %}</p>
+        {% else %}
+        <h1 class="al-page-head__title">{% trans "Parents & guardians" %}</h1>
+        <p class="al-page-head__desc">{% trans "People you approve here can see your exam and quiz results. They cannot change anything, and you can remove them at any time." %}</p>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% if is_guardian %}
+  <section class="bg-surface border border-border rounded-2xl p-5" x-data="guardianLinkRequest()" aria-labelledby="fam-req">
+    <h2 id="fam-req" class="font-semibold text-base text-text">{% trans "Link a child" %}</h2>
+    <p class="text-xs text-muted mb-4">{% trans "Enter the email address or phone number your child signs in with." %}</p>
+    <form @submit.prevent="send()" class="space-y-3" novalidate>
+      <fieldset class="flex flex-wrap gap-4 text-sm">
+        <legend class="sr-only">{% trans "Find my child by" %}</legend>
+        <label class="flex items-center gap-2"><input type="radio" value="email" x-model="by" /> {% trans "Email" %}</label>
+        <label class="flex items-center gap-2"><input type="radio" value="phone" x-model="by" /> {% trans "Phone number" %}</label>
+      </fieldset>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="al-field">
+          <label for="fam-id" class="al-field__label" x-text="by === 'email' ? '{{ _("Child's email")|escapejs }}' : '{{ _("Child's phone number")|escapejs }}'"></label>
+          <input id="fam-id" class="al-field__control" x-model="identifier" required
+                 :type="by === 'email' ? 'email' : 'tel'" :autocomplete="by === 'email' ? 'email' : 'tel'"
+                 :aria-invalid="error ? 'true' : 'false'" aria-describedby="fam-msg" />
+        </div>
+        <div class="al-field">
+          <label for="fam-rel" class="al-field__label">{% trans "You are their" %}</label>
+          <select id="fam-rel" class="al-field__control" x-model="relationship">
+            <option value="parent">{% trans "Parent" %}</option>
+            <option value="guardian">{% trans "Guardian" %}</option>
+            <option value="relative">{% trans "Relative" %}</option>
+            <option value="sponsor">{% trans "Sponsor" %}</option>
+          </select>
+        </div>
+      </div>
+      <p id="fam-msg" x-show="message" x-cloak class="text-xs font-semibold" :class="error ? 'text-error' : 'text-green'"
+         x-text="message" role="status"></p>
+      <button type="submit" class="al-btn al-btn-primary" :disabled="busy || !identifier.trim()">
+        <span x-text="busy ? '{{ _("Sending…")|escapejs }}' : '{{ _("Send request")|escapejs }}'"></span>
+      </button>
+    </form>
+  </section>
+
+  <section class="bg-surface border border-border rounded-2xl p-5" x-data="guardianLinkActions()" aria-labelledby="fam-links">
+    <h2 id="fam-links" class="font-semibold text-base text-text mb-3">{% trans "Your requests and linked children" %}</h2>
+    {% if my_links %}
+    <ul class="divide-y divide-border">
+      {% for l in my_links %}
+      <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-text truncate">{{ l.name|default:"—" }}</p>
+          <p class="text-xs text-muted2">
+            <span class="font-bold {% if l.status == 'approved' %}text-green{% elif l.status == 'rejected' %}text-error{% else %}text-amber{% endif %}">{{ l.status_label }}</span>
+            · {{ l.created_at|date:"j M Y" }}
+            {% if l.status == 'pending' %}· {% trans "Waiting for your child to approve. If nothing happens, check the email or phone number." %}{% endif %}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {% if l.child_id %}
+          <a href="/reports/?student={{ l.child_id }}" class="al-btn al-btn-primary al-btn-sm">{% trans "View report" %}</a>
+          <a href="/pricing/?for={{ l.child_id }}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Buy access" %}</a>
+          {% endif %}
+          <button type="button" class="al-btn al-btn-ghost al-btn-sm" :disabled="busy"
+                  @click="unlink('{{ l.id }}', '{{ l.name|default:''|escapejs }}')">{% if l.status == 'approved' %}{% trans "Remove" %}{% else %}{% trans "Cancel request" %}{% endif %}</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted2">{% trans "No requests yet." %}</p>
+    {% endif %}
+  </section>
+  {% else %}
+
+  {% include "dashboard/_guardian_requests.html" %}
+
+  <section class="bg-surface border border-border rounded-2xl p-5" x-data="guardianLinkActions()" aria-labelledby="fam-mine">
+    <h2 id="fam-mine" class="font-semibold text-base text-text mb-3">{% trans "Who can see your results" %}</h2>
+    {% if my_guardians %}
+    <ul class="divide-y divide-border">
+      {% for g in my_guardians %}
+      <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-text truncate">{{ g.guardian.get_full_name|default:g.guardian.email }}</p>
+          <p class="text-xs text-muted2">{{ g.guardian.email }} · {{ g.relationship|capfirst }}{% if g.approved_at %} · {% blocktrans with dt=g.approved_at|date:"j M Y" %}approved {{ dt }}{% endblocktrans %}{% endif %}</p>
+        </div>
+        <button type="button" class="al-btn al-btn-ghost al-btn-sm" :disabled="busy"
+                @click="unlink('{{ g.pk }}', '{{ g.guardian.get_full_name|default:g.guardian.email|escapejs }}')">{% trans "Remove" %}</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted2">{% trans "Nobody can see your results. When a parent or guardian asks, their request appears here for you to approve." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+
+{% include "accounts/_guardian_link_js.html" %}
+{% if is_guardian %}
+<script>
+function guardianLinkRequest() {
+  return {
+    by: 'email', identifier: '', relationship: 'parent',
+    busy: false, message: '', error: false,
+    async send() {
+      const value = this.identifier.trim();
+      if (!value || this.busy) return;
+      this.busy = true; this.message = ''; this.error = false;
+      const body = { relationship: this.relationship };
+      body[this.by === 'email' ? 'student_email' : 'student_phone'] = value;
+      try {
+        const res = await Auth.apiFetch('/api/v1/guardian-links/', { method: 'POST', body: JSON.stringify(body) });
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok) {
+          this.message = gettext('Request sent. If that account belongs to a student, they will be asked to approve it.');
+          this.identifier = '';
+          setTimeout(() => window.location.reload(), 1500);
+        } else {
+          this.error = true;
+          this.message = data.detail || gettext('Could not send the request.');
+        }
+      } catch {
+        this.error = true;
+        this.message = gettext('Network error. Please try again.');
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endif %}
+{% endblock %}

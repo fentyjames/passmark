@@ -36,6 +36,9 @@
   </section>
   {% endif %}
 
+  {% include "dashboard/_guardian_requests.html" %}
+  {% include "dashboard/_my_children.html" %}
+
   {% if admin_kpis %}
   <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="dash-admin-h">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -227,6 +230,7 @@
   </section>
   {% endif %}
 
+  {% if not my_children_card %}
   <!-- Candidate Performance & Entitlements -->
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
     <div class="bg-surface border border-border rounded-2xl p-4">
@@ -341,6 +345,7 @@
       {% endif %}
     </section>
   </div>
+  {% endif %}
 
   {% trans "Quick shortcuts" as ql_title %}{% quick_links "student" as links %}
   {% include "partials/quick_links.html" with ql_id="dash-links-h" %}
