@@ -21,13 +21,34 @@ daphne. That starts Docker Desktop if needed, waits for it (up to about 2½ minu
 then starts each service and waits (up to `-ClamavWaitSeconds`, default 600) for ClamAV
 to load its definitions, so uploads are scanned from the first request. A service that
 can't start only prints a warning, and the app still starts (uploads are refused, not
-let through, until ClamAV answers: scanning fails closed). If port 8001 is held by an
-older PassMark `runserver` or daphne, the script stops it first; anything else on the
-port stops the script. Skip the services with:
+let through, until ClamAV answers: scanning fails closed). If its port is held by an
+older PassMark `runserver` or daphne **from this folder**, the script stops it first;
+anything else on the port (another project's server included) stops the script. Skip
+the services, e.g. when another project's ClamAV already answers on `127.0.0.1:3310`:
 
 ```powershell
 .\deploy\serve-lan-https.ps1 -NoServices
 ```
+
+### Ports: PassMark keeps to its own
+
+PassMark serves HTTPS on **its own port, 8447 by default** (`-Port` to change it).
+On a PC shared with another server (the old afrilumen one owns 80, 443 and 8001,
+and Jitsi 8443), those ports are reserved: the script refuses them even when they
+happen to be free, so the other server always gets them whichever starts first.
+
+```powershell
+.\deploy\serve-lan-https.ps1 -Hardened -NoServices      # https://<this-pc>:8447/
+.\deploy\serve-lan-https.ps1 -Hardened -Port 8450       # another free port
+```
+
+`-Hardened` uses `config.settings.lan_https`: DEBUG off, every cookie Secure, LAN
+hosts only, and plain `http://` on the port answered with a 308 redirect to
+`https://`. It needs a real `SECRET_KEY` (50+ random characters) in `.env`.
+
+Serving 443/80 and the `passmark.internal` network name is opt-in with
+`-StandardPorts` (docs/lan_network.md); without it PassMark never touches 443, 80
+or the name server, and never stops another project's processes.
 
 The same command works by hand:
 
@@ -44,15 +65,23 @@ read from `scanning.effective_backend()` (the Security-settings switch wins over
 ### Start at sign-in (always HTTPS + ClamAV)
 
 ```powershell
-.\deploy\install-autostart.ps1              # register the task and start it now
-.\deploy\install-autostart.ps1 -Hardened    # same, with config.settings.lan_https (HTTPS-only, Secure cookies)
+.\deploy\install-autostart.ps1 -Hardened -DryRun   # show what would be installed, change nothing
+.\deploy\install-autostart.ps1 -Hardened           # register the task and start it now
+.\deploy\install-autostart.ps1 -Hardened -Port 8450
 .\deploy\install-autostart.ps1 -Uninstall
 ```
 
 This registers the scheduled task **PassMark HTTPS server**: at sign-in of the current
-user (Docker Desktop is per user, so not at boot) it runs `serve-lan-https.ps1 -LogFile
-logs\serve-lan-https.log` hidden, and restarts it every minute if daphne exits. The log
-rotates at 10 MB.
+user (Docker Desktop is per user, so not at boot) it runs `serve-lan-https.ps1 -Port
+<port> -LogFile logs\serve-lan-https.log` hidden, and restarts it every minute if daphne
+exits. The log rotates at 10 MB.
+
+- **Port:** 8447 unless `-Port` is given; the other server's ports are refused.
+- **Services:** if a ClamAV already answers on port 3310 when you install, the task
+  runs with `-NoServices` and uses it. Force either way with `-NoServices` /
+  `-WithServices`.
+- **Network name:** the **PassMark network name** task is only added with
+  `-StandardPorts`, and never while another program holds ports 443 and 80.
 
 ## 2. Start/Stop buttons in Security settings
 
