@@ -321,3 +321,75 @@ def test_linked_sittings_hidden_from_session_list(biology_full_exam, solo_studen
     r = _client(solo_student).get(f'{API}sessions/')
     assert r.status_code == 200
     assert str(s1.pk) not in [row['id'] for row in r.json()['results']]
+
+
+# ── races: a check made before the attempt lock is checked again under it ─
+
+def _paper2_opens_after_check(monkeypatch, student, fe, attempt):
+    """Make another tab's "next" commit paper 2 just after the caller's
+    next_step check (before _finish takes the lock)."""
+    real, opened = full_exams.next_step, []
+
+    def step_then_open(a):
+        step = real(a)
+        if not opened:
+            paper = fe.papers.get(position=2).paper
+            opened.append(sessions.start_linked(student, paper, attempt=_refresh(attempt), position=2,
+                                                kind=ExamSession.KIND_WRITTEN))
+        return step
+    monkeypatch.setattr(full_exams, 'next_step', step_then_open)
+    return opened
+
+
+def test_stop_racing_next_keeps_the_new_paper_open(biology_full_exam, solo_student, commit, monkeypatch):
+    _g, attempt, _s1 = _paper1_done(solo_student, biology_full_exam, commit)
+    opened = _paper2_opens_after_check(monkeypatch, solo_student, biology_full_exam, attempt)
+    with pytest.raises(full_exams.FullExamError) as exc:
+        full_exams.stop(solo_student, attempt)
+    assert exc.value.code == 'previous_paper_active' and exc.value.status == 409
+    s2 = ExamSession.objects.get(pk=opened[0].pk)
+    assert s2.status == ExamSession.STATUS_ACTIVE
+    assert _refresh(attempt).status == FullExamAttempt.STATUS_IN_PROGRESS
+    assert not AuditLog.objects.filter(action='FULL_EXAM_STOP').exists()
+
+
+def test_sweep_racing_next_keeps_the_new_paper_open(biology_full_exam, solo_student, commit, clock,
+                                                    monkeypatch):
+    _g, attempt, _s1 = _paper1_done(solo_student, biology_full_exam, commit)
+    clock.now = attempt.window_ends_at + timedelta(seconds=1)
+    opened = _paper2_opens_after_check(monkeypatch, solo_student, biology_full_exam, attempt)
+    assert full_exams.expire_windows() == 0
+    assert ExamSession.objects.get(pk=opened[0].pk).status == ExamSession.STATUS_ACTIVE
+    assert _refresh(attempt).status == FullExamAttempt.STATUS_IN_PROGRESS
+
+
+def test_refund_between_check_and_lock_still_blocks_next(biology_full_exam, solo_student, commit, monkeypatch):
+    g, attempt, _s1 = _paper1_done(solo_student, biology_full_exam, commit)
+    real = full_exams._settle
+
+    def settle_then_refund(a):
+        step = real(a)
+        ExamAccessGrant.objects.filter(pk=g.pk).update(revoked_at=timezone.now())
+        return step
+    monkeypatch.setattr(full_exams, '_settle', settle_then_refund)
+    with pytest.raises(full_exams.FullExamError) as exc:
+        full_exams.start_next(solo_student, attempt)
+    assert exc.value.code == 'grant_revoked' and exc.value.status == 403
+    attempt = _refresh(attempt)
+    assert attempt.status == FullExamAttempt.STATUS_FINAL and attempt.skipped_positions == [2, 3]
+    assert attempt.sittings.count() == 1
+
+
+def test_stop_after_another_request_ended_it_writes_no_audit(biology_full_exam, solo_student, commit,
+                                                             monkeypatch):
+    _g, attempt, _s1 = _paper1_done(solo_student, biology_full_exam, commit)
+    real = full_exams.next_step
+
+    def step_then_closed_elsewhere(a):
+        step = real(a)
+        full_exams._finish(_refresh(attempt), 'stop')
+        return step
+    monkeypatch.setattr(full_exams, 'next_step', step_then_closed_elsewhere)
+    done = full_exams.stop(solo_student, attempt)
+    assert done.status == FullExamAttempt.STATUS_FINAL
+    assert not AuditLog.objects.filter(action='FULL_EXAM_STOP').exists()
