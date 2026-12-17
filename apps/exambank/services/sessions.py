@@ -532,6 +532,21 @@ def is_session_enrolled_or_paid(s: ExamSession) -> bool:
     return False
 
 
+def _attach_paper_ids(s: ExamSession, out_items: List[Dict]) -> None:
+    """Closed sittings only: the original paper each question came from, when
+    the candidate may view it (services/paper_viewer.py; rights confirmed)."""
+    from .paper_viewer import viewable_ids
+    qid_by_key = {it['key']: it.get('question_id') for it in s.items or [] if it.get('question_id')}
+    if not qid_by_key:
+        return
+    paper_by_q = {str(q): str(p) for q, p in ExamQuestion.objects.filter(pk__in=set(qid_by_key.values()))
+                  .exclude(paper__isnull=True).values_list('pk', 'paper_id')}
+    allowed = viewable_ids(s.user, paper_by_q.values())
+    for d in out_items:
+        pid = paper_by_q.get(str(qid_by_key.get(d['key'])))
+        d['paper_id'] = pid if pid in allowed else None
+
+
 def state(s: ExamSession, now=None) -> Dict:
     from apps.core import runtime_config
     now = now or _now()
@@ -544,12 +559,14 @@ def state(s: ExamSession, now=None) -> Dict:
         d = {'key': it['key'], 'position': pos + 1, 'question': it['question'], 'options': it['options'],
              'topic': it.get('topic', ''), 'origin': it.get('origin', ''), 'diagram': it.get('diagram', ''),
              'instructions': it.get('instructions', ''), 'year': it.get('year'),
-             'source_label': it.get('source_label', ''), 'number': it.get('number')}
+             'source_label': it.get('source_label', ''), 'number': it.get('number'), 'paper_id': None}
         if closed or (practice and chosen is not None):
             d.update(correct_index=it['correct_index'], explanation=it.get('explanation', ''),
                      answer_basis=_basis(it), answer_verified=it.get('answer_status') == ExamQuestion.ANSWER_VERIFIED,
                      is_correct=chosen is not None and chosen == it['correct_index'])
         out_items.append(d)
+    if closed and s.user_id and out_items:
+        _attach_paper_ids(s, out_items)
     if s.user_id and out_items:
         from .review import bookmarked_keys
         marked = set(bookmarked_keys(s.user, [d['key'] for d in out_items]))
@@ -588,6 +605,7 @@ def state(s: ExamSession, now=None) -> Dict:
         'candidate_name': cand_name, 'candidate_contact': cand_contact, 'candidate_kind': cand_kind,
         'is_free': is_free, 'can_download_pdf': can_pdf,
         'items': out_items, 'result': None,
+        'years': sorted({it['year'] for it in out_items if isinstance(it.get('year'), int)}),
     }
     if closed:
         rec_list = []
