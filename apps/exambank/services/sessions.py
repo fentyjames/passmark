@@ -628,6 +628,8 @@ def state(s: ExamSession, now=None) -> Dict:
                          'candidate_name': cand_name, 'candidate_contact': cand_contact,
                          'candidate_kind': cand_kind, 'is_free': is_free, 'can_download_pdf': can_pdf,
                          'recommendations': rec_list, 'improvement_summary': rec_summary}
+        from .retake import offer as retake_offer
+        out['result']['retake'] = retake_offer(s)
     return out
 
 

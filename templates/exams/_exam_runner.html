@@ -136,6 +136,16 @@
           <p class="text-sm xh-muted mt-1" x-text="T.scoreLine(st.result.correct, st.result.total)"></p>
           <p class="text-sm mt-2" style="color:var(--t-error);font-weight:600" x-show="st.result.submit_reason === 'time_up'" x-cloak>{% trans "Time ran out — the paper was submitted automatically." %}</p>
           <p class="xh-badge mt-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</p>
+          <!-- Retake after a fail (F9) when a subscription / code still covers it (services/retake.py) -->
+          <template x-if="st.result.retake">
+            <div class="my-4 p-3.5 rounded-xl text-start flex flex-wrap items-center justify-between gap-3" style="background:var(--t-warning-bg);border:1px solid var(--t-border2)" data-retake>
+              <div>
+                <p class="text-sm font-bold" style="color:var(--t-text)">{% trans "Not a pass this time — try again with new questions." %}</p>
+                <p class="text-xs mt-0.5" style="color:var(--t-muted2)" x-text="retakeNote()"></p>
+              </div>
+              <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="busy" @click="retake($event.currentTarget)">{% trans "Retake exam" %}</button>
+            </div>
+          </template>
           <div class="xh-stat" style="text-align:start">
             <div><span>{% trans "Correct" %}</span><b x-text="st.result.correct" style="color:var(--t-success)"></b></div>
             <div><span>{% trans "Incorrect" %}</span><b x-text="Math.max(0, st.result.answered - st.result.correct)" style="color:var(--t-error)"></b></div>
