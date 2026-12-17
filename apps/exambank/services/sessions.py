@@ -813,6 +813,28 @@ def _write_attempt(s: ExamSession, items_scored, time_used, timed_out) -> ExamPr
 
 
 def submit(s: ExamSession, reason: str = ExamSession.REASON_CANDIDATE, request=None) -> Tuple[ExamSession, bool]:
+    """Close the sitting (_submit_sitting). A sitting of a full exam then
+    tells its attempt, on commit (full_exams.on_paper_submitted), so the
+    attempt ends when no paper can follow."""
+    s, created = _submit_sitting(s, reason, request=request)
+    if created and s.full_exam_attempt_id:
+        sid = s.pk
+        transaction.on_commit(lambda: _full_exam_paper_closed(sid))
+    return s, created
+
+
+def _full_exam_paper_closed(session_id) -> None:
+    try:
+        from . import full_exams
+        s = ExamSession.objects.filter(pk=session_id).first()
+        if s is not None:
+            full_exams.on_paper_submitted(s)
+    except Exception:   # the sitting is saved; the window sweep and the attempt page settle it later
+        logger.exception('Full exam hook failed for session %s', session_id)
+
+
+def _submit_sitting(s: ExamSession, reason: str = ExamSession.REASON_CANDIDATE,
+                    request=None) -> Tuple[ExamSession, bool]:
     """Close and score the sitting. Idempotent: a closed sitting is returned
     unchanged with created=False. A candidate must have answered at least
     practice.MIN_ANSWERED_FRACTION ('too_few_answers'); time-up has no minimum."""

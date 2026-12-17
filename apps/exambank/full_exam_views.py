@@ -23,7 +23,7 @@ from utils.pagination import StandardPagination
 from utils.throttling import FullExamStartThrottle, WrittenPhotoThrottle
 
 from .access_views import ADMIN_PERMS
-from .models import ExamPaper, ExamSession, FullExam, FullExamPaper, WrittenAnswer
+from .models import ExamPaper, ExamSession, FullExam, FullExamAttempt, FullExamPaper, WrittenAnswer
 from .services import exam_admin, full_exams, written
 from .services import sessions as exam_sessions
 
@@ -225,7 +225,14 @@ def _candidate_texts():
             'not_found': _('That exam was not found.'),
             'full_exam_needs_access': _('Full exams need an access code, a paid plan or your school\'s exam '
                                         'access. They are not part of the free trial.'),
-            'exam_in_progress': _('Finish or submit the exam you have open before you start another.')}
+            'exam_in_progress': _('Finish or submit the exam you have open before you start another.'),
+            'attempt_closed': _('This exam attempt has ended.'),
+            'previous_paper_active': _('Submit the paper you are sitting before you go on.'),
+            'no_more_papers': _('You have sat every paper of this exam.'),
+            'window_closed': _('The time allowed for this exam has passed. Papers not started are '
+                               'marked "Not taken".'),
+            'grant_revoked': _('The access used for this exam was withdrawn (for example after a refund), so '
+                               'no more papers can be started.')}
 
 
 def _candidate_error(code, http, extra=None):
@@ -266,6 +273,82 @@ def full_exam_start(request, full_exam_id):
     body = {'attempt': full_exams.attempt_summary(attempt),
             'session': exam_sessions.state(session) if session is not None else None, 'resumed': resumed}
     return Response(body, status=status.HTTP_200_OK if resumed else status.HTTP_201_CREATED)
+
+
+# ── Candidates: an attempt's page, next paper, stop ─────────────────────
+
+def _own_attempt(request, attempt_id):
+    """The caller's own attempt, else FullExamError not_found (404)."""
+    attempt = (FullExamAttempt.objects.select_related('grant', 'full_exam')
+               .filter(pk=attempt_id, user=request.user).first())
+    if attempt is None:
+        raise full_exams.FullExamError('not_found', 404)
+    return attempt
+
+
+def _attempt_body(attempt):
+    sittings = {}
+    for s in attempt.sittings.order_by('position', 'started_at'):
+        sittings[s.position] = s   # the latest per position
+    papers = []
+    for fp in attempt.full_exam.papers.select_related('paper').order_by('position'):
+        s = sittings.get(fp.position)
+        papers.append({'position': fp.position, 'role': fp.role, 'paper_label': fp.paper.paper_label,
+                       'title': fp.paper.title, 'minutes': full_exams.paper_minutes(attempt.full_exam, fp),
+                       'not_taken': fp.position in (attempt.skipped_positions or []),
+                       'session': None if s is None else {
+                           'id': str(s.pk), 'kind': s.kind, 'status': s.status, 'started_at': s.started_at,
+                           'submitted_at': s.submitted_at, 'deadline_at': s.deadline_at,
+                           'total': s.total, 'answered': s.answered, 'correct': s.correct,
+                           'percentage': None if s.kind == ExamSession.KIND_WRITTEN else f'{s.percentage}',
+                       }})
+    return {'attempt': full_exams.attempt_summary(attempt), 'full_exam': {
+        'id': str(attempt.full_exam_id), 'title': attempt.full_exam.title, 'subject': attempt.full_exam.subject,
+        'exam_type': attempt.full_exam.exam_type, 'year': attempt.full_exam.year},
+        'papers': papers, 'next': full_exams.next_step(attempt)}
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def full_exam_attempt_detail(request, attempt_id):
+    """The candidate's attempt: papers with their sittings, "Not taken"
+    papers, and what they can do next. Ends the attempt lazily when its
+    window has passed or its grant was revoked."""
+    try:
+        attempt = _own_attempt(request, attempt_id)
+        full_exams._settle(attempt)
+    except full_exams.FullExamError as exc:
+        return _candidate_error(exc.code, exc.status, exc.extra)
+    resp = Response(_attempt_body(attempt))
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([FullExamStartThrottle])
+def full_exam_attempt_next(request, attempt_id):
+    """Open the next paper (never charged again). 201 + the new sitting."""
+    try:
+        attempt = _own_attempt(request, attempt_id)
+        s = full_exams.start_next(request.user, attempt, request=request)
+    except full_exams.FullExamError as exc:
+        return _candidate_error(exc.code, exc.status, exc.extra)
+    except exam_sessions.SessionError as exc:
+        return _candidate_error(exc.code, exc.http)
+    return Response({'attempt': full_exams.attempt_summary(attempt), 'session': exam_sessions.state(s)},
+                    status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def full_exam_attempt_stop(request, attempt_id):
+    """Stop here: papers not yet started are marked "Not taken"."""
+    try:
+        attempt = full_exams.stop(request.user, _own_attempt(request, attempt_id), request=request)
+    except full_exams.FullExamError as exc:
+        return _candidate_error(exc.code, exc.status, exc.extra)
+    return Response(_attempt_body(attempt))
 
 
 # ── Candidates: written sittings (services/written.py) ──────────────────

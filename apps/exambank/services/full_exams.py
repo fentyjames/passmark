@@ -4,6 +4,7 @@ code): assembly, publish checklist and marks maths.
 Problem codes are stable machine strings (``paper_has_no_questions:2``);
 ``problem_message`` turns one into text for the admin screen.
 """
+import logging
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
@@ -15,8 +16,11 @@ from django.utils.translation import gettext_noop as _noop
 
 from apps.accounts.audit_chain import record_admin_action
 
-from ..models import EXAM_TYPES, ExamPaper, ExamQuestion, ExamSession, FullExam, FullExamAttempt, FullExamPaper
+from ..models import (EXAM_TYPES, ExamPaper, ExamQuestion, ExamSession, FullExam, FullExamAttempt, FullExamPaper,
+                      WrittenAnswer)
 from . import durations, entitlements, section_rules, sessions
+
+logger = logging.getLogger(__name__)
 
 ZERO = Decimal('0')
 
@@ -234,7 +238,12 @@ def start(user, fe: FullExam, request=None):
         raise FullExamError('tier_not_for_level', 403)
     running = _running_attempt(user, fe)
     if running is not None:
-        return running, _latest_sitting(running), True
+        reason = _settle(running)['reason']
+        if reason == 'grant_revoked':
+            raise FullExamError('grant_revoked', 403)
+        if reason not in _ENDED:
+            return running, _latest_sitting(running), True
+        # The old attempt is over (window passed / nothing left): a fresh start, charged again.
     first = fe.papers.select_related('paper').order_by('position').first()
     if first is None or first.role != ExamPaper.ROLE_OBJECTIVE:
         raise FullExamError('not_found', 404)
@@ -282,7 +291,9 @@ def start(user, fe: FullExam, request=None):
 def attempt_summary(attempt) -> dict:
     return {'id': str(attempt.pk), 'full_exam_id': str(attempt.full_exam_id), 'status': attempt.status,
             'current_position': attempt.current_position, 'started_at': attempt.started_at,
-            'window_ends_at': attempt.window_ends_at, 'entitlement_source': attempt.entitlement_source}
+            'window_ends_at': attempt.window_ends_at, 'entitlement_source': attempt.entitlement_source,
+            'finished_at': attempt.finished_at, 'skipped_positions': list(attempt.skipped_positions or []),
+            'papers_taken': attempt.papers_taken}
 
 
 def catalog(user) -> list:
@@ -311,3 +322,176 @@ def catalog(user) -> list:
                     'total_marks': f'{total:.2f}', 'total_minutes': minutes,
                     'attempt': attempt_summary(attempt) if attempt is not None else None})
     return out
+
+
+# ── Candidates: next paper, stop, window (spec §7 steps 3, 4 and 6) ─────
+
+# next_step reasons that end the attempt when acted on (no paper can follow).
+_ENDED = ('grant_revoked', 'window_closed', 'no_more_papers')
+_REFUSAL_STATUS = {'attempt_closed': 409, 'previous_paper_active': 409, 'no_more_papers': 409,
+                   'window_closed': 403, 'grant_revoked': 403}
+
+
+def _grant_revoked(attempt) -> bool:
+    return bool(attempt.grant_id and attempt.grant is not None and attempt.grant.revoked_at)
+
+
+def _next_paper(attempt):
+    """The paper after the furthest one started, or None."""
+    started = attempt.sittings.order_by('-position').values_list('position', flat=True).first() or 0
+    return (attempt.full_exam.papers.select_related('paper').filter(position__gt=started)
+            .order_by('position').first())
+
+
+def _active_sitting(attempt):
+    """The attempt's running sitting (lazily closed when past deadline + grace)."""
+    s = attempt.sittings.filter(status=ExamSession.STATUS_ACTIVE).order_by('-position').first()
+    if s is None:
+        return None
+    s = sessions.expire_if_due(s)
+    return s if s.status == ExamSession.STATUS_ACTIVE else None
+
+
+def next_step(attempt) -> dict:
+    """What the candidate can do next: {'position', 'role', 'can_continue', 'reason'}.
+
+    reason: '' (may continue), 'attempt_closed', 'grant_revoked' (refunded),
+    'previous_paper_active', 'no_more_papers' or 'window_closed'. A paper
+    started before the window ended may still be finished."""
+    if attempt.status != FullExamAttempt.STATUS_IN_PROGRESS:
+        return {'position': None, 'role': '', 'can_continue': False, 'reason': 'attempt_closed'}
+    nxt = _next_paper(attempt)
+    pos, role = (nxt.position, nxt.role) if nxt is not None else (None, '')
+    if _grant_revoked(attempt):
+        reason = 'grant_revoked'
+    elif _active_sitting(attempt) is not None:
+        reason = 'previous_paper_active'
+    elif nxt is None:
+        reason = 'no_more_papers'
+    elif sessions._now() >= attempt.window_ends_at:
+        reason = 'window_closed'
+    else:
+        reason = ''
+    return {'position': pos, 'role': role, 'can_continue': not reason, 'reason': reason}
+
+
+def compute_result(attempt) -> FullExamAttempt:
+    """Combined marks, percentage and grade of a finished attempt.
+
+    Placeholder until Task 10 fills it: only saves and returns the attempt."""
+    attempt.save()
+    return attempt
+
+
+def _finish(attempt) -> FullExamAttempt:
+    """End the attempt: any open paper is submitted (time-up), papers never
+    started become "Not taken", status -> awaiting_marking when written work
+    was selected for marking, else final. Idempotent."""
+    with transaction.atomic():
+        a = FullExamAttempt.objects.select_for_update().select_related('full_exam').get(pk=attempt.pk)
+        if a.status != FullExamAttempt.STATUS_IN_PROGRESS:
+            return a
+        for s in a.sittings.filter(status=ExamSession.STATUS_ACTIVE):
+            sessions.submit(s, ExamSession.REASON_TIME_UP)
+        started = set(a.sittings.values_list('position', flat=True))
+        positions = a.full_exam.papers.order_by('position').values_list('position', flat=True)
+        a.skipped_positions = [p for p in positions if p not in started]
+        a.papers_taken = a.sittings.filter(status=ExamSession.STATUS_SUBMITTED).values('position').distinct().count()
+        a.finished_at = sessions._now()
+        has_written = WrittenAnswer.objects.filter(session__full_exam_attempt=a, selected=True).exists()
+        a.status = FullExamAttempt.STATUS_AWAITING if has_written else FullExamAttempt.STATUS_FINAL
+        a.save(update_fields=['skipped_positions', 'papers_taken', 'finished_at', 'status'])
+        a = compute_result(a)
+    return a
+
+
+def _settle(attempt) -> dict:
+    """next_step, and end the attempt when no paper can follow (refund,
+    window passed, every paper sat). Returns the step."""
+    step = next_step(attempt)
+    if step['reason'] in _ENDED:
+        done = _finish(attempt)
+        for f in ('status', 'skipped_positions', 'papers_taken', 'finished_at'):
+            setattr(attempt, f, getattr(done, f))
+    return step
+
+
+def _owned(user, attempt):
+    if not _signed_in(user) or attempt.user_id != user.pk:
+        raise FullExamError('not_found', 404)
+
+
+def start_next(user, attempt, request=None) -> ExamSession:
+    """Open the next paper of a running attempt. Never charged: paper 1 paid
+    for the whole exam, so an expired or used-up grant does not block (a
+    revoked one does, and ends the attempt)."""
+    _owned(user, attempt)
+    step = _settle(attempt)
+    if step['reason']:
+        raise FullExamError(step['reason'], _REFUSAL_STATUS.get(step['reason'], 409))
+    other = sessions.active_exam_for(user)
+    if other is not None:
+        raise FullExamError('exam_in_progress', 409, session_id=str(other.pk))
+    kind = ExamSession.KIND_PAPER if step['role'] == ExamPaper.ROLE_OBJECTIVE else ExamSession.KIND_WRITTEN
+    try:
+        with transaction.atomic():
+            a = FullExamAttempt.objects.select_for_update().get(pk=attempt.pk)
+            if (a.status != FullExamAttempt.STATUS_IN_PROGRESS
+                    or a.sittings.filter(position__gte=step['position']).exists()):
+                raise FullExamError('previous_paper_active', 409)   # lost a race with another "next"
+            fp = a.full_exam.papers.select_related('paper').get(position=step['position'])
+            s = sessions.start_linked(user, fp.paper, attempt=a, position=fp.position, kind=kind,
+                                      request=request)
+            a.current_position = fp.position
+            a.save(update_fields=['current_position'])
+    except IntegrityError:
+        other = sessions.active_exam_for(user)
+        if other is not None:
+            raise FullExamError('exam_in_progress', 409, session_id=str(other.pk))
+        raise
+    attempt.current_position = s.position
+    return s
+
+
+def stop(user, attempt, request=None) -> FullExamAttempt:
+    """Stop here: papers not yet started become "Not taken"."""
+    _owned(user, attempt)
+    step = _settle(attempt)
+    if step['reason'] in ('attempt_closed', 'previous_paper_active'):
+        raise FullExamError(step['reason'], 409)
+    if attempt.status != FullExamAttempt.STATUS_IN_PROGRESS:
+        return attempt   # ended just now by _settle (window / refund / all sat)
+    done = _finish(attempt)
+    record_admin_action(user, 'FULL_EXAM_STOP', done._meta.db_table, str(done.pk),
+                        before={'status': FullExamAttempt.STATUS_IN_PROGRESS},
+                        after={'status': done.status, 'skipped_positions': done.skipped_positions},
+                        request=request)
+    return done
+
+
+def on_paper_submitted(session) -> None:
+    """After a linked sitting closes (sessions.submit, on commit): end the
+    attempt when no paper can follow."""
+    if not session.full_exam_attempt_id:
+        return
+    attempt = (FullExamAttempt.objects.select_related('grant', 'full_exam')
+               .filter(pk=session.full_exam_attempt_id).first())
+    if attempt is None or attempt.status != FullExamAttempt.STATUS_IN_PROGRESS:
+        return
+    _settle(attempt)
+
+
+def expire_windows(now=None) -> int:
+    """Beat sweep: end running attempts whose window has passed (a paper
+    still running waits for its own deadline). -> attempts ended."""
+    now = now or sessions._now()
+    ended = 0
+    for attempt in (FullExamAttempt.objects.select_related('grant', 'full_exam')
+                    .filter(status=FullExamAttempt.STATUS_IN_PROGRESS, window_ends_at__lte=now)
+                    .order_by('window_ends_at')[:500]):
+        try:
+            if _settle(attempt)['reason'] in _ENDED:
+                ended += 1
+        except Exception:
+            logger.exception('Could not close full exam attempt %s', attempt.pk)
+    return ended

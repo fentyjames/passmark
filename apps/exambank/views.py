@@ -1573,7 +1573,9 @@ def sessions_api(request):
             return Response({'results': []})
         return _err('visitor_not_verified', status.HTTP_403_FORBIDDEN)
     if request.method == 'GET':
-        rows = exam_sessions.owned_qs(user, visitor).filter(status=ExamSession.STATUS_ACTIVE)[:20]
+        # Sittings of a full exam are reached through the attempt's own page.
+        rows = exam_sessions.owned_qs(user, visitor).filter(status=ExamSession.STATUS_ACTIVE,
+                                                            full_exam_attempt__isnull=True)[:20]
         out = []
         for s in rows:
             s = exam_sessions.expire_if_due(s, request=request)

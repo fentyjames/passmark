@@ -65,5 +65,11 @@ urlpatterns = [
     path('full-exams/catalog/', full_exam_views.full_exam_catalog, name='exambank-full-exam-catalog'),
     path('full-exams/<uuid:full_exam_id>/start/', full_exam_views.full_exam_start,
          name='exambank-full-exam-start'),
+    path('full-exam-attempts/<uuid:attempt_id>/', full_exam_views.full_exam_attempt_detail,
+         name='exambank-full-exam-attempt'),
+    path('full-exam-attempts/<uuid:attempt_id>/next/', full_exam_views.full_exam_attempt_next,
+         name='exambank-full-exam-attempt-next'),
+    path('full-exam-attempts/<uuid:attempt_id>/stop/', full_exam_views.full_exam_attempt_stop,
+         name='exambank-full-exam-attempt-stop'),
     path('', include(router.urls)),
 ]

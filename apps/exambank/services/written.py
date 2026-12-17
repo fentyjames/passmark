@@ -416,4 +416,4 @@ def _queue_marking(session_id: str) -> None:
 def submit_written(s: ExamSession, reason: str, request=None) -> ExamSession:
     """Close a written sitting (see the module docstring). A candidate needs at
     least one non-empty answer ('too_few_answers'); time-up has no minimum."""
-    return _submit(s, reason, request=request)[0]
+    return _sessions().submit(s, reason, request=request)[0]   # dispatches back to _submit, then the full-exam hook

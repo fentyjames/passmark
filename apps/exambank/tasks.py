@@ -105,3 +105,12 @@ def mark_written_session_task(session_id):
     queued on commit by services/written.submit_written."""
     from .services.written_marking import mark_session
     mark_session(session_id)
+
+
+@shared_task(ignore_result=True)
+def sweep_full_exams_task():
+    """Beat (every 15 minutes): end full exam attempts whose window has
+    passed (services/full_exams.expire_windows; the attempt page and the
+    candidate's next start also do this lazily)."""
+    from .services.full_exams import expire_windows
+    return expire_windows()

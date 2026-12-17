@@ -42,7 +42,7 @@ def offer(s: ExamSession) -> Optional[Dict]:
     """{'attempts_left': int|None, 'expires_at': datetime|None} when `s` may be
     retaken now, else None."""
     if (s.status == ExamSession.STATUS_ACTIVE or s.mode != ExamSession.MODE_EXAM or not s.user_id
-            or s.grade != FAIL_GRADE):
+            or s.grade != FAIL_GRADE or s.full_exam_attempt_id):   # full exams: no per-paper retake
         return None
     spec = spec_for(s)
     if spec is None:
