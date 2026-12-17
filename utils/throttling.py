@@ -39,3 +39,9 @@ class PaperViewThrottle(_UserOrIPThrottle):
     """Original-paper page images (apps/exambank paper-view): each renders a
     PDF page server-side, so cap them per account."""
     scope = 'paper_view'
+
+
+class PaperViewPageThrottle(_UserOrIPThrottle):
+    """Page images of a paper the viewer opened: a 30-page paper loads 30 of
+    them at once, so its own (larger) bucket keeps paging from 429s."""
+    scope = 'paper_view_page'

@@ -370,7 +370,7 @@
                   <span :style="'color:' + (it.is_correct ? 'var(--t-success)' : 'var(--t-error)')" x-text="it.is_correct ? T.correct : (answers[it.key] == null ? T.unattempted : T.incorrect)"></span>
                 </div>
                 <div class="xh-row mt-1" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap" x-show="it.year || it.source_label || it.paper_id">
-                  <span class="xh-muted text-xs" data-question-source x-text="[st.exam_type, it.year, it.source_label && it.source_label !== (st.exam_type + ' ' + it.year) ? it.source_label : '', it.number ? 'Q' + it.number : ''].filter(Boolean).join(' · ')"></span>
+                  <span class="xh-muted text-xs" data-question-source x-text="[st.exam_type, it.year, it.source_label && it.source_label !== (st.exam_type + ' ' + it.year) ? it.source_label : '', it.number ? T.questionShort.replace('%s', it.number) : ''].filter(Boolean).join(' · ')"></span>
                   <button type="button" class="text-xs font-semibold text-primary underline" x-show="it.paper_id" :data-paper-view="it.paper_id">{% trans "View original paper" %}</button>
                 </div>
                 <p class="text-sm font-bold mt-2" style="white-space:pre-line" x-text="it.question"></p>

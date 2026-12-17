@@ -179,7 +179,6 @@ def test_paper_view_throttle_registered():
     from apps.exambank import views
     from utils.throttling import PaperViewThrottle
     assert PaperViewThrottle in views.paper_view_meta.cls.throttle_classes
-    assert PaperViewThrottle in views.paper_view_page.cls.throttle_classes
     # development.py empties DEFAULT_THROTTLE_RATES in place, so read the source.
     src = (Path(__file__).resolve().parents[1] / 'config' / 'settings' / 'base.py').read_text(encoding='utf-8')
     assert "'paper_view': '60/min'" in src
@@ -205,3 +204,68 @@ def test_hidden_during_active_timed_exam(people):
                                status=ExamSession.STATUS_ACTIVE)
     assert paper_viewer.get_viewable(people['student'], p.pk) is None
     assert client_for(people['student']).get(f'{API}paper-view/{p.pk}/page/1/').status_code == 404
+
+
+# ── Deferred minors from the viewer review ─────────────────────────────
+
+def test_page_count_read_from_file_when_missing(people):
+    p = stored_paper(sat_by=people['student'])
+    ExamPaper.objects.filter(pk=p.pk).update(page_count=0)
+    p.refresh_from_db()
+    assert paper_viewer.meta(people['student'], p)['page_count'] == 2
+
+
+def test_page_count_read_from_file_when_stale(people):
+    p = stored_paper(sat_by=people['student'])
+    ExamPaper.objects.filter(pk=p.pk).update(page_count=9)
+    p.refresh_from_db()
+    assert paper_viewer.meta(people['student'], p)['page_count'] == 2
+
+
+def test_unstamped_render_is_cached(people, monkeypatch):
+    p = stored_paper(sat_by=people['student'])
+    calls = []
+    real = page_render.render_page
+    monkeypatch.setattr(page_render, 'render_page', lambda *a, **k: calls.append(a) or real(*a, **k))
+    assert paper_viewer.watermarked_page(people['student'], p, 1)
+    assert paper_viewer.watermarked_page(people['admin'], p, 1)
+    assert len(calls) == 1
+
+
+def test_stamp_keeps_page_size_and_differs_per_viewer(people):
+    from PIL import Image
+    import io
+    p = stored_paper(sat_by=people['student'])
+    raw = page_render.render_page(p, 1)
+    a = paper_viewer.watermarked_page(people['student'], p, 1)
+    b = paper_viewer.watermarked_page(people['admin'], p, 1)
+    assert Image.open(io.BytesIO(a)).size == Image.open(io.BytesIO(raw)).size
+    assert a != b
+
+
+def test_watermark_copies_never_overlap():
+    # Each copy is laid end-to-end along parallel diagonal lines: no two
+    # copies' boxes may share a pixel on the same line (overlap smudged text).
+    tw, th = 400, 230
+    boxes = paper_viewer.stamp_positions(900, 1300, tw, th)
+    assert len(boxes) >= 6
+    # Text runs from a box's bottom-left to its top-right; its line's
+    # intercept with x=0 identifies the diagonal it sits on.
+    def intercept(x, y):
+        return y + th + x * th / tw
+    for i, (_l1, x1, y1) in enumerate(boxes):
+        for _l2, x2, y2 in boxes[i + 1:]:
+            if abs(intercept(x1, y1) - intercept(x2, y2)) < 100:     # same diagonal
+                assert abs(x1 - x2) >= tw, ((x1, y1), (x2, y2))
+    assert len({round(intercept(x, y)) for _l, x, y in boxes}) >= 4
+
+
+def test_pages_have_their_own_throttle_bucket():
+    from pathlib import Path
+
+    from apps.exambank import views
+    from utils.throttling import PaperViewPageThrottle, PaperViewThrottle
+    assert views.paper_view_page.cls.throttle_classes == [PaperViewPageThrottle]
+    assert views.paper_view_meta.cls.throttle_classes == [PaperViewThrottle]
+    src = (Path(__file__).resolve().parents[1] / 'config' / 'settings' / 'base.py').read_text(encoding='utf-8')
+    assert "'paper_view_page': '300/min'" in src
