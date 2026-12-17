@@ -319,6 +319,8 @@
           }
           if (!r.res.ok) { AlDialog.apiError(r.body, { title: T.cantStart, returnFocus: opener }); return; }
           if (r.body.guest_quota && window.alSetExamQuota) window.alSetExamQuota(r.body.guest_quota);
+          // A running paper of a full exam is sat from the full exam's page, not as a standalone sitting.
+          if (r.body.resumed && r.body.full_exam_attempt_id) { location.href = '/exams/full/' + r.body.full_exam_attempt_id + '/'; return; }
           if (r.body.resumed) this.toast(T.resumedNote);
           this.loadState(r.body);
         } catch (e) {
@@ -337,6 +339,8 @@
       // ── State ───────────────────────────────────────────
       flagKey() { return (typeof Auth !== 'undefined' && Auth.userKey && this.st) ? Auth.userKey('al-xh-flags-' + this.st.id) : null; },
       loadState(d) {
+        // Written papers (Essay / Theory, Alternative to Practical) have their own runner on the full exam page.
+        if (d.kind === 'written' && d.full_exam_attempt_id) { location.href = '/exams/full/' + d.full_exam_attempt_id + '/'; return; }
         this.stopTimers();
         this.st = d;
         this.items = d.items || [];

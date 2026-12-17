@@ -1643,6 +1643,10 @@ def session_submit(request, session_id):
         s = exam_sessions.get_owned(user, session_id, request=request, visitor=visitor)
         s, _created = exam_sessions.submit(s, ExamSession.REASON_CANDIDATE, request=request)
     except exam_sessions.SessionError as exc:
+        if exc.code == 'too_few_answers' and s.kind == ExamSession.KIND_WRITTEN:
+            # A written paper has no 20% rule: it needs one answer.
+            return Response({'detail': str(_('Write at least one answer before submitting.')),
+                             'error_type': exc.code, 'status_code': exc.http, 'errors': {}}, status=exc.http)
         return _session_err(exc)
     return Response(exam_sessions.state(s))
 
@@ -2015,6 +2019,7 @@ def _simulator_params(request, data):
 
 def national_exam_simulator_view(request):
     """Server-rendered PassMark Online CBT Exam Practice & Timed Mock Hall."""
+    from . import full_exam_views
     from .services import guest_quota
     from .services.simulator import SECONDS_PER_QUESTION, question_pool_size
 
@@ -2055,6 +2060,7 @@ def national_exam_simulator_view(request):
         'pool': pool,
         'signed_in': signed_in,
         'guest_quota': quota,
+        'full_exam_cards': full_exam_views.hall_cards(request.user) if signed_in else [],
         'hall_config': {
             'tier': tier, 'country': p['country'], 'subject': p['subject'], 'count': p['count'],
             'mode': p['mode'], 'topic': p['topic'], 'year': p['year'] or '',

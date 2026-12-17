@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ full_exam.title }} — PassMark Online{% endblock %}
+{% block nav_cbt %}active{% endblock %}
+{% block extra_css %}{% include "exams/_exam_focus_css.html" %}{% endblock %}
+
+{% block content %}
+{% include "exams/_exam_styles.html" %}
+{% trans "Each paper is sat in turn under one access code. Finish a paper, then go on to the next or stop." as t_desc %}
+{{ page_config|json_script:"fx-page" }}
+
+<div class="al-page xh pt-2.5 sm:pt-3 pb-8" x-data="fullExam()" data-testid="full-exam-page">
+  {% include "partials/page_header.html" with title=full_exam.title description=t_desc %}
+  <p class="sr-only" role="status" aria-live="polite" x-text="announce"></p>
+
+  <section class="xh-card" aria-labelledby="fx-papers-h">
+    <h2 id="fx-papers-h" class="text-base font-bold">{% trans "Papers" %}</h2>
+    <ol class="mt-2 divide-y divide-border" style="list-style:none;padding:0;margin:8px 0 0">
+      {% for p in papers %}
+      <li class="py-2" data-paper-position="{{ p.position }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <span class="text-sm">
+          <b>{% blocktrans with n=p.position %}Paper {{ n }}{% endblocktrans %}</b>
+          &mdash; {{ p.role_label }}{% if p.paper_label %} ({{ p.paper_label }}){% endif %}
+          <span class="xh-muted ms-1">{% blocktrans with m=p.minutes %}{{ m }} min{% endblocktrans %}</span>
+        </span>
+        <span class="xh-badge{% if p.not_taken %}{% elif p.session and p.session.status != 'active' %} xh-badge--ok{% endif %}">{{ p.status_label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if not ended %}
+    <p class="xh-sub">{% blocktrans with when=attempt.window_ends_at|date:"DATETIME_FORMAT" %}Start every paper before {{ when }}. A paper you have started can still be finished after that.{% endblocktrans %}</p>
+    {% endif %}
+  </section>
+
+  {% if ended %}
+  <section class="xh-card mt-4" aria-labelledby="fx-end-h" data-testid="fx-ended">
+    <h2 id="fx-end-h" class="text-base font-bold">{% trans "This exam attempt has ended" %}</h2>
+    {% if attempt.status == 'awaiting_marking' %}
+    <p class="xh-sub">{% trans "Your written answers are being marked. You will be notified when your results are ready." %}</p>
+    {% else %}
+    <p class="xh-sub">{% trans "Papers you did not take show as Not taken." %}</p>
+    {% endif %}
+    <p class="mt-3"><a class="al-btn al-btn-secondary al-btn-sm" href="/exams/practice/">{% trans "Back to the exam hall" %}</a></p>
+  </section>
+
+  {% elif active_objective %}
+  <section class="xh-card mt-4" aria-labelledby="fx-open-h" data-testid="fx-open-objective">
+    <h2 id="fx-open-h" class="text-base font-bold">{% blocktrans with n=active_objective.position %}Paper {{ n }} is in progress{% endblocktrans %}</h2>
+    <p class="xh-sub">{% trans "The clock is running on the server. Open the paper to carry on." %}</p>
+    <p class="mt-3"><a class="al-btn al-btn-primary" href="/exams/practice/?session={{ active_objective.session.id }}">{% blocktrans with n=active_objective.position %}Open Paper {{ n }}{% endblocktrans %}</a></p>
+  </section>
+
+  {% elif active_written %}
+  {% include "exams/_written_runner.html" %}
+
+  {% elif step.can_continue %}
+  <section class="xh-card mt-4" aria-labelledby="fx-next-h" data-testid="fx-between">
+    <h2 id="fx-next-h" class="text-base font-bold">{% blocktrans with n=step.position %}Ready for Paper {{ n }}?{% endblocktrans %}</h2>
+    <p class="xh-sub">{% trans "Going on does not use another attempt: your access covers every paper of this exam." %}</p>
+    <div class="mt-3" style="display:flex;flex-wrap:wrap;gap:8px">
+      <button type="button" class="al-btn al-btn-primary" :disabled="busy" @click="next($event.currentTarget)">{% blocktrans with n=step.position role=next_label %}Continue to Paper {{ n }} ({{ role }}){% endblocktrans %}</button>
+      <button type="button" class="al-btn al-btn-secondary" :disabled="busy" @click="confirmingStop = true">{% trans "Stop here" %}</button>
+    </div>
+    <div class="xh-note xh-note--warn mt-3" x-show="confirmingStop" x-cloak role="alertdialog" aria-labelledby="fx-stop-h" aria-describedby="fx-stop-t">
+      <p id="fx-stop-h" class="font-bold">{% trans "Stop here?" %}</p>
+      <p id="fx-stop-t" class="mt-1">{% trans "Papers you don't take will show as Not taken and you won't get an overall grade." %}</p>
+      <div class="mt-2" style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy" @click="stop($event.currentTarget)">{% trans "Yes, stop here" %}</button>
+        <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="confirmingStop = false">{% trans "Keep going" %}</button>
+      </div>
+    </div>
+  </section>
+
+  {% else %}
+  <section class="xh-card mt-4" data-testid="fx-blocked">
+    <p class="xh-note xh-note--warn" role="alert">{{ step_message|default:_("You cannot continue this exam right now.") }}</p>
+    <p class="mt-3"><a class="al-btn al-btn-secondary al-btn-sm" href="/exams/practice/">{% trans "Back to the exam hall" %}</a></p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

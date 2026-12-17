@@ -413,3 +413,76 @@ def written_answer_photo(request, answer_id):
     resp['X-Content-Type-Options'] = 'nosniff'
     resp['Cache-Control'] = 'private, no-store'
     return resp
+
+
+# ── Candidates: pages ───────────────────────────────────────────────────
+
+def role_labels() -> dict:
+    return {'objective': _('Objective'), 'theory': _('Essay / Theory'), 'practical': _('Alternative to Practical')}
+
+
+def hall_cards(user) -> list:
+    """The catalog for the exam hall's "Full exams" section (server-rendered)."""
+    labels = role_labels()
+    cards = full_exams.catalog(user)
+    for c in cards:
+        for p in c['papers']:
+            p['role_label'] = str(labels.get(p['role'], p['role']))
+    return cards
+
+
+def _paper_status(p) -> str:
+    sess = p['session']
+    if p['not_taken']:
+        return _('Not taken')
+    if sess is None:
+        return _('Not started')
+    if sess['status'] == ExamSession.STATUS_ACTIVE:
+        return _('In progress')
+    if sess['kind'] == ExamSession.KIND_WRITTEN:
+        return _('Submitted. Marking is in progress.')
+    return _('Submitted: %(correct)s of %(total)s correct (%(pct)s%%)') % {
+        'correct': sess['correct'], 'total': sess['total'], 'pct': round(float(sess['percentage'] or 0))}
+
+
+def _step_message(step) -> str:
+    return str({'grant_revoked': _candidate_texts()['grant_revoked'],
+                'window_closed': _candidate_texts()['window_closed'],
+                'attempt_closed': _candidate_texts()['attempt_closed']}.get(step['reason'], ''))
+
+
+@login_required
+def full_exam_attempt_page(request, attempt_id):
+    """/exams/full/<attempt_id>/: where a candidate sits each paper of a full
+    exam in turn. Owner only (404 for anyone else). The objective paper runs
+    in the exam hall; written papers run on this page."""
+    attempt = (FullExamAttempt.objects.select_related('grant', 'full_exam')
+               .filter(pk=attempt_id, user=request.user).first())
+    if attempt is None:
+        raise Http404
+    try:
+        full_exams._settle(attempt)
+    except full_exams.FullExamError:
+        raise Http404
+    body = _attempt_body(attempt)
+    labels = role_labels()
+    active = None
+    for p in body['papers']:
+        p['role_label'] = str(labels.get(p['role'], p['role']))
+        p['status_label'] = str(_paper_status(p))
+        if p['session'] and p['session']['status'] == ExamSession.STATUS_ACTIVE:
+            active = p
+    step = body['next']
+    next_label = str(labels.get(step['role'], step['role'])) if step['role'] else ''
+    ended = attempt.status != FullExamAttempt.STATUS_IN_PROGRESS
+    resp = render(request, 'exams/full_exam.html', {
+        'attempt': attempt, 'full_exam': attempt.full_exam, 'papers': body['papers'], 'step': step,
+        'next_label': next_label, 'active': active, 'ended': ended,
+        'step_message': _step_message(step) if not step['can_continue'] and step['reason'] != 'previous_paper_active' else '',
+        'active_written': active if active and active['session']['kind'] == ExamSession.KIND_WRITTEN else None,
+        'active_objective': active if active and active['session']['kind'] != ExamSession.KIND_WRITTEN else None,
+        'page_config': {'attemptId': str(attempt.pk), 'sessionId': active['session']['id'] if active else '',
+                        'kind': active['session']['kind'] if active else ''},
+    })
+    resp['Cache-Control'] = 'private, no-store'
+    return resp

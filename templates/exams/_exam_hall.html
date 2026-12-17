@@ -190,6 +190,50 @@
         </div>
       </section>
     </div>
+
+    {% if full_exam_cards %}
+    <!-- Full exams: Objective + Essay / Theory + Alternative to Practical under one access code -->
+    <section class="xh-card mt-4" aria-labelledby="xh-full-h" data-testid="xh-full-exams" x-show="!guestLocked"
+             x-data="fullExamStart()">
+      <span class="xh-mode xh-mode--exam">{% trans "Full exams" %}</span>
+      <h2 id="xh-full-h" class="text-lg font-extrabold mt-2">{% trans "Sit every paper of the exam" %}</h2>
+      <p class="xh-sub">{% trans "One access code or plan covers all the papers. Start with the first paper; you can then go on to the next paper or stop. Full exams are not part of the free trial." %}</p>
+      <p class="xh-note xh-note--err mt-3" role="alert" x-show="err" x-cloak>
+        <span x-text="err"></span>
+        <a x-show="resumeUrl" :href="resumeUrl" class="underline ms-2" x-cloak>{% trans "Go back to it" %}</a>
+        <span x-show="unlock" x-cloak>
+          <a href="/pricing/" class="underline ms-2">{% trans "See plans" %}</a>
+          <a href="/billing/" class="underline ms-2">{% trans "Use an access code" %}</a>
+        </span>
+      </p>
+      <ul class="mt-3 divide-y divide-border" style="list-style:none;padding:0;margin:12px 0 0">
+        {% for fe in full_exam_cards %}
+        <li class="py-3" data-full-exam="{{ fe.id }}">
+          <div class="xh-row" style="align-items:center;justify-content:space-between;gap:12px">
+            <div style="min-width:0">
+              <p class="font-bold">{{ fe.title }}</p>
+              <p class="xh-muted text-sm">
+                {% blocktrans count n=fe.papers|length with m=fe.total_minutes %}{{ n }} paper, {{ m }} minutes in all{% plural %}{{ n }} papers, {{ m }} minutes in all{% endblocktrans %}
+                &middot; {% blocktrans with marks=fe.total_marks %}{{ marks }} marks{% endblocktrans %}
+              </p>
+              <ol class="xh-list" style="list-style:decimal">
+                {% for p in fe.papers %}
+                <li>{{ p.role_label }}{% if p.paper_label %} &mdash; {{ p.paper_label }}{% endif %}
+                  <span class="xh-muted">({% blocktrans with m=p.minutes %}{{ m }} min{% endblocktrans %}, {% blocktrans with marks=p.max_marks %}{{ marks }} marks{% endblocktrans %})</span></li>
+                {% endfor %}
+              </ol>
+            </div>
+            {% if fe.attempt %}
+            <a class="al-btn al-btn-primary al-btn-sm" href="{% url 'exam-full-attempt' fe.attempt.id %}">{% trans "Continue this exam" %}</a>
+            {% else %}
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy" @click="start('{{ fe.id }}', $event.currentTarget)">{% trans "Start full exam" %}</button>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
   </div>
 
   {% include "exams/_exam_runner.html" %}

@@ -693,6 +693,7 @@ def state(s: ExamSession, now=None) -> Dict:
         'id': str(s.pk), 'mode': s.mode, 'kind': s.kind, 'status': s.status, 'title': (s.filters or {}).get('title', ''),
         'exam_type': s.exam_type, 'subject': s.subject, 'year': s.year, 'paper_label': s.paper_label,
         'filters': {k: v for k, v in (s.filters or {}).items() if k != 'title'},
+        'full_exam_attempt_id': str(s.full_exam_attempt_id) if s.full_exam_attempt_id else None,
         'now': now, 'started_at': s.started_at, 'deadline_at': s.deadline_at, 'remaining_seconds': remaining,
         'duration_seconds': s.duration_seconds, 'duration_basis': s.duration_basis,
         'duration_label': s.duration_label, 'is_complete_paper': s.is_complete_paper,
