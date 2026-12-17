@@ -90,3 +90,81 @@ def test_watermark_changes_pixels(people):
 def test_watermark_text_has_identity(people):
     text = paper_viewer.watermark_text(people['student'], timezone.now())
     assert 'stu@passmark.test' in text and 'Ada Bah' in text and 'UTC' in text
+
+
+# ── Task 2: endpoints ──────────────────────────────────────────────────
+
+API = '/api/v1/exam-bank/'
+
+
+def client_for(u):
+    from rest_framework.test import APIClient
+    c = APIClient()
+    if u is not None:
+        c.force_authenticate(u)
+    return c
+
+
+def test_meta_endpoint_student(people):
+    p = stored_paper()
+    r = client_for(people['student']).get(f'{API}paper-view/{p.pk}/')
+    assert r.status_code == 200
+    assert r.json()['can_download'] is False and r.json()['page_count'] == 2
+
+
+def test_page_endpoint_png_no_store(people):
+    p = stored_paper()
+    r = client_for(people['student']).get(f'{API}paper-view/{p.pk}/page/1/')
+    assert r.status_code == 200
+    assert r['Content-Type'] == 'image/png'
+    assert 'no-store' in r['Cache-Control']
+    assert r['Content-Disposition'].startswith('inline')
+    assert r['X-Content-Type-Options'] == 'nosniff'
+
+
+def test_page_out_of_range_404(people):
+    p = stored_paper()
+    c = client_for(people['student'])
+    assert c.get(f'{API}paper-view/{p.pk}/page/0/').status_code == 404
+    assert c.get(f'{API}paper-view/{p.pk}/page/3/').status_code == 404
+
+
+def test_other_org_paper_404(people):
+    p = stored_paper(organization=org('School B'))
+    c = client_for(people['student'])
+    assert c.get(f'{API}paper-view/{p.pk}/').status_code == 404
+    assert c.get(f'{API}paper-view/{p.pk}/page/1/').status_code == 404
+
+
+def test_rights_revoked_404(people):
+    p = stored_paper()
+    c = client_for(people['student'])
+    assert c.get(f'{API}paper-view/{p.pk}/page/1/').status_code == 200
+    ExamPaper.objects.filter(pk=p.pk).update(rights_confirmed=False)
+    assert c.get(f'{API}paper-view/{p.pk}/page/1/').status_code == 404
+
+
+def test_malformed_id_404(people):
+    assert client_for(people['student']).get(f'{API}paper-view/not-a-uuid/').status_code == 404
+
+
+def test_student_cannot_fetch_original_file(people):
+    p = stored_paper()
+    assert client_for(people['student']).get(f'{API}papers/{p.pk}/file/').status_code == 403
+
+
+def test_anonymous_refused(people):
+    p = stored_paper()
+    assert client_for(None).get(f'{API}paper-view/{p.pk}/').status_code in (401, 403)
+
+
+def test_paper_view_throttle_registered():
+    from pathlib import Path
+
+    from apps.exambank import views
+    from utils.throttling import PaperViewThrottle
+    assert PaperViewThrottle in views.paper_view_meta.cls.throttle_classes
+    assert PaperViewThrottle in views.paper_view_page.cls.throttle_classes
+    # development.py empties DEFAULT_THROTTLE_RATES in place, so read the source.
+    src = (Path(__file__).resolve().parents[1] / 'config' / 'settings' / 'base.py').read_text(encoding='utf-8')
+    assert "'paper_view': '60/min'" in src

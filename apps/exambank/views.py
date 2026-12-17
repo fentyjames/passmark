@@ -19,13 +19,14 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _l
 from rest_framework import mixins, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.audit_chain import record_admin_action
 from utils.pagination import StandardPagination
+from utils.throttling import PaperViewThrottle
 
 from . import permissions as perms
 from .models import (DIFFICULTY_CHOICES, EXAM_TYPE_CHOICES, EXAM_TYPES, ExamBankJob, ExamPaper,
@@ -2382,3 +2383,34 @@ def voucher_stock_page(request):
     return render(request, 'admin_tools/voucher_stock.html', {
         'can_print': not exam_admin.is_sales(request.user),
     })
+
+
+# ── View-only original papers for candidates (services/paper_viewer.py) ──
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([PaperViewThrottle])
+def paper_view_meta(request, paper_id):
+    """What the viewer needs to page through a paper. Never the file itself."""
+    from .services import paper_viewer
+    paper = paper_viewer.get_viewable(request.user, paper_id)
+    if paper is None:
+        return _err('not_found', status.HTTP_404_NOT_FOUND)
+    return Response(paper_viewer.meta(request.user, paper))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([PaperViewThrottle])
+def paper_view_page(request, paper_id, number):
+    """One watermarked page image; not cached, shown inline only."""
+    from .services import paper_viewer
+    paper = paper_viewer.get_viewable(request.user, paper_id)
+    png = paper_viewer.watermarked_page(request.user, paper, number) if paper is not None else None
+    if png is None:
+        return _err('not_found', status.HTTP_404_NOT_FOUND)
+    resp = HttpResponse(png, content_type='image/png')
+    resp['Cache-Control'] = 'private, no-store'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    resp['Content-Disposition'] = f'inline; filename="page-{int(number)}.png"'
+    return resp

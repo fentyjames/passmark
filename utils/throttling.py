@@ -33,3 +33,9 @@ class CheckoutThrottle(_UserOrIPThrottle):
     """Checkout start and promo quotes: each may call a payment gateway or
     probe promo codes, so cap them per account."""
     scope = 'checkout'
+
+
+class PaperViewThrottle(_UserOrIPThrottle):
+    """Original-paper page images (apps/exambank paper-view): each renders a
+    PDF page server-side, so cap them per account."""
+    scope = 'paper_view'
