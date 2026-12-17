@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
 from . import google_auth, sessions
+from .auth_cookies import set_auth_cookies
 from .mfa_views import _SIGNER, LoginThrottle, _err, _tokens
 from .models import LoginAttempt
 
@@ -103,5 +104,5 @@ class GoogleSignInView(APIView):
             pass
         resp = Response(dict(_tokens(refresh), created=created),
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
-        resp.set_cookie('al_access', str(refresh.access_token), path='/', samesite='Lax')
+        set_auth_cookies(resp, request, refresh.access_token, refresh)
         return resp

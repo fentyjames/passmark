@@ -32,7 +32,7 @@ def test_admin_tools_exam_bank_renders_upload_workstation(admin_client):
     html = resp.content.decode('utf-8')
 
     # Upload workstation script loaded
-    assert '/static/js/exambank/upload_station.js?v=1' in html
+    assert '/static/js/exambank/upload_station.js?v=2' in html
 
     # Hero Drag-and-Drop dropzone elements
     assert 'Drag and drop examination papers' in html

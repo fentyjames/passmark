@@ -11,17 +11,20 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 from rest_framework import permissions, status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
 from apps.accounts.audit_chain import record_admin_action
 from . import promos, services
 from .models import ExamOrder, ExamPlan, PromoCode
+from utils.ids import parse_uuid
+from utils.throttling import CheckoutThrottle
 
 CODE_RE = re.compile(r'^[A-Z0-9][A-Z0-9-]{3,23}$')
 
@@ -38,8 +41,12 @@ def _bad(detail, error_type='validation_error', http=400, errors=None):
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CheckoutThrottle])
 def promo_quote(request):
-    plan = get_object_or_404(ExamPlan, pk=request.data.get('plan_id'), is_active=True)
+    plan_id = parse_uuid(request.data.get('plan_id'))
+    if plan_id is None:
+        raise Http404
+    plan = get_object_or_404(ExamPlan, pk=plan_id, is_active=True)
     try:
         q = promos.quote(request.user, plan, request.data.get('promo_code') or '')
     except promos.PromoError as exc:

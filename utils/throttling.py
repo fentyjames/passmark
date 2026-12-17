@@ -1,0 +1,35 @@
+"""Scoped DRF throttles that tolerate a missing rate.
+
+A scope with no entry in ``DEFAULT_THROTTLE_RATES`` (dev and tests empty that
+dict) means "no throttling" instead of ``ImproperlyConfigured``. Production
+rates live in ``config/settings/base.py``.
+"""
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
+
+
+class _Tolerant:
+    def get_rate(self):
+        try:
+            return self.THROTTLE_RATES[self.scope]
+        except KeyError:
+            return None
+
+
+class _UserOrIPThrottle(_Tolerant, SimpleRateThrottle):
+    """Keyed by the signed-in user, else by client IP."""
+
+    def get_cache_key(self, request, view):
+        user = getattr(request, 'user', None)
+        ident = f'u{user.pk}' if getattr(user, 'is_authenticated', False) else self.get_ident(request)
+        return self.cache_format % {'scope': self.scope, 'ident': ident}
+
+
+class RegisterThrottle(_Tolerant, AnonRateThrottle):
+    """Public sign-up, per IP: caps scripted account creation."""
+    scope = 'register'
+
+
+class CheckoutThrottle(_UserOrIPThrottle):
+    """Checkout start and promo quotes: each may call a payment gateway or
+    probe promo codes, so cap them per account."""
+    scope = 'checkout'

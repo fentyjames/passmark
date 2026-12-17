@@ -17,8 +17,8 @@
  * AlUpload.send(url, body, opts) -> Promise<Response>, rejecting with a TypeError
  * on a network failure, exactly like fetch(), so apiFetchQueued's offline queue
  * still works. opts: { method, headers, onProgress(pct, loaded, total),
- * label, tray: false (no tray row), auth: false (no Bearer / no refresh) }.
- * A 401 refreshes the token once (Auth.refresh) and re-sends, as apiFetch does.
+ * label, tray: false (no tray row), auth: false (no refresh-and-retry on 401) }.
+ * A 401 refreshes the sign-in cookies once (Auth.refresh) and re-sends, as apiFetch does.
  *
  * Accessible: the tray is a labelled region; each row has a progressbar with
  * aria-valuetext; start / finish / failure are announced politely (not every
@@ -259,8 +259,12 @@
       Object.keys(headers).forEach(function (k) {
         if (k.toLowerCase() !== 'content-type') xhr.setRequestHeader(k, headers[k]);  // multipart boundary: browser
       });
-      var a = auth();
-      if (o.auth !== false && a && a.getToken()) xhr.setRequestHeader('Authorization', 'Bearer ' + a.getToken());
+      // Signed in by the HttpOnly sign-in cookies (same-origin XHR sends them);
+      // the CSRF header is what lets a cookie-authenticated upload through.
+      if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === 'x-csrftoken'; })) {
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        if (m) xhr.setRequestHeader('X-CSRFToken', decodeURIComponent(m[1]));
+      }
       xhr.upload.onprogress = function (e) {
         if (row) row.progress(e.loaded, e.lengthComputable ? e.total : 0);
         if (o.onProgress) {
@@ -290,10 +294,10 @@
       var xhr = await xhrOnce(url, body, o, row);
       var a = auth();
       if (xhr && xhr.status === 401 && o.auth !== false && a) {
-        var ok = await a.refresh();
-        if (!ok) { a.clear(); window.location.href = '/login/'; if (row) row.finish('failed'); return null; }
+        await a.refresh();   // new cookies; a failed refresh may mean another tab already did it
         if (row) { row.loaded = 0; row._lastLoaded = 0; row.state = 'uploading'; row.render(); }
         xhr = await xhrOnce(url, body, o, row);
+        if (xhr && xhr.status === 401) { a.clear(); window.location.href = '/login/'; if (row) row.finish('failed'); return null; }
       }
       if (!xhr || cancelled) {
         if (row) row.finish('cancelled', t('Cancelled'));

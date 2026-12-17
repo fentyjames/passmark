@@ -1894,7 +1894,8 @@ def manage_page(request):
     from django.core.exceptions import PermissionDenied
     if not perms.can_manage(request.user):
         raise PermissionDenied
-    return render(request, 'admin_tools/exam_bank.html', {})
+    return render(request, 'admin_tools/exam_bank.html',
+                  {'exambank_upload_max_mb': settings.EXAMBANK_UPLOAD_MAX_MB})
 
 
 def free_exam_page(request):

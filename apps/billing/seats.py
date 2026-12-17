@@ -24,6 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.accounts.audit_chain import record_admin_action
+from utils.ids import parse_uuid
 from apps.exambank.models import ExamAccessGrant
 from .models import ExamPlan, SeatAssignment, SeatLicense
 
@@ -65,7 +66,8 @@ def _next_invoice_number(now) -> str:
 def request_license(user, *, plan_id, seats, billing_contact='', purchase_order='', request=None) -> SeatLicense:
     if not can_buy_seats(user):
         raise PermissionDenied('Only an institution administrator can buy seats for their school.')
-    plan = ExamPlan.objects.filter(pk=plan_id, is_active=True).first()
+    plan_id = parse_uuid(plan_id)
+    plan = ExamPlan.objects.filter(pk=plan_id, is_active=True).first() if plan_id else None
     if plan is None or plan.price <= 0:
         raise ValidationError('Choose a plan that is open for purchase.', code='invalid_plan')
     try:

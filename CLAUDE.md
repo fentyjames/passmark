@@ -35,6 +35,14 @@
    - Host Docker operations (`apps/core/service_control.py`) run **only** when `SERVICE_CONTROL_ENABLED=true` and never from inside a container.
 9. **Zero `Afrilumen` / `Offline-First` copy leaks** (enforced by `tests/test_passmark_pages.py`):
    - All public, candidate, teacher, and admin pages must render `PassMark Online` branding with zero `afrilumen` (case-insensitive) or `Offline-First` strings.
+10. **Browser sign-in tokens live only in HttpOnly cookies** (`apps/accounts/auth_cookies.py`, `docs/sign_in_cookies.md`, enforced by `tests/test_auth_cookies.py` & `tests/test_session_client.py`):
+   - Every view that issues tokens calls `auth_cookies.set_auth_cookies(...)` (`al_access` HttpOnly at `/`, `al_refresh` HttpOnly at `/api/v1/auth/`, readable `al_signed_in` hint; all `Secure` over HTTPS). Logout clears them with `clear_auth_cookies`.
+   - Page JS never stores a JWT (`localStorage`/`sessionStorage`), never writes `al_access`, never sends `Authorization: Bearer`. Use `Auth.apiFetch` (cookies + `X-CSRFToken`, refresh-and-retry on 401); `Auth.getToken()` returns `null`.
+   - `CookieJWTAuthentication` enforces CSRF on unsafe methods. Await `Auth.logout()` before navigating to `/login/`.
+11. **Validate request input before the ORM; rate-limit public endpoints**:
+   - Parse ids from bodies/query strings with `utils.ids.parse_uuid` (malformed → 404, never a 500). The DRF handler maps stray Django `ValidationError`s to 400.
+   - Public or costly endpoints get a scoped throttle (`utils/throttling.py`: `register`, `checkout`; plus `login`, `mfa_verify`, `exam_*`), with rates in `DEFAULT_THROTTLE_RATES`.
+   - Non-file request bodies are capped at `REQUEST_BODY_MAX_BYTES` (5 MB) by `RequestBodyLimitMiddleware`; only `REQUEST_BODY_LARGE_PATHS` (exam-bank / quiz question authoring) get the full `DATA_UPLOAD_MAX_MEMORY_SIZE` (50 MB). Exam-bank question files: `EXAMBANK_UPLOAD_MAX_MB` (50).
 
 ---
 
@@ -61,7 +69,7 @@
 | App | Responsibility | Core Models / Modules |
 |-----|----------------|-----------------------|
 | `apps.core` | Health checks, homepage/dashboard routing, runtime config (`runtime_config.py`), Fernet `secrets_store.py`, SSRF `outbound.py`, ClamAV upload scanning, PDF/print branding (`pdf_branding.py`, `templatetags/al_print.py`), backup/restore (`backup.py`), optional LAN helpers | `AboutUsConfig`, `ContactBoxConfig`, `HeroCarouselConfig`, `HeroBackgroundImage`, `PartnerOrganization`, `StaffMember` |
-| `apps.accounts` | Custom `User` (`student`, `parent`, `teacher`, `exam_reviewer`, `auditor`, `admin`, `superadmin`), `Organization`, `Campus`, `Group` cohorts, JWT cookie + Bearer session tracking (`LoginSession`), TOTP MFA (`mfa.py`), PIN child sign-in, hash-chained `AuditLog` | `User`, `Organization`, `Campus`, `Group`, `GuardianLink`, `LoginSession`, `UserPreference`, `AuditLog` |
+| `apps.accounts` | Custom `User` (`student`, `parent`, `teacher`, `exam_reviewer`, `auditor`, `admin`, `superadmin`), `Organization`, `Campus`, `Group` cohorts, HttpOnly JWT cookies + Bearer session tracking (`LoginSession`, `auth_cookies.py`), TOTP MFA (`mfa.py`), PIN child sign-in, hash-chained `AuditLog` | `User`, `Organization`, `Campus`, `Group`, `GuardianLink`, `LoginSession`, `UserPreference`, `AuditLog` |
 | `apps.exambank` | Past-paper upload & extraction (PDF/DOCX/CSV/XLSX/JSON/ZIP/images), editorial workflow (`draft` → `verified` → `published`), AI question drafting & answer auditing, CBT practice & timed `ExamSession`, `ExamMock`, guest free trial (`ExamVisitor`), 10-char `ExamAccessCode` & `ExamAccessGrant`, unified exam + quiz reports | `ExamPaper`, `ExamQuestion`, `ExamBankJob`, `ExamDuration`, `ExamMock`, `ExamSession`, `ExamPracticeAttempt`, `ExamVisitor`, `ExamAccessCode`, `ExamAccessGrant`, `InstitutionExamPolicy` |
 | `apps.quizzes` | Course-independent standalone quizzes supporting 7 question types (`multiple_choice`, `true_false`, `short_answer`, `fill_blank`, `matching`, `essay`, `code`), `access_tier` (`free` / `premium`), 1-click import from published `ExamQuestion` rows | `Quiz`, `Question`, `QuestionOption`, `QuestionBank`, `QuestionTag`, `QuizAttempt`, `QuizResponse` |
 | `apps.billing` | Time subscriptions & attempt packs (`ExamPlan`), checkout orders (`ExamOrder`), 8 online & manual payment adapters (`gateways/`), encrypted sandbox/live credentials, idempotent HMAC webhooks (`PaymentWebhookEvent`), QR-verifiable ReportLab PDF receipts (`BillingReceipt`) | `ExamPlan`, `ExamOrder`, `PaymentGatewayConfig`, `PaymentGatewaySecret`, `PaymentWebhookEvent`, `BillingReceipt` |
@@ -75,6 +83,7 @@
 - `config.settings.development` — Default for `manage.py` and `pytest` (`pytest.ini`). Uses SQLite (`db.sqlite3`), local memory/Redis fallback, console email backend.
 - `config.settings.production` — Cloud production (`PASSMARK_DOMAIN`, `PASSMARK_PUBLIC_BASE_URL`, PostgreSQL via `DATABASE_URL`, Redis cache/Celery, `SECURE_SSL_REDIRECT=True`, HSTS, secure cookies).
 - `config.settings.local_server` — Containerized single-server / LAN deployment (`docker-compose.yml` / `docker-compose.local.yml`).
+- `config.settings.lan_https` — Hardened HTTPS on this Windows PC / school LAN, started by `deploy/serve-lan-https.ps1 -Hardened` (DEBUG off, every cookie `Secure`, LAN hosts only, `http://` → `https://` redirect by daphne). Needs a real `SECRET_KEY` (50+ chars). PassMark serves only its own port (default **8447**); 80/443/8001/8443 belong to the other server on the PC (afrilumen) and are refused unless `-StandardPorts` (`docs/service_control.md`).
 
 Key environment variables (see `.env.example`):
 - `SECRET_KEY`, `CONFIG_ENCRYPTION_KEY` (comma-separated Fernet keys supported for zero-downtime key rotation via `manage.py reencrypt_config_secrets`)
@@ -196,6 +205,13 @@ python manage.py passmark_prune_legacy_tables --confirm # drop retired tables
 npm run build:css
 python manage.py collectstatic --noinput
 
-# Run test suite (1,252 tests)
+# Serve over HTTPS on this PC (own port 8447; LAN cert deploy/certs, trust lan-root-ca.crt on devices)
+.\deploy\serve-lan-https.ps1 -Hardened -NoServices
+# ...or start it at every sign-in (scheduled task "PassMark HTTPS server")
+.\deploy\install-autostart.ps1 -Hardened -DryRun   # preview
+.\deploy\install-autostart.ps1 -Hardened
+.\deploy\install-autostart.ps1 -Uninstall
+
+# Run test suite (1,621 tests)
 pytest -q
 ```

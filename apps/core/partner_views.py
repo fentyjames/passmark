@@ -86,7 +86,7 @@ def admin_partner_create(request):
         return redirect('admin-partners')
 
     try:
-        display_order = max(0, int(display_order_raw))
+        display_order = max(0, min(int(display_order_raw), 100000))
     except (ValueError, TypeError):
         display_order = 0
 

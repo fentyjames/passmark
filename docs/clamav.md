@@ -87,7 +87,9 @@ docker compose -f docker-compose.local.yml exec django python manage.py scan_med
 
 That script runs Django with `config.settings.development` (env default: scanning `disabled`), so scanning depends on the **Security settings** switch, which overrides env. With scanning on, the script starts the `passmark-clamav` container (`manage.py services start --wait`, see docs/service_control.md) and waits for clamd on `127.0.0.1:3310` before daphne starts. It prints `Upload scanning: on (ClamAV)` or `OFF`. Admins also see "Upload virus scanning is turned off on this server" on `/dashboard/` while it is off.
 
-To start it at every sign-in, run `deploy\install-autostart.ps1` once.
+With `-Hardened` it runs `config.settings.lan_https` instead, where the env default is `clamd` (scanning on). If another project's ClamAV already answers on `127.0.0.1:3310`, start with `-NoServices` to use it rather than a second container; `install-autostart.ps1` does that by itself.
+
+To start it at every sign-in, run `deploy\install-autostart.ps1 -Hardened` once.
 
 ## Development and tests
 

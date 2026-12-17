@@ -18,9 +18,12 @@ Design: `docs/superpowers/specs/2026-11-20-lan-network-name-design.md`.
 | Server address changes | `manage.py lan_address watch` updates Jitsi and the certificate |
 | Health | **Admin → Security & system → Network** (`/admin-tools/network/`) |
 
-`deploy/serve-lan-https.ps1` starts the DNS responder and the watcher, and
-serves ports 443 and 80 as well as 8001, once **Use passmark.internal on this
-network** is switched on (Network page).
+`deploy/serve-lan-https.ps1 -StandardPorts` starts the DNS responder and the
+watcher, and serves ports 443 and 80 as well as its own port (8447 by default),
+once **Use passmark.internal on this network** is switched on (Network page).
+Without `-StandardPorts` PassMark serves only its own port. When another program
+already holds both 443 and 80 (e.g. the afrilumen server on the same PC), the
+network name is left to it either way (docs/service_control.md).
 
 ## One-time setup
 
@@ -88,8 +91,8 @@ counts one device (the router) instead of each phone.
 
 `deploy\install-autostart.ps1` (no Administrator needed) adds the scheduled task
 **PassMark HTTPS server**: it runs the serve script hidden at sign-in and
-restarts it within a minute if it stops; with the name on it also adds
-**PassMark network name** for the name server (see below). Both start at sign-in, not at boot,
+restarts it within a minute if it stops; with `-StandardPorts` and the name on it
+also adds **PassMark network name** for the name server (see below). Both start at sign-in, not at boot,
 because Docker Desktop runs per user: turn on automatic sign-in, or keep
 Windows Update from restarting the PC while people need the Wi-Fi. Never let
 the server PC sleep (on battery too: `powercfg /change standby-timeout-dc 0`).
@@ -106,7 +109,7 @@ While the name is on, every name lookup on the Wi-Fi goes through this PC.
   restarts the name server within a few seconds if it stops.
 - **Run your development server on another port:**
   `venv\Scripts\python.exe manage.py runserver 0.0.0.0:8010`, and open
-  `http://127.0.0.1:8010`. Leave 8001, 80, 443 and 53 to the live server. (On the
+  `http://127.0.0.1:8010`. Leave PassMark's port (8447), and 8001, 80, 443 and 53, to the live servers. (On the
   owner's PC 8000 is taken by WSL and 8002 by another project.) To test from a
   phone, open `http://<this PC's address>:8010` after allowing TCP 8010 in the
   firewall.

@@ -10,7 +10,14 @@
   const API_BASE = '/api/v1/exam-bank/';
   const ACCEPT_TYPES = '.pdf,.docx,.doc,.txt,.json,.csv,.xlsx,.xls,.zip,.png,.jpg,.jpeg,.webp';
   const SUPPORTED_EXTS = ['pdf', 'docx', 'doc', 'txt', 'json', 'csv', 'xlsx', 'xls', 'zip', 'png', 'jpg', 'jpeg', 'webp'];
-  const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+  // Per-file limit comes from the server (EXAMBANK_UPLOAD_MAX_MB), set on the
+  // script tag as data-max-mb; 50 MB if it is missing.
+  const MAX_FILE_MB = (function () {
+    const el = document.currentScript || document.querySelector('script[data-max-mb]');
+    const n = parseInt(el && el.dataset ? el.dataset.maxMb : '', 10);
+    return n > 0 ? n : 50;
+  })();
+  const MAX_FILE_SIZE = MAX_FILE_MB * 1024 * 1024;
   const MAX_ZIP_SIZE = 50 * 1024 * 1024;  // 50 MB
 
   function formatBytes(bytes) {
@@ -229,7 +236,7 @@
           } else if (ext === 'zip' && file.size > MAX_ZIP_SIZE) {
             error = 'ZIP archive exceeds 50MB limit (' + formatBytes(file.size) + ')';
           } else if (ext !== 'zip' && file.size > MAX_FILE_SIZE) {
-            error = 'File exceeds 25MB limit (' + formatBytes(file.size) + ')';
+            error = 'File exceeds ' + MAX_FILE_MB + 'MB limit (' + formatBytes(file.size) + ')';
           }
 
           const relPath = file.directoryPath ? `${file.directoryPath}/${file.name}` : (file.webkitRelativePath || file.name);

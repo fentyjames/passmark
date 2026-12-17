@@ -2123,7 +2123,7 @@
 </div>
 
 <script src="/static/js/exambank/preview.js?v=1"></script>
-<script src="/static/js/exambank/upload_station.js?v=1"></script>
+<script src="/static/js/exambank/upload_station.js?v=2" data-max-mb="{{ exambank_upload_max_mb }}"></script>
 <script src="/static/js/exambank/export_station.js?v=1"></script>
 <script src="/static/js/al-math.js?v=1"></script>
 <script>
@@ -3019,7 +3019,7 @@ function examBank() {
     pickFiles(input) {
       const up = this.meta.upload || {};
       const exts = up.extensions || ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp'];
-      const max = (up.max_mb || 25) * 1048576;
+      const max = (up.max_mb || 50) * 1048576;
       this.pending.filter(f => f.ok).forEach(f => _xbFiles.delete(f.key));
       this.pending = this.pending.filter(f => !f.ok);
       for (const file of Array.from(input.files || [])) {
@@ -3028,7 +3028,7 @@ function examBank() {
         let problem = '';
         if (!exts.includes(ext) || !XbPreview.kind(ext)) problem = this.T.unsupported;
         else if (!file.size) problem = this.T.emptyFile;
-        else if (file.size > max) problem = this.T.tooBig + ' (' + this.fileSize(file.size) + ' > ' + (up.max_mb || 25) + ' MB)';
+        else if (file.size > max) problem = this.T.tooBig + ' (' + this.fileSize(file.size) + ' > ' + (up.max_mb || 50) + ' MB)';
         const key = 'f' + (++this._pendingSeq);
         _xbFiles.set(key, file);  // the File stays off Alpine state: a proxied Blob can't be read
         this.pending.push({ key, name: file.name, size: file.size, ext, problem, result: '', ok: false });

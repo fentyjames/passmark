@@ -22,25 +22,13 @@
   function toLogin() { window.location.href = '/login/'; }
   document.getElementById('jw-out').addEventListener('click', function (ev) {
     ev.preventDefault();
-    var refresh = null, access = null;
-    try { refresh = localStorage.getItem('refresh_token'); access = Auth.getToken(); } catch (e) {}
-    function done() {
-      try { localStorage.removeItem('access_token'); localStorage.removeItem('refresh_token'); } catch (e) {}
-      document.cookie = 'al_access=; path=/; max-age=0; SameSite=Lax';
-      toLogin();
-    }
-    if (!refresh) { done(); return; }
-    // End the server session first (shared devices), then clear local state either way.
-    fetch('/api/v1/auth/logout/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + access },
-      body: JSON.stringify({ refresh: refresh })
-    }).then(done, done);
+    // End the server session first (shared devices): it clears the HttpOnly
+    // sign-in cookies; then clear local state either way.
+    Auth.logout().then(toLogin, toLogin);
   });
   function check() {
-    var token = Auth.getToken();
-    if (!token) { toLogin(); return; }
-    fetch('/api/v1/join/status/', { headers: { 'Authorization': 'Bearer ' + token } })
+    if (!Auth.isLoggedIn()) { toLogin(); return; }
+    fetch('/api/v1/join/status/', { credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 401) { toLogin(); return null; }
         return r.ok ? r.json() : null;

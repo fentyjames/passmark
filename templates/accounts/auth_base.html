@@ -611,10 +611,25 @@
   {% block overlays %}{% endblock %}
 
   <script>
+    // Same contract as base.html: the server keeps the JWTs in HttpOnly cookies
+    // (apps/accounts/auth_cookies.py); page scripts never hold a token.
     const Auth = {
-      getToken()    { return localStorage.getItem('access_token'); },
-      getRefresh()  { return localStorage.getItem('refresh_token'); },
-      setTokens(a, r) { localStorage.setItem('access_token', a); localStorage.setItem('refresh_token', r); },
+      getToken()    { return null; },
+      getRefresh()  { return null; },
+      // The sign-in response already set the cookies: only drop any token an
+      // earlier version of the site left in storage.
+      setTokens()   { try { ['access_token', 'refresh_token'].forEach(k => localStorage.removeItem(k)); } catch {} },
+      csrf() {
+        const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      },
+      async logout() {
+        try {
+          await fetch('/api/v1/auth/logout/', { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf() }, body: '{}' });
+        } catch {}
+        this.clear();
+      },
       // Random per-browser id for "new device" detection. Not a credential and
       // not per-user: it survives sign-out so the same browser stays recognised.
       deviceToken() {
@@ -633,7 +648,7 @@
         ['access_token', 'refresh_token', 'user', 'al-org-name'].forEach(k => {
           try { localStorage.removeItem(k); } catch {}
         });
-        document.cookie = 'al_access=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+        document.cookie = 'al_signed_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
       },
       isTokenExpired(token) {
         if (!token) return true;
@@ -647,14 +662,11 @@
           return true;
         }
       },
+      // Readable hint the server sets beside the HttpOnly cookies, or a legacy
+      // stored token (moved to cookies by base.html on the next app page).
       isLoggedIn() {
-        const t = this.getToken();
-        if (!t) return false;
-        if (this.isTokenExpired(t)) {
-          this.clear();
-          return false;
-        }
-        return true;
+        if (/(?:^|;\s*)al_signed_in=1(?:;|$)/.test(document.cookie)) return true;
+        try { return !!localStorage.getItem('refresh_token'); } catch { return false; }
       },
     };
 

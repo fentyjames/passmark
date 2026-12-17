@@ -69,3 +69,55 @@ class SessionJWTAuthentication(JWTAuthentication):
         request.login_session_id = str(sid) if sid is not None else None
         pin_gate.enforce_api(request, user)
         return result
+
+
+class CookieJWTAuthentication(SessionJWTAuthentication):
+    """The browser's credential: the access JWT in the HttpOnly `al_access`
+    cookie (apps.accounts.auth_cookies). Same session checks as the Bearer
+    path, plus CSRF on unsafe methods, because a cookie is sent automatically.
+
+    Only consulted when there is no Authorization header. A missing, expired or
+    revoked cookie token makes the request anonymous rather than failing it, so
+    public endpoints keep working; protected ones then answer 401 and the page
+    refreshes its cookies (Auth.refresh) and retries."""
+
+    def authenticate(self, request):
+        from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+        from . import sessions
+        from .auth_cookies import ACCESS_COOKIE
+        if self.get_header(request) is not None:
+            return None
+        raw = request.COOKIES.get(ACCESS_COOKIE)
+        if not raw:
+            return None
+        try:
+            validated = self.get_validated_token(raw.encode())
+            user = self.get_user(validated)
+        except (InvalidToken, TokenError, AuthenticationFailed):
+            return None
+        sid = validated.get(sessions.SID_CLAIM)
+        if sid is not None:
+            if not sessions.is_active(sid):
+                return None
+            sessions.touch(sid)
+        self._enforce_csrf(request)
+        request.login_session_id = str(sid) if sid is not None else None
+        pin_gate.enforce_api(request, user)
+        return user, validated
+
+    @staticmethod
+    def _enforce_csrf(request):
+        from rest_framework.authentication import CSRFCheck
+        from rest_framework.exceptions import PermissionDenied
+
+        def dummy_get_response(_request):  # pragma: no cover - never called
+            return None
+
+        check = CSRFCheck(dummy_get_response)
+        check.process_request(request)
+        reason = check.process_view(request, None, (), {})
+        if reason:
+            raise PermissionDenied('CSRF Failed: %s' % reason)
+
+    def authenticate_header(self, request):
+        return None

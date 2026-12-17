@@ -59,7 +59,8 @@
         return;
       }
       Auth.setTokens(data.access, data.refresh);
-      var me = await fetch('/api/v1/users/me/', { headers: { 'Authorization': 'Bearer ' + data.access } });
+      // Signed in by the HttpOnly cookies the response just set.
+      var me = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });
       if (me.ok) Auth.setUser(await me.json());
       window.location.href = data.created ? '/dashboard/' : nextUrl();
     } catch (e) {

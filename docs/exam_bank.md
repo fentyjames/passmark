@@ -49,7 +49,7 @@ only to that organisation.
 
 1. **Intake** (`services/pipeline.create_paper`):
    - Checks the extension (`pdf docx png jpg jpeg webp`), the size
-     (`EXAMBANK_UPLOAD_MAX_MB`, default 25) and the file's magic bytes.
+     (`EXAMBANK_UPLOAD_MAX_MB`, default 50) and the file's magic bytes.
    - Runs the virus scan (`apps.core.scanning`, which fails closed; 503 `scanner_unavailable`).
    - Refuses a duplicate SHA-256 (409), saves the file privately, and sets the status to `queued`.
 2. **Background extraction** (`tasks.process_exam_paper_task` on Celery):
@@ -278,7 +278,7 @@ Errors use the project shape `{detail, error_type, status_code}`, with stable
 ## Settings
 
 `EXAMBANK_PRIVATE_ROOT` (default `private_media/exambank`, gitignored),
-`EXAMBANK_UPLOAD_MAX_MB` (25), `EXAMBANK_MAX_PAGES` (120), `TESSERACT_BIN` (empty means use
+`EXAMBANK_UPLOAD_MAX_MB` (50), `EXAMBANK_MAX_PAGES` (120), `TESSERACT_BIN` (empty means use
 PATH), `EXAMBANK_INLINE_FALLBACK` (true).
 
 Install OCR on the server: `apt install tesseract-ocr` (Linux), or the UB-Mannheim build

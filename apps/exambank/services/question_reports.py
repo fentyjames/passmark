@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.accounts.audit_chain import record_admin_action
+from utils.ids import parse_uuid
 
 from .. import permissions as perms
 from ..models import ExamAttemptItem, ExamQuestion, ExamQuestionReport
@@ -43,6 +44,10 @@ def file_report(user, *, item_id, reason, message=''):
     message = (message or '').strip()
     if len(message) > 1000:
         raise ReportError('message_too_long')
+    try:
+        item_id = int(str(item_id).strip())
+    except (TypeError, ValueError):
+        raise ReportError('not_found', 404)
     item = (ExamAttemptItem.objects.select_related('attempt', 'question')
             .filter(pk=item_id, attempt__student=user, question__isnull=False).first())
     if item is None:
@@ -114,7 +119,8 @@ def queue(viewer, status=ExamQuestionReport.STATUS_OPEN, limit=200):
 def resolve(viewer, *, question_id, outcome, note='', request=None):
     if outcome not in OUTCOMES:
         raise ReportError('invalid_outcome')
-    q = ExamQuestion.objects.select_for_update().filter(pk=question_id).first()
+    question_id = parse_uuid(question_id)
+    q = ExamQuestion.objects.select_for_update().filter(pk=question_id).first() if question_id else None
     if q is None or not perms.can_edit_row(viewer, q):
         raise ReportError('not_found', 404)
     if outcome == 'unpublish' and not perms.can_publish(viewer):

@@ -87,12 +87,14 @@ until they are settled.
 - Signing out, a PIN reset or any revoke also ends the browser's Django session: sign-in
   stores the LoginSession id in the Django session (`al_sid`), and a session whose
   LoginSession has ended is flushed on its next request (pages, DRF session auth,
-  WebSockets). An `al_access` cookie whose session has ended never logs the browser in.
+  WebSockets). An `al_access` cookie whose session has ended never logs the browser in, and
+  is cleared with the other sign-in cookies (docs/sign_in_cookies.md).
 - Join codes use `ABCDEFGHJKMNPQRSTUVWXYZ23456789`; input is stripped and upper-cased;
   codes are unique among enabled codes. A wrong code gives one generic answer. At most 10
   failed lookups per IP per 600 seconds; the join endpoints use `authentication_classes=[]`.
 - A successful join signs the browser in exactly like a password sign-in: it binds the Django
-  session (`sessions.bind_django_session`) and sets the `al_access` cookie. On a shared device
+  session (`sessions.bind_django_session`) and sets the HttpOnly sign-in cookies
+  (`auth_cookies.set_auth_cookies`; docs/sign_in_cookies.md). On a shared device
   this replaces whoever signed in before, so pages and the waiting gate see the child. Without
   it a previous user's cookie kept pages rendering as them (found in a browser check).
 - The waiting gate (`apps/accounts/pin_gate.py`) holds back a PIN child who has never been

@@ -23,6 +23,7 @@ from .mfa_serializers import (
     MFAActivateSerializer, MFADisableSerializer, MFALoginVerifySerializer,
     MFARegenerateSerializer, MFASetupSerializer,
 )
+from .auth_cookies import set_auth_cookies
 from .permissions import IsActiveUser
 
 _SIGNER = TimestampSigner(salt='accounts.mfa.login')
@@ -135,7 +136,7 @@ class MFATokenObtainPairView(TokenObtainPairView):
         except Exception:
             pass
         resp = Response(_tokens(refresh), status=status.HTTP_200_OK)
-        resp.set_cookie('al_access', str(refresh.access_token), path='/', samesite='Lax')
+        set_auth_cookies(resp, request, refresh.access_token, refresh)
         return resp
 
 
@@ -184,7 +185,7 @@ class MFALoginVerifyView(APIView):
         except Exception:
             pass
         resp = Response(_tokens(refresh))
-        resp.set_cookie('al_access', str(refresh.access_token), path='/', samesite='Lax')
+        set_auth_cookies(resp, request, refresh.access_token, refresh)
         return resp
 
 

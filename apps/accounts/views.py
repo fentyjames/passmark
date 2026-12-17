@@ -57,6 +57,10 @@ class RegisterView(APIView):
     """Public registration endpoint — returns JWT tokens + user on success."""
     permission_classes = [AllowAny]
 
+    def get_throttles(self):
+        from utils.throttling import RegisterThrottle
+        return [RegisterThrottle()]
+
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         if not serializer.is_valid():
@@ -64,16 +68,22 @@ class RegisterView(APIView):
 
         user = serializer.save()
         from . import sessions
-        refresh, _ = sessions.open_session(
+        refresh, login_session = sessions.open_session(
             user, request, device_hash=sessions.hash_device_token(request.data.get('device_token')))
         access  = refresh.access_token
+        try:
+            sessions.bind_django_session(request, user, login_session.id)
+        except Exception:
+            pass
 
-        return Response({
+        resp = Response({
             'access':     str(access),
             'refresh':    str(refresh),
             'expires_in': int(access.lifetime.total_seconds()),
             'user':       UserSerializer(user, context={'request': request}).data,
         }, status=status.HTTP_201_CREATED)
+        from .auth_cookies import set_auth_cookies
+        return set_auth_cookies(resp, request, access, refresh)
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -932,6 +942,8 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             days = int(request.query_params.get('days', 7))
         except (TypeError, ValueError):
             days = 7
+        # An unbounded value overflows timedelta (500) or scans the whole table.
+        days = max(1, min(days, 366))
         now = timezone.now()
         since = now - timedelta(days=days)
         day_ago = now - timedelta(days=1)

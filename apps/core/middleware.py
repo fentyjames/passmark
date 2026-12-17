@@ -21,6 +21,45 @@ def rejection_response(request, exc):
                         content_type='text/plain; charset=utf-8')
 
 
+class RequestBodyLimitMiddleware:
+    """413 for an oversized non-file request body, before anything parses it.
+
+    DATA_UPLOAD_MAX_MEMORY_SIZE (50 MB) is sized for the exam-bank question
+    imports. Everywhere else a JSON / form body has no business being that
+    big, so it is held to REQUEST_BODY_MAX_BYTES (5 MB). Multipart uploads are
+    left to their per-feature file limits (the file parts are streamed to disk,
+    not parsed into memory). Judged on Content-Length, so nothing is read."""
+
+    def __init__(self, get_response):
+        from django.conf import settings
+        self.get_response = get_response
+        self.default_max = int(getattr(settings, 'REQUEST_BODY_MAX_BYTES', 5 * 1024 * 1024))
+        self.large_max = int(getattr(settings, 'DATA_UPLOAD_MAX_MEMORY_SIZE', None) or 0)
+        self.large_paths = tuple(getattr(settings, 'REQUEST_BODY_LARGE_PATHS', ()))
+
+    def limit_for(self, path):
+        if self.large_max and path.startswith(self.large_paths):
+            return max(self.large_max, self.default_max)
+        return self.default_max
+
+    def __call__(self, request):
+        if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') \
+                and not (request.META.get('CONTENT_TYPE') or '').lower().startswith('multipart/'):
+            try:
+                length = int(request.META.get('CONTENT_LENGTH') or 0)
+            except (TypeError, ValueError):
+                length = 0
+            limit = self.limit_for(request.path)
+            if length > limit:
+                mb = max(1, limit // (1024 * 1024))
+                detail = _('The request is too large (limit %(mb)d MB).') % {'mb': mb}
+                if request.path.startswith('/api/'):
+                    return JsonResponse({'detail': detail, 'status_code': 413,
+                                         'error_type': 'request_too_large', 'errors': {}}, status=413)
+                return HttpResponse(detail, status=413, content_type='text/plain; charset=utf-8')
+        return self.get_response(request)
+
+
 class UploadRejectedMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

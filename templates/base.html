@@ -2947,17 +2947,37 @@ generic capitalized fallback. {% endcomment %}
   })();
 
   /* ── Auth utilities ─────────────────────────────────────────────── */
+  // Sign-in tokens live only in HttpOnly cookies the server sets (al_access,
+  // al_refresh: apps/accounts/auth_cookies.py). Page scripts never hold a JWT,
+  // so an XSS bug cannot copy a session. API calls ride on those cookies plus
+  // the CSRF header; `al_signed_in` is a readable, non-secret "someone is
+  // signed in" hint for the UI.
   const Auth = {
-    getToken()      { return localStorage.getItem('access_token'); },
-    getRefresh()    { return localStorage.getItem('refresh_token'); },
-    setTokens(a,r)  {
-      localStorage.setItem('access_token',a);
-      localStorage.setItem('refresh_token',r);
-      document.cookie = 'al_access=' + encodeURIComponent(a) + '; path=/; SameSite=Lax';
+    getToken()      { return null; },     // kept for older callers: no token is exposed
+    getRefresh()    { return null; },
+    // Older pages hand the login response here: the cookies are already set by
+    // the server, so only drop any token an earlier version left in storage.
+    setTokens()     { Auth._dropLegacyTokens(); },
+    _dropLegacyTokens() {
+      try { ['access_token','refresh_token'].forEach(k=>localStorage.removeItem(k)); } catch {}
+    },
+    csrf() {
+      const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : '';
     },
     clear()         {
-      ['access_token','refresh_token','user','al-org-name'].forEach(k=>localStorage.removeItem(k));
-      document.cookie = 'al_access=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+      try { ['access_token','refresh_token','user','al-org-name'].forEach(k=>localStorage.removeItem(k)); } catch {}
+      // The HttpOnly cookies are cleared by the server (logout); the hint is ours.
+      document.cookie = 'al_signed_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+    },
+    // Ends the session server-side (blacklists the refresh cookie, clears all
+    // sign-in cookies and the Django session), then clears local state.
+    async logout() {
+      try {
+        await fetch('/api/v1/auth/logout/', { method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf() }, body: '{}' });
+      } catch {}
+      this.clear();
     },
     // Random per-browser id for "new device" detection. Not a credential and
     // not per-user: it survives sign-out so the same browser stays recognised.
@@ -3004,27 +3024,18 @@ generic capitalized fallback. {% endcomment %}
         return true;
       }
     },
+    // The server's readable hint cookie (set with the HttpOnly sign-in cookies,
+    // removed on sign-out), or a legacy token still waiting to be migrated.
     isLoggedIn() {
-      const t = this.getToken();
-      if (!t) return false;
-      if (this.isTokenExpired(t)) {
-        return !!this.getRefresh();
-      }
-      return true;
+      if (/(?:^|;\s*)al_signed_in=1(?:;|$)/.test(document.cookie)) return true;
+      try { return !!localStorage.getItem('refresh_token'); } catch { return false; }
     },
 
-    // Signed-in user's id, from the access token's user_id claim (always present
-    // while logged in), falling back to the cached profile. Shared devices
+    // Signed-in user's id, from the cached profile (/users/me/). Shared devices
     // (school labs, family phones) are the norm here, so per-user client state
     // — offline outbox rows, private notes, drafts — is keyed by this.
     userId() {
-      try {
-        const t = this.getToken();
-        if (t) {
-          const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-          if (p.user_id) return String(p.user_id);
-        }
-      } catch (e) {}
+      if (!this.isLoggedIn()) return null;
       const u = this.getUser();
       return u && u.id ? String(u.id) : null;
     },
@@ -3052,28 +3063,30 @@ generic capitalized fallback. {% endcomment %}
         return AlUpload.send(url, opts.body, { method: opts.method || 'POST', headers: opts.headers,
                                                onProgress: opts.onProgress, label: opts.uploadLabel });
       }
-      const token = this.getToken();
+      await this.ready;   // a pre-cookie sign-in is moved to cookies first
       // For FormData (file uploads) let the browser set the multipart Content-Type/boundary.
       const isForm = (typeof FormData !== 'undefined') && (opts.body instanceof FormData);
       const headers = { ...(isForm ? {} : {'Content-Type':'application/json'}), ...(opts.headers||{}) };
-      if (token) headers['Authorization'] = 'Bearer ' + token;
-      const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-      if (csrfMatch && !headers['X-CSRFToken']) headers['X-CSRFToken'] = decodeURIComponent(csrfMatch[1]);
+      const csrf = this.csrf();
+      if (csrf && !headers['X-CSRFToken']) headers['X-CSRFToken'] = csrf;
+      const send = () => fetch(url, { credentials: 'same-origin', ...opts, headers });
       AlNet.bump(1);
       try {
-        const res = await fetch(url, { ...opts, headers });
+        const res = await send();
         if (res.status === 503 && res.headers.get('X-AI-Disabled')) window.alAiOff();
         if (res.status === 401) {
-          const ok = await this.refresh();
-          if (!ok) {
+          // Refresh the cookies, then retry once. A failed refresh may only mean
+          // another tab rotated them a moment ago, so the retry decides.
+          await this.refresh();
+          const again = await send();
+          if (again.status === 401) {
             this.clear();
             // Public pages (public_page block, e.g. QR verification) stay put:
             // shell widgets ask the API anonymously and a 401 is expected there.
-            if (document.documentElement.hasAttribute('data-public-page')) return res;
+            if (document.documentElement.hasAttribute('data-public-page')) return again;
             window.location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); return null;
           }
-          headers['Authorization'] = 'Bearer ' + this.getToken();
-          return await fetch(url, { ...opts, headers });
+          return again;
         }
         return res;
       } finally {
@@ -3112,45 +3125,35 @@ generic capitalized fallback. {% endcomment %}
       this._refreshing = this._doRefresh().finally(() => { this._refreshing = null; });
       return this._refreshing;
     },
-    async _doRefresh() {
-      const r = this.getRefresh();
-      if (!r) return false;
-      const res = await fetch('/api/v1/auth/refresh/', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({refresh:r, device_token: this.deviceToken()})
-      });
-      if (!res.ok) {
-        // Another tab may have rotated the shared refresh token first (the one we
-        // sent is now blacklisted). Its new tokens are already stored: not a sign-out.
-        // another tab already rotated it: retry with the new token (but a
-        // removed token means the user signed out — fall through to sign-out)
-        const cur = localStorage.getItem('refresh_token');
-        if (cur && cur !== r) return true;
-        return false;
-      }
-      const data = await res.json();
-      localStorage.setItem('access_token', data.access);
-      document.cookie = 'al_access=' + encodeURIComponent(data.access) + '; path=/; SameSite=Lax';
-      // refresh tokens rotate: the old one is blacklisted the moment this one is issued
-      if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
-      return true;
+    // The refresh token is the HttpOnly al_refresh cookie (sent only to
+    // /api/v1/auth/); the server answers with fresh cookies. `legacy` is a
+    // token from localStorage, sent once to move an old sign-in to cookies.
+    async _doRefresh(legacy) {
+      try {
+        const res = await fetch('/api/v1/auth/refresh/', {
+          method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(legacy ? {refresh: legacy, device_token: this.deviceToken()}
+                                      : {device_token: this.deviceToken()})
+        });
+        return res.ok;
+      } catch { return false; }
     },
   };
 
-  // Auto-sync al_access cookie with localStorage access_token for seamless SSR navigation
-  (function() {
-    try {
-      const t = Auth.getToken();
-      if (t && !document.cookie.includes('al_access=')) {
-        document.cookie = 'al_access=' + encodeURIComponent(t) + '; path=/; SameSite=Lax';
-      }
-    } catch {}
+  // One-time move of a sign-in made before tokens went into HttpOnly cookies:
+  // trade the stored refresh token for cookies, then forget both tokens.
+  // apiFetch waits for this, so the first API call is already cookie-authenticated.
+  Auth.ready = (function () {
+    let legacy = null;
+    try { legacy = localStorage.getItem('refresh_token'); } catch {}
+    if (!legacy) return Promise.resolve();
+    return Auth._doRefresh(legacy).finally(() => Auth._dropLegacyTokens());
   })();
 
-  /* ── HTMX auth header ───────────────────────────────────────────── */
+  /* ── HTMX: same cookies; add the CSRF header for unsafe requests ───── */
   document.addEventListener('htmx:configRequest', e => {
-    const t = Auth.getToken();
-    if (t) e.detail.headers['Authorization'] = 'Bearer ' + t;
+    const c = Auth.csrf();
+    if (c && !e.detail.headers['X-CSRFToken']) e.detail.headers['X-CSRFToken'] = c;
   });
 
   /* ── Alpine shell ───────────────────────────────────────────────── */
@@ -3697,8 +3700,9 @@ generic capitalized fallback. {% endcomment %}
       },
 
       async logout() {
-        const r=Auth.getRefresh();
-        if(r) fetch('/api/v1/auth/logout/',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Auth.getToken()},body:JSON.stringify({refresh:r})}).catch(()=>{});
+        // Wait for the server to clear the HttpOnly sign-in cookies before leaving:
+        // a cookie still set when /login/ loads would sign this browser back in.
+        await Promise.race([Auth.logout(), new Promise((res) => setTimeout(res, 4000))]);
         Auth.clear();
         // Shared devices: don't leave this user's pages/API responses in the
         // offline cache for the next person (capped so logout never hangs).

@@ -3,7 +3,7 @@ Custom Exception Handler for PassMark Online
 """
 from rest_framework.views import exception_handler
 from rest_framework.exceptions import ValidationError
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from django.http import Http404
 from django.utils.translation import gettext as _, ngettext
 
@@ -63,6 +63,10 @@ def readable_validation_message(detail):
 
 def custom_exception_handler(exc, context):
     """Custom exception handler with structured error format."""
+    if isinstance(exc, DjangoValidationError):
+        # Model/field validation escaping a view (e.g. a malformed UUID handed to
+        # .filter(pk=...)) is bad input, not a server fault: answer 400, never 500.
+        exc = ValidationError(detail=exc.messages)
     response = exception_handler(exc, context)
 
     if response is not None:
