@@ -3,7 +3,9 @@
 A student may look at the original past paper a question came from, but
 never receives the file: pages are rendered server-side (page_render) and
 stamped with the viewer's name, email and time before they leave. Only papers
-whose use rights are confirmed are shown to students. Staff who manage the
+whose use rights are confirmed, and that the student has already sat (a
+finished attempt holds one of its questions), are shown to students, and
+never while they have a timed exam running. Staff who manage the
 exam bank see any paper they can list and may download the original through
 the existing staff endpoint (papers/<id>/file/?download=1).
 
@@ -14,10 +16,11 @@ import io
 import math
 from typing import Dict, Iterable, Optional, Set
 
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from .. import permissions as bank_perms
-from ..models import ExamPaper
+from ..models import ExamAttemptItem, ExamPaper, ExamSession
 from . import page_render
 from .practice import student_scope_q
 
@@ -38,7 +41,11 @@ def viewable_qs(user):
     if _is_staff(user):
         qs = ExamPaper.objects.filter(bank_perms.visible_q(user))
     else:
-        qs = ExamPaper.objects.filter(student_scope_q(user), rights_confirmed=True)
+        if ExamSession.objects.filter(user=user, mode=ExamSession.MODE_EXAM,
+                                      status=ExamSession.STATUS_ACTIVE).exists():
+            return ExamPaper.objects.none()     # no peeking during a timed exam
+        sat = ExamAttemptItem.objects.filter(attempt__student=user, question__paper=OuterRef('pk'))
+        qs = ExamPaper.objects.filter(student_scope_q(user), Exists(sat), rights_confirmed=True)
     return qs.exclude(file='').filter(file_ext__in=VIEW_EXTS)
 
 

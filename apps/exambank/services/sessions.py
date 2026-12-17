@@ -607,6 +607,8 @@ def state(s: ExamSession, now=None) -> Dict:
         'items': out_items, 'result': None,
         'years': sorted({it['year'] for it in out_items if isinstance(it.get('year'), int)}),
     }
+    # One year for the whole sitting ("WASSCE Mathematics 2009"); None when mixed.
+    out['year_label'] = s.year or (out['years'][0] if len(out['years']) == 1 else None)
     if closed:
         rec_list = []
         rec_summary = ''

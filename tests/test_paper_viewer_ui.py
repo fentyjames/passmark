@@ -28,9 +28,12 @@ def test_runner_has_view_paper_link():
     assert 'data-paper-view' in runner and 'it.paper_id' in runner
 
 
-def test_heading_shows_year():
+def test_heading_and_results_header_show_year():
     runner = read('templates/exams/_exam_runner.html')
-    assert 'st.year' in runner.splitlines()[9]
+    lines = runner.splitlines()
+    assert 'st.year_label' in lines[9]                      # sitting heading
+    results_header = '\n'.join(lines[155:170])
+    assert 'st.year_label' in results_header                # results card: WASSCE • Mathematics 2009
 
 
 def test_viewer_blocks_print():
@@ -70,3 +73,6 @@ def test_attempt_items_paper_id(exam_env):
     rows = reports.attempt_items(a)
     assert rows[0]['paper_id'] == str(p.pk) and rows[0]['year'] == 2009
     assert rows[1]['paper_id'] is None
+    # A parent/other viewer who cannot open the paper gets no link.
+    parent = user('par@passmark.test', role='parent')
+    assert reports.attempt_items(a, viewer=parent)[0]['paper_id'] is None

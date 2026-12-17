@@ -1713,7 +1713,7 @@ def attempt_page(request, attempt_id):
     a = get_object_or_404(reports.attempts_in_scope(request.user), pk=attempt_id)
     rec_data = analyze_exam_attempt(a)
     return render(request, 'exams/attempt_report.html', {
-        'a': a, 'items': reports.attempt_items(a), 'topics': reports.attempt_topics(a),
+        'a': a, 'items': reports.attempt_items(a, viewer=request.user), 'topics': reports.attempt_topics(a),
         'recommendations': rec_data.get('recommendations', []),
         'improvement_summary': rec_data.get('summary_line', ''),
         'needs_improvement': rec_data.get('needs_improvement', False),

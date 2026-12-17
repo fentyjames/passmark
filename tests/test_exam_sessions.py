@@ -448,3 +448,17 @@ def test_item_without_question_has_no_paper(viewable, clock):
 def test_years_listed(viewable, clock):
     _d0, d = _submitted(viewable)
     assert d['years'] == [2019]
+
+
+def test_year_label_single_year(viewable, clock):
+    _d0, d = _submitted(viewable)
+    assert d['year_label'] == 2019
+
+
+def test_year_label_none_for_mixed_years(viewable, clock):
+    d0, _d = _submitted(viewable)
+    s = ExamSession.objects.get(pk=d0['id'])
+    s.year = None
+    s.items[0]['year'] = 2015
+    s.save(update_fields=['year', 'items'])
+    assert sessions.state(s)['year_label'] is None

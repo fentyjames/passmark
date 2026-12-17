@@ -9,10 +9,11 @@ button. A sitting drawn from one year shows that year in its heading
 ## Who sees what
 | Viewer | Sees | Download |
 |---|---|---|
-| Student / parent | Papers with `rights_confirmed=True`, national or their own organisation, with a PDF/image file | Never |
+| Student | Papers with `rights_confirmed=True`, national or their own organisation, with a PDF/image file, **that they have already sat** (a finished attempt holds one of its questions); none while they have a timed exam running | Never |
+| Parent | No link (the endpoint re-checks the actual viewer) | Never |
 | Exam-bank staff (`permissions.can_manage`) | Any paper they can list, rights or not | Yes, via `papers/<id>/file/?download=1` |
 
-Links appear only once the sitting is closed (never during a timed exam).
+Links appear only once the sitting is closed. The endpoint enforces the same rule, so a paper id read from the catalogue cannot be opened mid-exam or without having sat it.
 
 ## How the "view only" works
 - `GET /api/v1/exam-bank/paper-view/<id>/` returns page count and

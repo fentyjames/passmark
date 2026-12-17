@@ -205,7 +205,9 @@ def _attempt_item_qs(attempt):
     return attempt.items.select_related('question').all()
 
 
-def attempt_items(attempt) -> List[Dict]:
+def attempt_items(attempt, viewer=None) -> List[Dict]:
+    """`viewer`: who is looking (default the candidate); decides the
+    View original paper links (services/paper_viewer.py)."""
     items = list(_attempt_item_qs(attempt))
     # Open "problem with this question" reports by the candidate who sat it
     # (services/question_reports.py); only they see the Report button.
@@ -215,7 +217,7 @@ def attempt_items(attempt) -> List[Dict]:
     # (services/paper_viewer.py: rights confirmed, in their scope).
     from .paper_viewer import viewable_ids
     paper_of = {it.pk: str(it.question.paper_id) for it in items if it.question_id and it.question.paper_id}
-    allowed = viewable_ids(attempt.student, paper_of.values())
+    allowed = viewable_ids(viewer or attempt.student, paper_of.values())
     rows = []
     for i, it in enumerate(items):
         text = it.question_text or (it.question.stem if it.question_id and it.question else '')

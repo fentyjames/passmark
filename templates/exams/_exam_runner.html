@@ -7,7 +7,7 @@
         <div class="xh-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
           <div style="min-width:0">
             <span class="xh-mode" :class="st.mode === 'exam' ? 'xh-mode--exam' : ''" x-text="st.mode === 'exam' ? T.modeExam : T.modePractice"></span>
-            <span class="font-bold ms-2" x-text="st.title || [st.exam_type, st.subject, st.year].filter(Boolean).join(' ')"></span>
+            <span class="font-bold ms-2" x-text="[st.title || (st.exam_type + ' · ' + st.subject), st.year_label && !String(st.title || '').includes(String(st.year_label)) ? st.year_label : ''].filter(Boolean).join(' ')"></span>
             <span class="xh-badge ms-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
             <p class="xh-sub" x-show="st.mode === 'exam' && st.duration_label" x-text="st.duration_label"></p>
           </div>
@@ -160,6 +160,7 @@
                 <span class="font-bold uppercase tracking-wider" x-text="st.exam_type"></span>
                 <span>•</span>
                 <span class="font-medium" x-text="st.subject"></span>
+                <span class="font-bold" x-show="st.year_label" x-text="st.year_label" data-result-year></span>
                 <span x-show="st.paper_label" x-text="'(' + st.paper_label + ')'"></span>
               </div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-[11px]"
