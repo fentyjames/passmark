@@ -94,6 +94,14 @@ class ExamPaper(models.Model):
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     paper_label = models.CharField(max_length=100, blank=True, help_text='e.g. Paper 1 (Objective)')
     sitting = models.CharField(max_length=16, choices=SITTING_CHOICES, blank=True)
+    ROLE_OBJECTIVE = 'objective'
+    ROLE_THEORY = 'theory'
+    ROLE_PRACTICAL = 'practical'
+    ROLE_CHOICES = [('', 'Unassigned'), (ROLE_OBJECTIVE, 'Objective'), (ROLE_THEORY, 'Essay / Theory'),
+                    (ROLE_PRACTICAL, 'Alternative to Practical')]
+    paper_role = models.CharField(max_length=10, choices=ROLE_CHOICES, blank=True)
+    section_rules = models.JSONField(default=list, blank=True,
+                                     help_text='[{label, questions, answer}] choice rules for written papers')
 
     source_kind = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=SOURCE_UPLOAD)
     source_url = models.URLField(max_length=1000, blank=True)
@@ -257,6 +265,14 @@ class ExamQuestion(models.Model):
     options = models.JSONField(default=list, blank=True, help_text='[{text, is_correct}]')
     correct_answer = models.TextField(blank=True, help_text='Model answer for short/structured items')
     explanation = models.TextField(blank=True)
+    FORMAT_TEXT = 'text'
+    FORMAT_DRAWING = 'drawing'
+    FORMAT_TABLE = 'table'
+    FORMAT_CHOICES = [(FORMAT_TEXT, 'Text'), (FORMAT_DRAWING, 'Drawing'), (FORMAT_TABLE, 'Table')]
+    marks = models.PositiveSmallIntegerField(null=True, blank=True)
+    part_label = models.CharField(max_length=30, blank=True, help_text='e.g. (b)(i)')
+    parent_stem = models.TextField(blank=True, help_text='Shared lead-in text for sub-parts')
+    answer_format = models.CharField(max_length=8, choices=FORMAT_CHOICES, default=FORMAT_TEXT)
     instructions = models.TextField(blank=True, help_text='Section instructions printed above the item')
     diagram = models.ForeignKey(ExamPaperAsset, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='questions')
