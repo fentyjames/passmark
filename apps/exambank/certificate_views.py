@@ -21,7 +21,7 @@ from .services import certificates
 
 def _row(cert, request):
     base = request.build_absolute_uri('/') if not certificates.public_base() else None
-    return {'code': cert.code, 'attempt_id': str(cert.attempt_id), 'exam_type': cert.exam_type,
+    return {'code': cert.code, 'attempt_id': str(cert.attempt_id) if cert.attempt_id else None, 'exam_type': cert.exam_type,
             'subject': cert.subject, 'percentage': float(cert.percentage), 'grade': cert.grade,
             'sat_at': cert.sat_at, 'issued_at': cert.issued_at, 'revoked': cert.revoked_at is not None,
             'verify_url': certificates.verify_url(cert, base),
