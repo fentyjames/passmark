@@ -32,6 +32,11 @@ if not SECRET_KEY:
     else:
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured('Set SECRET_KEY in the environment (.env).')
+# Previous SECRET_KEYs, still accepted for sessions and signed links (not JWTs).
+SECRET_KEY_FALLBACKS = env.list('SECRET_KEY_FALLBACKS', default=[])
+# Key for data stored at rest (voucher/visitor HMACs, MFA, saved secrets, SMS,
+# backups, audit chain): see apps/core/keys.py and docs/secret_keys.md.
+DATA_SECRET_KEY = env('DATA_SECRET_KEY', default='') or SECRET_KEY
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
 
@@ -233,7 +238,7 @@ CERTIFICATE_IMAGE_MAX_MB = 2
 CERTIFICATE_SIGNATURE_MAX_EDGE = 1200
 PLATFORM_LOGO_MAX_EDGE = 512
 # Ed25519 seed (base64, 32 bytes) for the offline-verifiable QR payload. Empty =
-# derived from SECRET_KEY (rotating SECRET_KEY then changes the QR key).
+# derived from the server's keys.
 CERTIFICATE_SIGNING_KEY = env('CERTIFICATE_SIGNING_KEY', default='')
 # Public origin printed in certificate QR codes (e.g. https://passmark.internal:8001).
 # The super admin's value in Certificate settings wins over this.
@@ -790,7 +795,7 @@ GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
 
 # Secrets saved from /admin-tools/system-config/ are Fernet-encrypted with
 # this key (comma-separated: the first encrypts, all decrypt, for rotation).
-# Empty: a key derived from SECRET_KEY. See docs/platform_config.md.
+# Empty: a key derived from DATA_SECRET_KEY. See docs/platform_config.md.
 CONFIG_ENCRYPTION_KEY = env('CONFIG_ENCRYPTION_KEY', default='')
 # Gateway hosts on the school network that System configuration may point
 # the server at (an SMS modem on the LAN). Anything else must be public HTTPS.

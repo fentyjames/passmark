@@ -9,7 +9,7 @@ the admin trail tamper-resistant: a database operator with raw SQL access can
 still delete the newest rows (tail truncation), which a hash chain alone can
 never detect — external anchoring of the head hash is the only fix for that.
 
-The HMAC key is `settings.AUDIT_CHAIN_SECRET` if set, else `SECRET_KEY`;
+The HMAC key is `settings.AUDIT_CHAIN_SECRET` if set, else `DATA_SECRET_KEY`;
 rotating it invalidates verification of every older row.
 
 The actor is snapshotted into `request_data['actor']` (id/email/role) and the
@@ -23,6 +23,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from apps.core.keys import data_key
 from .models import AuditLog
 
 _SALT = 'passmark.accounts.audit_chain'
@@ -62,7 +63,7 @@ def _canonical(row):
 
 
 def compute_hash(row):
-    secret = getattr(settings, 'AUDIT_CHAIN_SECRET', None) or settings.SECRET_KEY
+    secret = getattr(settings, 'AUDIT_CHAIN_SECRET', None) or data_key()
     return salted_hmac(_SALT, _canonical(row), secret=secret, algorithm='sha256').hexdigest()
 
 

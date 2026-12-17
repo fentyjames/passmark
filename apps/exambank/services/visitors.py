@@ -37,6 +37,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
+from apps.core.keys import data_key
 from ..models import ExamVisitor, ExamVisitorCode
 
 logger = logging.getLogger(__name__)
@@ -68,7 +69,7 @@ def _now():
 
 
 def _hmac(purpose, value) -> str:
-    return salted_hmac(f'passmark.exambank.{purpose}', value, algorithm='sha256').hexdigest()
+    return salted_hmac(f'passmark.exambank.{purpose}', value, secret=data_key(), algorithm='sha256').hexdigest()
 
 
 def contact_hash(kind, normalised) -> str:

@@ -50,9 +50,10 @@ URL directly.
 
 `CONFIG_ENCRYPTION_KEY` takes a Fernet key or any long passphrase. It may be a
 comma-separated list: the first key encrypts and every key can decrypt. If it
-is empty, the encryption key is derived from `SECRET_KEY`, so rotating
-`SECRET_KEY` makes saved secrets unreadable (the page then says "save it
-again"). Setting a dedicated key avoids that.
+is empty, the encryption key is derived from `DATA_SECRET_KEY` (which defaults
+to `SECRET_KEY`); changing that key makes saved secrets unreadable (the page then
+says "save it again"). `SECRET_KEY` itself can be rotated safely once
+`DATA_SECRET_KEY` is set: see docs/secret_keys.md.
 
 To rotate the key:
 

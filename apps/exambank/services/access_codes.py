@@ -24,6 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from apps.core.keys import data_key
 from .code_alphabet import JOIN_ALPHABET, normalise_code
 
 from ..models import EXAM_TYPES, ExamAccessCode, ExamAccessGrant
@@ -69,7 +70,7 @@ def _now():
 
 
 def code_hash(normalised) -> str:
-    return salted_hmac('passmark.exambank.access_code', normalised, algorithm='sha256').hexdigest()
+    return salted_hmac('passmark.exambank.access_code', normalised, secret=data_key(), algorithm='sha256').hexdigest()
 
 
 def normalise(raw) -> str:

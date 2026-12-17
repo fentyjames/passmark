@@ -10,7 +10,7 @@
 | `private_registrations/…` | `REGISTRATION_PRIVATE_ROOT` (qualification / verification documents) |
 | `manifest.json` | Platform metadata (`PassMark Online`), byte size, and SHA-256 digest of every archived member |
 
-> **Important:** `.env` and environment secrets are intentionally excluded from backup archives. Keep an offline copy of your `.env` (`SECRET_KEY` and `CONFIG_ENCRYPTION_KEY`): encrypted gateway credentials require `CONFIG_ENCRYPTION_KEY`, and the tamper-evident `AuditLog` hash chain requires `SECRET_KEY` (or `AUDIT_CHAIN_SECRET`).
+> **Important:** `.env` and environment secrets are intentionally excluded from backup archives. Keep an offline copy of your `.env` (`SECRET_KEY`, `DATA_SECRET_KEY` and `CONFIG_ENCRYPTION_KEY`): encrypted gateway credentials require `CONFIG_ENCRYPTION_KEY` (or `DATA_SECRET_KEY`), and voucher codes, MFA and the tamper-evident `AuditLog` hash chain require `DATA_SECRET_KEY` (or `AUDIT_CHAIN_SECRET`). See docs/secret_keys.md.
 
 ---
 
@@ -42,9 +42,9 @@ python manage.py restore_platform backups/passmark_backup_<timestamp>_<engine>.t
 
 ## 3. Manifest Signature
 
-The checksums only prove the files match the manifest, so the manifest itself is signed. `backup_platform` adds a `signature` field: an HMAC-SHA256 (`django.utils.crypto.salted_hmac`, salt `passmark.core.backup.manifest`, keyed from `SECRET_KEY`) over the canonical JSON of every other manifest field. `restore_platform`:
+The checksums only prove the files match the manifest, so the manifest itself is signed. `backup_platform` adds a `signature` field: an HMAC-SHA256 (`django.utils.crypto.salted_hmac`, salt `passmark.core.backup.manifest`, keyed from `DATA_SECRET_KEY`) over the canonical JSON of every other manifest field. `restore_platform`:
 
-- rejects an archive whose signature doesn't match (edited manifest, or a server with a different `SECRET_KEY`);
+- rejects an archive whose signature doesn't match (edited manifest, or a server with a different `DATA_SECRET_KEY`);
 - rejects an unsigned archive unless you pass `--allow-unsigned`;
 - requires `database_file` to be a plain top-level name listed in the manifest.
 
@@ -55,4 +55,4 @@ python manage.py restore_platform backups/<old archive>.tar.gz --verify-only --a
 python manage.py restore_platform backups/<old archive>.tar.gz --confirm --allow-unsigned
 ```
 
-File checksums are still verified with `--allow-unsigned`. Keep the `SECRET_KEY` that made your backups: a server with another key cannot verify them.
+File checksums are still verified with `--allow-unsigned`. Keep the `DATA_SECRET_KEY` that made your backups: a server with another key cannot verify them. (Before the key split, backups were keyed from `SECRET_KEY`; this server's `DATA_SECRET_KEY` is that old value, so they still verify.)

@@ -4,7 +4,7 @@ A secret comes from one of two places, in this order:
 1. its environment variable (settings/.env) -- the preferred home; the page
    then shows it as "set in the server configuration" and can't change it;
 2. a `SystemSecret` row, Fernet-encrypted with CONFIG_ENCRYPTION_KEY (or a
-   key derived from SECRET_KEY when that is empty).
+   key derived from DATA_SECRET_KEY when that is empty).
 
 Rules kept here and nowhere else:
 * a secret's value only leaves this module through `get_secret()`, for the
@@ -24,6 +24,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError
+
+from apps.core.keys import data_key
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +52,7 @@ def _derive(material, salt):
 
 def _fernet():
     """MultiFernet: the first CONFIG_ENCRYPTION_KEY encrypts; every listed key
-    and the SECRET_KEY-derived key decrypt, so a key can be rotated with
+    and the DATA_SECRET_KEY-derived key decrypt, so a key can be rotated with
     `manage.py reencrypt_config_secrets` without losing saved secrets."""
     keys = [k.strip() for k in (getattr(settings, 'CONFIG_ENCRYPTION_KEY', '') or '').split(',') if k.strip()]
     fernets = []
@@ -59,7 +61,7 @@ def _fernet():
             fernets.append(Fernet(k.encode()))      # a real Fernet key
         except (ValueError, TypeError):
             fernets.append(_derive(k, b'core.secrets.key'))   # any passphrase
-    fernets.append(_derive(settings.SECRET_KEY, b'core.secrets'))
+    fernets.append(_derive(data_key(), b'core.secrets'))
     return MultiFernet(fernets)
 
 

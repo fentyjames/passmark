@@ -10,6 +10,8 @@ from typing import List
 
 from django.utils.crypto import salted_hmac
 
+from apps.core.keys import data_key
+
 GUARDIAN_ROLES = ('parent', 'guardian')
 _DIGEST_SALT = 'passmark.accounts.guardian_link_identifier'
 
@@ -59,4 +61,4 @@ def mask_identifier(value: str) -> str:
 def identifier_digest(value: str) -> str:
     """Keyed digest of what the guardian typed, to de-duplicate repeats
     without storing the identifier itself."""
-    return salted_hmac(_DIGEST_SALT, (value or '').strip().lower()).hexdigest()
+    return salted_hmac(_DIGEST_SALT, (value or '').strip().lower(), secret=data_key()).hexdigest()

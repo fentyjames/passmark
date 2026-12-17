@@ -86,7 +86,7 @@
 - `config.settings.lan_https` — Hardened HTTPS on this Windows PC / school LAN, started by `deploy/serve-lan-https.ps1 -Hardened` (DEBUG off, every cookie `Secure`, LAN hosts only, `http://` → `https://` redirect by daphne). Needs a real `SECRET_KEY` (50+ chars). PassMark serves only its own port (default **8447**); 80/443/8001/8443 belong to the other server on the PC (afrilumen) and are refused unless `-StandardPorts` (`docs/service_control.md`).
 
 Key environment variables (see `.env.example`):
-- `SECRET_KEY`, `CONFIG_ENCRYPTION_KEY` (comma-separated Fernet keys supported for zero-downtime key rotation via `manage.py reencrypt_config_secrets`)
+- `SECRET_KEY` (sign-ins, sessions, signed links; old values in `SECRET_KEY_FALLBACKS`), `DATA_SECRET_KEY` (stored data: voucher/visitor HMACs, MFA, saved secrets, SMS, backups, audit chain; empty = `SECRET_KEY`; keep stable, `docs/secret_keys.md`; new code that hashes or encrypts stored data uses `apps.core.keys.data_key()`, never `SECRET_KEY`), `CONFIG_ENCRYPTION_KEY` (comma-separated Fernet keys supported for zero-downtime key rotation via `manage.py reencrypt_config_secrets`)
 - `PASSMARK_DOMAIN` (default `passmark.online`), `PASSMARK_PUBLIC_BASE_URL` (default `https://passmark.online`)
 - `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`
 - Payment gateway secrets: `PASSMARK_<PROVIDER>_<SANDBOX|LIVE>_<FIELD>` (`MONIME`, `PAYSTACK`, `FLUTTERWAVE`, `STRIPE`, `PAYPAL`)
