@@ -411,6 +411,7 @@ REST_FRAMEWORK = {
         'exam_preview': '60/min',
         # View-only original paper pages (apps/exambank/services/paper_viewer.py).
         'paper_view': '60/min',
+        'paper_view_page': '300/min',
     },
     'EXCEPTION_HANDLER': 'utils.exceptions.custom_exception_handler',
     'PAGE_SIZE': 20,

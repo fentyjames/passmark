@@ -76,3 +76,27 @@ def test_attempt_items_paper_id(exam_env):
     # A parent/other viewer who cannot open the paper gets no link.
     parent = user('par@passmark.test', role='parent')
     assert reports.attempt_items(a, viewer=parent)[0]['paper_id'] is None
+
+
+def test_viewer_note_and_download_label():
+    partial = read('templates/partials/paper_view.html')
+    js = read('static/js/paper_view.js')
+    assert 'Download PDF' not in partial and 'Download original' in partial
+    assert 'data-pv-note' in partial and 'data-pv-staff-note' in partial
+    assert 'meta.can_download' in js and '[data-pv-note]' in js
+
+
+def test_viewer_shows_blur_hint_and_retries_pages():
+    partial = read('templates/partials/paper_view.html')
+    js = read('static/js/paper_view.js')
+    assert 'pv-blurmsg' in partial and "t('Blurred')" in js
+    assert 'onerror' in js and "t('Retry')" in js and 'data-t-retry' in partial
+
+
+def test_question_prefix_translatable():
+    runner = read('templates/exams/_exam_runner.html')
+    report = read('templates/exams/attempt_report.html')
+    scripts = read('templates/exams/_exam_scripts.html')
+    assert "'Q' + it.number" not in runner and 'T.questionShort' in runner
+    assert 'questionShort' in scripts
+    assert ' · Q{{ r.question_number }}' not in report and 'blocktrans' in report

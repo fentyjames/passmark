@@ -26,7 +26,7 @@ from rest_framework.response import Response
 
 from apps.accounts.audit_chain import record_admin_action
 from utils.pagination import StandardPagination
-from utils.throttling import PaperViewThrottle
+from utils.throttling import PaperViewPageThrottle, PaperViewThrottle
 
 from . import permissions as perms
 from .models import (DIFFICULTY_CHOICES, EXAM_TYPE_CHOICES, EXAM_TYPES, ExamBankJob, ExamPaper,
@@ -2419,7 +2419,7 @@ def paper_view_meta(request, paper_id):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
-@throttle_classes([PaperViewThrottle])
+@throttle_classes([PaperViewPageThrottle])
 def paper_view_page(request, paper_id, number):
     """One watermarked page image; not cached, shown inline only."""
     from .services import paper_viewer

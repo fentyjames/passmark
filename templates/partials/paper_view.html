@@ -35,6 +35,18 @@
     transition: filter .15s ease;
   }
   #paperview.paper-view--blurred .pv-page { filter: blur(16px); }
+  #paperview .pv-pages { position: relative; }
+  #paperview .pv-blurmsg {
+    display: none; position: sticky; top: 40%; z-index: 1; margin: 0 auto; max-width: 28rem;
+    padding: 12px 16px; border-radius: 10px; text-align: center; font-weight: 600;
+    background: var(--t-surface); color: var(--t-text); border: 1px solid var(--t-border2);
+  }
+  #paperview.paper-view--blurred .pv-blurmsg { display: block; }
+  #paperview .pv-retry {
+    display: block; margin: 0 auto 16px; padding: 24px; width: 100%; max-width: 40rem; text-align: center;
+    border: 1px dashed var(--t-border2); border-radius: 8px; background: var(--t-surf2); color: var(--t-muted2);
+    cursor: pointer;
+  }
   #paperview .pv-status { text-align: center; color: var(--t-muted); padding: 24px; }
   #paperview-blocked { display: none; }
   @media print {
@@ -48,16 +60,21 @@
      data-t-loading="{% trans 'Loading page…' %}"
      data-t-error="{% trans 'This paper cannot be shown right now.' %}"
      data-t-page="{% trans 'Page' %}"
-     data-t-blurred="{% trans 'Return to this window to keep reading.' %}">
+     data-t-blurred="{% trans 'Return to this window to keep reading.' %}"
+     data-t-retry="{% trans 'This page could not be loaded. Tap to try again.' %}">
   <div class="pv-backdrop" data-pv-close></div>
   <div class="pv-win">
     <div class="pv-bar">
       <span id="pv-title" class="pv-title" tabindex="-1"></span>
-      <span class="pv-note">{% trans "View only — this paper cannot be downloaded or printed." %}</span>
-      <a class="pv-btn" data-pv-download hidden>{% trans "Download PDF" %}</a>
+      <span class="pv-note" data-pv-note>{% trans "View only — this paper cannot be downloaded or printed." %}</span>
+      <span class="pv-note" data-pv-staff-note hidden>{% trans "Staff view — students see this paper without the download." %}</span>
+      <a class="pv-btn" data-pv-download download hidden>{% trans "Download original" %}</a>
       <button type="button" class="pv-btn" data-pv-close>{% trans "Close" %}</button>
     </div>
-    <div class="pv-pages" data-pv-pages></div>
+    <div class="pv-pages" data-pv-pages-wrap>
+      <p class="pv-blurmsg" role="status" data-pv-blurmsg></p>
+      <div data-pv-pages></div>
+    </div>
   </div>
 </div>
 <div id="paperview-blocked" class="paper-view--blocked" aria-hidden="true">
