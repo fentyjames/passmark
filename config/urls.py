@@ -54,6 +54,7 @@ from apps.exambank import report_views as exambank_report_views
 from apps.exambank import review_views as exambank_review_views
 from apps.exambank import certificate_views as exambank_certificate_views
 from apps.exambank import study_views as exambank_study_views
+from apps.exambank import full_exam_views
 from apps.exambank import views as exambank_views
 from apps.exambank.views import manage_page as exambank_manage_page
 from apps.exambank.views import progress_page as exambank_progress_page
@@ -131,6 +132,7 @@ urlpatterns = [
     path('admin-tools/exam-access-codes/', exambank_views.access_codes_admin_page, name='admin-exam-access-codes'),
     path('admin-tools/exam-access-codes/stock/', exambank_views.voucher_stock_page, name='admin-voucher-stock'),
     path('admin-tools/exam-settings/', exambank_views.exam_settings_page, name='admin-exam-settings'),
+    path('admin-tools/full-exams/', full_exam_views.full_exams_page, name='admin-full-exams'),
     path('admin-tools/exam-results/', exambank_views.admin_exam_results_page, name='admin-exam-results'),
     path('admin-tools/exam-results/export/', exambank_views.admin_exam_results_export, name='admin-exam-results-export'),
     path('admin-tools/exam-results/<uuid:session_id>/', exambank_views.admin_exam_session_detail, name='admin-exam-session-detail'),

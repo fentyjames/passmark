@@ -1,0 +1,214 @@
+"""Full exam admin API (/api/v1/exam-bank/full-exams/) and page
+(/admin-tools/full-exams/). Tenant rules come from services/exam_admin.py and
+assembly rules from services/full_exams.py."""
+from decimal import Decimal, InvalidOperation
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import ProtectedError
+from django.shortcuts import render
+from django.utils.translation import gettext as _
+from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from apps.accounts.audit_chain import record_admin_action
+from apps.accounts.models import Organization
+from utils.ids import parse_uuid
+from utils.pagination import StandardPagination
+
+from .access_views import ADMIN_PERMS
+from .models import ExamPaper, FullExam, FullExamPaper
+from .services import exam_admin, full_exams
+
+def _error(exc: full_exams.FullExamError):
+    texts = {'not_ready': _('This exam is not ready to publish.'),
+             'published_locked': _('Unpublish this exam before changing its papers.'),
+             'has_attempts': _('Candidates have already sat this exam, so it cannot be deleted. '
+                               'Unpublish it instead.')}
+    return Response({'detail': str(texts.get(exc.code, exc.code)), 'status_code': exc.status,
+                     'error_type': exc.code, 'errors': dict(exc.extra)}, status=exc.status)
+
+
+class PaperLinksField(serializers.Field):
+    """Read: rich rows. Write: ``[{paper_id, position, weight}]``."""
+
+    def to_representation(self, instance):
+        rows = []
+        for fp in instance.papers.select_related('paper').order_by('position'):
+            rows.append({
+                'id': str(fp.pk), 'paper_id': str(fp.paper_id), 'paper_label': fp.paper.paper_label,
+                'title': fp.paper.title, 'position': fp.position, 'role': fp.role,
+                'weight': None if fp.weight is None else f'{fp.weight:.2f}',
+                'max_marks': f'{full_exams.paper_max_marks(fp):.2f}',
+                'effective_weight': f'{full_exams.effective_weight(fp):.2f}',
+                'rights_confirmed': fp.paper.rights_confirmed,
+            })
+        return rows
+
+    def get_attribute(self, instance):
+        return instance
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list):
+            raise ValidationError(_('Send a list of papers.'))
+        if len(data) > 6:
+            raise ValidationError(_('A full exam has at most 6 papers.'))
+        out, positions, ids = [], set(), set()
+        for item in data:
+            if not isinstance(item, dict):
+                raise ValidationError(_('Each paper needs a paper_id and a position.'))
+            pid = parse_uuid(item.get('paper_id'))
+            if pid is None:
+                raise ValidationError(_('Choose a valid paper.'))
+            try:
+                pos = int(item.get('position'))
+            except (TypeError, ValueError):
+                raise ValidationError(_('Each paper needs a position.'))
+            if pos < 1:
+                raise ValidationError(_('Positions start at 1.'))
+            if pos in positions:
+                raise ValidationError(_('Two papers have the same position.'))
+            if pid in ids:
+                raise ValidationError(_('A paper can be used only once in an exam.'))
+            positions.add(pos)
+            ids.add(pid)
+            weight = item.get('weight')
+            if weight in (None, ''):
+                weight = None
+            else:
+                try:
+                    weight = Decimal(str(weight))
+                except InvalidOperation:
+                    raise ValidationError(_('The weight must be a number.'))
+                if not weight.is_finite() or weight <= 0 or weight > 9999:
+                    raise ValidationError(_('The weight must be more than 0.'))
+            out.append({'paper_id': pid, 'position': pos, 'weight': weight})
+        return sorted(out, key=lambda r: r['position'])
+
+
+class FullExamSerializer(serializers.ModelSerializer):
+    organization = serializers.PrimaryKeyRelatedField(queryset=Organization.objects.all(), required=False,
+                                                      allow_null=True)
+    papers = PaperLinksField(required=False)
+    problem_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FullExam
+        fields = ['id', 'title', 'exam_type', 'country', 'subject', 'year', 'sitting', 'organization',
+                  'attempt_window_days', 'is_published', 'papers', 'problem_count', 'created_at', 'updated_at']
+        read_only_fields = ['is_published', 'created_at', 'updated_at']
+
+    def get_problem_count(self, obj):
+        return len(full_exams.publish_problems(obj))
+
+    def validate_attempt_window_days(self, v):
+        if not 1 <= v <= 120:
+            raise serializers.ValidationError(_('Choose between 1 and 120 days.'))
+        return v
+
+
+class FullExamViewSet(viewsets.ModelViewSet):
+    serializer_class = FullExamSerializer
+    permission_classes = ADMIN_PERMS
+    pagination_class = StandardPagination
+
+    def get_queryset(self):
+        qs = FullExam.objects.select_related('organization').order_by('-year', 'subject', 'title', 'pk')
+        return exam_admin.scope(qs, self.request.user)
+
+    def handle_exception(self, exc):
+        if isinstance(exc, full_exams.FullExamError):
+            return _error(exc)
+        return super().handle_exception(exc)
+
+    def _resolve_papers(self, links, org_id):
+        rows = []
+        for link in links:
+            paper = ExamPaper.objects.filter(pk=link['paper_id']).first()
+            if paper is None or paper.organization_id not in (None, org_id):
+                raise ValidationError({'papers': _('Choose national papers or papers of this institution.')})
+            if not paper.paper_role:
+                raise ValidationError({'papers': _('Set the paper type (Objective, Essay / Theory or Alternative '
+                                                   'to Practical) on "%(paper)s" first.')
+                                       % {'paper': paper.paper_label or paper.title}})
+            rows.append((paper, link))
+        return rows
+
+    def _save_papers(self, fe, rows):
+        fe.papers.all().delete()
+        FullExamPaper.objects.bulk_create([
+            FullExamPaper(full_exam=fe, paper=paper, position=link['position'], role=paper.paper_role,
+                          weight=link['weight']) for paper, link in rows])
+
+    def _audit(self, action_name, fe, before=None):
+        record_admin_action(self.request.user, action_name, fe._meta.db_table, str(fe.pk), before=before,
+                            after=FullExamSerializer(fe).data, request=self.request)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        d = serializer.validated_data
+        org = exam_admin.organization_for_write(self.request.user, d.get('organization'))
+        links = d.pop('papers', [])
+        rows = self._resolve_papers(links, org.pk if org else None)
+        fe = serializer.save(organization=org, created_by=self.request.user)
+        self._save_papers(fe, rows)
+        self._audit('FULL_EXAM_CREATE', fe)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        fe = serializer.instance
+        d = serializer.validated_data
+        org = fe.organization
+        if exam_admin.is_platform(self.request.user) and 'organization' in d:
+            org = d['organization']
+        else:
+            d.pop('organization', None)
+        before = FullExamSerializer(fe).data
+        links = d.pop('papers', None)
+        rows = None
+        if links is not None:
+            if fe.is_published:
+                raise full_exams.FullExamError('published_locked')
+            rows = self._resolve_papers(links, org.pk if org else None)
+        fe = serializer.save(organization=org)
+        if rows is not None:
+            self._save_papers(fe, rows)
+        self._audit('FULL_EXAM_UPDATE', fe, before=before)
+
+    def perform_destroy(self, instance):
+        before = FullExamSerializer(instance).data
+        try:
+            with transaction.atomic():
+                instance.delete()
+        except ProtectedError:
+            raise full_exams.FullExamError('has_attempts')
+        record_admin_action(self.request.user, 'FULL_EXAM_DELETE', instance._meta.db_table, str(instance.pk),
+                            before=before, request=self.request)
+
+    @action(detail=True, methods=['get'])
+    def checklist(self, request, pk=None):
+        fe = self.get_object()
+        problems = full_exams.publish_problems(fe)
+        return Response({'ready': not problems, 'problems': problems,
+                         'messages': full_exams.problem_messages(fe, problems)})
+
+    @action(detail=True, methods=['post'])
+    def publish(self, request, pk=None):
+        fe = full_exams.publish(self.get_object(), request.user, request=request)
+        return Response(FullExamSerializer(fe).data)
+
+    @action(detail=True, methods=['post'])
+    def unpublish(self, request, pk=None):
+        fe = full_exams.unpublish(self.get_object(), request.user, request=request)
+        return Response(FullExamSerializer(fe).data)
+
+
+@login_required
+def full_exams_page(request):
+    """/admin-tools/full-exams/: assemble papers into a full exam and publish it."""
+    if not request.user.has_role_or_above('admin'):
+        raise PermissionDenied
+    return render(request, 'admin_tools/full_exams.html', {'is_platform': exam_admin.is_platform(request.user)})

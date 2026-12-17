@@ -2,7 +2,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import access_views, certificate_views, report_views, review_views, views
+from . import access_views, certificate_views, full_exam_views, report_views, review_views, views
 
 router = DefaultRouter()
 router.register(r'papers', views.ExamPaperViewSet, basename='exambank-paper')
@@ -13,6 +13,7 @@ router.register(r'durations', access_views.DurationViewSet, basename='exambank-d
 router.register(r'policies', access_views.PolicyViewSet, basename='exambank-policy')
 router.register(r'codes', access_views.CodeViewSet, basename='exambank-code')
 router.register(r'mocks', access_views.MockViewSet, basename='exambank-mock')
+router.register(r'full-exams', full_exam_views.FullExamViewSet, basename='exambank-full-exam')
 
 urlpatterns = [
     path('overview/', views.overview, name='exambank-overview'),
