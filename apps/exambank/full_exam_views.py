@@ -9,19 +9,22 @@ from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import render
 from django.utils.translation import gettext as _
-from rest_framework import serializers, viewsets
-from rest_framework.decorators import action
+from rest_framework import serializers, status, viewsets
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.audit_chain import record_admin_action
 from apps.accounts.models import Organization
 from utils.ids import parse_uuid
 from utils.pagination import StandardPagination
+from utils.throttling import FullExamStartThrottle
 
 from .access_views import ADMIN_PERMS
 from .models import ExamPaper, FullExam, FullExamPaper
 from .services import exam_admin, full_exams
+from .services import sessions as exam_sessions
 
 def _error(exc: full_exams.FullExamError):
     texts = {'not_ready': _('This exam is not ready to publish.'),
@@ -212,3 +215,53 @@ def full_exams_page(request):
     if not request.user.has_role_or_above('admin'):
         raise PermissionDenied
     return render(request, 'admin_tools/full_exams.html', {'is_platform': exam_admin.is_platform(request.user)})
+
+
+# ── Candidates: catalog and start ───────────────────────────────────────
+
+def _candidate_texts():
+    return {'sign_in_required': _('Sign in to sit a full exam.'),
+            'not_found': _('That exam was not found.'),
+            'full_exam_needs_access': _('Full exams need an access code, a paid plan or your school\'s exam '
+                                        'access. They are not part of the free trial.'),
+            'exam_in_progress': _('Finish or submit the exam you have open before you start another.')}
+
+
+def _candidate_error(code, http, extra=None):
+    from .views import ERROR_MESSAGES
+    detail = _candidate_texts().get(code) or ERROR_MESSAGES.get(code, code)
+    return Response(dict({'detail': str(detail), 'status_code': http, 'error_type': code, 'errors': {}},
+                         **(extra or {})), status=http)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def full_exam_catalog(request):
+    """Published full exams for the caller's tier (signed-out callers see
+    platform-wide ones, to be asked to sign in on start)."""
+    resp = Response({'results': full_exams.catalog(request.user)})
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([FullExamStartThrottle])
+def full_exam_start(request, full_exam_id):
+    """Start (or resume) paper 1 of a full exam. 201 = new attempt, 200 =
+    the running attempt (`resumed`). One grant use for the whole exam."""
+    user = request.user if getattr(request.user, 'is_authenticated', False) else None
+    fe = FullExam.objects.filter(pk=full_exam_id).first()
+    try:
+        if user is None:
+            raise full_exams.FullExamError('sign_in_required', 401)
+        if fe is None:
+            raise full_exams.FullExamError('not_found', 404)
+        attempt, session, resumed = full_exams.start(user, fe, request=request)
+    except full_exams.FullExamError as exc:
+        return _candidate_error(exc.code, exc.status, exc.extra)
+    except exam_sessions.SessionError as exc:
+        return _candidate_error(exc.code, exc.http)
+    body = {'attempt': full_exams.attempt_summary(attempt),
+            'session': exam_sessions.state(session) if session is not None else None, 'resumed': resumed}
+    return Response(body, status=status.HTTP_200_OK if resumed else status.HTTP_201_CREATED)

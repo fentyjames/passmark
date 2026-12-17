@@ -434,19 +434,11 @@ def start(user, spec: SessionSpec, mode: str, *, visitor=None, request=None) -> 
     items, fields, dur = _build(user if signed_in else None, spec, mode)
     if fields['exam_type'] not in allowed:
         raise SessionError('tier_not_for_level', 403)   # a mock of another exam type
-    now = _now()
     exam = mode == ExamSession.MODE_EXAM
     try:
         with transaction.atomic():
-            s = ExamSession.objects.create(
-                user=user if signed_in else None, visitor=None if signed_in else visitor,
-                mode=mode, items=items, answers={},
-                is_complete_paper=dur.is_complete_paper, duration_seconds=dur.seconds, duration_basis=dur.basis,
-                duration_label=dur.label[:255], started_at=now,
-                deadline_at=now + timedelta(seconds=dur.seconds) if exam else None,
-                status=ExamSession.STATUS_ACTIVE, entitlement_source=decision.source,
-                organization_id=getattr(user, 'organization_id', None) if signed_in else None,
-                client_ip_hash=_ip_hash(request), **fields)
+            s = _create_session(user if signed_in else None, None if signed_in else visitor, mode, items, fields,
+                                dur, entitlement_source=decision.source, request=request)
             entitlements.consume(decision, s)
             if not exam and signed_in:
                 _cap_active_practice(user)
@@ -456,6 +448,44 @@ def start(user, spec: SessionSpec, mode: str, *, visitor=None, request=None) -> 
             return running, True
         raise
     return s, False
+
+
+def _create_session(user, visitor, mode, items, fields, dur, *, entitlement_source, request=None,
+                    **extra) -> ExamSession:
+    """Save a new active sitting from `_build`'s output (the caller holds the
+    transaction and charges the entitlement)."""
+    now = _now()
+    return ExamSession.objects.create(
+        user=user, visitor=visitor, mode=mode, items=items, answers={},
+        is_complete_paper=dur.is_complete_paper, duration_seconds=dur.seconds, duration_basis=dur.basis,
+        duration_label=dur.label[:255], started_at=now,
+        deadline_at=now + timedelta(seconds=dur.seconds) if mode == ExamSession.MODE_EXAM else None,
+        status=ExamSession.STATUS_ACTIVE, entitlement_source=entitlement_source,
+        organization_id=getattr(user, 'organization_id', None) if user is not None else None,
+        client_ip_hash=_ip_hash(request), **fields, **extra)
+
+
+def start_linked(user, paper, *, attempt, position, kind, decision=None, request=None) -> ExamSession:
+    """A standard-exam sitting of one paper of a full exam, linked to `attempt`.
+
+    Charges `decision` (entitlements.consume) only when one is given: paper 1
+    of a full exam is the one paid sitting, later papers ride on it. The
+    caller checks who may sit; the paper must still be visible to `user`.
+    Raises IntegrityError when `user` already has an active standard exam."""
+    if kind == ExamSession.KIND_WRITTEN:
+        raise SessionError('written_not_ready')   # written sittings come with the written runner
+    if kind != ExamSession.KIND_PAPER:
+        raise SessionError('invalid_kind')
+    spec = pin_spec(user, SessionSpec(exam_type=paper.exam_type, subject=paper.subject,
+                                      kind=ExamSession.KIND_PAPER, paper_id=str(paper.pk)))
+    items, fields, dur = _build(user, spec, ExamSession.MODE_EXAM)
+    source = decision.source if decision is not None else attempt.entitlement_source
+    with transaction.atomic():
+        s = _create_session(user, None, ExamSession.MODE_EXAM, items, fields, dur, entitlement_source=source,
+                            request=request, full_exam_attempt=attempt, position=position)
+        if decision is not None:
+            entitlements.consume(decision, s)
+    return s
 
 
 def _cap_active_practice(user) -> None:

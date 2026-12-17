@@ -56,5 +56,9 @@ urlpatterns = [
     path('paper-view/<uuid:paper_id>/', views.paper_view_meta, name='exambank-paper-view'),
     path('paper-view/<uuid:paper_id>/page/<int:number>/', views.paper_view_page,
          name='exambank-paper-view-page'),
+    # before the router, so 'catalog' is never read as a full exam id
+    path('full-exams/catalog/', full_exam_views.full_exam_catalog, name='exambank-full-exam-catalog'),
+    path('full-exams/<uuid:full_exam_id>/start/', full_exam_views.full_exam_start,
+         name='exambank-full-exam-start'),
     path('', include(router.urls)),
 ]

@@ -23,7 +23,8 @@ def _paper(label, role, rights=True):
 def _q(paper, number, stem, *, part='', marks=None, parent_stem='', fmt=ExamQuestion.FORMAT_TEXT,
        qtype=ExamQuestion.TYPE_STRUCTURED, options=None, scheme='Two points.'):
     q = bank_question(f'{stem} [{paper.paper_label}]', subject=SUBJECT, year=YEAR, question_type=qtype,
-                      options=options if options is not None else [])
+                      options=options if options is not None else
+                      ([] if qtype == ExamQuestion.TYPE_STRUCTURED else None))   # None: bank_question's A-D
     ExamQuestion.objects.filter(pk=q.pk).update(
         paper=paper, question_number=number, paper_label=paper.paper_label, part_label=part, marks=marks,
         parent_stem=parent_stem, answer_format=fmt, answer_status='verified',

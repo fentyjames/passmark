@@ -45,3 +45,9 @@ class PaperViewPageThrottle(_UserOrIPThrottle):
     """Page images of a paper the viewer opened: a 30-page paper loads 30 of
     them at once, so its own (larger) bucket keeps paging from 429s."""
     scope = 'paper_view_page'
+
+
+class FullExamStartThrottle(_UserOrIPThrottle):
+    """Starting a full exam (apps/exambank full_exam_views): each start may
+    spend a grant use, so cap it per account like code redemption."""
+    scope = 'exam_full_start'

@@ -408,6 +408,7 @@ REST_FRAMEWORK = {
         # access-code redemption, on top of the per-contact / per-IP limits.
         'exam_visitor': '10/min',
         'exam_code': '10/min',
+        'exam_full_start': '10/min',
         'exam_preview': '60/min',
         # View-only original paper pages (apps/exambank/services/paper_viewer.py).
         'paper_view': '60/min',

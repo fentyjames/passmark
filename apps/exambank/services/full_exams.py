@@ -5,16 +5,18 @@ Problem codes are stable machine strings (``paper_has_no_questions:2``);
 ``problem_message`` turns one into text for the admin screen.
 """
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop as _noop
 
 from apps.accounts.audit_chain import record_admin_action
 
-from ..models import ExamPaper, ExamQuestion, FullExam, FullExamPaper
-from . import durations, section_rules
+from ..models import EXAM_TYPES, ExamPaper, ExamQuestion, ExamSession, FullExam, FullExamAttempt, FullExamPaper
+from . import durations, entitlements, section_rules, sessions
 
 ZERO = Decimal('0')
 
@@ -175,3 +177,137 @@ def unpublish(fe: FullExam, actor, request=None) -> FullExam:
         record_admin_action(actor, 'FULL_EXAM_UNPUBLISH', fe._meta.db_table, str(fe.pk), before=before,
                             after=_snapshot(fe), request=request)
     return fe
+
+
+# ── Candidates: catalog and start (paper 1, charged once) ──────────────
+
+# Refusals that only mean "no paid access": a full exam is never on the free trial.
+_NEEDS_ACCESS = ('free_used', 'verify_contact')
+
+
+def _signed_in(user) -> bool:
+    return bool(user is not None and getattr(user, 'is_authenticated', False))
+
+
+def visible_q(user) -> Q:
+    """Published full exams this user may see: platform-wide ones, plus their
+    own school's."""
+    q = Q(is_published=True, organization__isnull=True)
+    org_id = getattr(user, 'organization_id', None) if _signed_in(user) else None
+    if org_id:
+        q |= Q(is_published=True, organization_id=org_id)
+    return q
+
+
+def allowed_types(user):
+    from apps.accounts.levels import allowed_exam_types
+    return allowed_exam_types(user) if _signed_in(user) else EXAM_TYPES
+
+
+def paper_minutes(fe: FullExam, fe_paper: FullExamPaper) -> int:
+    count = _published(fe_paper.paper).count()
+    return durations.resolve(fe.exam_type, fe.subject, fe_paper.paper.paper_label, count,
+                             whole_paper=True).minutes
+
+
+def _running_attempt(user, fe):
+    return (FullExamAttempt.objects.filter(user=user, full_exam=fe, status=FullExamAttempt.STATUS_IN_PROGRESS)
+            .select_related('grant').first())
+
+
+def _latest_sitting(attempt):
+    return attempt.sittings.order_by('-position', '-started_at').first()
+
+
+def start(user, fe: FullExam, request=None):
+    """Open paper 1 of `fe` for `user`: -> (attempt, paper-1 sitting, resumed).
+
+    One entitlement decision for the whole exam, charged once when paper 1
+    starts (entitlements.consume inside the transaction that creates the
+    attempt and its first sitting). A running attempt is resumed without a
+    new charge. Never on the free trial, never for visitors."""
+    if not _signed_in(user):
+        raise FullExamError('sign_in_required', 401)
+    if not FullExam.objects.filter(visible_q(user), pk=fe.pk).exists():
+        raise FullExamError('not_found', 404)
+    if fe.exam_type not in allowed_types(user):
+        raise FullExamError('tier_not_for_level', 403)
+    running = _running_attempt(user, fe)
+    if running is not None:
+        return running, _latest_sitting(running), True
+    first = fe.papers.select_related('paper').order_by('position').first()
+    if first is None or first.role != ExamPaper.ROLE_OBJECTIVE:
+        raise FullExamError('not_found', 404)
+    # One standard exam at a time (uniq_active_exam_session_per_user).
+    other = sessions.active_exam_for(user)
+    if other is not None:
+        raise FullExamError('exam_in_progress', 409, session_id=str(other.pk))
+    from . import guest_quota
+    if guest_quota.applies_to(user) and not guest_quota.user_may_start(user):
+        raise FullExamError('guest_daily_limit', 429)
+
+    spec = sessions.SessionSpec(exam_type=fe.exam_type, subject=fe.subject, kind=ExamSession.KIND_PAPER,
+                                year=fe.year, paper_id=str(first.paper_id))
+    decision = entitlements.decide(user, None, spec, ExamSession.MODE_EXAM)
+    if decision.allowed and decision.source == entitlements.SOURCE_FREE:
+        raise FullExamError('full_exam_needs_access', 403, unlock_options=entitlements.unlock_options(user))
+    if not decision.allowed:
+        if decision.reason_code in _NEEDS_ACCESS:
+            raise FullExamError('full_exam_needs_access', 403, unlock_options=entitlements.unlock_options(user))
+        raise FullExamError(decision.reason_code or 'forbidden', 403, unlock_options=decision.unlock_options)
+
+    now = sessions._now()
+    try:
+        with transaction.atomic():
+            attempt = FullExamAttempt.objects.create(
+                user=user, full_exam=fe, grant=decision.grant, entitlement_source=decision.source,
+                organization_id=getattr(user, 'organization_id', None),
+                status=FullExamAttempt.STATUS_IN_PROGRESS, current_position=first.position, started_at=now,
+                window_ends_at=now + timedelta(days=fe.attempt_window_days))
+            s = sessions.start_linked(user, first.paper, attempt=attempt, position=first.position,
+                                      kind=ExamSession.KIND_PAPER, decision=decision, request=request)
+    except IntegrityError:
+        # Lost a race: another request created the attempt (charged once there),
+        # or another standard exam started meanwhile.
+        running = _running_attempt(user, fe)
+        if running is not None:
+            return running, _latest_sitting(running), True
+        other = sessions.active_exam_for(user)
+        if other is not None:
+            raise FullExamError('exam_in_progress', 409, session_id=str(other.pk))
+        raise
+    return attempt, s, False
+
+
+def attempt_summary(attempt) -> dict:
+    return {'id': str(attempt.pk), 'full_exam_id': str(attempt.full_exam_id), 'status': attempt.status,
+            'current_position': attempt.current_position, 'started_at': attempt.started_at,
+            'window_ends_at': attempt.window_ends_at, 'entitlement_source': attempt.entitlement_source}
+
+
+def catalog(user) -> list:
+    """Published full exams for the user's tier, with papers, times and marks."""
+    rows = (FullExam.objects.filter(visible_q(user), exam_type__in=list(allowed_types(user)))
+            .prefetch_related('papers__paper').order_by('-year', 'subject', 'title', 'pk'))
+    running = {}
+    if _signed_in(user):
+        running = {a.full_exam_id: a for a in FullExamAttempt.objects.filter(
+            user=user, status=FullExamAttempt.STATUS_IN_PROGRESS)}
+    out = []
+    for fe in rows:
+        papers, total, minutes = [], ZERO, 0
+        for fp in sorted(fe.papers.all(), key=lambda r: r.position):
+            mins = paper_minutes(fe, fp)
+            weight = effective_weight(fp)
+            total += weight
+            minutes += mins
+            papers.append({'position': fp.position, 'role': fp.role, 'paper_label': fp.paper.paper_label,
+                           'title': fp.paper.title, 'minutes': mins,
+                           'max_marks': f'{paper_max_marks(fp):.2f}', 'weight': f'{weight:.2f}'})
+        attempt = running.get(fe.pk)
+        out.append({'id': str(fe.pk), 'title': fe.title, 'exam_type': fe.exam_type, 'country': fe.country,
+                    'subject': fe.subject, 'year': fe.year, 'sitting': fe.sitting,
+                    'attempt_window_days': fe.attempt_window_days, 'papers': papers,
+                    'total_marks': f'{total:.2f}', 'total_minutes': minutes,
+                    'attempt': attempt_summary(attempt) if attempt is not None else None})
+    return out
