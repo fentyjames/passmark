@@ -2746,6 +2746,10 @@ generic capitalized fallback. {% endcomment %}
 {% include "partials/pdf_viewer.html" %}
 <script defer src="/static/js/pdf_viewer.js?v=5"></script>
 
+<!-- View-only original past paper (students: watermarked pages, no download) -->
+{% include "partials/paper_view.html" %}
+<script defer src="/static/js/paper_view.js?v=1"></script>
+
 <!-- Global inline media viewer -->
 {% include "partials/media_viewer.html" %}
 <script defer src="/static/js/al_media_viewer.js?v=5"></script>

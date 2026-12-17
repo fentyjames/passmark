@@ -211,6 +211,11 @@ def attempt_items(attempt) -> List[Dict]:
     # (services/question_reports.py); only they see the Report button.
     from .question_reports import reported_question_ids
     reported = reported_question_ids(attempt.student, {it.question_id for it in items if it.question_id})
+    # Original paper each question came from, when the candidate may view it
+    # (services/paper_viewer.py: rights confirmed, in their scope).
+    from .paper_viewer import viewable_ids
+    paper_of = {it.pk: str(it.question.paper_id) for it in items if it.question_id and it.question.paper_id}
+    allowed = viewable_ids(attempt.student, paper_of.values())
     rows = []
     for i, it in enumerate(items):
         text = it.question_text or (it.question.stem if it.question_id and it.question else '')
@@ -221,6 +226,9 @@ def attempt_items(attempt) -> List[Dict]:
             'status': 'correct' if it.is_correct else ('wrong' if it.answered else 'skipped'),
             'snapshot': bool(it.question_text),
             'item_id': it.pk, 'reportable': bool(it.question_id), 'reported': it.question_id in reported,
+            'year': it.question.year if it.question_id else None,
+            'question_number': it.question.question_number if it.question_id else None,
+            'paper_id': paper_of.get(it.pk) if paper_of.get(it.pk) in allowed else None,
         })
     return rows
 
