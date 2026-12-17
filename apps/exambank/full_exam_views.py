@@ -7,23 +7,24 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import ProtectedError
+from django.http import FileResponse, Http404
 from django.shortcuts import render
 from django.utils.translation import gettext as _
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.audit_chain import record_admin_action
 from apps.accounts.models import Organization
 from utils.ids import parse_uuid
 from utils.pagination import StandardPagination
-from utils.throttling import FullExamStartThrottle
+from utils.throttling import FullExamStartThrottle, WrittenPhotoThrottle
 
 from .access_views import ADMIN_PERMS
-from .models import ExamPaper, FullExam, FullExamPaper
-from .services import exam_admin, full_exams
+from .models import ExamPaper, ExamSession, FullExam, FullExamPaper, WrittenAnswer
+from .services import exam_admin, full_exams, written
 from .services import sessions as exam_sessions
 
 def _error(exc: full_exams.FullExamError):
@@ -265,3 +266,67 @@ def full_exam_start(request, full_exam_id):
     body = {'attempt': full_exams.attempt_summary(attempt),
             'session': exam_sessions.state(session) if session is not None else None, 'resumed': resumed}
     return Response(body, status=status.HTTP_200_OK if resumed else status.HTTP_201_CREATED)
+
+
+# ── Candidates: written sittings (services/written.py) ──────────────────
+
+def _written_error(exc, session_id=None, user=None):
+    extra = None
+    if exc.http == 409 and session_id is not None:
+        s = exam_sessions.owned_qs(user).filter(pk=session_id).first()
+        extra = {'session': exam_sessions.state(s)} if s is not None else None
+    return _candidate_error(exc.code, exc.http, extra)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def written_autosave(request, session_id):
+    """Body: {answers: {"wa-<id>": {text}}, selected: [question numbers]}.
+    -> the sitting's state. 409 deadline_passed once time is up."""
+    try:
+        s = exam_sessions.get_owned(request.user, session_id, request=request)
+        if s.kind != ExamSession.KIND_WRITTEN:
+            raise exam_sessions.SessionError('invalid_kind')
+        s = written.save(s, request.data, request=request)
+    except exam_sessions.SessionError as exc:
+        return _written_error(exc, session_id, request.user)
+    return Response(exam_sessions.state(s))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([WrittenPhotoThrottle])
+def written_photo(request, session_id):
+    """Multipart {key, photo}: a JPEG/PNG photo of a drawn or tabled answer.
+    Sent by Auth.apiFetch / AlUpload.send (CLAUDE.md §0.1); scanned like the
+    exam-bank paper uploads."""
+    try:
+        s = exam_sessions.get_owned(request.user, session_id, request=request)
+        if s.kind != ExamSession.KIND_WRITTEN:
+            raise exam_sessions.SessionError('invalid_kind')
+        upload = request.FILES.get('photo') or request.FILES.get('file')
+        row = written.save_photo(s, request.data.get('key'), upload, request=request)
+    except exam_sessions.SessionError as exc:
+        return _written_error(exc, session_id, request.user)
+    return Response({'key': row.question_key, 'has_photo': True, 'saved_at': row.saved_at,
+                     'photo_url': f'/api/v1/exam-bank/written-answers/{row.pk}/photo/'})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def written_answer_photo(request, answer_id):
+    """The photo of one written answer: its candidate, their markers and
+    staff only (written.can_view_photo); 404 for everyone else."""
+    row = WrittenAnswer.objects.select_related('session', 'session__user').filter(pk=answer_id).first()
+    if row is None or not row.photo or not written.can_view_photo(request.user, row):
+        raise Http404
+    try:
+        fh = row.photo.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    ext = 'png' if written.photo_content_type(row) == 'image/png' else 'jpg'
+    resp = FileResponse(fh, content_type=written.photo_content_type(row))
+    resp['Content-Disposition'] = f'inline; filename="answer-{row.pk}.{ext}"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    resp['Cache-Control'] = 'private, no-store'
+    return resp

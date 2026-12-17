@@ -114,6 +114,12 @@ ERROR_MESSAGES = {
     'mock_exam_only': _l('A mock exam can only be sat as a standard exam.'),
     'review_practice_only': _l('A review of missed questions is always a practice sitting.'),
     'nothing_due': _l('Nothing is due for review in this subject right now.'),
+    # Written sittings of a full exam (services/written.py)
+    'text_too_long': _l('That answer is too long. Keep each answer under 10,000 characters.'),
+    'section_limit': _l('You have already chosen as many questions as this section allows. Untick one first.'),
+    'not_a_drawing_part': _l('A photo can only be added to a part that asks for a drawing or a table.'),
+    'deadline_passed': _l('Time is up. Your paper was submitted with the answers saved before the deadline.'),
+    'bad_image': _l('Upload a clear JPEG or PNG photo, no larger than the upload limit.'),
     'answer_locked': _l('You have already answered this practice question and seen its answer, so it cannot be changed.'),
     'verify_contact': _l('Confirm your phone number or email with a one-time code to use your free exam.'),
     'contact_in_use': _l('This phone number or email is already confirmed for another account.'),

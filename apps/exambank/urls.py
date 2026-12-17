@@ -34,6 +34,11 @@ urlpatterns = [
     path('sessions/<uuid:session_id>/answers/', views.session_answers, name='exambank-session-answers'),
     path('sessions/<uuid:session_id>/submit/', views.session_submit, name='exambank-session-submit'),
     path('sessions/<uuid:session_id>/retake/', views.session_retake, name='exambank-session-retake'),
+    path('sessions/<uuid:session_id>/written/', full_exam_views.written_autosave, name='exambank-session-written'),
+    path('sessions/<uuid:session_id>/written/photo/', full_exam_views.written_photo,
+         name='exambank-session-written-photo'),
+    path('written-answers/<uuid:answer_id>/photo/', full_exam_views.written_answer_photo,
+         name='exambank-written-answer-photo'),
     # Exam access: visitors, entitlement status, codes, purchases, reports
     path('durations/preview/', access_views.duration_preview, name='exambank-duration-preview'),
     path('visitors/start/', access_views.visitor_start, name='exambank-visitor-start'),

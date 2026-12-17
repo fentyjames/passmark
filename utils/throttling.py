@@ -51,3 +51,9 @@ class FullExamStartThrottle(_UserOrIPThrottle):
     """Starting a full exam (apps/exambank full_exam_views): each start may
     spend a grant use, so cap it per account like code redemption."""
     scope = 'exam_full_start'
+
+
+class WrittenPhotoThrottle(_UserOrIPThrottle):
+    """Photos of drawn answers in a written sitting (apps/exambank
+    full_exam_views): each one is a scanned file write."""
+    scope = 'exam_written_photo'

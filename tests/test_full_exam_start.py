@@ -183,14 +183,16 @@ def test_other_active_exam_gives_clean_conflict(biology_full_exam, solo_student)
     assert not FullExamAttempt.objects.exists()
 
 
-def test_start_linked_written_not_ready_yet(biology_full_exam, solo_student):
+def test_start_linked_written_and_unknown_kind(biology_full_exam, solo_student):
     attempt = FullExamAttempt.objects.create(user=solo_student, full_exam=biology_full_exam,
                                              started_at=timezone.now(),
                                              window_ends_at=timezone.now() + timedelta(days=14))
     paper = biology_full_exam.papers.get(position=2).paper
     with pytest.raises(sessions.SessionError) as exc:
-        sessions.start_linked(solo_student, paper, attempt=attempt, position=2, kind=ExamSession.KIND_WRITTEN)
-    assert exc.value.code == 'written_not_ready'
+        sessions.start_linked(solo_student, paper, attempt=attempt, position=2, kind=ExamSession.KIND_SET)
+    assert exc.value.code == 'invalid_kind'
+    s = sessions.start_linked(solo_student, paper, attempt=attempt, position=2, kind=ExamSession.KIND_WRITTEN)
+    assert s.kind == ExamSession.KIND_WRITTEN and s.written_answers.count() == len(s.items) == 6
 
 
 def test_start_linked_without_decision_charges_nothing(biology_full_exam, solo_student):
