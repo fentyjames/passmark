@@ -38,13 +38,24 @@
 #>
 [CmdletBinding()]
 param(
-    [int]$Port = 8001,
+    # PassMark's own HTTPS port. 8447 sits beside the afrilumen server, which
+    # owns 80/443/8001 (and Jitsi 8443) on this PC.
+    [int]$Port = 8447,
+    # Ports that belong to other servers on this PC: never used by PassMark,
+    # even when they happen to be free (e.g. afrilumen not started yet).
+    [int[]]$ReservedPorts = @(80, 443, 8001, 8443),
+    # Opt in to also serving the standard web ports 443/80 (and the
+    # passmark.internal network name + DNS). Off by default, so PassMark keeps
+    # to its own port and never takes 443/80 from another server, whichever
+    # one starts first at sign-in.
+    [switch]$StandardPorts,
     [string]$BindHost = '0.0.0.0',
     # Re-copy the live Jitsi cert/key into deploy/certs before starting (keeps
     # the "one trusted cert" guarantee if the Jitsi cert was regenerated).
     [switch]$SyncCert,
-    # Opt-in hardened settings (config/settings/lan_sqlite.py): DEBUG off, audit
-    # log + rate limits + throttles on, secure cookies. Needs a real SECRET_KEY.
+    # Opt-in hardened settings (config/settings/lan_https.py): DEBUG off, audit
+    # log + rate limits + throttles on, Secure cookies, plain HTTP redirected to
+    # https://. Needs a real SECRET_KEY.
     [switch]$Hardened,
     # Don't start ClamAV / Jitsi / MediaMTX (Docker) before the app.
     [switch]$NoServices,
@@ -56,6 +67,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Port -in $ReservedPorts) {
+    throw "Port $Port is reserved for another server on this PC ($($ReservedPorts -join ', ')). Pick PassMark's own port, e.g. -Port 8447."
+}
 $Root     = Split-Path -Parent $PSScriptRoot          # E:\passmark
 $Python   = Join-Path $Root 'venv\Scripts\python.exe'
 $CertDir  = Join-Path $PSScriptRoot 'certs'
@@ -117,14 +131,26 @@ function Run-Native([string[]]$Argv) {
     return $LASTEXITCODE
 }
 
+# True when a process belongs to THIS checkout: its command line, or its
+# parent's (the venv launcher's child is a bare "python.exe manage.py ..."),
+# names this folder. Other projects on the PC (e.g. E:\afrilumen, whose daphne
+# and LAN helpers look just like ours) are never stopped.
+function Test-OursProcess($proc) {
+    if (-not $proc) { return $false }
+    $rootPat = [regex]::Escape($Root)
+    if ([string]$proc.CommandLine -match $rootPat) { return $true }
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($proc.ParentProcessId)" -ErrorAction SilentlyContinue
+    return [bool]($parent -and [string]$parent.CommandLine -match $rootPat)
+}
+
 # Free the port if an older PassMark server (plain-HTTP runserver or daphne)
-# holds it; refuse to touch anything else.
+# from this folder holds it; refuse to touch anything else.
 $holders = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty OwningProcess -Unique
 foreach ($procId in $holders) {
     $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue
     $cmd = if ($proc) { [string]$proc.CommandLine } else { '' }
-    $ours = $cmd -match 'manage\.py"?\s+runserver' -or $cmd -match 'daphne.*config\.asgi'
+    $ours = ($cmd -match 'manage\.py"?\s+runserver' -or $cmd -match 'daphne.*config\.asgi') -and (Test-OursProcess $proc)
     if (-not $ours) {
         throw "Port $Port is in use by another program (PID $procId): $cmd"
     }
@@ -163,8 +189,9 @@ Write-Host "  Windows: double-click .crt > Install > Local Machine > Trusted Roo
 Write-Host ""
 
 if ($Hardened) {
-    $env:DJANGO_SETTINGS_MODULE = 'config.settings.lan_sqlite'
-    Write-Host "Settings  : config.settings.lan_sqlite (hardened: DEBUG off, audit + rate limits on)" -ForegroundColor Green
+    $env:DJANGO_SETTINGS_MODULE = 'config.settings.lan_https'
+    $env:PASSMARK_HTTPS_PORT = "$Port"
+    Write-Host "Settings  : config.settings.lan_https (hardened: DEBUG off, Secure cookies, http -> https)" -ForegroundColor Green
     & $Python (Join-Path $Root 'manage.py') check --deploy --fail-level ERROR
     if ($LASTEXITCODE -ne 0) { throw "Hardened settings failed 'manage.py check --deploy'." }
 } else {
@@ -183,14 +210,29 @@ try {
         # still say whether uploads are scanned (the Security-settings switch wins over env)
         Run-Native @($Python, 'manage.py', 'services', 'status', 'clamav') | Out-Null
     }
-    # Community network name (docs/lan_network.md): with "Use passmark.internal"
-    # on in Admin > Network, also serve the standard web ports, run the DNS
-    # responder and the address watcher. Port 80 never redirects to https: the
-    # welcome pop-up and the phones' internet checks are plain HTTP.
+    # Community network name (docs/lan_network.md): only with -StandardPorts and
+    # "Use passmark.internal" on in Admin > Network, also serve the standard web
+    # ports, run the DNS responder and the address watcher. Port 80 never
+    # redirects to https: the welcome pop-up and the phones' internet checks are
+    # plain HTTP. Without -StandardPorts PassMark serves only its own port.
     $endpoints = @('-e', $endpoint)
     $helpers = @()
-    Run-Native @($Python, 'manage.py', 'lan_address', 'show') | Out-Null
-    if ($LASTEXITCODE -eq 0) {
+    $nameOn = $false
+    if ($StandardPorts) {
+        Run-Native @($Python, 'manage.py', 'lan_address', 'show') | Out-Null
+        $nameOn = ($LASTEXITCODE -eq 0)
+        # Another server on this PC already holds both web ports: it owns the
+        # network name and its DNS, so leave that whole job to it.
+        $webPortsTaken = @(443, 80 | Where-Object {
+            Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue }).Count -eq 2
+        if ($webPortsTaken) {
+            Say "Ports 443 and 80 belong to another server: skipping the network name (use https://<this-pc>:$Port/)" 'Yellow'
+            $nameOn = $false
+        }
+    } else {
+        Say "Own port only: https://<this-pc>:$Port/ (443/80 are left to other servers; -StandardPorts to serve them)" 'Cyan'
+    }
+    if ($nameOn) {
         foreach ($p in @(443, 80)) {
             if (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) {
                 Say "Port $p is already in use: skipping it (passmark.internal then needs :$Port)" 'Yellow'
@@ -207,7 +249,7 @@ try {
             # A helper left over from an earlier run (or one whose launcher was killed)
             # would hold port 53 and run a second watcher: stop it first.
             Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
-                Where-Object { [string]$_.CommandLine -match 'manage\.py"?\s+(lan_dns|lan_address)' } |
+                Where-Object { [string]$_.CommandLine -match 'manage\.py"?\s+(lan_dns|lan_address)' -and (Test-OursProcess $_) } |
                 ForEach-Object {
                     Say "Stopping an old network helper (PID $($_.ProcessId))" 'Yellow'
                     Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue

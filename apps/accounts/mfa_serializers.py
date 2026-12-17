@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 
 class MFASetupSerializer(serializers.Serializer):
-    password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password = serializers.CharField(write_only=True, style={'input_type': 'password'}, max_length=128)
 
 
 class MFAActivateSerializer(serializers.Serializer):
@@ -11,12 +11,12 @@ class MFAActivateSerializer(serializers.Serializer):
 
 
 class MFADisableSerializer(serializers.Serializer):
-    password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password = serializers.CharField(write_only=True, style={'input_type': 'password'}, max_length=128)
     otp = serializers.CharField(max_length=20, help_text='A TOTP code or a recovery code.')
 
 
 class MFARegenerateSerializer(serializers.Serializer):
-    password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password = serializers.CharField(write_only=True, style={'input_type': 'password'}, max_length=128)
 
 
 class MFALoginVerifySerializer(serializers.Serializer):

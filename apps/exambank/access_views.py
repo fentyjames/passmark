@@ -27,7 +27,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 
 from apps.accounts.audit_chain import record_admin_action
-from apps.accounts.authentication import CsrfExemptMFASessionAuthentication, SessionJWTAuthentication
+from apps.accounts.authentication import (CookieJWTAuthentication, CsrfExemptMFASessionAuthentication,
+                                         SessionJWTAuthentication)
 from apps.accounts.models import Organization
 from apps.accounts.permissions import IsAdminOrAbove
 from utils.pagination import StandardPagination
@@ -212,7 +213,7 @@ def access_status(request):
 
 
 @api_view(['POST'])
-@authentication_classes([SessionJWTAuthentication, CsrfExemptMFASessionAuthentication])
+@authentication_classes([SessionJWTAuthentication, CookieJWTAuthentication, CsrfExemptMFASessionAuthentication])
 @permission_classes([AllowAny])
 @throttle_classes([ExamCodeThrottle])
 def access_redeem(request):

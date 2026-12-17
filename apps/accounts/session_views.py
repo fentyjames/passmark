@@ -82,8 +82,38 @@ class SessionTokenRefreshSerializer(TokenRefreshSerializer):
         return {'access': str(refresh.access_token), 'refresh': str(refresh)}
 
 
+def _with_cookie_refresh(request):
+    """The request data, with the refresh token taken from the HttpOnly
+    al_refresh cookie when the body does not carry one (browser clients)."""
+    from .auth_cookies import REFRESH_COOKIE
+    data = request.data
+    body_token = data.get('refresh') if hasattr(data, 'get') else None
+    cookie_token = request.COOKIES.get(REFRESH_COOKIE)
+    if body_token or not cookie_token:
+        return data
+    merged = {k: data.get(k) for k in data} if hasattr(data, 'keys') else {}
+    merged['refresh'] = cookie_token
+    return merged
+
+
 class SessionTokenRefreshView(TokenRefreshView):
     serializer_class = SessionTokenRefreshSerializer
+
+    def post(self, request, *args, **kwargs):
+        from rest_framework import status as http_status
+        from rest_framework.response import Response
+        from rest_framework_simplejwt.exceptions import InvalidToken
+        from .auth_cookies import set_auth_cookies
+        serializer = self.get_serializer(data=_with_cookie_refresh(request))
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0])
+        data = serializer.validated_data
+        resp = Response(data, status=http_status.HTTP_200_OK)
+        # A failed refresh leaves the cookies alone: another tab may have just
+        # rotated them, and clearing here would sign that tab out too.
+        return set_auth_cookies(resp, request, data['access'], data.get('refresh'))
 
 
 class SessionLogoutSerializer(TokenBlacklistSerializer):
@@ -100,9 +130,18 @@ class SessionLogoutView(TokenBlacklistView):
     serializer_class = SessionLogoutSerializer
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
-        if response.status_code < 400:
-            from django.contrib.auth import logout as django_logout
-            django_logout(request._request)
-            response.delete_cookie('al_access', path='/', samesite='Lax')
-        return response
+        from django.contrib.auth import logout as django_logout
+        from rest_framework.response import Response
+        from .auth_cookies import clear_auth_cookies
+        explicit = request.data.get('refresh') if hasattr(request.data, 'get') else None
+        serializer = self.get_serializer(data=_with_cookie_refresh(request))
+        try:
+            serializer.is_valid(raise_exception=True)
+        except Exception:
+            # An API client that sent a bad token still gets the error. A browser
+            # (token from its cookie, or none) asked to sign out: an expired
+            # token has nothing left to blacklist, so sign it out regardless.
+            if explicit:
+                raise
+        django_logout(request._request)
+        return clear_auth_cookies(Response({}, status=200))

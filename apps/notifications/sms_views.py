@@ -95,6 +95,7 @@ _STATUSES = dict(SmsMessage.STATUS_CHOICES)
 
 
 def _csv(qs):
+    from utils.csv_export import _escape_formula
     resp = HttpResponse(content_type='text/csv; charset=utf-8')
     stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
     resp['Content-Disposition'] = f'attachment; filename="passmark-sms-log-{stamp}.csv"'
@@ -106,10 +107,10 @@ def _csv(qs):
         w.writerow([
             m.created_at.astimezone(dt_timezone.utc).strftime('%Y-%m-%d %H:%M'), mask_phone(m.phone),
             _PURPOSES.get(m.purpose, m.purpose), _STATUSES.get(m.status, m.status),
-            f'{m.amount:.2f}' if m.amount is not None else '', m.currency, m.reference,
-            # Leading = + - @ would make a spreadsheet run the cell as a formula.
-            ('' if m.purpose == 'verification' else (m.body_preview or '')).lstrip('=+-@'),
-            m.last_error, m.provider, m.attempts,
+            f'{m.amount:.2f}' if m.amount is not None else '', m.currency, _escape_formula(m.reference or ''),
+            # A leading = + - @ (or tab/CR) would make a spreadsheet run the cell as a formula.
+            _escape_formula('' if m.purpose == 'verification' else (m.body_preview or '')),
+            _escape_formula(m.last_error or ''), m.provider, m.attempts,
         ])
     return resp
 

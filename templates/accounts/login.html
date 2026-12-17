@@ -527,10 +527,6 @@
     // Guard against infinite reload/redirect loops if dashboard or another page bounces user back here
     if (now - lastRedir > 5000) {
       sessionStorage.setItem(loopKey, String(now));
-      const t = Auth.getToken();
-      if (t) {
-        document.cookie = 'al_access=' + encodeURIComponent(t) + '; path=/; SameSite=Lax';
-      }
       window.location.href = '/dashboard/';
     } else {
       // Loop detected: clear stale credentials and stay on login page
@@ -717,9 +713,8 @@
           }
           this.persistRememberedCredentials();
           Auth.setTokens(data.access, data.refresh);
-          const userRes = await fetch('/api/v1/users/me/', {
-            headers: { 'Authorization': 'Bearer ' + data.access }
-          });
+          // Signed in by the HttpOnly cookies the response just set.
+          const userRes = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });
           if (userRes.ok) Auth.setUser(await userRes.json());
           window.location.href = alSafeNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard/?resume=1';
         } catch {
@@ -760,9 +755,8 @@
           this.persistRememberedCredentials();
           Auth.setTokens(data.access, data.refresh);
           // Fetch user profile
-          const userRes = await fetch('/api/v1/users/me/', {
-            headers: { 'Authorization': 'Bearer ' + data.access }
-          });
+          // Signed in by the HttpOnly cookies the response just set.
+          const userRes = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });
           if (userRes.ok) Auth.setUser(await userRes.json());
           window.location.href = alSafeNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard/?resume=1';
         } catch {

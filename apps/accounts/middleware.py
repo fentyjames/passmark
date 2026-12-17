@@ -288,7 +288,8 @@ class JWTCookieAuthenticationMiddleware(MiddlewareMixin):
     def process_response(self, request, response):
         # A sign-in view that just set a fresh al_access keeps it.
         if getattr(request, '_al_clear_access_cookie', False) and 'al_access' not in response.cookies:
-            response.delete_cookie('al_access', path='/', samesite='Lax')
+            from apps.accounts.auth_cookies import clear_auth_cookies
+            clear_auth_cookies(response)
         return response
 
 

@@ -6,7 +6,7 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import permissions, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
 from apps.accounts.permissions import role_required
@@ -14,6 +14,8 @@ from . import gateway_config, services
 from .gateways.base import GatewayError
 from .models import ExamOrder, ExamPlan
 from .serializers import ExamOrderSerializer, ExamPlanSerializer
+from utils.ids import parse_uuid
+from utils.throttling import CheckoutThrottle
 
 
 class IsBillingAdmin(permissions.BasePermission):
@@ -68,9 +70,12 @@ def catalog_and_methods(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CheckoutThrottle])
 def checkout_start(request):
-    plan_id = request.data.get('plan_id') or request.data.get('plan')
-    gateway_key = (request.data.get('gateway') or '').strip().lower()
+    plan_id = parse_uuid(request.data.get('plan_id') or request.data.get('plan'))
+    gateway_key = str(request.data.get('gateway') or '').strip().lower()[:40]
+    if plan_id is None:
+        raise Http404
     plan = get_object_or_404(ExamPlan, pk=plan_id, is_active=True)
     beneficiary = None
     beneficiary_id = str(request.data.get('beneficiary_id') or '').strip()

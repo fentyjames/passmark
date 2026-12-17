@@ -45,7 +45,7 @@ read from `scanning.effective_backend()` (the Security-settings switch wins over
 
 ```powershell
 .\deploy\install-autostart.ps1              # register the task and start it now
-.\deploy\install-autostart.ps1 -Hardened    # same, with config.settings.lan_sqlite
+.\deploy\install-autostart.ps1 -Hardened    # same, with config.settings.lan_https (HTTPS-only, Secure cookies)
 .\deploy\install-autostart.ps1 -Uninstall
 ```
 

@@ -133,7 +133,7 @@ class RegisterSerializer(ContactFieldsMixin, serializers.Serializer):
     """
     INTENTS = ('student', 'parent', 'teacher', 'institution')
     email      = serializers.EmailField(required=True)
-    password   = serializers.CharField(write_only=True, required=True, min_length=8)
+    password   = serializers.CharField(write_only=True, required=True, min_length=8, max_length=128)
     first_name = serializers.CharField(required=True, max_length=150)
     last_name  = serializers.CharField(required=True, max_length=150)
     role       = serializers.CharField(required=False, default='student')
@@ -198,8 +198,8 @@ class RegisterSerializer(ContactFieldsMixin, serializers.Serializer):
 
 class UserCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating users."""
-    password = serializers.CharField(write_only=True, required=True, min_length=8)
-    password_confirm = serializers.CharField(write_only=True, required=True)
+    password = serializers.CharField(write_only=True, required=True, min_length=8, max_length=128)
+    password_confirm = serializers.CharField(write_only=True, required=True, max_length=128)
 
     class Meta:
         model = User
@@ -290,9 +290,9 @@ class UserListSerializer(serializers.ModelSerializer):
 
 class ChangePasswordSerializer(serializers.Serializer):
     """Serializer for password change."""
-    old_password = serializers.CharField(required=True, write_only=True)
-    new_password = serializers.CharField(required=True, write_only=True, min_length=8)
-    new_password_confirm = serializers.CharField(required=True, write_only=True)
+    old_password = serializers.CharField(required=True, write_only=True, max_length=128)
+    new_password = serializers.CharField(required=True, write_only=True, min_length=8, max_length=128)
+    new_password_confirm = serializers.CharField(required=True, write_only=True, max_length=128)
 
     def validate(self, attrs):
         if attrs['new_password'] != attrs['new_password_confirm']:
@@ -312,7 +312,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class DeleteAccountSerializer(serializers.Serializer):
     """Serializer for self-service account deletion confirmation."""
-    password = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    password = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=128)
     confirm_username = serializers.CharField(required=False, allow_blank=True)
     reason = serializers.CharField(required=False, allow_blank=True, max_length=500)
 
@@ -326,7 +326,7 @@ class BulkUserCreateSerializer(serializers.Serializer):
     )
     # Required: there is no shared fallback password. Admins hand this to the
     # class and students change it from Settings after the first sign-in.
-    default_password = serializers.CharField(required=True, write_only=True, min_length=8)
+    default_password = serializers.CharField(required=True, write_only=True, min_length=8, max_length=128)
     default_role = serializers.ChoiceField(
         choices=User.ROLE_CHOICES,
         required=False,

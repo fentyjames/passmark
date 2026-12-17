@@ -148,7 +148,7 @@ def admin_staff_create(request):
         return _error_response(request, _format_validation_error(err))
 
     try:
-        display_order = max(0, int(display_order_raw))
+        display_order = max(0, min(int(display_order_raw), 100000))
     except (ValueError, TypeError):
         display_order = 0
 
@@ -251,7 +251,8 @@ def admin_staff_update(request, pk):
 
     if 'display_order' in request.POST:
         try:
-            staff.display_order = max(0, int(request.POST.get('display_order')))
+            # Clamp: a huge value overflows the integer column (DB error -> 500).
+            staff.display_order = max(0, min(int(request.POST.get('display_order')), 100000))
         except (ValueError, TypeError):
             pass
     if 'is_active' in request.POST:

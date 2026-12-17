@@ -454,6 +454,10 @@ class PasswordResetConfirmView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
 
+    def get_throttles(self):
+        from .mfa_views import LoginThrottle
+        return [LoginThrottle()]
+
     def post(self, request):
         ser = PasswordResetConfirmSerializer(data=request.data)
         ser.is_valid(raise_exception=True)

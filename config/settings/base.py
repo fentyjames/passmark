@@ -76,6 +76,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'apps.core.middleware.RequestBodyLimitMiddleware',
     'apps.core.middleware.SecurityHeadersMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -245,7 +246,7 @@ CERTIFICATE_VERIFY_BASE_URL = env('CERTIFICATE_VERIFY_BASE_URL', default='')
 EXAMBANK_PRIVATE_ROOT = env('EXAMBANK_PRIVATE_ROOT',
                             default=str(BASE_DIR / 'private_media' / 'exambank'))
 EXAMBANK_UPLOAD_EXTENSIONS = ['pdf', 'docx', 'doc', 'txt', 'json', 'csv', 'xlsx', 'xls', 'zip', 'png', 'jpg', 'jpeg', 'webp']
-EXAMBANK_UPLOAD_MAX_MB = env.int('EXAMBANK_UPLOAD_MAX_MB', default=25)
+EXAMBANK_UPLOAD_MAX_MB = env.int('EXAMBANK_UPLOAD_MAX_MB', default=50)
 EXAMBANK_ZIP_MAX_UNCOMPRESSED_MB = env.int('EXAMBANK_ZIP_MAX_UNCOMPRESSED_MB', default=100)
 EXAMBANK_ZIP_MAX_FILES = env.int('EXAMBANK_ZIP_MAX_FILES', default=100)
 EXAMBANK_ZIP_MAX_RATIO = 100
@@ -360,6 +361,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'apps.accounts.authentication.SessionJWTAuthentication',
+        # Browser: access JWT in the HttpOnly al_access cookie, CSRF enforced.
+        'apps.accounts.authentication.CookieJWTAuthentication',
         'apps.accounts.authentication.MFASessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
@@ -390,6 +393,10 @@ REST_FRAMEWORK = {
         'ai_summary': '20/min',
         'ai_tutor': '30/min',
         'login': '10/min',
+        # Public sign-up per IP; checkout start + promo quotes per account
+        # (utils/throttling.py).
+        'register': '5/min',
+        'checkout': '20/min',
         'mfa_verify': '10/min',
         'mfa_setup': '10/min',
         # Exam access (apps/exambank/access_views.py): visitor code requests and
@@ -523,7 +530,21 @@ RATE_LIMIT_TEACHER = env('RATE_LIMIT_TEACHER', default=500)
 RATE_LIMIT_ADMIN = env('RATE_LIMIT_ADMIN', default=1000)
 
 # File Upload Settings
+# Django's own ceiling for non-file request data. Only the exam-bank question
+# authoring routes below may use all of it: every other non-file body (JSON,
+# url-encoded forms) is capped at REQUEST_BODY_MAX_BYTES by
+# apps.core.middleware.RequestBodyLimitMiddleware, so an anonymous caller can't
+# make the server parse a 50 MB JSON document. File uploads (multipart) keep
+# their per-feature limits (EXAMBANK_UPLOAD_MAX_MB, FINANCE_EVIDENCE_MAX_MB...).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50MB
+REQUEST_BODY_MAX_BYTES = env.int('REQUEST_BODY_MAX_BYTES', default=5 * 1024 * 1024)  # 5MB
+REQUEST_BODY_LARGE_PATHS = (
+    '/api/v1/exam-bank/papers/',      # import-json, stage-preview, commit-staged, upload-batch
+    '/api/v1/exam-bank/questions/',   # bulk edits, diagrams, AI review batches
+    '/api/v1/quizzes/',               # import-from-exambank, generate-quiz
+    '/api/v1/questions/',
+    '/api/v1/question-banks/',
+)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB
 MAX_UPLOAD_SIZE = 52428800  # 50MB
 

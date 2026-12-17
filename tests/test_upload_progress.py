@@ -31,7 +31,7 @@ def test_api_fetch_routes_file_uploads_through_the_engine():
     base = _read(ROOT / 'templates' / 'base.html')
     body = base[base.index('async apiFetch(url, opts={}) {'):base.index('async apiFetchQueued(')]
     assert 'AlUpload.hasFile(opts.body)' in body and 'AlUpload.send(url, opts.body' in body
-    assert body.index('AlUpload.send') < body.index('await fetch(url'), 'uploads must branch off before fetch()'
+    assert body.index('AlUpload.send') < body.index('fetch(url'), 'uploads must branch off before fetch()'
 
 
 def test_no_hand_rolled_xhr_uploaders():

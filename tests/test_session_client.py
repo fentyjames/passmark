@@ -28,11 +28,15 @@ def test_login_and_register_send_device_token():
     assert 'device_token: Auth.deviceToken()' in read('accounts/register.html')
 
 
-def test_base_refresh_stores_rotated_token():
+def test_base_refresh_uses_the_httponly_cookie_not_storage():
+    """Rotated tokens arrive as HttpOnly cookies (apps/accounts/auth_cookies.py):
+    the page must not store a JWT where a script could read it."""
     src = read('base.html')
     start = src.index("fetch('/api/v1/auth/refresh/'")
     block = src[start:start + 2000]
-    assert "localStorage.setItem('refresh_token'" in block
+    assert "credentials:'same-origin'" in block
+    assert "localStorage.setItem('refresh_token'" not in src
+    assert "localStorage.setItem('access_token'" not in src
 
 
 def test_base_refresh_is_single_flight():
@@ -45,10 +49,21 @@ def test_base_refresh_is_single_flight():
 
 
 def test_base_refresh_tolerates_another_tab_rotating():
+    """A failed refresh is not a sign-out by itself: another tab may have rotated
+    the shared cookie first. apiFetch retries the request once and signs out
+    only if that retry is still 401."""
     src = read('base.html')
-    start = src.index('async _doRefresh()')
-    block = ' '.join(src[start:start + 1800].split())
-    # a failed refresh whose token was already rotated by another tab is not a sign-out
-    assert "const cur = localStorage.getItem('refresh_token')" in block
-    assert "cur && cur !== r" in block
-    assert 'return true' in block.split("cur && cur !== r")[1][:120]
+    start = src.index('async apiFetch(url, opts={}) {')
+    block = ' '.join(src[start:src.index('async apiFetchQueued(')].split())
+    assert 'await this.refresh(); const again = await send();' in block
+    assert block.index('again.status === 401') < block.index('this.clear()')
+
+
+def test_no_page_writes_the_access_cookie_or_stores_jwts():
+    """The sign-in cookies are HttpOnly and only the server sets them."""
+    for rel in ('base.html', 'accounts/auth_base.html', 'accounts/login.html',
+                'accounts/register.html', 'accounts/join_waiting.html'):
+        src = read(rel)
+        assert "document.cookie = 'al_access=" not in src, rel
+        assert "localStorage.setItem('access_token'" not in src, rel
+        assert "localStorage.setItem('refresh_token'" not in src, rel
