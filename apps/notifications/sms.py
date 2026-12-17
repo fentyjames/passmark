@@ -29,11 +29,11 @@ from datetime import timedelta
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.accounts.phone import mask_phone
+from apps.core.keys import data_key
 
 from .models import SmsMessage
 
@@ -47,7 +47,7 @@ FAILED_TEXT_RETENTION = timedelta(days=7)
 # ── text at rest ────────────────────────────────────────────────────────
 def _fernet():
     key = HKDF(algorithm=hashes.SHA256(), length=32, salt=b'notifications.sms',
-               info=b'fernet-key').derive(settings.SECRET_KEY.encode())
+               info=b'fernet-key').derive(data_key().encode())
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -351,7 +351,7 @@ def deliver(message_id, backend=None):
         return msg
     text = _decrypt(msg.body_enc) if msg.body_enc else None
     if text is None:
-        _finalize(msg, SmsMessage.STATUS_FAILED, 'unreadable')   # e.g. SECRET_KEY rotated
+        _finalize(msg, SmsMessage.STATUS_FAILED, 'unreadable')   # e.g. DATA_SECRET_KEY changed
         msg.save()
         return msg
     msg.attempts += 1

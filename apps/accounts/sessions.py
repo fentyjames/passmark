@@ -21,6 +21,7 @@ from django.utils.crypto import salted_hmac
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core import runtime_config
+from apps.core.keys import data_key
 
 from . import geo, session_notify, ua
 from .audit_chain import record_admin_action
@@ -51,12 +52,12 @@ def hash_device_token(token):
     token = token.strip()
     if not token or len(token) > _MAX_DEVICE_TOKEN:
         return ''
-    return salted_hmac(_SALT + '.device', token, algorithm='sha256').hexdigest()
+    return salted_hmac(_SALT + '.device', token, secret=data_key(), algorithm='sha256').hexdigest()
 
 
 def hash_email(email):
     value = (email if isinstance(email, str) else '').strip().lower()
-    return salted_hmac(_SALT + '.email', value, algorithm='sha256').hexdigest()
+    return salted_hmac(_SALT + '.email', value, secret=data_key(), algorithm='sha256').hexdigest()
 
 
 def policy():

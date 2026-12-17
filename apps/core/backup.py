@@ -61,12 +61,13 @@ _MANIFEST_SALT = 'passmark.core.backup.manifest'
 
 def sign_manifest(manifest: Dict[str, Any]) -> str:
     """HMAC-SHA256 over the canonical manifest (minus its own signature),
-    keyed from SECRET_KEY. Only this server (or one sharing its SECRET_KEY,
+    keyed from DATA_SECRET_KEY. Only this server (or one sharing its DATA_SECRET_KEY,
     which restoring encrypted secrets needs anyway) can mint a valid one."""
     from django.utils.crypto import salted_hmac
+    from apps.core.keys import data_key
     body = {k: v for k, v in manifest.items() if k != 'signature'}
     canonical = json.dumps(body, sort_keys=True, separators=(',', ':'))
-    return salted_hmac(_MANIFEST_SALT, canonical, algorithm='sha256').hexdigest()
+    return salted_hmac(_MANIFEST_SALT, canonical, secret=data_key(), algorithm='sha256').hexdigest()
 
 
 def _setting_path(name: str) -> Optional[Path]:
@@ -428,7 +429,7 @@ class PlatformRestoreEngine:
                     if not hmac.compare_digest(str(signature), sign_manifest(manifest)):
                         raise BackupSecurityError(
                             "Manifest signature is invalid: archive was not created by this server "
-                            "(or SECRET_KEY changed).")
+                            "(or DATA_SECRET_KEY changed).")
                 elif not self.allow_unsigned:
                     raise BackupSecurityError(
                         "Manifest is unsigned. Re-run with --allow-unsigned only for a trusted "

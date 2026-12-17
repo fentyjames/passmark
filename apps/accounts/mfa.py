@@ -5,7 +5,7 @@ failure/lockout accounting. No DRF imports — callable from DRF views, plain
 Django views and middleware alike.
 
 Cryptography is not hand-rolled: RFC 6238 comes from `pyotp`; the TOTP secret is
-Fernet-encrypted at rest with a key derived from SECRET_KEY.
+Fernet-encrypted at rest with a key derived from DATA_SECRET_KEY.
 """
 import base64
 import hashlib
@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
 from django.utils import timezone
 
+from apps.core.keys import data_key
 from .models import MFARecoveryCode, UserMFA
 
 logger = logging.getLogger('apps.accounts.mfa')
@@ -46,7 +47,7 @@ def _fernet():
     key = HKDF(
         algorithm=hashes.SHA256(), length=32,
         salt=b'accounts.mfa.totp', info=b'fernet-key',
-    ).derive(settings.SECRET_KEY.encode())
+    ).derive(data_key().encode())
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -86,7 +87,7 @@ def _normalize_code(code: str) -> str:
 
 def _hash_code(code: str) -> str:
     return hashlib.sha256(
-        (settings.SECRET_KEY + _normalize_code(code)).encode()
+        (data_key() + _normalize_code(code)).encode()
     ).hexdigest()
 
 

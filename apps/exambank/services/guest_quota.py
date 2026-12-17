@@ -29,6 +29,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.core.keys import data_key
+
 COOKIE = 'al_xpg'
 _COOKIE_RE = re.compile(r'^[A-Za-z0-9_-]{16,64}$')
 IP_BACKSTOP_FACTOR = 4
@@ -104,7 +106,7 @@ def set_cookie(response, value: str) -> None:
 
 
 def _hmac(kind: str, value: str) -> str:
-    key = (settings.SECRET_KEY + ':exam-guest-quota').encode()
+    key = (data_key() + ':exam-guest-quota').encode()
     return hmac.new(key, f'{kind}:{value}'.encode(), hashlib.sha256).hexdigest()[:32]
 
 
