@@ -70,7 +70,16 @@
     Alpine.data('fullExam', function () {
       var cfg = pageConfig();
       return {
-        busy: false, confirmingStop: false, announce: '',
+        busy: false, confirmingStop: false, announce: '', stopOpener: null,
+        openStop(opener) {
+          this.stopOpener = opener; this.confirmingStop = true;
+          this.$nextTick(function () { var h = document.getElementById('fx-stop-h'); if (h) h.focus(); });
+        },
+        closeStop() {
+          this.confirmingStop = false;
+          var o = this.stopOpener;
+          if (o) this.$nextTick(function () { o.focus(); });
+        },
         async next(opener) {
           if (this.busy) return;
           this.busy = true;
@@ -117,8 +126,9 @@
         answered: function (a, b) { return interp(F.fAnswered, [a, b]); },
       };
       // Unsaved text and timers stay out of Alpine's reactive state.
-      var dirty = {}, selVersion = 0, savedSel = 0, flushing = false, flushAgain = false;
-      var debounceId = null, tickId = null, syncId = null, closing = false;
+      var dirty = {}, selVersion = 0, savedSel = 0, chain = Promise.resolve();
+      var debounceId = null, tickId = null, syncId = null, retryId = null, closing = false;
+      function unsaved() { return Object.keys(dirty).length > 0 || selVersion !== savedSel; }
 
       return {
         T: T, st: null, items: [], sections: [], texts: {}, chosen: {}, photos: {}, limited: {},
@@ -128,7 +138,14 @@
           var self = this;
           this.load();
           document.addEventListener('visibilitychange', function () { if (document.hidden) self.flush(); });
-          window.addEventListener('pagehide', function () { self.flush(); });
+          // keepalive lets the last save outlive the page (Auth.apiFetch passes fetch options through).
+          window.addEventListener('pagehide', function () { self.flush(true); });
+          window.addEventListener('beforeunload', function (e) {
+            if (unsaved() && !closing) { e.preventDefault(); e.returnValue = ''; }
+          });
+          // A save that did not land is tried again when the connection returns and every 10 s.
+          window.addEventListener('online', function () { if (unsaved()) self.flush(); });
+          retryId = setInterval(function () { if (unsaved() && navigator.onLine !== false) self.flush(); }, 10000);
         },
 
         // ── Loading ─────────────────────────────────────────
@@ -226,7 +243,7 @@
         // The server closes the sitting itself once its grace period is over; send what we have
         // and keep asking until it is closed.
         async timeUp() {
-          await this.flush();
+          await this.flush();            // one last save; the server's deadline and grace decide what it keeps
           for (var i = 0; i < 12; i++) {
             try {
               var s = await api('sessions/' + cfg.sessionId + '/submit/', post({}));
@@ -274,43 +291,45 @@
         announceLimit() {
           try { var root = window.Alpine && Alpine.$data(document.documentElement); if (root && root.showToast) root.showToast(fxT().limitHit, 'info'); } catch (e) { /* ignore */ }
         },
-        async flush() {
-          if (!this.st) return;
+        // Saves run one after another: a call waits for the save already in flight, then sends
+        // whatever is still unsaved. It resolves when that is done; check unsaved() for the outcome.
+        flush(keepalive) {
           if (debounceId) { clearTimeout(debounceId); debounceId = null; }
+          var self = this;
+          chain = chain.then(function () { return self.flushOnce(keepalive); }, function () { return self.flushOnce(keepalive); });
+          return chain;
+        },
+        async flushOnce(keepalive) {
+          if (!this.st) return;
           var keys = Object.keys(dirty), selNow = selVersion;
           if (!keys.length && selNow === savedSel) return;
-          if (flushing) { flushAgain = true; return; }
-          flushing = true;
           var answers = {};
           keys.forEach(function (k) { answers[k] = { text: dirty[k] }; });
           var body = { answers: answers };
-          if (selNow !== savedSel) {
-            body.selected = Object.keys(this.chosen).map(Number);
-          }
+          if (selNow !== savedSel) body.selected = Object.keys(this.chosen).map(Number);
+          var opts = post(body);
+          if (keepalive) opts.keepalive = true;
           try {
-            var r = await api('sessions/' + cfg.sessionId + '/written/', post(body));
+            var r = await api('sessions/' + cfg.sessionId + '/written/', opts);
             if (!r.res) return;
             if (r.res.ok) {
               keys.forEach(function (k) { if (dirty[k] === answers[k].text) delete dirty[k]; });
               savedSel = selNow;
               this.st = Object.assign({}, this.st, { now: r.body.now, deadline_at: r.body.deadline_at });
               this.syncClock(r.body);
-              this.saveState = Object.keys(dirty).length || selVersion !== savedSel ? 'saving' : 'saved';
+              this.saveState = unsaved() ? 'saving' : 'saved';
             } else if (r.res.status === 409) {
               location.reload();                     // the sitting closed while we were writing
             } else if (r.body && r.body.error_type === 'section_limit') {
               selVersion = savedSel = 0;
-              AlDialog.apiError(r.body, { title: F_cantSave() });
+              AlDialog.apiError(r.body, { title: fxT().cantSave });
               await this.load();
             } else {
               this.saveState = 'failed';
-              if (r.body && r.body.error_type === 'text_too_long') AlDialog.apiError(r.body, { title: F_cantSave() });
+              if (r.body && r.body.error_type === 'text_too_long') AlDialog.apiError(r.body, { title: fxT().cantSave });
             }
           } catch (e) {
             this.saveState = 'offline';              // the answers stay in `dirty` and go with the next save
-          } finally {
-            flushing = false;
-            if (flushAgain) { flushAgain = false; this.flush(); }
           }
         },
 
@@ -367,6 +386,11 @@
           this.submitting = true;
           try {
             await this.flush();
+            // A paper cannot be reopened after it is submitted: never submit with answers that did not save.
+            if (unsaved()) {
+              AlDialog.warning(fxT().cantSubmit, fxT().unsavedText, { returnFocus: opener });
+              return;
+            }
             var r = await api('sessions/' + cfg.sessionId + '/submit/', post({}));
             if (!r.res) return;
             if (r.res.ok || r.res.status === 409) { location.reload(); return; }
@@ -379,5 +403,4 @@
     });
   });
 
-  function F_cantSave() { return fxT().cantSave; }
 })();

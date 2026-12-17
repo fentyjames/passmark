@@ -59,14 +59,14 @@
     <p class="xh-sub">{% trans "Going on does not use another attempt: your access covers every paper of this exam." %}</p>
     <div class="mt-3" style="display:flex;flex-wrap:wrap;gap:8px">
       <button type="button" class="al-btn al-btn-primary" :disabled="busy" @click="next($event.currentTarget)">{% blocktrans with n=step.position role=next_label %}Continue to Paper {{ n }} ({{ role }}){% endblocktrans %}</button>
-      <button type="button" class="al-btn al-btn-secondary" :disabled="busy" @click="confirmingStop = true">{% trans "Stop here" %}</button>
+      <button type="button" class="al-btn al-btn-secondary" :disabled="busy" @click="openStop($event.currentTarget)">{% trans "Stop here" %}</button>
     </div>
     <div class="xh-note xh-note--warn mt-3" x-show="confirmingStop" x-cloak role="alertdialog" aria-labelledby="fx-stop-h" aria-describedby="fx-stop-t">
-      <p id="fx-stop-h" class="font-bold">{% trans "Stop here?" %}</p>
+      <p id="fx-stop-h" class="font-bold" tabindex="-1">{% trans "Stop here?" %}</p>
       <p id="fx-stop-t" class="mt-1">{% trans "Papers you don't take will show as Not taken and you won't get an overall grade." %}</p>
       <div class="mt-2" style="display:flex;flex-wrap:wrap;gap:8px">
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy" @click="stop($event.currentTarget)">{% trans "Yes, stop here" %}</button>
-        <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="confirmingStop = false">{% trans "Keep going" %}</button>
+        <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="closeStop()">{% trans "Keep going" %}</button>
       </div>
     </div>
   </section>

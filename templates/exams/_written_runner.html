@@ -14,6 +14,7 @@ window.FX_T = {
   submitText: "{% filter escapejs %}{{ _("You cannot change your answers after you submit.")|escapejs }}{% endfilter %}",
   submitConfirm: "{% filter escapejs %}{{ _("Submit paper")|escapejs }}{% endfilter %}",
   keepGoing: "{% filter escapejs %}{{ _("Keep writing")|escapejs }}{% endfilter %}",
+  unsavedText: "{% filter escapejs %}{{ _("Some of your answers have not been saved yet, so the paper was not submitted. Check your connection, wait for All changes saved, then submit again.")|escapejs }}{% endfilter %}",
   cantSubmit: "{% filter escapejs %}{{ _("Could not submit the paper")|escapejs }}{% endfilter %}",
   cantSave: "{% filter escapejs %}{{ _("Could not save your answer")|escapejs }}{% endfilter %}",
   photoFail: "{% filter escapejs %}{{ _("Could not upload the photo")|escapejs }}{% endfilter %}",
@@ -32,6 +33,7 @@ window.FX_T = {
   limitHit: "{% filter escapejs %}{{ _("You have already chosen all the questions you may answer in this section.")|escapejs }}{% endfilter %}",
 };
 </script>
+<style>.wr-photo:focus-within .al-btn { outline: 2px solid var(--t-primary); outline-offset: 2px; }</style>
 <section class="mt-4" aria-labelledby="wr-h" data-testid="fx-written-runner" x-data="writtenRunner()">
   <div class="xh-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
     <div style="min-width:0">
@@ -88,7 +90,7 @@ window.FX_T = {
                   <textarea :id="'wr-t-' + it.key" class="al-field__control" rows="6" maxlength="10000" style="width:100%;min-height:8rem"
                             :disabled="isLocked || !isChosen(g.number)" :value="texts[it.key] || ''"
                             @input="onInput(it, $event)" @blur="flush()"></textarea>
-                  <div class="mt-2" x-show="it.answer_format !== 'text'" x-cloak>
+                  <div class="mt-2 wr-photo" x-show="it.answer_format !== 'text'" x-cloak>
                     <label class="al-btn al-btn-secondary al-btn-sm" :for="'wr-p-' + it.key">{% trans "Add a photo of your drawing or table" %}</label>
                     <input :id="'wr-p-' + it.key" class="sr-only" type="file" accept="image/jpeg,image/png" :disabled="isLocked || !isChosen(g.number)" @change="pickPhoto(it, $event)">
                     <span class="xh-muted text-xs ms-2" role="status" x-text="photoNote(it)"></span>

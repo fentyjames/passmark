@@ -183,3 +183,17 @@ def test_pages_have_no_afrilumen(path, biology_full_exam, solo_student, commit):
     for rel in ('templates/exams/full_exam.html', 'templates/exams/_written_runner.html',
                 'static/js/exams/full-exam.js'):
         assert 'afrilumen' not in (ROOT / rel).read_text(encoding='utf-8').lower()
+
+
+def test_submit_refuses_while_answers_are_unsaved():
+    """String-level check (there is no JS test runner): a written paper cannot be reopened, so
+    doSubmit must stop when a save did not land, and saves must queue, not drop."""
+    js = (ROOT / 'static' / 'js' / 'exams' / 'full-exam.js').read_text(encoding='utf-8')
+    body = js[js.index('async doSubmit('):]
+    assert body.index('await this.flush()') < body.index('if (unsaved())') < body.index("/submit/")
+    assert 'flushAgain' not in js and 'flushing' not in js, 'flush must wait for the save in flight'
+    assert 'chain = chain.then' in js
+    assert "addEventListener('online'" in js and 'setInterval' in js
+    assert 'keepalive' in js and 'beforeunload' in js
+    t = js[js.index('async timeUp()'):js.index('// ── Writing')]
+    assert 'await this.flush()' in t
