@@ -20,11 +20,11 @@ from apps.accounts.audit_chain import record_admin_action
 from apps.accounts.models import Organization
 from utils.ids import parse_uuid
 from utils.pagination import StandardPagination
-from utils.throttling import FullExamStartThrottle, WrittenPhotoThrottle
+from utils.throttling import FullExamStartThrottle, MarkingThrottle, WrittenPhotoThrottle
 
 from .access_views import ADMIN_PERMS
 from .models import ExamPaper, ExamSession, FullExam, FullExamAttempt, FullExamPaper, WrittenAnswer
-from .services import exam_admin, full_exams, written
+from .services import exam_admin, full_exams, written, written_marking
 from .services import sessions as exam_sessions
 
 def _error(exc: full_exams.FullExamError):
@@ -486,3 +486,136 @@ def full_exam_attempt_page(request, attempt_id):
     })
     resp['Cache-Control'] = 'private, no-store'
     return resp
+
+
+# ── Markers: the marking queue (services/written_marking.py) ────────────
+
+def _marking_texts():
+    return {'not_found': _('That script was not found, or it is not yours to mark.'),
+            'not_a_marker': _('Only teachers and exam reviewers can mark written papers.'),
+            'no_ai_mark': _('There is no AI mark to accept. Enter a mark.'),
+            'comment_required': _('Add a comment saying why you changed the AI mark.'),
+            'marks_out_of_range': _('The mark must be between 0 and the marks for this part.'),
+            'bad_marks': _('Enter whole or half marks, for example 2 or 2.5.'),
+            'bad_comment': _('The comment must be text.'),
+            'already_final': _('This result is final, so its marks can no longer be changed.')}
+
+
+def _marking_error(code, http):
+    return Response({'detail': str(_marking_texts().get(code, code)), 'status_code': http, 'error_type': code,
+                     'errors': {}}, status=http)
+
+
+def _marker_or_403(request):
+    tier, _org = written_marking.marker_tier(request.user)
+    if tier is None:
+        return None, _marking_error('not_a_marker', 403)
+    return tier, None
+
+
+def _no_store(resp):
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _answer_body(row):
+    return {'id': str(row.pk), 'status': row.status, 'final_marks': written_marking._fmt(row.final_marks),
+            'marker_comment': row.marker_comment, 'marked_at': row.marked_at,
+            'attempt_status': row.session.full_exam_attempt.status if row.session.full_exam_attempt_id else None}
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def marking_queue(request):
+    """Scripts the caller may mark, oldest submission first."""
+    _tier, err = _marker_or_403(request)
+    if err:
+        return err
+    rows = written_marking.queue(request.user)
+    return _no_store(Response({'count': len(rows), 'results': rows}))
+
+
+def _markable_session(request, session_id):
+    s = ExamSession.objects.select_related('full_exam_attempt__full_exam', 'user').filter(pk=session_id).first()
+    if s is None or not written_marking.can_mark(request.user, s):
+        raise written_marking.MarkingError('not_found', 404)
+    return s
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def marking_script(request, session_id):
+    """One script: question, scheme, model answer, text/photo, AI mark."""
+    _tier, err = _marker_or_403(request)
+    if err:
+        return err
+    try:
+        s = _markable_session(request, session_id)
+    except written_marking.MarkingError as exc:
+        return _marking_error(exc.code, exc.status)
+    return _no_store(Response(written_marking.script(request.user, s)))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([MarkingThrottle])
+def marking_confirm(request, answer_id):
+    """Body {marks?: number, comment?: str}. No marks = accept the AI mark."""
+    _tier, err = _marker_or_403(request)
+    if err:
+        return err
+    row = WrittenAnswer.objects.filter(pk=answer_id).first()
+    data = request.data if isinstance(request.data, dict) else {}
+    marks = data.get('marks')
+    if marks == '':
+        marks = None
+    try:
+        if row is None:
+            raise written_marking.MarkingError('not_found', 404)
+        row = written_marking.confirm(request.user, row, marks=marks, comment=data.get('comment') or '',
+                                      request=request)
+    except written_marking.MarkingError as exc:
+        return _marking_error(exc.code, exc.status)
+    row = WrittenAnswer.objects.select_related('session__full_exam_attempt').get(pk=row.pk)
+    return Response(_answer_body(row))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@throttle_classes([MarkingThrottle])
+def marking_confirm_all(request, session_id):
+    """Accept the AI mark on every part of the script still waiting for a person."""
+    _tier, err = _marker_or_403(request)
+    if err:
+        return err
+    try:
+        s = _markable_session(request, session_id)
+        n = written_marking.confirm_all_ai(request.user, s, request=request)
+    except written_marking.MarkingError as exc:
+        return _marking_error(exc.code, exc.status)
+    status_now = None
+    if s.full_exam_attempt_id:
+        status_now = FullExamAttempt.objects.filter(pk=s.full_exam_attempt_id).values_list('status', flat=True).first()
+    return Response({'confirmed': n, 'attempt_status': status_now})
+
+
+@login_required
+def marking_page(request):
+    """/exams/marking/: the queue, and with ?script=<session id> one script
+    to mark. Teachers (their school's pupils) and exam reviewers / platform
+    staff (candidates with no school, and overdue school scripts)."""
+    tier, _org = written_marking.marker_tier(request.user)
+    if tier is None:
+        raise PermissionDenied
+    script = None
+    sid = parse_uuid(request.GET.get('script'))
+    if sid is not None:
+        s = (ExamSession.objects.select_related('full_exam_attempt__full_exam', 'user').filter(pk=sid).first())
+        if s is None or not written_marking.can_mark(request.user, s):
+            raise Http404
+        script = written_marking.script(request.user, s)
+    resp = render(request, 'exams/marking.html', {
+        'queue': written_marking.queue(request.user) if script is None else [],
+        'script': script, 'tier': tier, 'school_days': written_marking.school_days(),
+    })
+    return _no_store(resp)

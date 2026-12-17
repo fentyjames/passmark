@@ -57,3 +57,9 @@ class WrittenPhotoThrottle(_UserOrIPThrottle):
     """Photos of drawn answers in a written sitting (apps/exambank
     full_exam_views): each one is a scanned file write."""
     scope = 'exam_written_photo'
+
+
+class MarkingThrottle(_UserOrIPThrottle):
+    """Teachers' and reviewers' mark confirmations (apps/exambank
+    full_exam_views): each one writes an audit-chain row."""
+    scope = 'exam_marking'

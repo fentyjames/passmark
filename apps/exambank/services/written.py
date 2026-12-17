@@ -312,9 +312,11 @@ def photo_content_type(answer: WrittenAnswer) -> str:
 
 def can_view_photo(user, answer: WrittenAnswer) -> bool:
     """Who may see a candidate's photo: the candidate, platform staff, the
-    candidate's institution admins and teachers, and exam reviewers.
-    (Task 9 narrows this to the script's markers.)"""
+    markers whose queue holds the script (written_marking.markable_sessions)
+    and anyone who already marked a part of it."""
     from apps.accounts.permissions import is_platform_staff
+
+    from . import written_marking
     if user is None or not getattr(user, 'is_authenticated', False) or not user.is_active:
         return False
     s = answer.session
@@ -322,11 +324,9 @@ def can_view_photo(user, answer: WrittenAnswer) -> bool:
         return True
     if is_platform_staff(user):
         return True
-    role = getattr(user, 'role', '')
-    if role == 'exam_reviewer':
+    if written_marking.markable_sessions(user).filter(pk=s.pk).exists():
         return True
-    cand_org = s.organization_id or (s.user.organization_id if s.user_id else None)
-    return bool(role in ('teacher', 'admin') and cand_org and getattr(user, 'organization_id', None) == cand_org)
+    return written_marking.has_marked(user, s)
 
 
 # ── Submitting ─────────────────────────────────────────────────────────
@@ -409,7 +409,7 @@ def _queue_marking(session_id: str) -> None:
     try:
         from ..tasks import mark_written_session_task
         mark_written_session_task.delay(session_id)
-    except Exception:   # the marking sweep (Task 8) picks up anything left pending
+    except Exception:   # sweep_full_exams_task (written_marking.sweep_stuck_ai) retries it after 10 minutes
         logger.warning('Could not queue AI marking for written session %s', session_id, exc_info=True)
 
 

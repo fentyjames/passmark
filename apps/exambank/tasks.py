@@ -111,6 +111,14 @@ def mark_written_session_task(session_id):
 def sweep_full_exams_task():
     """Beat (every 15 minutes): end full exam attempts whose window has
     passed (services/full_exams.expire_windows; the attempt page and the
-    candidate's next start also do this lazily)."""
+    candidate's next start also do this lazily), and run the AI pass again
+    on written sittings still waiting for it 10 minutes after submit
+    (services/written_marking.sweep_stuck_ai)."""
     from .services.full_exams import expire_windows
-    return expire_windows()
+    from .services.written_marking import sweep_stuck_ai
+    ended = expire_windows()
+    try:
+        sweep_stuck_ai()
+    except Exception:
+        logger.exception('Written AI marking sweep failed')
+    return ended

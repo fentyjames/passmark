@@ -410,6 +410,9 @@ def _finish(attempt, reason) -> tuple:
         a.status = written_marking.marking_status(a)   # final when nothing written is left to mark
         a.save(update_fields=['skipped_positions', 'papers_taken', 'finished_at', 'status'])
         a = compute_result(a)
+        if a.status == FullExamAttempt.STATUS_FINAL:   # nothing written left to mark
+            pk = a.pk
+            transaction.on_commit(lambda: written_marking.notify_final(pk))
     return a, True
 
 

@@ -37,6 +37,12 @@ urlpatterns = [
     path('sessions/<uuid:session_id>/written/', full_exam_views.written_autosave, name='exambank-session-written'),
     path('sessions/<uuid:session_id>/written/photo/', full_exam_views.written_photo,
          name='exambank-session-written-photo'),
+    path('marking/', full_exam_views.marking_queue, name='exambank-marking'),
+    path('marking/answers/<uuid:answer_id>/confirm/', full_exam_views.marking_confirm,
+         name='exambank-marking-confirm'),
+    path('marking/<uuid:session_id>/', full_exam_views.marking_script, name='exambank-marking-script'),
+    path('marking/<uuid:session_id>/confirm-all/', full_exam_views.marking_confirm_all,
+         name='exambank-marking-confirm-all'),
     path('written-answers/<uuid:answer_id>/photo/', full_exam_views.written_answer_photo,
          name='exambank-written-answer-photo'),
     # Exam access: visitors, entitlement status, codes, purchases, reports

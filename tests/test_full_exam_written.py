@@ -285,7 +285,8 @@ def test_photo_only_answer_goes_to_human(biology_full_exam, solo_student, exam_e
 
 
 def test_photo_not_served_to_other_students(biology_full_exam, school_student, teacher_same_school, reviewer,
-                                            exam_env):
+                                            exam_env, monkeypatch):
+    monkeypatch.setattr(tasks.mark_written_session_task, 'delay', lambda sid: None)
     s = _written_sitting(school_student, biology_full_exam, position=3)
     key = _keys(s)[(1, '(a)')]
     row = written.save_photo(s, key, SimpleUploadedFile('d.png', make_png()))
@@ -295,8 +296,11 @@ def test_photo_not_served_to_other_students(biology_full_exam, school_student, t
     assert r['X-Content-Type-Options'] == 'nosniff' and r['Content-Disposition'].startswith('inline')
     assert r['Content-Type'] == 'image/png'
     assert b''.join(r.streaming_content).startswith(b'\x89PNG')
+    # Markers see it only once the script is in their queue (submitted; test_full_exam_marking.py).
+    assert _client(teacher_same_school).get(url).status_code == 404
+    written.submit_written(s, ExamSession.REASON_CANDIDATE)
     assert _client(teacher_same_school).get(url).status_code == 200
-    assert _client(reviewer).get(url).status_code == 200
+    assert _client(reviewer).get(url).status_code == 404   # a school script, not overdue
     assert _client(user('root@x.test', 'superadmin')).get(url).status_code == 200
     assert _client(user('other@x.test', 'student')).get(url).status_code in (403, 404)
     assert _client(user('teacher@b.test', 'teacher', org('School B'))).get(url).status_code in (403, 404)

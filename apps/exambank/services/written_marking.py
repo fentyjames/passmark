@@ -8,7 +8,8 @@ rounded to the nearest half mark and clamped to ``[0, max_marks]``. An
 unusable reply is retried once, then ``ai_status='failed'``.
 
 The AI mark is only a suggestion: every row goes on to ``awaiting_human``
-and a teacher or reviewer confirms it (Task 9). Photo-only answers never
+and a teacher or reviewer confirms it (the marking queue at the end of
+this module). Photo-only answers never
 reach the model (``skipped`` at submit). When online AI is off
 (AI_ONLINE_PROVIDERS_ALLOWED) or no model answers, rows are ``skipped`` and
 go straight to the human queue.
@@ -20,9 +21,12 @@ provider's error text is ever logged.
 """
 import html
 import logging
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.conf import settings
 from django.db import transaction
+from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Q, Value, When
 from django.utils import timezone
 
 from apps.core import runtime_config
@@ -197,6 +201,9 @@ def refresh_attempt_status(attempt) -> FullExamAttempt:
             a.status = new
             a.save(update_fields=['status'])
             a = full_exams.compute_result(a)
+            if new == FullExamAttempt.STATUS_FINAL:
+                pk = a.pk
+                transaction.on_commit(lambda: notify_final(pk))
     return a
 
 
@@ -229,3 +236,299 @@ def mark_session(session_id, client=None) -> dict:
     if s.full_exam_attempt_id:
         refresh_attempt_status(s.full_exam_attempt)
     return counts
+
+
+# ── Human pass: the marking queue (spec §8) ─────────────────────────────
+#
+# Who marks a script (a submitted written sitting):
+# * school markers (role teacher, or an institution admin) of the
+#   organization the candidate belongs to NOW (entitlements.membership);
+# * reviewers (role exam_reviewer, and platform staff) mark candidates with
+#   no school, plus school scripts submitted more than
+#   FULL_EXAM_SCHOOL_MARKING_DAYS ago (escalation).
+# Nobody marks their own sitting. Only selected rows are marking work.
+
+COMMENT_MAX = 2000
+SCHOOL_MARKER_ROLES = ('teacher', 'admin')
+TIER_SCHOOL = 'school'
+TIER_REVIEWER = 'reviewer'
+
+
+class MarkingError(Exception):
+    def __init__(self, code, status=400):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
+def marker_tier(user) -> tuple:
+    """-> (tier, organization_id): ('reviewer', None), ('school', org id) or (None, None)."""
+    from apps.accounts.permissions import is_platform_staff
+    if (user is None or not getattr(user, 'is_authenticated', False) or not user.is_active
+            or getattr(user, 'status', 'active') != 'active'):
+        return None, None
+    role = getattr(user, 'role', '')
+    if role == 'exam_reviewer' or is_platform_staff(user):
+        return TIER_REVIEWER, None
+    org = user.organization if getattr(user, 'organization_id', None) else None
+    if role in SCHOOL_MARKER_ROLES and org is not None and org.is_active:
+        return TIER_SCHOOL, org.pk
+    return None, None
+
+
+def school_days() -> int:
+    return int(getattr(settings, 'FULL_EXAM_SCHOOL_MARKING_DAYS', 7))
+
+
+def _with_membership(qs):
+    """Annotate `_school_member`: the candidate is a school member now. The
+    ORM form of entitlements.membership (active user and organization,
+    member role, and an independent workspace counts only with a policy)."""
+    from ..models import InstitutionExamPolicy
+    from .entitlements import MEMBER_ROLES
+    policy = InstitutionExamPolicy.objects.filter(organization_id=OuterRef('user__organization_id'))
+    qs = qs.annotate(_school_policy=Exists(policy))
+    member = (Q(user__organization__isnull=False, user__organization__is_active=True, user__is_active=True,
+                user__status='active', user__role__in=MEMBER_ROLES)
+              & ~Q(user__organization__institution_type='independent', _school_policy=False))
+    return qs.annotate(_school_member=Case(When(member, then=Value(True)), default=Value(False),
+                                           output_field=BooleanField()))
+
+
+def _scope(marker, now=None):
+    """Submitted written sittings `marker` may mark (whatever is left to mark)."""
+    tier, org_id = marker_tier(marker)
+    qs = ExamSession.objects.filter(kind=ExamSession.KIND_WRITTEN, status=ExamSession.STATUS_SUBMITTED,
+                                    user__isnull=False)
+    if tier is None:
+        return qs.none()
+    qs = _with_membership(qs.exclude(user_id=marker.pk))
+    if tier == TIER_SCHOOL:
+        return qs.filter(_school_member=True, user__organization_id=org_id)
+    cutoff = (now or timezone.now()) - timedelta(days=school_days())
+    return qs.filter(Q(_school_member=False) | Q(submitted_at__lt=cutoff))
+
+
+def _open_rows():
+    return WrittenAnswer.objects.filter(selected=True).exclude(status=WrittenAnswer.STATUS_CONFIRMED)
+
+
+def markable_sessions(marker, now=None):
+    """Written sittings with marking left that `marker` may mark, oldest
+    submission first (never the marker's own)."""
+    return (_scope(marker, now).filter(Exists(_open_rows().filter(session=OuterRef('pk'))))
+            .order_by('submitted_at', 'pk'))
+
+
+def can_mark(marker, session, now=None) -> bool:
+    return _scope(marker, now).filter(pk=session.pk).exists()
+
+
+def has_marked(user, session) -> bool:
+    return bool(getattr(user, 'pk', None)) and WrittenAnswer.objects.filter(session=session, marked_by=user).exists()
+
+
+def parse_marks(value, max_marks) -> Decimal:
+    """Whole or half marks within [0, max_marks]; 'bad_marks' when not a
+    number or not a half step, 'marks_out_of_range' outside the range."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
+        raise MarkingError('bad_marks')
+    try:
+        d = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        raise MarkingError('bad_marks')
+    if not d.is_finite():
+        raise MarkingError('bad_marks')
+    if d < 0 or d > Decimal(max_marks or 0):
+        raise MarkingError('marks_out_of_range')
+    if (d * 2) != (d * 2).to_integral_value():
+        raise MarkingError('bad_marks')
+    return d.quantize(Decimal('0.01'))
+
+
+def _fmt(d):
+    return None if d is None else f'{Decimal(d):.2f}'
+
+
+def _confirm(marker, answer, *, marks=None, comment='', request=None, only_open=False):
+    """confirm(); with only_open a row no longer awaiting a person is left
+    alone (-> None), so a bulk confirm never overwrites a mark made meanwhile."""
+    from apps.accounts.audit_chain import record_admin_action
+    if not isinstance(comment, str):
+        raise MarkingError('bad_comment')
+    comment = comment.replace('\x00', '').strip()[:COMMENT_MAX]
+    session = ExamSession.objects.filter(pk=answer.session_id).first()
+    if session is None or not can_mark(marker, session):
+        raise MarkingError('not_found', 404)
+    with transaction.atomic():
+        attempt = None
+        if session.full_exam_attempt_id:   # attempt before row: the order refresh_attempt_status uses
+            attempt = FullExamAttempt.objects.select_for_update().get(pk=session.full_exam_attempt_id)
+        row = WrittenAnswer.objects.select_for_update().filter(pk=answer.pk, session=session, selected=True).first()
+        if row is None:
+            raise MarkingError('not_found', 404)
+        if attempt is not None and attempt.status == FullExamAttempt.STATUS_FINAL:
+            raise MarkingError('already_final', 409)
+        if only_open and row.status != WrittenAnswer.STATUS_AWAITING_HUMAN:
+            return None
+        if marks is None:
+            if row.ai_marks is None:
+                raise MarkingError('no_ai_mark')
+            new = row.ai_marks
+        else:
+            new = parse_marks(marks, row.max_marks)
+        changed = row.ai_marks is not None and new != row.ai_marks
+        if changed and not comment:
+            raise MarkingError('comment_required')
+        before = {'final_marks': _fmt(row.final_marks), 'ai_marks': _fmt(row.ai_marks), 'status': row.status,
+                  'marked_by': str(row.marked_by_id) if row.marked_by_id else None}
+        row.final_marks = new
+        row.marker_comment = comment
+        row.marked_by = marker
+        row.marked_at = timezone.now()
+        row.status = WrittenAnswer.STATUS_CONFIRMED
+        row.save(update_fields=['final_marks', 'marker_comment', 'marked_by', 'marked_at', 'status'])
+        record_admin_action(marker, 'WRITTEN_MARK_CONFIRM', row._meta.db_table, str(row.pk), before=before,
+                            after={'final_marks': _fmt(new), 'status': row.status, 'marked_by': str(marker.pk),
+                                   'comment': comment},
+                            extra={'session_id': str(session.pk), 'changed_from_ai': changed,
+                                   'attempt_id': str(attempt.pk) if attempt else None},
+                            request=request)
+        if attempt is not None:
+            refresh_attempt_status(attempt)
+    return row
+
+
+def confirm(marker, answer, *, marks=None, comment='', request=None) -> WrittenAnswer:
+    """Confirm one selected answer: marks=None accepts the AI mark
+    ('no_ai_mark' if there is none); a mark that differs from the AI's
+    needs a comment ('comment_required'); whole or half marks within the
+    part's maximum. A confirmed row can be changed again until the attempt
+    is final ('already_final', 409). 404 when `marker` may not mark it.
+    Audited (WRITTEN_MARK_CONFIRM), then the attempt's status is refreshed."""
+    return _confirm(marker, answer, marks=marks, comment=comment, request=request)
+
+
+def confirm_all_ai(marker, session, request=None) -> int:
+    """Accept the AI mark on every row of the script still waiting for a
+    person that has one (each row records `marker`). -> rows confirmed."""
+    if not can_mark(marker, session):
+        raise MarkingError('not_found', 404)
+    ids = list(WrittenAnswer.objects.filter(session=session, selected=True,
+                                            status=WrittenAnswer.STATUS_AWAITING_HUMAN, ai_marks__isnull=False)
+               .order_by('question_number', 'part_label', 'pk').values_list('pk', flat=True))
+    done = 0
+    with transaction.atomic():
+        for pk in ids:
+            if _confirm(marker, WrittenAnswer(pk=pk, session_id=session.pk), request=request,
+                        only_open=True) is not None:
+                done += 1
+    return done
+
+
+def notify_final(attempt_id):
+    """Tell the candidate their full exam result is final (once per attempt)."""
+    from django.utils.translation import gettext as _
+
+    from apps.notifications.services import dispatch_alert
+    a = FullExamAttempt.objects.select_related('user', 'full_exam').filter(pk=attempt_id).first()
+    if a is None or a.status != FullExamAttempt.STATUS_FINAL:
+        return None
+    try:
+        return dispatch_alert(
+            a.user, notification_type='exam_result', title=_('Your exam result is ready'),
+            message=_('All your answers in %(title)s have been marked. Your result is final.')
+            % {'title': a.full_exam.title},
+            action_url=f'/exams/full/{a.pk}/', action_text=_('See result'),
+            related_object_type='full_exam_attempt', related_object_id=str(a.pk),
+            idempotency_key=f'full-exam-final-{a.pk}', category='exam')
+    except Exception:   # a lost notification must never undo a mark
+        logger.exception('Could not notify the final result of full exam attempt %s', a.pk)
+        return None
+
+
+# ── Queue and script payloads (marking views) ───────────────────────────
+
+def queue(marker, now=None, limit=200) -> list:
+    now = now or timezone.now()
+    tier, _org = marker_tier(marker)
+    cutoff = now - timedelta(days=school_days())
+    qs = (markable_sessions(marker, now=now).select_related('user', 'full_exam_attempt__full_exam')
+          .annotate(_pending=Count('written_answers', filter=Q(written_answers__selected=True)
+                                   & ~Q(written_answers__status=WrittenAnswer.STATUS_CONFIRMED)),
+                    _waiting_ai=Count('written_answers', filter=Q(
+                        written_answers__selected=True, written_answers__status=WrittenAnswer.STATUS_AWAITING_AI)),
+                    _parts=Count('written_answers', filter=Q(written_answers__selected=True))))
+    out = []
+    for s in qs[:limit]:
+        fe = s.full_exam_attempt.full_exam if s.full_exam_attempt_id else None
+        out.append({
+            'id': str(s.pk), 'exam_type': s.exam_type, 'subject': s.subject, 'year': s.year,
+            'paper_label': s.paper_label, 'full_exam': fe.title if fe else '',
+            'submitted_at': s.submitted_at, 'pending': s._pending, 'waiting_ai': s._waiting_ai, 'parts': s._parts,
+            'candidate': candidate_label(s, tier),
+            'overdue': bool(s._school_member and s.submitted_at and s.submitted_at < cutoff),
+        })
+    return out
+
+
+def candidate_label(session, tier) -> str:
+    """School markers see their pupil's name; reviewers mark blind."""
+    if tier == TIER_SCHOOL and session.user_id:
+        u = session.user
+        return (u.get_full_name() or '').strip() or u.email
+    return f'Candidate {str(session.pk)[:8].upper()}'
+
+
+def script(marker, session) -> dict:
+    """One script for a marker: each selected part with the question, marking
+    scheme, model answer, the candidate's text/photo and the AI suggestion."""
+    tier, _org = marker_tier(marker)
+    rows = []
+    for w in (WrittenAnswer.objects.filter(session=session, selected=True).select_related('marked_by')
+              .order_by('question_number', 'part_label', 'question_key')):
+        has_text = bool((w.text or '').strip())
+        rows.append({
+            'id': str(w.pk), 'number': w.question_number, 'part_label': w.part_label, 'stem': w.stem_snapshot,
+            'max_marks': w.max_marks, 'answer_format': w.answer_format,
+            'marking_scheme': w.marking_scheme_snapshot, 'model_answer': w.model_answer_snapshot,
+            'text': w.text, 'photo_url': f'/api/v1/exam-bank/written-answers/{w.pk}/photo/' if w.photo else None,
+            'ai_marks': _fmt(w.ai_marks), 'ai_feedback': w.ai_feedback, 'ai_status': w.ai_status,
+            'final_marks': _fmt(w.final_marks), 'marker_comment': w.marker_comment,
+            'marked_by': (w.marked_by.get_full_name() or w.marked_by.email) if w.marked_by_id else '',
+            'marked_at': w.marked_at, 'status': w.status,
+            'photo_with_text': bool(w.photo) and has_text,
+            'no_ai_suggestion': w.ai_status in (WrittenAnswer.AI_SKIPPED, WrittenAnswer.AI_FAILED),
+        })
+    attempt = session.full_exam_attempt if session.full_exam_attempt_id else None
+    return {'id': str(session.pk), 'exam_type': session.exam_type, 'subject': session.subject,
+            'year': session.year, 'paper_label': session.paper_label, 'submitted_at': session.submitted_at,
+            'candidate': candidate_label(session, tier),
+            'full_exam': attempt.full_exam.title if attempt else '',
+            'final': bool(attempt and attempt.status == FullExamAttempt.STATUS_FINAL),
+            'answers': rows,
+            'can_confirm_all': any(r['status'] == WrittenAnswer.STATUS_AWAITING_HUMAN and r['ai_marks'] is not None
+                                   for r in rows)}
+
+
+# ── Stuck AI sweep (tasks.sweep_full_exams_task) ────────────────────────
+
+STUCK_AI_MINUTES = 10
+STUCK_AI_BATCH = 50
+
+
+def sweep_stuck_ai(now=None) -> int:
+    """Run the AI pass again on submitted sittings whose rows still wait for
+    it STUCK_AI_MINUTES after submit (a lost queue message or a dead worker).
+    -> sittings handled."""
+    cutoff = (now or timezone.now()) - timedelta(minutes=STUCK_AI_MINUTES)
+    ids = list(ExamSession.objects.filter(
+        kind=ExamSession.KIND_WRITTEN, status=ExamSession.STATUS_SUBMITTED, submitted_at__lt=cutoff)
+        .filter(Exists(_pending(WrittenAnswer.objects.filter(session=OuterRef('pk')))))
+        .order_by('submitted_at', 'pk').values_list('pk', flat=True)[:STUCK_AI_BATCH])
+    for sid in ids:
+        try:
+            mark_session(str(sid))
+        except Exception:
+            logger.exception('Stuck AI marking sweep failed for session %s', sid)
+    return len(ids)

@@ -263,6 +263,9 @@ EXAMBANK_INLINE_FALLBACK = env.bool('EXAMBANK_INLINE_FALLBACK', default=True)
 # when a broker answers, else a thread in this process; 'inline' (tests),
 # 'thread' or 'celery' to force one.
 EXAMBANK_JOB_RUNNER = env('EXAMBANK_JOB_RUNNER', default='auto')
+# Full exams: a school's written scripts not confirmed by its teachers within
+# this many days of submit also appear in the exam reviewers' marking queue.
+FULL_EXAM_SCHOOL_MARKING_DAYS = env.int('FULL_EXAM_SCHOOL_MARKING_DAYS', default=7)
 
 # Platform backups (apps/core/backup.py). BACKUP_KEEP = archives the nightly
 # task keeps; older passmark_backup_*.tar.gz files in BACKUP_DIR are pruned.
@@ -410,6 +413,7 @@ REST_FRAMEWORK = {
         'exam_code': '10/min',
         'exam_full_start': '10/min',
         'exam_written_photo': '30/min',
+        'exam_marking': '120/min',
         'exam_preview': '60/min',
         # View-only original paper pages (apps/exambank/services/paper_viewer.py).
         'paper_view': '60/min',

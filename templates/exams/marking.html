@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Mark written papers" %} — PassMark Online{% endblock %}
+{% block nav_marking %}active{% endblock %}
+
+{% block content %}
+{% include "exams/_exam_styles.html" %}
+{# Logic: static/js/exams/marking.js (markingQueue, markingRow). Rules: apps/exambank/services/written_marking.py. #}
+<script>
+window.MK_T = {
+  saving: "{% filter escapejs %}{{ _("Saving…")|escapejs }}{% endfilter %}",
+  saved: "{% filter escapejs %}{{ _("Mark confirmed")|escapejs }}{% endfilter %}",
+  offline: "{% filter escapejs %}{{ _("Could not reach the server. Check your connection and try again.")|escapejs }}{% endfilter %}",
+  confirm: "{% filter escapejs %}{{ _("Confirm")|escapejs }}{% endfilter %}",
+  change: "{% filter escapejs %}{{ _("Change mark")|escapejs }}{% endfilter %}"
+};
+</script>
+{% trans "Mark written papers" as t_title %}
+{% if tier == 'school' %}
+{% blocktrans asvar t_desc %}Written answers from your school's candidates. Check each AI mark against the marking scheme, then confirm it or change it.{% endblocktrans %}
+{% else %}
+{% blocktrans asvar t_desc with days=school_days %}Written answers from candidates with no school, and school scripts not marked within {{ days }} days. Check each AI mark against the marking scheme, then confirm it or change it.{% endblocktrans %}
+{% endif %}
+
+<div class="al-page xh pt-2.5 sm:pt-3 pb-8" x-data="markingQueue()" @mk-announce="announce = $event.detail" data-testid="marking-page">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+  <p class="sr-only" role="status" aria-live="polite" x-text="announce"></p>
+
+  {% if script %}
+  <p class="mb-3"><a href="{% url 'exam-marking' %}" class="al-btn al-btn-secondary al-btn-sm">{% trans "Back to the queue" %}</a></p>
+  <section class="xh-card" aria-labelledby="mk-script-h" data-testid="marking-script">
+    <h2 id="mk-script-h" class="text-base font-bold">
+      {{ script.exam_type }} {{ script.subject }}{% if script.year %} {{ script.year }}{% endif %}{% if script.paper_label %} &mdash; {{ script.paper_label }}{% endif %}
+    </h2>
+    <p class="xh-sub">
+      {{ script.candidate }}
+      {% if script.submitted_at %}&middot; {% blocktrans with when=script.submitted_at|date:"DATETIME_FORMAT" %}Submitted {{ when }}{% endblocktrans %}{% endif %}
+    </p>
+    {% if script.final %}
+    <p class="xh-note">{% trans "This result is final. Marks can no longer be changed." %}</p>
+    {% elif script.can_confirm_all %}
+    <div class="xh-actions mt-2">
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" data-session-id="{{ script.id }}"
+              @click="confirmAll($el.dataset.sessionId)" :disabled="busy">{% trans "Confirm all AI marks on this script" %}</button>
+    </div>
+    <p class="xh-note xh-note--err" x-show="err" x-text="err" role="alert" x-cloak></p>
+    {% endif %}
+  </section>
+
+  {% for a in script.answers %}
+  <article class="xh-card mt-4" aria-labelledby="mk-q-{{ a.id }}" data-answer-id="{{ a.id }}"
+           x-data="markingRow({id: '{{ a.id }}', ai: {% if a.ai_marks %}'{{ a.ai_marks }}'{% else %}null{% endif %}, max: {{ a.max_marks }}, status: '{{ a.status }}', finalMarks: {% if a.final_marks %}'{{ a.final_marks }}'{% else %}null{% endif %}, final: {{ script.final|yesno:'true,false' }}})">
+    <h3 id="mk-q-{{ a.id }}" class="text-sm font-bold">
+      {% blocktrans with n=a.number|default_if_none:"" p=a.part_label %}Question {{ n }}{{ p }}{% endblocktrans %}
+      <span class="xh-muted ms-1">{% blocktrans count m=a.max_marks %}({{ m }} mark){% plural %}({{ m }} marks){% endblocktrans %}</span>
+    </h3>
+    <p class="text-sm mt-1" style="white-space:pre-wrap">{{ a.stem }}</p>
+
+    {% if a.photo_with_text %}
+    <p class="xh-note xh-note--warn" data-flag="photo-with-text">{% trans "Photo attached — AI marked the text only" %}</p>
+    {% endif %}
+    {% if a.no_ai_suggestion %}
+    <p class="xh-note xh-note--warn" data-flag="no-ai">{% trans "No AI suggestion" %}</p>
+    {% endif %}
+
+    <h4 class="text-xs font-bold mt-3">{% trans "Candidate's answer" %}</h4>
+    {% if a.text %}<p class="text-sm" style="white-space:pre-wrap">{{ a.text }}</p>{% elif not a.photo_url %}<p class="xh-muted text-sm">{% trans "No answer written." %}</p>{% endif %}
+    {% if a.photo_url %}
+    <p class="mt-2"><a href="{{ a.photo_url }}" target="_blank" rel="noopener">
+      <img src="{{ a.photo_url }}" alt="{% trans "Photo of the candidate's drawn answer" %}" class="xh-img" loading="lazy">
+    </a></p>
+    {% endif %}
+
+    <details class="mt-3">
+      <summary class="text-xs font-bold">{% trans "Marking scheme and model answer" %}</summary>
+      <h4 class="text-xs font-bold mt-2">{% trans "Marking scheme" %}</h4>
+      <p class="text-sm" style="white-space:pre-wrap">{{ a.marking_scheme|default:_("(none given)") }}</p>
+      <h4 class="text-xs font-bold mt-2">{% trans "Model answer" %}</h4>
+      <p class="text-sm" style="white-space:pre-wrap">{{ a.model_answer|default:_("(none given)") }}</p>
+    </details>
+
+    {% if a.ai_marks %}
+    <div class="xh-note mt-3">
+      <b>{% blocktrans with m=a.ai_marks max=a.max_marks %}AI mark: {{ m }} of {{ max }}{% endblocktrans %}</b>
+      {% if a.ai_feedback %}<p class="text-sm" style="white-space:pre-wrap">{{ a.ai_feedback }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="mt-3">
+      <p class="text-sm" x-show="status === 'confirmed'" x-cloak>
+        <span class="xh-badge xh-badge--ok">{% trans "Confirmed" %}</span>
+        <span x-text="finalMarks"></span> / {{ a.max_marks }}
+        {% if a.marked_by %}<span class="xh-muted">&middot; {{ a.marked_by }}</span>{% endif %}
+      </p>
+      <template x-if="!final">
+        <form class="xh-actions mt-2" @submit.prevent="save()" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
+          <label class="text-xs" :for="'mk-m-' + id">{% trans "Mark" %}
+            <input :id="'mk-m-' + id" class="al-field__control" type="number" min="0" :max="max" step="0.5"
+                   x-model="marks" style="width:6rem" :placeholder="ai === null ? '' : ai">
+          </label>
+          <label class="text-xs" style="flex:1 1 16rem" :for="'mk-c-' + id">{% trans "Comment (required when you change the AI mark)" %}
+            <input :id="'mk-c-' + id" class="al-field__control" type="text" maxlength="2000" x-model="comment" style="width:100%">
+          </label>
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy"
+                  x-text="changing() ? T.change : T.confirm"></button>
+        </form>
+      </template>
+      <p class="xh-note xh-note--err" x-show="err" x-text="err" role="alert" x-cloak></p>
+    </div>
+  </article>
+  {% endfor %}
+
+  {% else %}
+  <section class="xh-card" aria-labelledby="mk-queue-h" data-testid="marking-queue">
+    <h2 id="mk-queue-h" class="text-base font-bold">{% trans "Scripts to mark" %}</h2>
+    {% if queue %}
+    <ol class="mt-2 divide-y divide-border" style="list-style:none;padding:0;margin:8px 0 0">
+      {% for q in queue %}
+      <li class="py-2" data-session-id="{{ q.id }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <span class="text-sm">
+          <b>{{ q.exam_type }} {{ q.subject }}{% if q.year %} {{ q.year }}{% endif %}</b>{% if q.paper_label %} &mdash; {{ q.paper_label }}{% endif %}
+          <span class="xh-muted ms-1">{{ q.candidate }}{% if q.submitted_at %} &middot; {{ q.submitted_at|date:"DATETIME_FORMAT" }}{% endif %}</span>
+          {% if q.overdue %}<span class="xh-badge ms-1">{% trans "Overdue" %}</span>{% endif %}
+        </span>
+        <span class="text-sm">
+          {% blocktrans count n=q.pending %}{{ n }} part to mark{% plural %}{{ n }} parts to mark{% endblocktrans %}
+          {% if q.waiting_ai %}<span class="xh-muted">{% blocktrans with n=q.waiting_ai %}({{ n }} waiting for AI){% endblocktrans %}</span>{% endif %}
+          <a href="?script={{ q.id }}" class="al-btn al-btn-primary al-btn-sm ms-2">{% trans "Mark" %}</a>
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="xh-sub">{% trans "Nothing to mark right now." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
