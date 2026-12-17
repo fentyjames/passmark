@@ -32,8 +32,8 @@ def test_heading_and_results_header_show_year():
     runner = read('templates/exams/_exam_runner.html')
     lines = runner.splitlines()
     assert 'st.year_label' in lines[9]                      # sitting heading
-    results_header = '\n'.join(lines[155:170])
-    assert 'st.year_label' in results_header                # results card: WASSCE • Mathematics 2009
+    year_span = next(line for line in lines if 'data-result-year' in line)
+    assert 'st.year_label' in year_span                     # results card: WASSCE • Mathematics 2009
 
 
 def test_viewer_blocks_print():

@@ -76,6 +76,8 @@ ERROR_MESSAGES = {
     'tier_not_for_level': _l('This exam is not offered for your class level.'),
     'invalid_paper': _l('Unknown paper.'),
     'empty_paper': _l('That paper has no questions.'),
+    'retake_not_allowed': _l('A retake needs a failed timed exam and an active subscription or access code '
+                             'with attempts left.'),
     'too_few_answers': _l('Answer at least 20% of the questions before you finish the paper.'),
     'no_page': _l('That page of the original paper is not available.'),
     'verify_forbidden': _l('Your account can edit questions but not verify answers. Ask an administrator.'),
@@ -1635,6 +1637,22 @@ def session_submit(request, session_id):
     except exam_sessions.SessionError as exc:
         return _session_err(exc)
     return Response(exam_sessions.state(s))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def session_retake(request, session_id):
+    """Start a fresh sitting with the same settings as the caller's failed
+    timed exam (services/retake.py). Uses one attempt like any start."""
+    from .services import retake
+    try:
+        s = exam_sessions.get_owned(request.user, session_id, request=request)
+        session, resumed = retake.start(request.user, s, request=request)
+    except exam_sessions.SessionError as exc:
+        return _session_err(exc)
+    body = exam_sessions.state(session)
+    body['resumed'] = resumed
+    return Response(body, status=status.HTTP_200_OK if resumed else status.HTTP_201_CREATED)
 
 
 @api_view(['GET'])

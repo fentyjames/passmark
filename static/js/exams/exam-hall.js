@@ -600,6 +600,32 @@
         });
         if (r && r.isConfirmed) this.doSubmit(false);
       },
+      // Retake a failed timed exam (POST sessions/<id>/retake/; services/retake.py).
+      retakeNote() {
+        var rt = this.st && this.st.result && this.st.result.retake;
+        if (!rt) return '';
+        if (rt.attempts_left === null) return T.retakeUnlimited;
+        return interp(ngt('Uses 1 attempt. %s attempt left on your plan.',
+                          'Uses 1 attempt. %s attempts left on your plan.', rt.attempts_left), [rt.attempts_left]);
+      },
+      async retake(opener) {
+        if (this.busy || !this.st || !this.st.result || !this.st.result.retake) return;
+        var c = await AlDialog.confirm({
+          icon: 'question', title: T.retakeTitle, text: T.retakeText + ' ' + this.retakeNote(),
+          confirmText: T.retakeConfirm, cancelText: T.keepGoing, returnFocus: opener,
+        });
+        if (!c || !c.isConfirmed) return;
+        this.busy = true;
+        try {
+          var r = await api('sessions/' + this.st.id + '/retake/', { method: 'POST', body: '{}' });
+          if (!r.res) return;
+          if (!r.res.ok) { AlDialog.apiError(r.body, { title: T.cantStart, returnFocus: opener }); return; }
+          if (r.body.resumed) this.toast(T.resumedNote);
+          this.loadState(r.body);
+        } catch (e) {
+          AlDialog.apiError(null, { title: T.cantStart, returnFocus: opener });
+        } finally { this.busy = false; }
+      },
       async doSubmit(auto) {
         if (this.submitting || !this.st || this.st.status !== 'active') return;
         this.submitting = true;

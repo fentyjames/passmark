@@ -78,6 +78,30 @@ link, _ = GuardianLink.objects.get_or_create(
 link.approve(parent)
 print(f"guardian link: {parent.email} -> {student.email} (approved)")
 
+# An independent student (no school, so no institution allowance) holding a
+# 3-attempt access-code pack: fails a timed exam -> sees the Retake button
+# (apps/exambank/services/retake.py). Re-running resets the pack to 0 used.
+from datetime import timedelta  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+from apps.exambank.models import ExamAccessGrant  # noqa: E402
+
+RETAKE_DEMO = ('retake.demo@passmark.test', 'Retake@12345', User.ROLE_STUDENT, 'Remi', 'Retake')
+email, password, role, first, last = RETAKE_DEMO
+retaker, created = User.objects.get_or_create(email=email, defaults={'first_name': first, 'last_name': last,
+                                                                      'role': role})
+retaker.first_name, retaker.last_name, retaker.role = first, last, role
+retaker.status, retaker.is_active, retaker.is_staff, retaker.is_superuser = User.STATUS_ACTIVE, True, False, False
+retaker.failed_login_attempts, retaker.locked_until = 0, None
+retaker.organization = None
+retaker.set_password(password)
+retaker.save()
+ExamAccessGrant.objects.filter(user=retaker, source=ExamAccessGrant.SOURCE_CODE, code__isnull=True).delete()
+ExamAccessGrant.objects.create(user=retaker, source=ExamAccessGrant.SOURCE_CODE, attempts_allowed=3,
+                               starts_at=timezone.now() - timedelta(minutes=1))
+print(f"{'created' if created else 'updated'}: {email}  (student, independent)  3-attempt code pack")
+
 print("\nDone. Accounts:")
-for email, password, role, *_ in ACCOUNTS:
+for email, password, role, *_ in ACCOUNTS + [RETAKE_DEMO]:
     print(f"  {role:13} {email:32} {password}")

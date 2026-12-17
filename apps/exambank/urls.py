@@ -32,6 +32,7 @@ urlpatterns = [
     path('sessions/<uuid:session_id>/', views.session_detail, name='exambank-session'),
     path('sessions/<uuid:session_id>/answers/', views.session_answers, name='exambank-session-answers'),
     path('sessions/<uuid:session_id>/submit/', views.session_submit, name='exambank-session-submit'),
+    path('sessions/<uuid:session_id>/retake/', views.session_retake, name='exambank-session-retake'),
     # Exam access: visitors, entitlement status, codes, purchases, reports
     path('durations/preview/', access_views.duration_preview, name='exambank-duration-preview'),
     path('visitors/start/', access_views.visitor_start, name='exambank-visitor-start'),
