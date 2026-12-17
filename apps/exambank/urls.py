@@ -51,5 +51,8 @@ urlpatterns = [
     path('question-reports/', report_views.question_reports, name='exambank-question-reports'),
     path('question-reports/resolve/', report_views.question_reports_resolve,
          name='exambank-question-reports-resolve'),
+    path('paper-view/<uuid:paper_id>/', views.paper_view_meta, name='exambank-paper-view'),
+    path('paper-view/<uuid:paper_id>/page/<int:number>/', views.paper_view_page,
+         name='exambank-paper-view-page'),
     path('', include(router.urls)),
 ]

@@ -116,7 +116,7 @@ Key environment variables (see `.env.example`):
 - `/` — PassMark Online landing page (exam selector, live bank counts, pricing & voucher redemption)
 - `/login/`, `/register/`, `/reset-password/<uidb64>/<token>/` — Auth surfaces (`templates/accounts/auth_base.html`)
 - `/dashboard/` — Role-aware home (Candidate, Parent, Teacher, Exam Reviewer, Institution Admin, Auditor, Superadmin)
-- `/exams/practice/` — CBT Exam & Practice Hall (Study Practice + Timed Exam Mode)
+- `/exams/practice/` — CBT Exam & Practice Hall (Study Practice + Timed Exam Mode); after submit each question links to a view-only, watermarked original paper (`docs/paper_viewer.md`)
 - `/exams/free/` — OTP-verified guest trial mock exam
 - `/quizzes/`, `/quizzes/<uuid:quiz_id>/` — Standalone quizzes directory & runner
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts

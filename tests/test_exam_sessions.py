@@ -18,7 +18,7 @@ from apps.exambank.models import (ExamAttemptItem, ExamDuration, ExamPaper, Exam
                                   ExamSession)
 from apps.exambank.services import catalog, durations, practice, sessions
 
-from .exambank_helpers import bank_question, org, user
+from .exambank_helpers import bank_question, exam_env, org, user  # noqa: F401 (fixture)
 
 API = '/api/v1/exam-bank/'
 T0 = timezone.now().replace(microsecond=0)
@@ -395,3 +395,70 @@ def test_catalog_subjects_carry_topic_names(world):
     assert maths['topics'] == sorted(maths['topics'], key=str.lower)
     physics = _subject(catalog.catalog(None), 'WASSCE', 'Physics')
     assert isinstance(physics['topics'], list)
+
+
+# ── Original paper links on closed sittings (services/paper_viewer.py) ──
+
+@pytest.fixture
+def viewable(world, exam_env):
+    from django.core.files.base import ContentFile
+
+    from .exambank_helpers import make_pdf
+    p = world.paper
+    p.rights_confirmed, p.file_ext, p.page_count = True, 'pdf', 1
+    p.file.save('p.pdf', ContentFile(make_pdf(['Paper one'])), save=True)
+    return world
+
+
+def _submitted(w):
+    c = api(w.student)
+    d0 = start(w.student).json()
+    q1 = w.qs[0]
+    c.patch(API + f"sessions/{d0['id']}/answers/", {'answers': {f'xb-{q1.pk}': shown_index(d0, q1)}}, format='json')
+    return d0, c.post(API + f"sessions/{d0['id']}/submit/").json()
+
+
+def test_paper_id_hidden_while_active(viewable, clock):
+    d0 = start(viewable.student).json()
+    assert d0['items'] and all(i['paper_id'] is None for i in d0['items'])
+
+
+def test_paper_id_after_submit(viewable, clock):
+    _d0, d = _submitted(viewable)
+    assert d['status'] == 'submitted'
+    assert {i['paper_id'] for i in d['items']} == {str(viewable.paper.pk)}
+
+
+def test_paper_id_none_without_rights(viewable, clock):
+    ExamPaper.objects.filter(pk=viewable.paper.pk).update(rights_confirmed=False)
+    _d0, d = _submitted(viewable)
+    assert all(i['paper_id'] is None for i in d['items'])
+
+
+def test_item_without_question_has_no_paper(viewable, clock):
+    d0, _d = _submitted(viewable)
+    s = ExamSession.objects.get(pk=d0['id'])
+    s.items[0]['question_id'] = None
+    s.save(update_fields=['items'])
+    out = sessions.state(s)
+    assert out['items'][0]['paper_id'] is None
+    assert out['items'][1]['paper_id'] == str(viewable.paper.pk)
+
+
+def test_years_listed(viewable, clock):
+    _d0, d = _submitted(viewable)
+    assert d['years'] == [2019]
+
+
+def test_year_label_single_year(viewable, clock):
+    _d0, d = _submitted(viewable)
+    assert d['year_label'] == 2019
+
+
+def test_year_label_none_for_mixed_years(viewable, clock):
+    d0, _d = _submitted(viewable)
+    s = ExamSession.objects.get(pk=d0['id'])
+    s.year = None
+    s.items[0]['year'] = 2015
+    s.save(update_fields=['year', 'items'])
+    assert sessions.state(s)['year_label'] is None

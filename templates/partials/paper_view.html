@@ -1,0 +1,65 @@
+{% load i18n %}
+<!-- ════════════════════════════════════════════════════════════════
+     View-only original past paper (static/js/paper_view.js,
+     apps/exambank/services/paper_viewer.py, docs/paper_viewer.md).
+     Open with AlPaperView.open(paperId) or any [data-paper-view="<uuid>"].
+     Students get watermarked page images only: no file, no print, no save.
+════════════════════════════════════════════════════════════════ -->
+<style>
+  #paperview { position: fixed; inset: 0; z-index: 490; display: none; }
+  #paperview.is-open { display: block; }
+  #paperview .pv-backdrop { position: absolute; inset: 0; background: var(--t-scrim); }
+  #paperview .pv-win {
+    position: absolute; top: 3vh; inset-inline-start: 50%; transform: translateX(-50%);
+    width: min(980px, 94vw); height: 94vh; display: flex; flex-direction: column;
+    background: var(--t-surface); border: 1px solid var(--t-border2); border-radius: 12px; overflow: hidden;
+  }
+  [dir="rtl"] #paperview .pv-win { transform: translateX(50%); }
+  #paperview .pv-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px;
+    border-bottom: 1px solid var(--t-border); background: var(--t-surf2);
+  }
+  #paperview .pv-title { font-weight: 700; color: var(--t-text); flex: 1 1 auto; min-width: 0; }
+  #paperview .pv-note { font-size: .75rem; color: var(--t-muted2); }
+  #paperview .pv-btn {
+    font-size: .8rem; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--t-border);
+    background: var(--t-surface); color: var(--t-text); cursor: pointer; text-decoration: none;
+  }
+  #paperview .pv-pages {
+    flex: 1 1 auto; overflow: auto; padding: 16px; background: var(--t-bg);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #paperview .pv-page {
+    display: block; max-width: 100%; margin: 0 auto 16px; border: 1px solid var(--t-border);
+    background: var(--t-surface); pointer-events: none; -webkit-user-drag: none;
+    transition: filter .15s ease;
+  }
+  #paperview.paper-view--blurred .pv-page { filter: blur(16px); }
+  #paperview .pv-status { text-align: center; color: var(--t-muted); padding: 24px; }
+  #paperview-blocked { display: none; }
+  @media print {
+    html.paper-view-open body > *:not(#paperview-blocked) { display: none !important; }
+    html.paper-view-open #paperview-blocked.paper-view--blocked {
+      display: block !important; font: 16px/1.5 sans-serif; padding: 48px; text-align: center;
+    }
+  }
+</style>
+<div id="paperview" role="dialog" aria-modal="true" aria-labelledby="pv-title"
+     data-t-loading="{% trans 'Loading page…' %}"
+     data-t-error="{% trans 'This paper cannot be shown right now.' %}"
+     data-t-page="{% trans 'Page' %}"
+     data-t-blurred="{% trans 'Return to this window to keep reading.' %}">
+  <div class="pv-backdrop" data-pv-close></div>
+  <div class="pv-win">
+    <div class="pv-bar">
+      <span id="pv-title" class="pv-title" tabindex="-1"></span>
+      <span class="pv-note">{% trans "View only — this paper cannot be downloaded or printed." %}</span>
+      <a class="pv-btn" data-pv-download hidden>{% trans "Download PDF" %}</a>
+      <button type="button" class="pv-btn" data-pv-close>{% trans "Close" %}</button>
+    </div>
+    <div class="pv-pages" data-pv-pages></div>
+  </div>
+</div>
+<div id="paperview-blocked" class="paper-view--blocked" aria-hidden="true">
+  {% trans "Printing is disabled for past papers." %}
+</div>
