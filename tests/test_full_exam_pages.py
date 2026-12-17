@@ -197,3 +197,15 @@ def test_submit_refuses_while_answers_are_unsaved():
     assert 'keepalive' in js and 'beforeunload' in js
     t = js[js.index('async timeUp()'):js.index('// ── Writing')]
     assert 'await this.flush()' in t
+
+
+def test_autosave_retries_only_transient_failures():
+    """String-level pins: the timer and `online` retry only when retryOk (set false after a
+    refused 4xx save), a refused save is shown once, and text left in an unchosen question
+    does not block submit."""
+    js = (ROOT / 'static' / 'js' / 'exams' / 'full-exam.js').read_text(encoding='utf-8')
+    assert js.count('if (retryOk && anyDirty()') == 2
+    assert 'st >= 500 || st === 429' in js
+    assert 'warnOnce' in js and 'if (shownErr === code) return;' in js
+    assert 'comp.keyChosen(k)' in js
+    assert 'opts.body.length < 60000' in js

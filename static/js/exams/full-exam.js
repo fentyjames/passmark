@@ -128,7 +128,16 @@
       // Unsaved text and timers stay out of Alpine's reactive state.
       var dirty = {}, selVersion = 0, savedSel = 0, chain = Promise.resolve();
       var debounceId = null, tickId = null, syncId = null, retryId = null, closing = false;
-      function unsaved() { return Object.keys(dirty).length > 0 || selVersion !== savedSel; }
+      // retryOk: automatic retries (online event, 10 s timer) run only after a transient failure
+      // (offline, 5xx, 429). A refused save (other 4xx) waits for the candidate's next edit.
+      var comp = null, retryOk = true, shownErr = '';
+      // Unsaved work that blocks submit. Text left in a question the candidate has not chosen
+      // (its textarea is disabled) does not count: those answers are not marked.
+      function unsaved() {
+        if (selVersion !== savedSel) return true;
+        return Object.keys(dirty).some(function (k) { return comp ? comp.keyChosen(k) : true; });
+      }
+      function anyDirty() { return Object.keys(dirty).length > 0 || selVersion !== savedSel; }
 
       return {
         T: T, st: null, items: [], sections: [], texts: {}, chosen: {}, photos: {}, limited: {},
@@ -136,6 +145,7 @@
 
         init() {
           var self = this;
+          comp = this;
           this.load();
           document.addEventListener('visibilitychange', function () { if (document.hidden) self.flush(); });
           // keepalive lets the last save outlive the page (Auth.apiFetch passes fetch options through).
@@ -144,8 +154,8 @@
             if (unsaved() && !closing) { e.preventDefault(); e.returnValue = ''; }
           });
           // A save that did not land is tried again when the connection returns and every 10 s.
-          window.addEventListener('online', function () { if (unsaved()) self.flush(); });
-          retryId = setInterval(function () { if (unsaved() && navigator.onLine !== false) self.flush(); }, 10000);
+          window.addEventListener('online', function () { if (retryOk && anyDirty()) self.flush(); });
+          retryId = setInterval(function () { if (retryOk && anyDirty() && navigator.onLine !== false) self.flush(); }, 10000);
         },
 
         // ── Loading ─────────────────────────────────────────
@@ -258,6 +268,10 @@
 
         // ── Writing ─────────────────────────────────────────
         get isLocked() { return !this.st || this.st.status !== 'active' || closing || this.submitting; },
+        keyChosen(key) {
+          var it = this.items.find(function (x) { return x.key === key; });
+          return !it || this.isChosen(it.number);
+        },
         isChosen(n) { return !this.limited[n] || !!this.chosen[n]; },
         get chosenCount() { var self = this; return this.items.filter(function (it) { return self.isChosen(it.number); }).length; },
         get answeredCount() {
@@ -271,6 +285,7 @@
           var v = ev.target.value;
           this.texts[it.key] = v;
           dirty[it.key] = v;
+          retryOk = true; shownErr = '';
           this.saveState = 'saving';
           var self = this;
           if (debounceId) clearTimeout(debounceId);
@@ -282,6 +297,7 @@
           this.chosen = Object.assign({}, this.chosen);
           if (on) this.chosen[g.number] = true; else delete this.chosen[g.number];
           selVersion++;
+          retryOk = true; shownErr = '';
           this.updatePicked();
           this.saveState = 'saving';
           var self = this;
@@ -308,29 +324,49 @@
           var body = { answers: answers };
           if (selNow !== savedSel) body.selected = Object.keys(this.chosen).map(Number);
           var opts = post(body);
-          if (keepalive) opts.keepalive = true;
+          // keepalive bodies are capped (~64 KB) by browsers; a bigger one would fail silently.
+          if (keepalive && opts.body.length < 60000) opts.keepalive = true;
           try {
             var r = await api('sessions/' + cfg.sessionId + '/written/', opts);
             if (!r.res) return;
             if (r.res.ok) {
               keys.forEach(function (k) { if (dirty[k] === answers[k].text) delete dirty[k]; });
               savedSel = selNow;
+              retryOk = true; shownErr = '';
               this.st = Object.assign({}, this.st, { now: r.body.now, deadline_at: r.body.deadline_at });
               this.syncClock(r.body);
-              this.saveState = unsaved() ? 'saving' : 'saved';
-            } else if (r.res.status === 409) {
-              location.reload();                     // the sitting closed while we were writing
-            } else if (r.body && r.body.error_type === 'section_limit') {
-              selVersion = savedSel = 0;
-              AlDialog.apiError(r.body, { title: fxT().cantSave });
+              this.saveState = anyDirty() ? 'saving' : 'saved';
+              return;
+            }
+            var st = r.res.status, code = (r.body && r.body.error_type) || '';
+            if (st === 409) { location.reload(); return; }      // the sitting closed while we were writing
+            if (st >= 500 || st === 429) { this.saveState = 'failed'; return; }   // transient: the timer retries
+            // Refused (the server rejects the whole batch). Say so once, drop the part that cannot be
+            // kept, and send the rest again so the other answers still save.
+            retryOk = false;
+            this.saveState = 'failed';
+            this.warnOnce(code, r.body);
+            if (code === 'section_limit') {
+              selVersion = savedSel = 0;                 // the server's choice stands
               await this.load();
-            } else {
-              this.saveState = 'failed';
-              if (r.body && r.body.error_type === 'text_too_long') AlDialog.apiError(r.body, { title: fxT().cantSave });
+              retryOk = true;
+              if (Object.keys(dirty).length) await this.flushOnce();
+            } else if (code === 'text_too_long') {
+              var self = this;
+              keys.forEach(function (k) {
+                if (dirty[k].length > 10000) { dirty[k] = dirty[k].slice(0, 10000); self.texts[k] = dirty[k]; }
+              });
+              retryOk = true;
+              await this.flushOnce();
             }
           } catch (e) {
-            this.saveState = 'offline';              // the answers stay in `dirty` and go with the next save
+            this.saveState = 'offline';              // network failure: the answers stay in `dirty`; the timer retries
           }
+        },
+        warnOnce(code, body) {
+          if (shownErr === code) return;
+          shownErr = code;
+          AlDialog.apiError(body, { title: fxT().cantSave });
         },
 
         // ── Photos of drawings and tables ───────────────────
