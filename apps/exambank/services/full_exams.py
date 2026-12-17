@@ -17,8 +17,8 @@ from django.utils.translation import gettext_noop as _noop
 from apps.accounts.audit_chain import record_admin_action
 
 from ..models import (EXAM_TYPES, ExamAccessGrant, ExamPaper, ExamQuestion, ExamSession, FullExam,
-                      FullExamAttempt, FullExamPaper, WrittenAnswer)
-from . import durations, entitlements, section_rules, sessions
+                      FullExamAttempt, FullExamPaper)
+from . import durations, entitlements, section_rules, sessions, written_marking
 
 logger = logging.getLogger(__name__)
 
@@ -385,8 +385,9 @@ def compute_result(attempt) -> FullExamAttempt:
 
 def _finish(attempt, reason) -> tuple:
     """End the attempt -> (attempt, closed). Papers never started become
-    "Not taken"; status -> awaiting_marking when written work was selected
-    for marking, else final.
+    "Not taken"; status from the selected written rows
+    (written_marking.marking_status): awaiting_marking / provisional while
+    any is unconfirmed, else final.
 
     Re-checked under the attempt lock: a paper still running (e.g. opened by
     "next" in another tab after the caller's check) keeps the attempt open,
@@ -406,8 +407,7 @@ def _finish(attempt, reason) -> tuple:
         a.skipped_positions = [p for p in positions if p not in started]
         a.papers_taken = a.sittings.filter(status=ExamSession.STATUS_SUBMITTED).values('position').distinct().count()
         a.finished_at = sessions._now()
-        has_written = WrittenAnswer.objects.filter(session__full_exam_attempt=a, selected=True).exists()
-        a.status = FullExamAttempt.STATUS_AWAITING if has_written else FullExamAttempt.STATUS_FINAL
+        a.status = written_marking.marking_status(a)   # final when nothing written is left to mark
         a.save(update_fields=['skipped_positions', 'papers_taken', 'finished_at', 'status'])
         a = compute_result(a)
     return a, True
