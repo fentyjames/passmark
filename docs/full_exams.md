@@ -47,8 +47,13 @@ Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
 - An attempt lasts `attempt_window_days` (default 14) from the start; after
   that it closes and unsat papers are "Not taken".
 - A refund revokes the grant: the attempt, including an open paper, ends.
-- Written papers autosave. Drawing answers are photos uploaded to private
-  storage. Where a section says "answer N of M", the candidate ticks the
+- Once anyone has started an exam, its papers, weights, exam type, subject and
+  year are fixed (`409 has_attempts`); the title, attempt window and publish
+  state may still change. To change the papers, create a new full exam.
+- Written papers autosave. Drawing answers are photos (JPEG or PNG, up to
+  `FULL_EXAM_PHOTO_MAX_MB`, 40 megapixels at most) uploaded to private storage.
+  Each photo is virus-scanned, turned upright and re-encoded without its
+  metadata (EXIF, GPS location, camera details). Where a section says "answer N of M", the candidate ticks the
   questions answered; at submit the ticks are auto-filled up to N.
 
 ## Marking
@@ -86,6 +91,7 @@ Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `FULL_EXAM_SCHOOL_MARKING_DAYS` | 7 | Days before unconfirmed school scripts escalate to platform markers |
+| `FULL_EXAM_PHOTO_MAX_MB` | 10 | Largest photo of a drawing/table answer |
 
 Throttle scopes: `exam_full_start` (10/min), `exam_written_photo` (30/min),
 `exam_marking` (120/min), in `DEFAULT_THROTTLE_RATES`.

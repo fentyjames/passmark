@@ -21,8 +21,10 @@ Rules (docs/superpowers/specs/2026-12-17-full-exam-multi-paper-design.md §5-§8
   selected parts are confirmed at 0. Unselected parts are kept but not
   counted (selected=False, ai_status skipped, status confirmed, no marks).
 """
+import io
 import logging
 import uuid
+import warnings
 from decimal import Decimal
 
 from django.conf import settings
@@ -40,6 +42,9 @@ KEY_PREFIX = 'wa-'
 _PNG = b'\x89PNG\r\n\x1a\n'
 _JPEG = b'\xff\xd8\xff'
 PHOTO_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg'}
+# Largest photo decoded (pixels): a phone camera is ~12-50 MP; anything
+# bigger is refused as 'bad_image' rather than decompressed.
+PHOTO_MAX_PIXELS = 40_000_000
 
 
 def _sessions():
@@ -247,7 +252,7 @@ def _photo_kind(upload) -> str:
     if upload is None:
         raise _error('bad_image')
     size = getattr(upload, 'size', 0) or 0
-    if size <= 0 or size > settings.EXAMBANK_UPLOAD_MAX_MB * 1024 * 1024:
+    if size <= 0 or size > settings.FULL_EXAM_PHOTO_MAX_MB * 1024 * 1024:
         raise _error('bad_image')
     upload.seek(0)
     head = upload.read(16)
@@ -257,6 +262,35 @@ def _photo_kind(upload) -> str:
     if head.startswith(_JPEG):
         return 'jpg'
     raise _error('bad_image')
+
+
+def _clean_photo(upload, kind) -> bytes:
+    """Decode and re-encode the photo: orientation applied, then every
+    metadata block (EXIF incl. GPS, XMP, ICC, text chunks) dropped."""
+    from PIL import Image, ImageOps
+    upload.seek(0)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            img = Image.open(upload)
+            w, h = img.size
+            if w <= 0 or h <= 0 or w * h > PHOTO_MAX_PIXELS:
+                raise _error('bad_image')
+            img.load()
+            img = ImageOps.exif_transpose(img)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning, OSError, SyntaxError, ValueError):
+        raise _error('bad_image')
+    finally:
+        upload.seek(0)
+    img.info = {}
+    out = io.BytesIO()
+    if kind == 'jpg':
+        if img.mode not in ('RGB', 'L'):
+            img = img.convert('RGB')
+        img.save(out, format='JPEG', quality=85, optimize=True)
+    else:
+        img.save(out, format='PNG', optimize=True)
+    return out.getvalue()
 
 
 def _scan(upload) -> None:
@@ -280,9 +314,8 @@ def save_photo(s: ExamSession, key: str, upload, request=None) -> WrittenAnswer:
     if w.answer_format == ExamQuestion.FORMAT_TEXT:
         raise _error('not_a_drawing_part')
     kind = _photo_kind(upload)
-    _scan(upload)
-    upload.seek(0)
-    data = upload.read()
+    _scan(upload)   # the original bytes, as received
+    data = _clean_photo(upload, kind)
 
     def apply(locked):
         row = WrittenAnswer.objects.select_for_update().get(pk=w.pk)

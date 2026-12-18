@@ -266,6 +266,9 @@ EXAMBANK_JOB_RUNNER = env('EXAMBANK_JOB_RUNNER', default='auto')
 # Full exams: a school's written scripts not confirmed by its teachers within
 # this many days of submit also appear in the exam reviewers' marking queue.
 FULL_EXAM_SCHOOL_MARKING_DAYS = env.int('FULL_EXAM_SCHOOL_MARKING_DAYS', default=7)
+# Full exams: largest photo of a drawing/table answer (MB). Photos are
+# re-encoded without EXIF/GPS metadata (apps/exambank/services/written.py).
+FULL_EXAM_PHOTO_MAX_MB = env.int('FULL_EXAM_PHOTO_MAX_MB', default=10)
 
 # Platform backups (apps/core/backup.py). BACKUP_KEEP = archives the nightly
 # task keeps; older passmark_backup_*.tar.gz files in BACKUP_DIR are pruned.

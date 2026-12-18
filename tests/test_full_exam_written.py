@@ -55,6 +55,16 @@ def _written_sitting(student, fe, position=2):
                                  kind=ExamSession.KIND_WRITTEN)
 
 
+def _jpeg(exif=None, size=(120, 80)) -> bytes:
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    kw = {'exif': exif} if exif is not None else {}
+    Image.new('RGB', size, (200, 180, 160)).save(buf, format='JPEG', **kw)
+    return buf.getvalue()
+
+
 def _keys(s):
     """{(question_number, part_label): key} of a written sitting."""
     return {(it['number'], it['part_label']): it['key'] for it in s.items}
@@ -159,7 +169,7 @@ def test_photo_only_on_drawing_parts_and_magic_bytes_checked(biology_full_exam, 
     r = c.post(url, {'key': keys[(1, '(a)')], 'photo': fake}, format='multipart')
     assert r.status_code == 400 and r.json()['error_type'] == 'bad_image'
 
-    jpeg = SimpleUploadedFile('d.jpg', b'\xff\xd8\xff\xe0' + b'\0' * 64, content_type='image/jpeg')
+    jpeg = SimpleUploadedFile('d.jpg', _jpeg(), content_type='image/jpeg')
     r = c.post(url, {'key': keys[(1, '(a)')], 'photo': jpeg}, format='multipart')
     assert r.status_code == 200
     row.refresh_from_db()
@@ -170,7 +180,7 @@ def test_photo_only_on_drawing_parts_and_magic_bytes_checked(biology_full_exam, 
 
 
 def test_photo_upload_too_large_is_bad_image(biology_full_exam, solo_student, exam_env, settings):
-    settings.EXAMBANK_UPLOAD_MAX_MB = 0
+    settings.FULL_EXAM_PHOTO_MAX_MB = 0
     s = _written_sitting(solo_student, biology_full_exam, position=3)
     with pytest.raises(sessions.SessionError) as exc:
         written.save_photo(s, _keys(s)[(1, '(a)')], SimpleUploadedFile('d.png', make_png()))
@@ -321,3 +331,34 @@ def test_patch_objective_answers_on_written_sitting_is_400(biology_full_exam, so
     r = _client(solo_student).patch(f'{API}sessions/{s.pk}/answers/', {'answers': {'x': 0}}, format='json')
     assert r.status_code == 400, r.content
     assert r.json()['error_type'] == 'invalid_kind'
+
+
+def test_photo_metadata_stripped(biology_full_exam, solo_student, exam_env):
+    from PIL import Image
+    exif = Image.Exif()
+    exif[0x010F] = 'PhoneMaker'           # Make
+    exif[0x0112] = 6                      # Orientation: rotate 90
+    exif[0x8825] = {1: 'N', 2: (8.0, 29.0, 0.0), 3: 'W', 4: (13.0, 14.0, 0.0)}   # GPS IFD
+    raw = _jpeg(exif=exif, size=(120, 80))
+    assert Image.open(__import__('io').BytesIO(raw)).getexif().get(0x8825)
+    s = _written_sitting(solo_student, biology_full_exam, position=3)
+    key = _keys(s)[(1, '(a)')]
+    row = written.save_photo(s, key, SimpleUploadedFile('d.jpg', raw, content_type='image/jpeg'))
+    assert row.photo.name.endswith('.jpg') and written.photo_content_type(row) == 'image/jpeg'
+    with row.photo.open('rb') as fh:
+        stored = fh.read()
+    assert b'Exif' not in stored and b'PhoneMaker' not in stored
+    img = Image.open(__import__('io').BytesIO(stored))
+    assert img.format == 'JPEG' and not img.getexif()
+    assert img.size == (80, 120)          # orientation applied before the tag was dropped
+
+
+def test_photo_png_reencoded_and_bomb_refused(biology_full_exam, solo_student, exam_env, monkeypatch):
+    s = _written_sitting(solo_student, biology_full_exam, position=3)
+    key = _keys(s)[(1, '(a)')]
+    row = written.save_photo(s, key, SimpleUploadedFile('d.png', make_png(), content_type='image/png'))
+    assert row.photo.name.endswith('.png')
+    monkeypatch.setattr(written, 'PHOTO_MAX_PIXELS', 1000)
+    with pytest.raises(sessions.SessionError) as exc:
+        written.save_photo(s, key, SimpleUploadedFile('d.png', make_png(), content_type='image/png'))
+    assert exc.value.code == 'bad_image'
