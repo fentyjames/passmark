@@ -362,3 +362,25 @@ def test_photo_png_reencoded_and_bomb_refused(biology_full_exam, solo_student, e
     with pytest.raises(sessions.SessionError) as exc:
         written.save_photo(s, key, SimpleUploadedFile('d.png', make_png(), content_type='image/png'))
     assert exc.value.code == 'bad_image'
+
+
+def test_photo_file_deleted_with_answer_and_sitting(biology_full_exam, solo_student, exam_env,
+                                                    django_capture_on_commit_callbacks):
+    s = _written_sitting(solo_student, biology_full_exam, position=3)
+    key = _keys(s)[(1, '(a)')]
+    with django_capture_on_commit_callbacks(execute=True):
+        row = written.save_photo(s, key, SimpleUploadedFile('d.png', make_png(), content_type='image/png'))
+    name, storage = row.photo.name, row.photo.storage
+    assert storage.exists(name)
+    with django_capture_on_commit_callbacks(execute=True):
+        row.delete()
+    assert not storage.exists(name)
+
+    from django.core.files.base import ContentFile
+    other = WrittenAnswer.objects.filter(session=s).first()
+    other.photo.save('x.png', ContentFile(make_png()))
+    name = other.photo.name
+    assert storage.exists(name)
+    with django_capture_on_commit_callbacks(execute=True):
+        ExamSession.objects.filter(pk=s.pk).delete()
+    assert not storage.exists(name)
