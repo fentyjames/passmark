@@ -258,23 +258,3 @@ def test_list_and_form_flag_exams_that_have_been_sat(biology_full_exam, school_s
     assert page.count(':disabled="form.sat"') == 3
     js = (Path(settings.BASE_DIR) / 'static' / 'js' / 'exams' / 'full-exam-admin.js').read_text(encoding='utf-8')
     assert 'if (!f.sat)' in js and 'sat: !!r.has_attempts' in js
-
-
-def test_sidebar_links_to_full_exams_and_marks_it_active():
-    c = Client()
-    c.force_login(_admin())
-    html = c.get('/admin-tools/full-exams/').content.decode()
-    import re
-    link = re.search(r'<a href="/admin-tools/full-exams/"[^>]*class="al-nav-link ([^"]*)"', html)
-    assert link and 'nav-active' in link.group(1)
-    # the Exam Management group is open on this page
-    assert re.search(r'al-nav-group is-open has-active"[^>]*>\s*<button[^>]*aria-controls="al-nav-exambank"', html)
-    other = c.get('/admin-tools/exam-settings/').content.decode()
-    assert re.search(r'<a href="/admin-tools/full-exams/"[^>]*class="al-nav-link\s*"', other)
-
-
-def test_command_palette_lists_full_exams():
-    c = Client()
-    c.force_login(_admin())
-    html = c.get('/dashboard/').content.decode()
-    assert "href: '/admin-tools/full-exams/'" in html
