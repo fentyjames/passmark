@@ -2383,6 +2383,14 @@ generic capitalized fallback. {% endcomment %}
             <span class="al-nav-text">{% trans "Cohort Exam Reports" %}</span>
           </a>
         </div>
+        {% load al_marking %}{% can_mark_written user as can_mark_written_papers %}
+        {% if can_mark_written_papers %}
+        <a href="/exams/marking/" data-tip="{% trans 'Mark written papers' %}"
+           class="al-nav-link {% block nav_marking %}{% endblock %}">
+          <svg class="al-nav-icon w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+          <span class="al-nav-text">{% trans "Mark written papers" %}</span>
+        </a>
+        {% endif %}
         {% if user.role == 'exam_reviewer' or user.role == 'teacher' and perms.exambank.manage_exambank %}
         <a href="/admin-tools/exam-bank/" data-tip="{% trans 'Exam Question Bank' %}"
            class="al-nav-link {% if request.path == '/admin-tools/exam-bank/' %}nav-active{% endif %}">
@@ -2755,6 +2763,9 @@ generic capitalized fallback. {% endcomment %}
 <script defer src="/static/js/al_media_viewer.js?v=5"></script>
 <script defer src="/static/js/al-voucher-actions.js?v=1"></script>
 <script defer src="/static/js/al-pwa-install.js?v=2"></script>
+<script defer src="/static/js/exams/full-exam-admin.js?v=1"></script>
+<script defer src="/static/js/exams/full-exam.js?v=2"></script>
+<script defer src="/static/js/exams/marking.js?v=1"></script>
 
 {% if not request.GET.embed %}
 <!-- Focus mode exit -->

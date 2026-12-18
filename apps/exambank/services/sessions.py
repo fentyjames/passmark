@@ -24,6 +24,11 @@ Rules (docs/exam_bank.md "Exam sessions"):
   users it writes ExamPracticeAttempt + ExamAttemptItem exactly as
   practice.record_attempt does, so reports and /exams/progress/ keep working.
 * Only `answer_status='verified'` keys are called verified (practice.answer_basis).
+* kind='written' (a theory / practical paper of a full exam, started by
+  start_linked) is handled by services/written.py: structured parts instead
+  of options, autosaved text and photos, and submit() hands over to
+  written.submit_written (no score, grade or ExamPracticeAttempt; marking
+  follows).
 
 Security hardening (2026-11-13, docs/exam_bank.md):
 
@@ -275,7 +280,7 @@ def pin_spec(user, spec: SessionSpec) -> SessionSpec:
     exam type, subject, year and label replace whatever the request said
     (they decide entitlements, e.g. an institution policy's years). A paper
     the viewer cannot see is 'not_found'."""
-    if spec.kind != ExamSession.KIND_PAPER or not spec.paper_id:
+    if spec.kind not in (ExamSession.KIND_PAPER, ExamSession.KIND_WRITTEN) or not spec.paper_id:
         return spec
     from ..models import ExamPaper
     paper = ExamPaper.objects.filter(student_scope_q(user), pk=spec.paper_id).first()
@@ -291,8 +296,31 @@ def pin_spec(user, spec: SessionSpec) -> SessionSpec:
                    paper_label=paper.paper_label or spec.paper_label)
 
 
+def _build_written(spec: SessionSpec):
+    """A written paper of a full exam (services/written.py): its structured
+    parts, no option shuffling, the paper's section rules frozen in filters."""
+    from ..models import ExamPaper
+    from . import written
+    paper = ExamPaper.objects.filter(pk=spec.paper_id).first() if spec.paper_id else None
+    if paper is None:
+        raise SessionError('not_found', 404)
+    items = written.items_for(paper)
+    if not items:
+        raise SessionError('empty_paper')
+    label = paper.paper_label or spec.paper_label
+    year = paper.year or spec.year
+    dur = durations.resolve(spec.exam_type, spec.subject, label, len(items), whole_paper=True)
+    title = ' '.join(str(p) for p in (spec.exam_type, spec.subject, year or '', label) if p)
+    filters = {'title': title[:200], 'section_rules': written.paper_rules(paper, items)}
+    fields = dict(kind=ExamSession.KIND_WRITTEN, exam_type=spec.exam_type, subject=spec.subject, year=year,
+                  paper_label=label or '', paper_id=paper.pk, mock=None, filters=filters, seed='')
+    return items, fields, dur
+
+
 def _build(user, spec: SessionSpec, mode: Optional[str] = None):
     """-> (items, fields for ExamSession, Duration)."""
+    if spec.kind == ExamSession.KIND_WRITTEN:
+        return _build_written(spec)
     mock = None
     if spec.kind == ExamSession.KIND_MOCK:
         mock = _mock_for(user, spec.mock_id)
@@ -434,19 +462,11 @@ def start(user, spec: SessionSpec, mode: str, *, visitor=None, request=None) -> 
     items, fields, dur = _build(user if signed_in else None, spec, mode)
     if fields['exam_type'] not in allowed:
         raise SessionError('tier_not_for_level', 403)   # a mock of another exam type
-    now = _now()
     exam = mode == ExamSession.MODE_EXAM
     try:
         with transaction.atomic():
-            s = ExamSession.objects.create(
-                user=user if signed_in else None, visitor=None if signed_in else visitor,
-                mode=mode, items=items, answers={},
-                is_complete_paper=dur.is_complete_paper, duration_seconds=dur.seconds, duration_basis=dur.basis,
-                duration_label=dur.label[:255], started_at=now,
-                deadline_at=now + timedelta(seconds=dur.seconds) if exam else None,
-                status=ExamSession.STATUS_ACTIVE, entitlement_source=decision.source,
-                organization_id=getattr(user, 'organization_id', None) if signed_in else None,
-                client_ip_hash=_ip_hash(request), **fields)
+            s = _create_session(user if signed_in else None, None if signed_in else visitor, mode, items, fields,
+                                dur, entitlement_source=decision.source, request=request)
             entitlements.consume(decision, s)
             if not exam and signed_in:
                 _cap_active_practice(user)
@@ -456,6 +476,45 @@ def start(user, spec: SessionSpec, mode: str, *, visitor=None, request=None) -> 
             return running, True
         raise
     return s, False
+
+
+def _create_session(user, visitor, mode, items, fields, dur, *, entitlement_source, request=None,
+                    **extra) -> ExamSession:
+    """Save a new active sitting from `_build`'s output (the caller holds the
+    transaction and charges the entitlement)."""
+    now = _now()
+    return ExamSession.objects.create(
+        user=user, visitor=visitor, mode=mode, items=items, answers={},
+        is_complete_paper=dur.is_complete_paper, duration_seconds=dur.seconds, duration_basis=dur.basis,
+        duration_label=dur.label[:255], started_at=now,
+        deadline_at=now + timedelta(seconds=dur.seconds) if mode == ExamSession.MODE_EXAM else None,
+        status=ExamSession.STATUS_ACTIVE, entitlement_source=entitlement_source,
+        organization_id=getattr(user, 'organization_id', None) if user is not None else None,
+        client_ip_hash=_ip_hash(request), **fields, **extra)
+
+
+def start_linked(user, paper, *, attempt, position, kind, decision=None, request=None) -> ExamSession:
+    """A standard-exam sitting of one paper of a full exam, linked to `attempt`.
+
+    Charges `decision` (entitlements.consume) only when one is given: paper 1
+    of a full exam is the one paid sitting, later papers ride on it. The
+    caller checks who may sit; the paper must still be visible to `user`.
+    Raises IntegrityError when `user` already has an active standard exam."""
+    if kind not in (ExamSession.KIND_PAPER, ExamSession.KIND_WRITTEN):
+        raise SessionError('invalid_kind')
+    spec = pin_spec(user, SessionSpec(exam_type=paper.exam_type, subject=paper.subject,
+                                      kind=kind, paper_id=str(paper.pk)))
+    items, fields, dur = _build(user, spec, ExamSession.MODE_EXAM)
+    source = decision.source if decision is not None else attempt.entitlement_source
+    with transaction.atomic():
+        s = _create_session(user, None, ExamSession.MODE_EXAM, items, fields, dur, entitlement_source=source,
+                            request=request, full_exam_attempt=attempt, position=position)
+        if kind == ExamSession.KIND_WRITTEN:
+            from . import written
+            written.ensure_answers(s)   # rows + marking snapshots, frozen at start
+        if decision is not None:
+            entitlements.consume(decision, s)
+    return s
 
 
 def _cap_active_practice(user) -> None:
@@ -547,11 +606,59 @@ def _attach_paper_ids(s: ExamSession, out_items: List[Dict]) -> None:
         d['paper_id'] = pid if pid in allowed else None
 
 
+def _candidate(s: ExamSession) -> Tuple[str, str, str]:
+    """(name, contact, contact kind) of the sitting's owner."""
+    if s.visitor_id and s.visitor:
+        return s.visitor.full_name or '', s.visitor.contact_masked or '', s.visitor.contact_kind or ''
+    if s.user_id and s.user:
+        u = s.user
+        return (u.get_full_name() or u.username or '', u.phone or u.email or '',
+                'phone' if u.phone else ('email' if u.email else ''))
+    return '', '', ''
+
+
+def _written_state(s: ExamSession, now, closed: bool) -> Dict:
+    """state() of a written sitting (services/written.py): parts with what was
+    saved; the model answer and marking scheme only once it is closed."""
+    from apps.core import runtime_config
+    from . import written
+    out_items = written.state_items(s, closed)
+    remaining = None
+    if s.deadline_at:
+        remaining = 0 if closed else max(0, int((s.deadline_at - now).total_seconds()))
+    cand_name, cand_contact, cand_kind = _candidate(s)
+    out = {
+        'id': str(s.pk), 'mode': s.mode, 'kind': s.kind, 'status': s.status,
+        'title': (s.filters or {}).get('title', ''), 'exam_type': s.exam_type, 'subject': s.subject,
+        'year': s.year, 'year_label': s.year, 'paper_label': s.paper_label, 'filters': {},
+        'section_rules': (s.filters or {}).get('section_rules') or [],
+        'full_exam_attempt_id': str(s.full_exam_attempt_id) if s.full_exam_attempt_id else None,
+        'position': s.position, 'now': now, 'started_at': s.started_at, 'deadline_at': s.deadline_at,
+        'remaining_seconds': remaining, 'duration_seconds': s.duration_seconds,
+        'duration_basis': s.duration_basis, 'duration_label': s.duration_label,
+        'is_complete_paper': s.is_complete_paper,
+        'warn_minutes': runtime_config.exams()['warn_minutes_list'],
+        'total': len(out_items), 'answered': sum(1 for d in out_items if d['text'].strip() or d['has_photo']),
+        'min_answers': 1, 'answers': {}, 'last_saved_at': s.last_saved_at,
+        'entitlement_source': s.entitlement_source, 'candidate_name': cand_name,
+        'candidate_contact': cand_contact, 'candidate_kind': cand_kind, 'is_free': False,
+        'can_download_pdf': False, 'items': out_items, 'result': None, 'years': [s.year] if s.year else [],
+    }
+    if closed:
+        out['result'] = {'total': s.total, 'answered': s.answered, 'submitted_at': s.submitted_at,
+                         'submit_reason': s.submit_reason, 'awaiting_marking': True,
+                         'candidate_name': cand_name, 'candidate_contact': cand_contact,
+                         'candidate_kind': cand_kind}
+    return out
+
+
 def state(s: ExamSession, now=None) -> Dict:
     from apps.core import runtime_config
     now = now or _now()
     closed = s.status != ExamSession.STATUS_ACTIVE
     practice = s.mode == ExamSession.MODE_PRACTICE
+    if s.kind == ExamSession.KIND_WRITTEN:
+        return _written_state(s, now, closed)
     answers = {k: v for k, v in (s.answers or {}).items() if isinstance(v, int)}
     out_items = []
     for pos, it in enumerate(s.items or []):
@@ -577,17 +684,7 @@ def state(s: ExamSession, now=None) -> Dict:
         remaining = 0 if closed else max(0, int((s.deadline_at - now).total_seconds()))
     total = len(s.items or [])
 
-    cand_name = ''
-    cand_contact = ''
-    cand_kind = ''
-    if s.visitor_id and s.visitor:
-        cand_name = s.visitor.full_name or ''
-        cand_contact = s.visitor.contact_masked or ''
-        cand_kind = s.visitor.contact_kind or ''
-    elif s.user_id and s.user:
-        cand_name = s.user.get_full_name() or s.user.username or ''
-        cand_contact = s.user.phone or s.user.email or ''
-        cand_kind = 'phone' if s.user.phone else ('email' if s.user.email else '')
+    cand_name, cand_contact, cand_kind = _candidate(s)
 
     is_free = bool(s.visitor_id or s.entitlement_source == 'free')
     can_pdf = is_session_enrolled_or_paid(s)
@@ -596,6 +693,7 @@ def state(s: ExamSession, now=None) -> Dict:
         'id': str(s.pk), 'mode': s.mode, 'kind': s.kind, 'status': s.status, 'title': (s.filters or {}).get('title', ''),
         'exam_type': s.exam_type, 'subject': s.subject, 'year': s.year, 'paper_label': s.paper_label,
         'filters': {k: v for k, v in (s.filters or {}).items() if k != 'title'},
+        'full_exam_attempt_id': str(s.full_exam_attempt_id) if s.full_exam_attempt_id else None,
         'now': now, 'started_at': s.started_at, 'deadline_at': s.deadline_at, 'remaining_seconds': remaining,
         'duration_seconds': s.duration_seconds, 'duration_basis': s.duration_basis,
         'duration_label': s.duration_label, 'is_complete_paper': s.is_complete_paper,
@@ -652,7 +750,11 @@ def _clean_answers(s: ExamSession, raw) -> Dict[str, Optional[int]]:
 
 def save_answers(s: ExamSession, raw, request=None) -> ExamSession:
     """Merge {key: option_index | null} into the sitting. Refused once the
-    sitting is closed, or ('time_up') after deadline + grace."""
+    sitting is closed, or ('time_up') after deadline + grace. Written
+    sittings have no option answers ('invalid_kind'; they autosave through
+    services/written.py)."""
+    if s.kind == ExamSession.KIND_WRITTEN:
+        raise SessionError('invalid_kind')
     s = expire_if_due(s, request=request)
     if s.status != ExamSession.STATUS_ACTIVE:
         raise SessionError('time_up' if s.submit_reason == ExamSession.REASON_TIME_UP else 'session_closed', 409)
@@ -716,11 +818,37 @@ def _write_attempt(s: ExamSession, items_scored, time_used, timed_out) -> ExamPr
 
 
 def submit(s: ExamSession, reason: str = ExamSession.REASON_CANDIDATE, request=None) -> Tuple[ExamSession, bool]:
+    """Close the sitting (_submit_sitting). A sitting of a full exam then
+    tells its attempt, on commit (full_exams.on_paper_submitted), so the
+    attempt ends when no paper can follow."""
+    s, created = _submit_sitting(s, reason, request=request)
+    if created and s.full_exam_attempt_id:
+        sid = s.pk
+        transaction.on_commit(lambda: _full_exam_paper_closed(sid))
+    return s, created
+
+
+def _full_exam_paper_closed(session_id) -> None:
+    try:
+        from . import full_exams
+        s = ExamSession.objects.filter(pk=session_id).first()
+        if s is not None:
+            full_exams.on_paper_submitted(s)
+    except Exception:   # the sitting is saved; the window sweep and the attempt page settle it later
+        logger.exception('Full exam hook failed for session %s', session_id)
+
+
+def _submit_sitting(s: ExamSession, reason: str = ExamSession.REASON_CANDIDATE,
+                    request=None) -> Tuple[ExamSession, bool]:
     """Close and score the sitting. Idempotent: a closed sitting is returned
     unchanged with created=False. A candidate must have answered at least
     practice.MIN_ANSWERED_FRACTION ('too_few_answers'); time-up has no minimum."""
     if reason not in (ExamSession.REASON_CANDIDATE, ExamSession.REASON_TIME_UP):
         reason = ExamSession.REASON_CANDIDATE
+    # `s` may be a bare ExamSession(pk=...) (expire_due): ask the row its kind.
+    if ExamSession.objects.filter(pk=s.pk, kind=ExamSession.KIND_WRITTEN).exists():
+        from . import written
+        return written._submit(s, reason, request=request)   # no score, grade or ExamPracticeAttempt
     with transaction.atomic():
         s = ExamSession.objects.select_for_update().get(pk=s.pk)
         if s.status != ExamSession.STATUS_ACTIVE:

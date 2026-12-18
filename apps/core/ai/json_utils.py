@@ -43,6 +43,19 @@ def _extract_json(text: str) -> Optional[Any]:
     return None
 
 
+_THINK_RE = re.compile(r'<think>.*?</think>', re.S)
+
+
+def parse_reply_json(text: str) -> Optional[Any]:
+    """JSON from a model reply: drops <think> blocks, then _extract_json.
+    A non-empty list yields its first item (models sometimes wrap the
+    object in a list)."""
+    parsed = _extract_json(_THINK_RE.sub('', text or ''))
+    if isinstance(parsed, list) and parsed:
+        parsed = parsed[0]
+    return parsed
+
+
 def _normalize_item(item: Any, expected_type: str = 'multiple_choice') -> Optional[Dict[str, Any]]:
     if not isinstance(item, dict):
         return None

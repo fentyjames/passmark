@@ -6,13 +6,12 @@ verification, distractor critique, curriculum alignment checks, bulk queue revie
 publish-all approval workflows, and human reviewer dispatching.
 """
 import logging
-import re
 from typing import Dict, List, Optional, Tuple
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core import runtime_config
-from apps.core.ai.json_utils import _extract_json
+from apps.core.ai.json_utils import parse_reply_json
 
 from ..models import ExamBankJob, ExamQuestion
 from .answers import (
@@ -255,9 +254,7 @@ def review_question(q: ExamQuestion, *, provider: str = PROVIDER_AUTO, model: Op
         logger.warning('AI review exception: %s', exc)
         return {'ok': False, 'code': 'ai_unavailable'}
 
-    parsed = _extract_json(re.sub(r'<think>.*?</think>', '', text, flags=re.S))
-    if isinstance(parsed, list) and parsed:
-        parsed = parsed[0]
+    parsed = parse_reply_json(text)
 
     review_data = clean_review_data(q, parsed, model=label, provider=used)
     if not review_data:

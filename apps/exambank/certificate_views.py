@@ -1,6 +1,6 @@
 """Result certificates (services/certificates.py).
 
-GET/POST /api/v1/exam-bank/certificates/                 my certificates / issue {attempt_id}
+GET/POST /api/v1/exam-bank/certificates/                 my certificates / issue {attempt_id} or {full_attempt_id}
 POST     /api/v1/exam-bank/certificates/<code>/revoke/   platform staff {reason}
 GET      /exams/certificates/<code>.pdf                  the student, or platform staff
 GET      /verify/result/<code>/  and  /verify/result/?code=   public check
@@ -21,7 +21,8 @@ from .services import certificates
 
 def _row(cert, request):
     base = request.build_absolute_uri('/') if not certificates.public_base() else None
-    return {'code': cert.code, 'attempt_id': str(cert.attempt_id), 'exam_type': cert.exam_type,
+    return {'code': cert.code, 'attempt_id': str(cert.attempt_id) if cert.attempt_id else None,
+            'full_attempt_id': str(cert.full_attempt_id) if cert.full_attempt_id else None, 'exam_type': cert.exam_type,
             'subject': cert.subject, 'percentage': float(cert.percentage), 'grade': cert.grade,
             'sat_at': cert.sat_at, 'issued_at': cert.issued_at, 'revoked': cert.revoked_at is not None,
             'verify_url': certificates.verify_url(cert, base),
@@ -35,7 +36,10 @@ def certificate_list(request):
         rows = ResultCertificate.objects.filter(student=request.user).order_by('-issued_at')[:200]
         return Response({'results': [_row(c, request) for c in rows]})
     try:
-        cert = certificates.issue(request.user, request.data.get('attempt_id'))
+        if request.data.get('full_attempt_id'):
+            cert = certificates.issue_full(request.user, request.data.get('full_attempt_id'))
+        else:
+            cert = certificates.issue(request.user, request.data.get('attempt_id'))
     except PermissionDenied:
         return Response({'detail': _('Certificates come with a subscription, an access code or a school account.'),
                          'error_type': 'cert_requires_plan', 'status_code': 403, 'errors': {}}, status=403)
@@ -84,6 +88,7 @@ def verify_result(request, code=None):
     resp = render(request, 'exams/verify_result.html', {
         'cert': cert, 'searched': bool(raw), 'code_input': (raw or '')[:20],
         'exam_label': certificates.exam_label(cert.exam_type) if cert else '',
+        'full_papers': certificates.paper_count(cert) if cert else 0,
     }, status=200 if (cert or not raw) else 404)
     resp['Cache-Control'] = 'no-store'
     resp['X-Robots-Tag'] = 'noindex'

@@ -1,0 +1,112 @@
+{% load i18n %}
+{# Written paper (Essay / Theory, Alternative to Practical) on the full exam page. #}
+{# Logic: static/js/exams/full-exam.js (writtenRunner). The server never sends the marking scheme or model answer here. #}
+<script>
+window.FX_T = {
+  loadFail: "{% filter escapejs %}{{ _("Could not load the paper. Check your connection and try again.")|escapejs }}{% endfilter %}",
+  tryAgain: "{% filter escapejs %}{{ _("Try again")|escapejs }}{% endfilter %}",
+  saving: "{% filter escapejs %}{{ _("Saving…")|escapejs }}{% endfilter %}",
+  saved: "{% filter escapejs %}{{ _("All changes saved")|escapejs }}{% endfilter %}",
+  saveRetry: "{% filter escapejs %}{{ _("Not saved yet. We will try again.")|escapejs }}{% endfilter %}",
+  timeLeft: "{% filter escapejs %}{{ _("Time left")|escapejs }}{% endfilter %}",
+  timeUp: "{% filter escapejs %}{{ _("Time is up. Your paper was submitted.")|escapejs }}{% endfilter %}",
+  submitTitle: "{% filter escapejs %}{{ _("Submit this paper?")|escapejs }}{% endfilter %}",
+  submitText: "{% filter escapejs %}{{ _("You cannot change your answers after you submit.")|escapejs }}{% endfilter %}",
+  submitConfirm: "{% filter escapejs %}{{ _("Submit paper")|escapejs }}{% endfilter %}",
+  keepGoing: "{% filter escapejs %}{{ _("Keep writing")|escapejs }}{% endfilter %}",
+  unsavedText: "{% filter escapejs %}{{ _("Some of your answers have not been saved yet, so the paper was not submitted. Check your connection, wait for All changes saved, then submit again.")|escapejs }}{% endfilter %}",
+  cantSubmit: "{% filter escapejs %}{{ _("Could not submit the paper")|escapejs }}{% endfilter %}",
+  cantSave: "{% filter escapejs %}{{ _("Could not save your answer")|escapejs }}{% endfilter %}",
+  photoFail: "{% filter escapejs %}{{ _("Could not upload the photo")|escapejs }}{% endfilter %}",
+  photoOk: "{% filter escapejs %}{{ _("Photo added. Choose another one to replace it.")|escapejs }}{% endfilter %}",
+  photoBusy: "{% filter escapejs %}{{ _("Uploading photo…")|escapejs }}{% endfilter %}",
+  photoAlt: "{% filter escapejs %}{{ _("Your photo of this answer")|escapejs }}{% endfilter %}",
+  diagramAlt: "{% filter escapejs %}{{ _("Diagram for this question")|escapejs }}{% endfilter %}",
+  fAnswerOf: "{% translate "Answer %s of %s" as fx_msg %}{{ fx_msg|escapejs }}",
+  fMarks1: "{% translate "[%s mark]" as fx_msg %}{{ fx_msg|escapejs }}",
+  fMarksN: "{% translate "[%s marks]" as fx_msg %}{{ fx_msg|escapejs }}",
+  fQuestion: "{% translate "Question %s" as fx_msg %}{{ fx_msg|escapejs }}",
+  fPicked: "{% translate "%s of %s chosen" as fx_msg %}{{ fx_msg|escapejs }}",
+  fAnswered: "{% translate "%s of %s parts answered" as fx_msg %}{{ fx_msg|escapejs }}",
+  fMinLeft: "{% translate "%s minutes left." as fx_msg %}{{ fx_msg|escapejs }}",
+  deadlineMissed: "{% filter escapejs %}{{ _("The time for this paper has passed.")|escapejs }}{% endfilter %}",
+  limitHit: "{% filter escapejs %}{{ _("You have already chosen all the questions you may answer in this section.")|escapejs }}{% endfilter %}",
+};
+</script>
+<style>.wr-photo:focus-within .al-btn { outline: 2px solid var(--t-primary); outline-offset: 2px; }</style>
+<section class="mt-4" aria-labelledby="wr-h" data-testid="fx-written-runner" x-data="writtenRunner()">
+  <div class="xh-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div style="min-width:0">
+      <span class="xh-mode xh-mode--exam">{% trans "Written paper" %}</span>
+      <h2 id="wr-h" class="font-bold ms-2" style="display:inline" x-text="st ? st.title || st.paper_label : ''">{{ active_written.title }}</h2>
+      <p class="xh-sub" x-show="st && st.duration_label" x-cloak x-text="st && st.duration_label"></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span class="xh-muted text-xs" x-text="saveLabel" aria-hidden="true"></span>
+      <div class="xh-timer" :class="remaining < 300 ? 'xh-timer--low' : ''" role="timer" aria-live="off" :aria-label="T.timeLeft + ' ' + clock" x-show="st" x-cloak>
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span x-text="clock"></span>
+      </div>
+    </div>
+  </div>
+
+  <p class="xh-note xh-note--err mt-3" role="alert" x-show="loadErr" x-cloak>
+    <span x-text="loadErr"></span>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm ms-2" @click="load()">{% trans "Try again" %}</button>
+  </p>
+  <p class="xh-sub mt-3" x-show="!st && !loadErr">{% trans "Loading the paper…" %}</p>
+
+  <template x-if="st">
+    <div>
+      <p class="xh-note mt-3">{% trans "Type your answers. They are saved as you write. For a drawing or a table you can also add a photo of your work." %}</p>
+
+      <template x-for="sec in sections" :key="sec.key">
+        <section class="mt-4" :aria-labelledby="'wr-sec-' + sec.key">
+          <header class="xh-card" x-show="sec.label || sec.limited" style="padding-block:10px">
+            <h3 :id="'wr-sec-' + sec.key" class="font-bold" x-text="sec.label"></h3>
+            <p class="xh-sub" x-show="sec.limited" x-text="T.answerOf(sec.answer, sec.total) + ' · ' + T.picked(sec.picked, sec.answer)"></p>
+          </header>
+
+          <template x-for="g in sec.groups" :key="g.number">
+            <article class="xh-card mt-3" :aria-labelledby="'wr-q-' + g.number" :data-question="g.number">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+                <h4 :id="'wr-q-' + g.number" class="font-bold" x-text="T.question(g.number)"></h4>
+                <label class="xh-opt" style="min-height:0;padding:6px 10px" x-show="sec.limited" x-cloak>
+                  <input type="checkbox" :checked="isChosen(g.number)" :disabled="isLocked || (!isChosen(g.number) && sec.picked >= sec.answer)" @change="toggle(g, sec, $event)">
+                  <span>{% trans "I'm answering this question" %}</span>
+                </label>
+              </div>
+              <p class="xh-q mt-2" x-show="g.parent_stem" x-text="g.parent_stem"></p>
+              <img class="mt-2" x-show="g.diagram" :src="g.diagram" :alt="T.diagramAlt" style="max-width:100%;height:auto;border:1px solid var(--t-border);border-radius:8px">
+
+              <template x-for="it in g.items" :key="it.key">
+                <div class="mt-4" :data-part="it.key">
+                  <p class="xh-q" style="font-size:1rem;margin-bottom:6px">
+                    <span class="font-bold" x-show="it.part_label" x-text="it.part_label + ' '"></span><span x-text="it.stem"></span>
+                    <span class="xh-muted" style="font-weight:600" x-text="T.marks(it.marks)"></span>
+                  </p>
+                  <img x-show="it.diagram && it.diagram !== g.diagram" :src="it.diagram" :alt="T.diagramAlt" style="max-width:100%;height:auto;border:1px solid var(--t-border);border-radius:8px;margin-bottom:6px">
+                  <label class="sr-only" :for="'wr-t-' + it.key" x-text="T.question(g.number) + ' ' + (it.part_label || '')"></label>
+                  <textarea :id="'wr-t-' + it.key" class="al-field__control" rows="6" maxlength="10000" style="width:100%;min-height:8rem"
+                            :disabled="isLocked || !isChosen(g.number)" :value="texts[it.key] || ''"
+                            @input="onInput(it, $event)" @blur="flush()"></textarea>
+                  <div class="mt-2 wr-photo" x-show="it.answer_format !== 'text'" x-cloak>
+                    <label class="al-btn al-btn-secondary al-btn-sm" :for="'wr-p-' + it.key">{% trans "Add a photo of your drawing or table" %}</label>
+                    <input :id="'wr-p-' + it.key" class="sr-only" type="file" accept="image/jpeg,image/png" :disabled="isLocked || !isChosen(g.number)" @change="pickPhoto(it, $event)">
+                    <span class="xh-muted text-xs ms-2" role="status" x-text="photoNote(it)"></span>
+                    <img class="mt-2" x-show="photos[it.key] && photos[it.key].url" :src="photos[it.key] && photos[it.key].url" :alt="T.photoAlt" style="max-width:16rem;height:auto;border:1px solid var(--t-border);border-radius:8px">
+                  </div>
+                </div>
+              </template>
+            </article>
+          </template>
+        </section>
+      </template>
+
+      <div class="xh-card mt-4" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+        <p class="xh-sub" style="margin:0" x-text="T.answered(answeredCount, chosenCount)"></p>
+        <button type="button" class="al-btn al-btn-primary" :disabled="submitting" @click="confirmSubmit($event.currentTarget)">{% trans "Submit this paper" %}</button>
+      </div>
+    </div>
+  </template>
+</section>

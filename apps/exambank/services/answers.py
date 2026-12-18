@@ -27,7 +27,6 @@ student pool until a person clears them; `review_history` is the trail shown
 to reviewers (the hash-chained AuditLog stays the authority).
 """
 import logging
-import re
 import uuid
 from typing import Dict, List, Optional, Tuple
 
@@ -265,14 +264,12 @@ def build_prompt(q: ExamQuestion) -> List[Dict]:
 
 def _model_answer(q: ExamQuestion, *, provider, model, client):
     """Ask, parse and validate. Returns (suggestion | None, code)."""
-    from apps.core.ai.json_utils import _extract_json
+    from apps.core.ai.json_utils import parse_reply_json
     try:
         text, label, used = ask_model(build_prompt(q), provider=provider, model=model, client=client)
     except AnswerError as exc:
         return None, exc.code
-    parsed = _extract_json(re.sub(r'<think>.*?</think>', '', text, flags=re.S))
-    if isinstance(parsed, list) and parsed:
-        parsed = parsed[0]
+    parsed = parse_reply_json(text)
     sug = clean_suggestion(q, parsed, model=label,
                            source='local_ai' if used == PROVIDER_LOCAL else 'online_ai')
     if not sug:

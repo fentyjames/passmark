@@ -14,7 +14,7 @@ class ExamPaperSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'exam_type', 'subject', 'year', 'paper_label', 'sitting', 'source_kind',
                   'source_url', 'source_attribution', 'rights_note', 'rights_confirmed', 'original_filename',
                   'file_ext', 'file_size', 'status', 'error_code', 'page_count', 'stats', 'scope',
-                  'uploaded_by_name', 'question_counts', 'created_at', 'processed_at']
+                  'paper_role', 'section_rules', 'uploaded_by_name', 'question_counts', 'created_at', 'processed_at']
         read_only_fields = ['source_kind', 'source_url', 'original_filename', 'file_ext', 'file_size',
                             'status', 'error_code', 'page_count', 'stats', 'created_at', 'processed_at']
 
@@ -44,6 +44,16 @@ class ExamPaperSerializer(serializers.ModelSerializer):
         if v is not None and not 1980 <= v <= 2100:
             raise serializers.ValidationError('Enter a year between 1980 and 2100.')
         return v
+
+    def validate_section_rules(self, v):
+        from .services import section_rules
+        nums = set()
+        if self.instance is not None:
+            nums = {n for n in self.instance.questions.values_list('question_number', flat=True) if n is not None}
+        try:
+            return section_rules.validate(v, nums)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e))
 
     def validate(self, attrs):
         # Permission must be explained, not just ticked (docs/exam_bank.md
@@ -83,6 +93,7 @@ class ExamQuestionSerializer(serializers.ModelSerializer):
         model = ExamQuestion
         fields = ['id', 'exam_type', 'subject', 'topic', 'subtopic', 'year', 'source_label', 'question_number',
                   'page', 'question_type', 'stem', 'options', 'correct_answer', 'explanation', 'instructions',
+                  'marks', 'part_label', 'parent_stem', 'answer_format',
                   'diagram', 'diagram_url', 'difficulty', 'origin', 'status', 'duplicate_of', 'duplicate_of_stem',
                   'category_confidence', 'ai_model', 'paper', 'paper_title', 'scope', 'problems',
                   'reviewed_at', 'published_at', 'created_at', 'updated_at',

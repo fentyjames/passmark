@@ -94,6 +94,14 @@ class ExamPaper(models.Model):
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     paper_label = models.CharField(max_length=100, blank=True, help_text='e.g. Paper 1 (Objective)')
     sitting = models.CharField(max_length=16, choices=SITTING_CHOICES, blank=True)
+    ROLE_OBJECTIVE = 'objective'
+    ROLE_THEORY = 'theory'
+    ROLE_PRACTICAL = 'practical'
+    ROLE_CHOICES = [('', 'Unassigned'), (ROLE_OBJECTIVE, 'Objective'), (ROLE_THEORY, 'Essay / Theory'),
+                    (ROLE_PRACTICAL, 'Alternative to Practical')]
+    paper_role = models.CharField(max_length=10, choices=ROLE_CHOICES, blank=True)
+    section_rules = models.JSONField(default=list, blank=True,
+                                     help_text='[{label, questions, answer}] choice rules for written papers')
 
     source_kind = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=SOURCE_UPLOAD)
     source_url = models.URLField(max_length=1000, blank=True)
@@ -257,6 +265,14 @@ class ExamQuestion(models.Model):
     options = models.JSONField(default=list, blank=True, help_text='[{text, is_correct}]')
     correct_answer = models.TextField(blank=True, help_text='Model answer for short/structured items')
     explanation = models.TextField(blank=True)
+    FORMAT_TEXT = 'text'
+    FORMAT_DRAWING = 'drawing'
+    FORMAT_TABLE = 'table'
+    FORMAT_CHOICES = [(FORMAT_TEXT, 'Text'), (FORMAT_DRAWING, 'Drawing'), (FORMAT_TABLE, 'Table')]
+    marks = models.PositiveSmallIntegerField(null=True, blank=True)
+    part_label = models.CharField(max_length=30, blank=True, help_text='e.g. (b)(i)')
+    parent_stem = models.TextField(blank=True, help_text='Shared lead-in text for sub-parts')
+    answer_format = models.CharField(max_length=8, choices=FORMAT_CHOICES, default=FORMAT_TEXT)
     instructions = models.TextField(blank=True, help_text='Section instructions printed above the item')
     diagram = models.ForeignKey(ExamPaperAsset, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='questions')
@@ -562,8 +578,9 @@ class ExamSession(models.Model):
     KIND_PAPER = 'paper'
     KIND_MOCK = 'mock'
     KIND_REVIEW = 'review'
+    KIND_WRITTEN = 'written'
     KIND_CHOICES = [(KIND_SET, 'Question set'), (KIND_PAPER, 'Past paper'), (KIND_MOCK, 'Configured mock'),
-                    (KIND_REVIEW, 'Review of missed questions')]
+                    (KIND_REVIEW, 'Review of missed questions'), (KIND_WRITTEN, 'Written paper')]
 
     STATUS_ACTIVE = 'active'
     STATUS_SUBMITTED = 'submitted'
@@ -620,6 +637,10 @@ class ExamSession(models.Model):
                               related_name='sessions')
     organization = models.ForeignKey('accounts.Organization', on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name='+')
+    # Full-exam link: a sitting of one paper inside a multi-paper attempt.
+    full_exam_attempt = models.ForeignKey('FullExamAttempt', on_delete=models.CASCADE, null=True, blank=True,
+                                          related_name='sittings')
+    position = models.PositiveSmallIntegerField(default=0)
     client_ip_hash = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1077,7 +1098,10 @@ class ResultCertificate(models.Model):
     about the student. Deleting the attempt deletes the certificate."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.CharField(max_length=16, unique=True)
-    attempt = models.OneToOneField(ExamPracticeAttempt, on_delete=models.CASCADE, related_name='certificate')
+    attempt = models.OneToOneField(ExamPracticeAttempt, on_delete=models.CASCADE, related_name='certificate',
+                                   null=True, blank=True)
+    full_attempt = models.OneToOneField('FullExamAttempt', on_delete=models.CASCADE, related_name='certificate',
+                                        null=True, blank=True)
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='result_certificates')
     candidate_name = models.CharField(max_length=150)
     exam_type = models.CharField(max_length=12, choices=EXAM_TYPE_CHOICES)
@@ -1096,6 +1120,177 @@ class ResultCertificate(models.Model):
     class Meta:
         db_table = 'exam_result_certificates'
         ordering = ['-issued_at']
+        constraints = [
+            # A certificate covers a single timed result or a full exam, never both or neither.
+            models.CheckConstraint(condition=(models.Q(attempt__isnull=False, full_attempt__isnull=True)
+                                              | models.Q(attempt__isnull=True, full_attempt__isnull=False)),
+                                   name='exam_certificate_one_source'),
+        ]
 
     def __str__(self):
         return f'{self.code} {self.exam_type} {self.subject}'
+
+
+class FullExam(models.Model):
+    """A whole examination made of ordered papers (objective, essay/theory,
+    alternative to practical) sat under one access code or grant."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    exam_type = models.CharField(max_length=12, choices=EXAM_TYPE_CHOICES)
+    country = models.CharField(max_length=8, choices=COUNTRY_CHOICES, default='WA', db_index=True)
+    subject = models.CharField(max_length=100)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
+    sitting = models.CharField(max_length=16, choices=ExamPaper.SITTING_CHOICES, blank=True)
+    title = models.CharField(max_length=255)
+    organization = models.ForeignKey('accounts.Organization', on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='full_exams')
+    is_published = models.BooleanField(default=False)
+    attempt_window_days = models.PositiveSmallIntegerField(
+        default=14, help_text='Days from starting paper 1 within which every paper must be started')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'exam_full_exams'
+        ordering = ['-year', 'subject', 'title']
+        indexes = [models.Index(fields=['exam_type', 'subject', 'is_published'])]
+
+    def __str__(self):
+        return self.title
+
+
+class FullExamPaper(models.Model):
+    """One paper of a FullExam, in sitting order (position 1, 2, 3)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    full_exam = models.ForeignKey(FullExam, on_delete=models.CASCADE, related_name='papers')
+    paper = models.ForeignKey(ExamPaper, on_delete=models.PROTECT, related_name='full_exam_links')
+    position = models.PositiveSmallIntegerField()
+    role = models.CharField(max_length=10, choices=ExamPaper.ROLE_CHOICES)
+    weight = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
+                                 help_text='Empty = the paper\'s total marks')
+
+    class Meta:
+        db_table = 'exam_full_exam_papers'
+        ordering = ['position']
+        constraints = [models.UniqueConstraint(fields=['full_exam', 'position'],
+                                               name='uniq_full_exam_paper_position')]
+
+    def __str__(self):
+        return f'{self.full_exam_id} #{self.position} {self.role}'
+
+
+class FullExamAttempt(models.Model):
+    """One candidate's go at a FullExam: links the per-paper sittings and
+    carries the combined result."""
+    STATUS_IN_PROGRESS = 'in_progress'
+    STATUS_AWAITING = 'awaiting_marking'
+    STATUS_PROVISIONAL = 'provisional'
+    STATUS_FINAL = 'final'
+    STATUS_ABANDONED = 'abandoned'
+    STATUS_CHOICES = [(STATUS_IN_PROGRESS, 'In progress'), (STATUS_AWAITING, 'Awaiting marking'),
+                      (STATUS_PROVISIONAL, 'Provisional result'), (STATUS_FINAL, 'Final result'),
+                      (STATUS_ABANDONED, 'Abandoned')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='full_exam_attempts')
+    full_exam = models.ForeignKey(FullExam, on_delete=models.PROTECT, related_name='attempts')
+    grant = models.ForeignKey('ExamAccessGrant', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='full_exam_attempts')
+    entitlement_source = models.CharField(max_length=12, blank=True)
+    organization = models.ForeignKey('accounts.Organization', on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='+')
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_IN_PROGRESS)
+    current_position = models.PositiveSmallIntegerField(default=1)
+    started_at = models.DateTimeField()
+    window_ends_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    total_marks = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    max_marks = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    percentage = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    grade = models.CharField(max_length=4, blank=True)
+    papers_taken = models.PositiveSmallIntegerField(default=0)
+    skipped_positions = models.JSONField(default=list, blank=True)
+    # Per paper as it stood when the attempt ended: [{position, paper_id,
+    # paper_label, title, role, max, weight}] (max/weight as decimal strings),
+    # so later bank edits never change an old result (services/full_exams.py).
+    paper_snapshot = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        db_table = 'exam_full_exam_attempts'
+        ordering = ['-started_at']
+        indexes = [models.Index(fields=['user', 'status'])]
+        constraints = [models.UniqueConstraint(fields=['user', 'full_exam'],
+                                               condition=models.Q(status='in_progress'),
+                                               name='uniq_inprogress_full_exam_per_user')]
+
+    def __str__(self):
+        return f'{self.user_id} {self.full_exam_id} ({self.status})'
+
+
+class WrittenAnswer(models.Model):
+    """One structured part answered in one sitting. The question text, marks
+    and marking scheme are snapshotted so marking survives bank edits."""
+    AI_PENDING = 'pending'
+    AI_DONE = 'done'
+    AI_SKIPPED = 'skipped'
+    AI_FAILED = 'failed'
+    AI_CHOICES = [(AI_PENDING, 'Pending'), (AI_DONE, 'Done'), (AI_SKIPPED, 'Skipped'), (AI_FAILED, 'Failed')]
+    STATUS_AWAITING_AI = 'awaiting_ai'
+    STATUS_AWAITING_HUMAN = 'awaiting_human'
+    STATUS_CONFIRMED = 'confirmed'
+    STATUS_CHOICES = [(STATUS_AWAITING_AI, 'Waiting for AI marking'),
+                      (STATUS_AWAITING_HUMAN, 'Waiting for a teacher or reviewer'),
+                      (STATUS_CONFIRMED, 'Confirmed')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(ExamSession, on_delete=models.CASCADE, related_name='written_answers')
+    question = models.ForeignKey(ExamQuestion, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='written_answers')
+    question_key = models.CharField(max_length=100)
+    question_number = models.PositiveIntegerField(null=True, blank=True)
+    part_label = models.CharField(max_length=30, blank=True)
+    stem_snapshot = models.TextField(blank=True)
+    max_marks = models.PositiveSmallIntegerField(default=0)
+    marking_scheme_snapshot = models.TextField(blank=True)
+    model_answer_snapshot = models.TextField(blank=True)
+    answer_format = models.CharField(max_length=8, choices=ExamQuestion.FORMAT_CHOICES,
+                                     default=ExamQuestion.FORMAT_TEXT)
+    text = models.TextField(blank=True)
+    photo = models.FileField(upload_to='written/%Y/%m/', storage=private_exam_storage, null=True, blank=True)
+    selected = models.BooleanField(default=True)
+    saved_at = models.DateTimeField(null=True, blank=True)
+
+    ai_marks = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    ai_feedback = models.TextField(blank=True)
+    ai_model = models.CharField(max_length=100, blank=True)
+    ai_status = models.CharField(max_length=8, choices=AI_CHOICES, default=AI_PENDING)
+    ai_marked_at = models.DateTimeField(null=True, blank=True)
+
+    final_marks = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    marker_comment = models.TextField(blank=True)
+    marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+')
+    marked_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=14, choices=STATUS_CHOICES, default=STATUS_AWAITING_AI)
+
+    class Meta:
+        db_table = 'exam_written_answers'
+        ordering = ['question_number', 'part_label', 'question_key']
+        constraints = [
+            models.UniqueConstraint(fields=['session', 'question_key'], name='uniq_written_answer_per_question'),
+            models.CheckConstraint(condition=models.Q(ai_marks__isnull=True)
+                                   | (models.Q(ai_marks__gte=0) & models.Q(ai_marks__lte=models.F('max_marks'))),
+                                   name='written_answer_ai_marks_in_range'),
+            models.CheckConstraint(condition=models.Q(final_marks__isnull=True)
+                                   | (models.Q(final_marks__gte=0) & models.Q(final_marks__lte=models.F('max_marks'))),
+                                   name='written_answer_final_marks_in_range'),
+            models.CheckConstraint(condition=models.Q(ai_status__in=['pending', 'done', 'skipped', 'failed']),
+                                   name='written_answer_ai_status_valid'),
+            models.CheckConstraint(condition=models.Q(status__in=['awaiting_ai', 'awaiting_human', 'confirmed']),
+                                   name='written_answer_status_valid'),
+        ]
+        indexes = [models.Index(fields=['status', 'ai_status'])]
+
+    def __str__(self):
+        return f'{self.session_id} {self.question_key}'

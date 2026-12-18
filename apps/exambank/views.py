@@ -114,6 +114,12 @@ ERROR_MESSAGES = {
     'mock_exam_only': _l('A mock exam can only be sat as a standard exam.'),
     'review_practice_only': _l('A review of missed questions is always a practice sitting.'),
     'nothing_due': _l('Nothing is due for review in this subject right now.'),
+    # Written sittings of a full exam (services/written.py)
+    'text_too_long': _l('That answer is too long. Keep each answer under 10,000 characters.'),
+    'section_limit': _l('You have already chosen as many questions as this section allows. Untick one first.'),
+    'not_a_drawing_part': _l('A photo can only be added to a part that asks for a drawing or a table.'),
+    'deadline_passed': _l('Time is up. Your paper was submitted with the answers saved before the deadline.'),
+    'bad_image': _l('Upload a clear JPEG or PNG photo, no larger than the upload limit.'),
     'answer_locked': _l('You have already answered this practice question and seen its answer, so it cannot be changed.'),
     'verify_contact': _l('Confirm your phone number or email with a one-time code to use your free exam.'),
     'contact_in_use': _l('This phone number or email is already confirmed for another account.'),
@@ -1567,7 +1573,9 @@ def sessions_api(request):
             return Response({'results': []})
         return _err('visitor_not_verified', status.HTTP_403_FORBIDDEN)
     if request.method == 'GET':
-        rows = exam_sessions.owned_qs(user, visitor).filter(status=ExamSession.STATUS_ACTIVE)[:20]
+        # Sittings of a full exam are reached through the attempt's own page.
+        rows = exam_sessions.owned_qs(user, visitor).filter(status=ExamSession.STATUS_ACTIVE,
+                                                            full_exam_attempt__isnull=True)[:20]
         out = []
         for s in rows:
             s = exam_sessions.expire_if_due(s, request=request)
@@ -1635,6 +1643,10 @@ def session_submit(request, session_id):
         s = exam_sessions.get_owned(user, session_id, request=request, visitor=visitor)
         s, _created = exam_sessions.submit(s, ExamSession.REASON_CANDIDATE, request=request)
     except exam_sessions.SessionError as exc:
+        if exc.code == 'too_few_answers' and s.kind == ExamSession.KIND_WRITTEN:
+            # A written paper has no 20% rule: it needs one answer.
+            return Response({'detail': str(_('Write at least one answer before submitting.')),
+                             'error_type': exc.code, 'status_code': exc.http, 'errors': {}}, status=exc.http)
         return _session_err(exc)
     return Response(exam_sessions.state(s))
 
@@ -1698,6 +1710,7 @@ def progress_page(request):
         'quiz_count': summary.get('quiz_count', 0),
         'quiz_average': summary.get('quiz_average'),
         'quiz_best': summary.get('quiz_best'),
+        'full_attempts': reports.full_rows(reports.student_full_attempts(target)),
         'can_view_class_reports': reports.can_view_class_reports(request.user),
     })
 
@@ -1874,6 +1887,7 @@ def class_reports_page(request):
         'summary': reports.student_summary(student) if student else None,
         'quiz_attempts': list(quiz_qs[:50]),
         'quiz_total': quiz_qs.count(),
+        'full_attempts': reports.full_rows(reports.class_full_rows(request.user, **f), limit=50),
         'query': query, 'exam_types': EXAM_TYPES, 'subjects': subjects, 'total': page.paginator.count,
         'is_superadmin': reports.is_superadmin(request.user),
         'pending': list(reports.pending_deletions(request.user)[:100]),
@@ -1893,16 +1907,17 @@ def class_reports_export(request):
     f = _class_filters(request)
     qs = reports.class_rows(request.user, **f)
     quiz_qs = reports.class_quiz_rows(request.user, **f)
+    full_qs = reports.class_full_rows(request.user, **f)
     record_admin_action(request.user, 'EXAM_REPORT_EXPORT', 'exam_attempt', '',
                         extra={'file': kind, 'kind': 'class', 'rows': qs.count(),
                                'filters': {k: v for k, v in f.items() if v}}, request=request)
     stamp = f'{timezone.localtime():%Y%m%d-%H%M}'
     if kind == 'pdf':
-        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
+        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs, full_qs=full_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
     if kind == 'xlsx':
         from utils.xlsx_export import xlsx_response
-        return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs)))
-    resp = HttpResponse('﻿' + reports.class_csv(qs), content_type='text/csv; charset=utf-8')
+        return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs, full_qs=full_qs)))
+    resp = HttpResponse('﻿' + reports.class_csv(qs, full_qs=full_qs), content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = f'attachment; filename="exam-class-report-{stamp}.csv"'
     resp['Cache-Control'] = 'private, no-store'
     return resp
@@ -2007,6 +2022,7 @@ def _simulator_params(request, data):
 
 def national_exam_simulator_view(request):
     """Server-rendered PassMark Online CBT Exam Practice & Timed Mock Hall."""
+    from . import full_exam_views
     from .services import guest_quota
     from .services.simulator import SECONDS_PER_QUESTION, question_pool_size
 
@@ -2047,6 +2063,7 @@ def national_exam_simulator_view(request):
         'pool': pool,
         'signed_in': signed_in,
         'guest_quota': quota,
+        'full_exam_cards': full_exam_views.hall_cards(request.user) if signed_in else [],
         'hall_config': {
             'tier': tier, 'country': p['country'], 'subject': p['subject'], 'count': p['count'],
             'mode': p['mode'], 'topic': p['topic'], 'year': p['year'] or '',
@@ -2171,15 +2188,20 @@ def _admin_results_scope(user):
     sitting. Institution admins see only their own organisation's candidates —
     never other tenants' sittings and never guest visitors (whose PII belongs
     to the platform, not to any one school). Anyone else gets PermissionDenied.
+
+    Written full-exam sittings are left out (spec §9): they carry no
+    percentage of their own (saved as 0) and are scored on the full exam's
+    result instead.
     """
     from django.core.exceptions import PermissionDenied
 
+    sittings = ExamSession.objects.exclude(kind=ExamSession.KIND_WRITTEN)
     if user.is_superuser or perms.is_platform_staff(user) or (
         user.is_staff and not getattr(user, 'organization_id', None)
     ):
-        return ExamSession.objects.all()
+        return sittings
     if user.has_role_or_above('admin') and getattr(user, 'organization_id', None):
-        return ExamSession.objects.filter(
+        return sittings.filter(
             organization_id=user.organization_id, visitor__isnull=True,
         )
     raise PermissionDenied

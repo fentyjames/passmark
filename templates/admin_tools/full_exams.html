@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Full exams" %} — PassMark Online{% endblock %}
+{% block extra_css %}
+<style>
+  .fx-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .fx-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .fx-grid { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+  .fx-grid .al-field { margin: 0; min-width: 0; }
+  .fx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .fx-table { width: 100%; font-size: .875rem; border-collapse: collapse; }
+  .fx-table th { text-align: start; font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--t-muted); padding: 10px 12px; border-bottom: 1px solid var(--t-border); }
+  .fx-table td { padding: 10px 12px; border-bottom: 1px solid var(--t-border); vertical-align: top; }
+  .fx-badge { display: inline-block; font-size: .6875rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--t-border2); color: var(--t-muted2); white-space: nowrap; }
+  .fx-badge--ok { background: var(--t-success-bg); color: var(--t-success); border-color: var(--t-success); }
+  .fx-badge--warn { background: var(--t-warning-bg); color: var(--t-warning); border-color: var(--t-warning); }
+  .fx-paper { display: grid; gap: 10px; grid-template-columns: 4rem minmax(0, 1fr) 7rem auto; align-items: end; margin-bottom: 10px; }
+  .fx-note { font-size: .8125rem; padding: 10px 12px; border-radius: 6px; background: var(--t-surf2); border: 1px solid var(--t-border); color: var(--t-muted2); margin-bottom: 14px; }
+  .fx-problems { margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; }
+  .fx-muted { color: var(--t-muted2); font-size: .8125rem; }
+  @media (max-width: 640px) { .fx-paper { grid-template-columns: 1fr 1fr; } .fx-actions .al-btn { flex: 1 1 100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% trans "Full exams" as t_title %}
+{% trans "Put an Objective, an Essay / Theory and an Alternative to Practical paper together as one exam that students sit under one code." as t_desc %}
+
+<div x-data="fullExamAdmin()" class="al-page pt-2.5 sm:pt-3 pb-8" data-testid="full-exams">
+  {% include "partials/page_header.html" with title=t_title description=t_desc %}
+  <script id="fx-config" type="application/json">{"platform": {% if is_platform %}true{% else %}false{% endif %}}</script>
+
+  <p class="fx-note" x-show="loadErr" x-text="loadErr" role="alert" x-cloak></p>
+
+  <div class="fx-bar">
+    <span class="fx-muted" x-text="list.count + ' ' + T.exams"></span>
+    <button type="button" class="al-btn al-btn-primary al-btn-sm" @click="newExam($event.currentTarget)">{% trans "New full exam" %}</button>
+  </div>
+
+  <form class="fx-card" x-show="form" x-cloak @submit.prevent="save()" novalidate aria-labelledby="fx-form-h">
+    <h2 id="fx-form-h" class="font-bold mb-3" x-text="form && form.id ? T.edit : T.create"></h2>
+    <template x-if="form">
+      <div>
+        <div class="fx-grid">
+          <div class="al-field"><label class="al-field__label" for="fx-title">{% trans "Title" %}</label>
+            <input id="fx-title" class="al-field__control" x-model="form.d.title" required aria-required="true" maxlength="255"></div>
+          <div class="al-field"><label class="al-field__label" for="fx-exam">{% trans "Exam" %}</label>
+            <select id="fx-exam" class="al-field__control" x-model="form.d.exam_type" :disabled="form.sat"><option>WASSCE</option><option>BECE</option><option>NPSE</option><option>NECO</option><option>JAMB</option></select></div>
+          <div class="al-field"><label class="al-field__label" for="fx-subject">{% trans "Subject" %}</label>
+            <input id="fx-subject" class="al-field__control" x-model="form.d.subject" required aria-required="true" maxlength="100" @change="loadPapers()" :disabled="form.sat"></div>
+          <div class="al-field"><label class="al-field__label" for="fx-year">{% trans "Year" %}</label>
+            <input id="fx-year" class="al-field__control" type="number" min="1990" max="2100" x-model.number="form.d.year" :disabled="form.sat"></div>
+          <div class="al-field"><label class="al-field__label" for="fx-sitting">{% trans "Sitting" %}</label>
+            <select id="fx-sitting" class="al-field__control" x-model="form.d.sitting">
+              <option value="">{% trans "Not stated" %}</option><option value="may_june">{% trans "May/June" %}</option>
+              <option value="nov_dec">{% trans "Nov/Dec" %}</option><option value="private">{% trans "Private candidates" %}</option>
+              <option value="mock">{% trans "Mock" %}</option></select></div>
+          <div class="al-field"><label class="al-field__label" for="fx-window">{% trans "Days to start every paper" %}</label>
+            <input id="fx-window" class="al-field__control" type="number" min="1" max="120" x-model.number="form.d.attempt_window_days"></div>
+        </div>
+
+        <h3 class="font-bold mt-4 mb-2">{% trans "Papers, in sitting order" %}</h3>
+        <p class="fx-muted mb-2">{% trans "The first paper must be the Objective paper. Leave the weight empty to use the paper's total marks." %}</p>
+        <template x-for="(p, i) in form.d.papers" :key="i">
+          <div class="fx-paper">
+            <div class="al-field"><label class="al-field__label" :for="'fx-pos' + i">{% trans "Position" %}</label>
+              <input :id="'fx-pos' + i" class="al-field__control" type="number" min="1" max="6" x-model.number="p.position" :disabled="form.locked"></div>
+            <div class="al-field"><label class="al-field__label" :for="'fx-paper' + i">{% trans "Paper" %}</label>
+              <select :id="'fx-paper' + i" class="al-field__control" x-model="p.paper_id" :disabled="form.locked">
+                <option value="">{% trans "Choose…" %}</option>
+                <template x-for="o in papers" :key="o.id"><option :value="o.id" :selected="o.id === p.paper_id" x-text="paperName(o)"></option></template></select></div>
+            <div class="al-field"><label class="al-field__label" :for="'fx-w' + i">{% trans "Weight" %}</label>
+              <input :id="'fx-w' + i" class="al-field__control" type="number" min="0" step="0.01" x-model="p.weight" :placeholder="p.max_marks || ''" :disabled="form.locked"></div>
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="removePaper(i)" :aria-label="T.removePaper" :disabled="form.locked">{% trans "Remove" %}</button>
+          </div>
+        </template>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="addPaper()" :disabled="form.locked || form.d.papers.length >= 6">{% trans "Add a paper" %}</button>
+        <p class="fx-note mt-3" x-show="form.sat" x-cloak>{% trans "Candidates have already sat this exam. Its exam, subject, year and papers are fixed; create a new full exam to change them." %}</p>
+        <p class="fx-note mt-3" x-show="form.locked && !form.sat" x-cloak>{% trans "This exam is published. Unpublish it before changing its papers." %}</p>
+      </div>
+    </template>
+    <div class="fx-actions">
+      <button type="submit" class="al-btn al-btn-primary" :disabled="form && form.busy">{% trans "Save" %}</button>
+      <button type="button" class="al-btn al-btn-secondary" @click="closeForm()">{% trans "Cancel" %}</button>
+    </div>
+  </form>
+
+  <section class="fx-card" x-show="check" x-cloak aria-live="polite" aria-labelledby="fx-check-h">
+    <h2 id="fx-check-h" class="font-bold mb-2" x-text="check && check.title"></h2>
+    <p class="fx-muted" x-show="check && check.messages.length === 0">{% trans "Everything is in place. This exam can be published." %}</p>
+    <ul class="fx-problems" x-show="check && check.messages.length">
+      <template x-for="m in (check ? check.messages : [])" :key="m"><li x-text="m"></li></template>
+    </ul>
+  </section>
+
+  <div class="fx-card" style="overflow-x:auto">
+    <table class="fx-table">
+      <caption class="sr-only">{% trans "Full exams" %}</caption>
+      <thead><tr>
+        <th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "Papers" %}</th>
+        <th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
+      </tr></thead>
+      <tbody>
+        <template x-for="r in list.rows" :key="r.id">
+          <tr>
+            <td><b x-text="r.title"></b><div class="fx-muted" x-text="r.exam_type + ' ' + r.subject + (r.year ? ' ' + r.year : '')"></div></td>
+            <td><template x-for="p in r.papers" :key="p.id"><div class="fx-muted" x-text="p.position + '. ' + roleName(p.role) + ' (' + p.effective_weight + ')'"></div></template></td>
+            <td>
+              <span class="fx-badge" :class="r.is_published ? 'fx-badge--ok' : 'fx-badge--warn'" x-text="r.is_published ? T.published : T.draft"></span>
+              <div class="fx-muted" x-show="!r.is_published && r.problem_count" x-text="r.problem_count + ' ' + T.toFix"></div>
+            </td>
+            <td>
+              <div class="fx-actions" style="margin:0">
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="editExam(r, $event.currentTarget)">{% trans "Edit" %}</button>
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="showChecklist(r)">{% trans "Checklist" %}</button>
+                <button type="button" class="al-btn al-btn-primary al-btn-sm" x-show="!r.is_published" @click="publish(r)">{% trans "Publish" %}</button>
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="r.is_published" @click="unpublish(r)">{% trans "Unpublish" %}</button>
+                <button type="button" class="al-btn al-btn-danger al-btn-sm" @click="remove(r)">{% trans "Delete" %}</button>
+              </div>
+            </td>
+          </tr>
+        </template>
+        <tr x-show="!list.loading && list.rows.length === 0"><td colspan="4" class="fx-muted">{% trans "No full exams yet." %}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

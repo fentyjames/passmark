@@ -97,3 +97,28 @@ def send_study_reminders_task():
     """Evening streak / review nudges by web push (services/study.py)."""
     from .services.study import send_study_reminders
     return send_study_reminders()
+
+
+@shared_task(ignore_result=True)
+def mark_written_session_task(session_id):
+    """AI pass over a submitted written sitting (services/written_marking.py),
+    queued on commit by services/written.submit_written."""
+    from .services.written_marking import mark_session
+    mark_session(session_id)
+
+
+@shared_task(ignore_result=True)
+def sweep_full_exams_task():
+    """Beat (every 15 minutes): end full exam attempts whose window has
+    passed (services/full_exams.expire_windows; the attempt page and the
+    candidate's next start also do this lazily), and run the AI pass again
+    on written sittings still waiting for it 10 minutes after submit
+    (services/written_marking.sweep_stuck_ai)."""
+    from .services.full_exams import expire_windows
+    from .services.written_marking import sweep_stuck_ai
+    ended = expire_windows()
+    try:
+        sweep_stuck_ai()
+    except Exception:
+        logger.exception('Written AI marking sweep failed')
+    return ended

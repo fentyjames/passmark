@@ -214,3 +214,23 @@ def test_admin_exam_results_filtering_free_and_paid():
     data = r_det.json()
     assert data['candidate_name'] == 'Fatmata FreeVisitor'
     assert data['is_free'] is True
+
+
+@pytest.mark.django_db
+def test_admin_exam_results_hide_written_full_exam_sittings():
+    admin = User.objects.create_user(email='super2@passmark.test', password='pw-super-12345', role='superadmin',
+                                     is_superuser=True, is_staff=True)
+    u = User.objects.create_user(email='writer@test.org', password='pw-paid-12345', first_name='Wanda',
+                                 last_name='Writer', role='student')
+    common = dict(user=u, mode=ExamSession.MODE_EXAM, exam_type='WASSCE', subject='Biology',
+                  started_at=timezone.now(), status=ExamSession.STATUS_SUBMITTED, entitlement_source='grant')
+    ExamSession.objects.create(percentage=80.0, total=10, answered=10, correct=8, **common)
+    written = ExamSession.objects.create(kind=ExamSession.KIND_WRITTEN, percentage=0, total=25, answered=3,
+                                         correct=0, **common)
+    c = Client()
+    c.force_login(admin)
+    r = c.get('/admin-tools/exam-results/')
+    assert r.status_code == 200
+    assert r.context['total_count'] == 1 and r.context['filtered_total'] == 1
+    assert r.context['avg_score'] == 80.0 and r.context['pass_rate'] == 100.0
+    assert c.get(f'/admin-tools/exam-results/{written.id}/').status_code == 404

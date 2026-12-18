@@ -166,8 +166,9 @@ def period_start(policy, now=None):
 
 def institution_used(user, policy, now=None) -> int:
     from ..models import ExamSession
+    # Later papers of a full exam (position > 1) ride on paper 1's use.
     qs = ExamSession.objects.filter(user=user, mode=ExamSession.MODE_EXAM, entitlement_source=SOURCE_INSTITUTION,
-                                    organization_id=policy.organization_id)
+                                    organization_id=policy.organization_id).exclude(position__gt=1)
     start = period_start(policy, now)
     if start is not None:
         qs = qs.filter(started_at__gte=start)
@@ -358,6 +359,11 @@ def _unlock_user(member: bool, cfg) -> List[str]:
     if not member:
         opts.append('institution')
     return opts
+
+
+def unlock_options(user) -> List[str]:
+    """How a signed-in user could get exam access (code, purchase, school)."""
+    return _unlock_user(membership(user)[0] is not None, _cfg())
 
 
 def decide(actor_user, visitor=None, spec=None, mode='exam') -> Decision:

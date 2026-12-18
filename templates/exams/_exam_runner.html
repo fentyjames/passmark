@@ -10,6 +10,7 @@
             <span class="font-bold ms-2" x-text="[st.title || (st.exam_type + ' · ' + st.subject), st.year_label && !String(st.title || '').includes(String(st.year_label)) ? st.year_label : ''].filter(Boolean).join(' ')"></span>
             <span class="xh-badge ms-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
             <p class="xh-sub" x-show="st.mode === 'exam' && st.duration_label" x-text="st.duration_label"></p>
+            <p class="xh-sub" x-show="st.full_exam_attempt_id" x-cloak><a class="underline" :href="'/exams/full/' + st.full_exam_attempt_id + '/'">{% trans "Full exam overview" %}</a></p>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <span class="xh-muted text-xs" x-text="saveLabel" aria-hidden="true"></span>
@@ -146,6 +147,11 @@
               <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="busy" @click="retake($event.currentTarget)">{% trans "Retake exam" %}</button>
             </div>
           </template>
+          <!-- A paper of a full exam: back to the exam's page for the next paper (no retake here) -->
+          <div class="my-4 p-3.5 rounded-xl text-start flex flex-wrap items-center justify-between gap-3" x-show="st.full_exam_attempt_id" x-cloak style="background:var(--t-surf2);border:1px solid var(--t-border2)" data-full-exam-return>
+            <p class="text-sm font-bold" style="color:var(--t-text)">{% trans "This paper is part of a full exam. Go back to the exam to continue to the next paper or to stop." %}</p>
+            <a class="al-btn al-btn-primary al-btn-sm" :href="'/exams/full/' + st.full_exam_attempt_id + '/'">{% trans "Back to the full exam" %}</a>
+          </div>
           <div class="xh-stat" style="text-align:start">
             <div><span>{% trans "Correct" %}</span><b x-text="st.result.correct" style="color:var(--t-success)"></b></div>
             <div><span>{% trans "Incorrect" %}</span><b x-text="Math.max(0, st.result.answered - st.result.correct)" style="color:var(--t-error)"></b></div>
@@ -229,8 +235,8 @@
             </p>
           </template>
 
-          <!-- Shareable result certificate (services/certificates.py): timed exams, paid/enrolled -->
-          <template x-if="!cfg.visitor && st.mode === 'exam' && st.result && st.result.attempt_id && st.result.can_download_pdf && !st.result.is_free">
+          <!-- Shareable result certificate (services/certificates.py): timed exams, paid/enrolled; a full exam's paper gets the full exam's certificate instead -->
+          <template x-if="!cfg.visitor && !st.full_exam_attempt_id && st.mode === 'exam' && st.result && st.result.attempt_id && st.result.can_download_pdf && !st.result.is_free">
             <div class="my-3 flex flex-wrap items-center justify-center gap-2" data-cert-actions>
               <button type="button" x-show="!cert" class="al-btn al-btn-primary al-btn-sm" :disabled="certBusy" @click="getCertificate()">{% trans "Get a shareable certificate" %}</button>
               <template x-if="cert">

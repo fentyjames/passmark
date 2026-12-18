@@ -191,6 +191,36 @@
   </section>
   {% endif %}
 
+  {% if full_attempts %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="xr-full">
+    <h2 id="xr-full" class="font-semibold text-base text-text mb-3">{% trans "Full exams" %}</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Student" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Exam" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Status" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Score" %}</th>
+            <th scope="col" class="py-2 text-start font-semibold al-col-lo">{% trans "Finished" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fa in full_attempts %}
+          <tr class="border-b border-border last:border-0" data-full-exam-row>
+            <td class="py-2 pe-3" data-label="{% trans 'Student' %}"><a href="/exams/reports/?student={{ fa.student_id }}" class="font-semibold text-text underline">{{ fa.student.get_full_name|default:fa.student.email }}</a></td>
+            <td class="py-2 pe-3" data-label="{% trans 'Exam' %}">{{ fa.title }} <span class="text-xs text-muted">{% blocktrans count n=fa.papers_taken %}{{ n }} paper taken{% plural %}{{ n }} papers taken{% endblocktrans %}</span></td>
+            <td class="py-2 pe-3" data-label="{% trans 'Status' %}">{{ fa.status_label }}</td>
+            <td class="py-2 pe-3 font-bold {% if fa.percentage >= 50 %}text-green{% else %}text-error{% endif %}" data-label="{% trans 'Score' %}">{{ fa.percentage }}% · {{ fa.grade }}</td>
+            <td class="py-2 al-col-lo" data-label="{% trans 'Finished' %}">{{ fa.finished_at|date:"j M Y, H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="bg-surface border border-border rounded-2xl p-5" aria-labelledby="xr-papers">
     <h2 id="xr-papers" class="font-semibold text-base text-text mb-3">
       {% blocktrans count n=total %}{{ n }} paper{% plural %}{{ n }} papers{% endblocktrans %}

@@ -27,7 +27,7 @@ from django.utils.translation import gettext as _
 from apps.accounts import guardians
 from apps.accounts.permissions import is_platform_staff, organization_suspended
 
-from ..models import ExamAttemptItem, ExamPracticeAttempt
+from ..models import ExamAttemptItem, ExamPracticeAttempt, FullExamAttempt
 
 STAFF_ROLES = ('teacher', 'admin', 'superadmin')
 
@@ -328,6 +328,71 @@ def class_quiz_rows(viewer, *, q: str = '', exam_type: str = '', subject: str = 
     return qs.order_by('-submitted_at', '-started_at')
 
 
+# ── Full exams: one row per attempt (written sittings have no ExamPracticeAttempt) ──
+
+def full_status_label(status) -> str:
+    return str({FullExamAttempt.STATUS_IN_PROGRESS: _('In progress'),
+                FullExamAttempt.STATUS_AWAITING: _('Awaiting marking'),
+                FullExamAttempt.STATUS_PROVISIONAL: _('Provisional'),
+                FullExamAttempt.STATUS_FINAL: _('Final'),
+                FullExamAttempt.STATUS_ABANDONED: _('Abandoned')}.get(status, status))
+
+
+def _finished_full(qs):
+    return (qs.exclude(status=FullExamAttempt.STATUS_IN_PROGRESS)
+            .select_related('full_exam', 'user').order_by('-finished_at', '-started_at'))
+
+
+def student_full_attempts(student):
+    """A student's finished full exams (their own report, or an approved
+    guardian's -- the caller has already checked can_view_student)."""
+    return _finished_full(FullExamAttempt.objects.filter(user=student))
+
+
+def class_full_rows(viewer, *, q: str = '', exam_type: str = '', subject: str = '',
+                    student_id: Optional[str] = None):
+    """Finished full exams in a staff viewer's scope (same rules as class_rows)."""
+    if not can_view_class_reports(viewer):
+        return FullExamAttempt.objects.none()
+    qs = FullExamAttempt.objects.all()
+    if not is_platform_staff(viewer):
+        qs = qs.filter(user__organization_id=viewer.organization_id)
+    if q:
+        qs = qs.filter(Q(user__email__icontains=q) | Q(user__first_name__icontains=q)
+                       | Q(user__last_name__icontains=q))
+    if exam_type:
+        qs = qs.filter(full_exam__exam_type=exam_type)
+    if subject:
+        qs = qs.filter(full_exam__subject__iexact=subject)
+    if student_id:
+        qs = qs.filter(user_id=student_id)
+    return _finished_full(qs)
+
+
+def full_rows(attempt_qs, limit=200) -> List[Dict]:
+    """Display rows: title, status, percentage, grade (or '—')."""
+    out = []
+    for a in attempt_qs[:limit]:
+        out.append({'id': a.pk, 'student': a.user, 'student_id': a.user_id, 'title': a.full_exam.title,
+                    'exam_type': a.full_exam.exam_type, 'subject': a.full_exam.subject, 'status': a.status,
+                    'status_label': full_status_label(a.status), 'percentage': a.percentage,
+                    'grade': a.grade or '—', 'papers_taken': a.papers_taken,
+                    'finished_at': a.finished_at or a.started_at})
+    return out
+
+
+def full_header() -> List[str]:
+    return [_('Student'), _('Email'), _('Finished'), _('Exam'), _('Subject'), _('Full exam'), _('Papers taken'),
+            _('Status'), _('Score %'), _('Grade')]
+
+
+def full_cells(row) -> List:
+    """One full_rows() row as export cells (CSV, Excel, PDF)."""
+    return [student_name(row['student']), row['student'].email,
+            timezone.localtime(row['finished_at']).strftime('%Y-%m-%d %H:%M'), row['exam_type'], row['subject'],
+            row['title'], row['papers_taken'], row['status_label'], float(row['percentage']), row['grade']]
+
+
 def per_student(attempt_qs) -> List[Dict]:
     out = []
     for r in (attempt_qs.order_by().values('student_id', 'student__email', 'student__first_name',
@@ -353,7 +418,7 @@ def _cell(v):
     return "'" + s if s[:1] in ('=', '+', '-', '@', '\t', '\r') else s
 
 
-def class_csv(attempt_qs, limit=20000) -> str:
+def class_csv(attempt_qs, limit=20000, full_qs=None) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([_('Student'), _('Email'), _('National ID'), _('Class'), _('Exam'), _('Subject'), _('Mode'),
@@ -368,6 +433,14 @@ def class_csv(attempt_qs, limit=20000) -> str:
                     a.mode, a.total, a.answered, a.correct, float(a.percentage), a.grade,
                     round(a.time_used_seconds / 60, 1),
                     timezone.localtime(a.submitted_at).strftime('%Y-%m-%d %H:%M')])
+    if full_qs is not None:
+        fulls = full_rows(full_qs, limit=limit)
+        if fulls:
+            w.writerow([])
+            w.writerow([_('Full exams')])
+            w.writerow(full_header())
+            for r in fulls:
+                w.writerow([_cell(c) if isinstance(c, str) else c for c in full_cells(r)])
     return buf.getvalue()
 
 
@@ -421,6 +494,14 @@ def attempt_sheets(attempt):
     ]
 
 
+def _full_sheet(rows, with_student=True) -> list:
+    """A "Full exams" sheet, only when there are full exam rows."""
+    if not rows:
+        return []
+    cut = 0 if with_student else 2
+    return [(_('Full exams'), full_header()[cut:], [full_cells(r)[cut:] for r in rows])]
+
+
 def student_sheets(student, question_cap=5000):
     s = student_summary(student)
     papers = [_paper_row(a) for a in s['attempts']]
@@ -459,10 +540,10 @@ def student_sheets(student, question_cap=5000):
         (_('Quizzes'), [_('Submitted'), _('Exam'), _('Subject'), _('Quiz'), _('Score'), _('Max'), _('Score %'), _('Status')], quizzes_rows),
         (_('Subjects'), [_('Exam'), _('Subject'), _('Papers'), _('Average %'), _('Best %')], subjects),
         (_('Questions'), _question_header(), questions[:question_cap]),
-    ]
+    ] + _full_sheet(full_rows(student_full_attempts(student)), with_student=False)
 
 
-def class_sheets(attempt_qs, limit=20000, quiz_qs=None):
+def class_sheets(attempt_qs, limit=20000, quiz_qs=None, full_qs=None):
     students = [[x['name'], x['email']] + _ident_row(x) + [x['attempts'], x['average'], x['best']]
                 for x in per_student(attempt_qs)]
     papers = [[student_name(a.student), a.student.email] + _paper_row(a) for a in attempt_qs[:limit]]
@@ -493,6 +574,8 @@ def class_sheets(attempt_qs, limit=20000, quiz_qs=None):
              _('Score'), _('Max'), _('Score %'), _('Status')],
             quiz_rows,
         ))
+    if full_qs is not None:
+        sheets += _full_sheet(full_rows(full_qs, limit=limit))
     return sheets
 
 
@@ -563,6 +646,20 @@ def _header(st, title, student, generated_by):
         'when': timezone.localtime().strftime('%d %b %Y %H:%M'), 'who': student_name(generated_by)}, st['small']))
     out.append(Spacer(1, 4 * mm))
     return out
+
+
+def _full_pdf_table(st, rows, with_student=True):
+    """Full exams section for a PDF from full_rows() rows (same cells as the exports)."""
+    from reportlab.lib.units import mm
+    head = full_header()
+    keep = [0, 2, 5, 7, 8, 9] if with_student else [2, 5, 7, 8, 9]
+    widths = ([36, 28, 54, 24, 18, 20] if with_student else [30, 80, 30, 20, 20])
+    table = [[_p(head[i], st['bold']) for i in keep]]
+    for r in rows:
+        cells = full_cells(r)
+        cells[8] = f'{cells[8]}%'
+        table.append([_p(cells[i], st['base']) for i in keep])
+    return _table(table, [w * mm for w in widths])
 
 
 def _status_label(row):
@@ -659,11 +756,14 @@ def student_pdf(student, generated_by) -> bytes:
                 _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
             ])
         el.append(_table(qrows, [32 * mm, 22 * mm, 64 * mm, 22 * mm, 20 * mm, 20 * mm]))
+    fulls = full_rows(student_full_attempts(student))
+    if fulls:
+        el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls, with_student=False)]
     doc.build(el)
     return buf.getvalue()
 
 
-def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None) -> bytes:
+def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None, full_qs=None) -> bytes:
     from reportlab.lib.units import mm
     from reportlab.platypus import Spacer
     st = _styles()
@@ -706,5 +806,73 @@ def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None) -> bytes:
                     _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
                 ])
             el.append(_table(qrows, [42 * mm, 30 * mm, 18 * mm, 52 * mm, 20 * mm, 18 * mm]))
+    if full_qs is not None:
+        fulls = full_rows(full_qs, limit=limit)
+        if fulls:
+            el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls)]
+    doc.build(el)
+    return buf.getvalue()
+
+
+def _num(d) -> str:
+    """18.00 -> '18', 9.50 -> '9.5'."""
+    text = f'{d:.2f}'
+    return text.rstrip('0').rstrip('.') if '.' in text else text
+
+
+def full_exam_pdf(attempt, papers, generated_by) -> bytes:
+    """A full exam result (spec §9): the combined score and each paper's
+    marks, with the written parts. `papers` is full_exam_views.result_papers
+    (services/full_exams.result_detail with labels)."""
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Spacer
+    st = _styles()
+    fe = attempt.full_exam
+    title = _('PassMark Online — Full Exam Result: %(title)s') % {'title': fe.title}
+    buf, doc = _doc(title)
+    el = _header(st, title, attempt.user, generated_by)
+    when = timezone.localtime(attempt.finished_at or attempt.started_at).strftime('%d %b %Y %H:%M')
+    complete = all(p['taken'] for p in papers) and not attempt.skipped_positions
+    if attempt.grade:
+        grade = attempt.grade
+    elif not complete:
+        grade = _('No overall grade — not all papers taken')
+    else:
+        grade = _('Provisional — awaiting marker confirmation')
+    summary = [
+        [_p(_('Finished'), st['bold']), _p(when, st['base']), _p(_('Status'), st['bold']),
+         _p(full_status_label(attempt.status), st['base'])],
+        [_p(_('Score'), st['bold']), _p(f'{attempt.percentage}%', st['bold']), _p(_('Marks'), st['bold']),
+         _p(f'{attempt.total_marks} / {attempt.max_marks}', st['base'])],
+        [_p(_('Grade'), st['bold']), _p(grade, st['base']), _p(_('Papers taken'), st['bold']),
+         _p(f'{attempt.papers_taken} / {len(papers)}', st['base'])],
+    ]
+    el.append(_table(summary, [28 * mm, 62 * mm, 28 * mm, 62 * mm], header=False))
+    el += [Spacer(1, 4 * mm), _p(_('Papers'), st['h2'])]
+    rows = [[_p(_('Paper'), st['bold']), _p(_('Marks'), st['bold']), _p(_('Weight'), st['bold']),
+             _p(_('Status'), st['bold'])]]
+    for p in papers:
+        label = _('Paper %(n)s: %(role)s') % {'n': p['position'], 'role': p['role_label']}
+        marks = f"{_num(p['marks'])} / {_num(p['max'])}" if p['taken'] else '—'
+        rows.append([_p(label, st['base']), _p(marks, st['base']), _p(_num(p['weight']), st['base']),
+                     _p(p['status_label'], st['base'])])
+    el.append(_table(rows, [80 * mm, 35 * mm, 25 * mm, 40 * mm]))
+    for p in papers:
+        if not p['parts']:
+            continue
+        el += [Spacer(1, 4 * mm), _p(_('Paper %(n)s: %(role)s') % {'n': p['position'], 'role': p['role_label']},
+                                     st['h2'])]
+        rows = [[_p(_('Question'), st['bold']), _p(_('Marks'), st['bold']), _p(_('Feedback'), st['bold'])]]
+        for part in p['parts']:
+            if part['state'] == 'awaiting':
+                marks = _('Awaiting marker')
+            else:
+                marks = f"{_num(part['marks'])} / {part['max']}"
+                if part['state'] == 'ai':
+                    marks = f"{marks} ({_('AI mark, awaiting marker')})"
+            notes = '\n'.join(x for x in (part['marker_comment'], part['ai_feedback']) if x)
+            rows.append([_p(f"{part['number'] or ''}{part['part_label']}", st['base']), _p(marks, st['base']),
+                         _p(notes, st['small'])])
+        el.append(_table(rows, [25 * mm, 45 * mm, 110 * mm]))
     doc.build(el)
     return buf.getvalue()

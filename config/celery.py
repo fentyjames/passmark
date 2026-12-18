@@ -19,6 +19,8 @@ PLATFORM_PERIODIC_TASKS = {
     'rollup-daily-analytics': ('apps.analytics.tasks.rollup_daily_analytics_task', {'hour': 0, 'minute': 20}),
     # 18:30 local: streak / review nudges by web push to students who haven't practised today.
     'study-reminders': ('apps.exambank.tasks.send_study_reminders_task', {'hour': 18, 'minute': 30}),
+    # Every 15 minutes: end full exam attempts whose window has passed.
+    'sweep-full-exams': ('apps.exambank.tasks.sweep_full_exams_task', {'minute': '*/15'}),
 }
 
 

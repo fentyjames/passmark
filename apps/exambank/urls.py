@@ -2,7 +2,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import access_views, certificate_views, report_views, review_views, views
+from . import access_views, certificate_views, full_exam_views, report_views, review_views, views
 
 router = DefaultRouter()
 router.register(r'papers', views.ExamPaperViewSet, basename='exambank-paper')
@@ -13,6 +13,7 @@ router.register(r'durations', access_views.DurationViewSet, basename='exambank-d
 router.register(r'policies', access_views.PolicyViewSet, basename='exambank-policy')
 router.register(r'codes', access_views.CodeViewSet, basename='exambank-code')
 router.register(r'mocks', access_views.MockViewSet, basename='exambank-mock')
+router.register(r'full-exams', full_exam_views.FullExamViewSet, basename='exambank-full-exam')
 
 urlpatterns = [
     path('overview/', views.overview, name='exambank-overview'),
@@ -33,6 +34,17 @@ urlpatterns = [
     path('sessions/<uuid:session_id>/answers/', views.session_answers, name='exambank-session-answers'),
     path('sessions/<uuid:session_id>/submit/', views.session_submit, name='exambank-session-submit'),
     path('sessions/<uuid:session_id>/retake/', views.session_retake, name='exambank-session-retake'),
+    path('sessions/<uuid:session_id>/written/', full_exam_views.written_autosave, name='exambank-session-written'),
+    path('sessions/<uuid:session_id>/written/photo/', full_exam_views.written_photo,
+         name='exambank-session-written-photo'),
+    path('marking/', full_exam_views.marking_queue, name='exambank-marking'),
+    path('marking/answers/<uuid:answer_id>/confirm/', full_exam_views.marking_confirm,
+         name='exambank-marking-confirm'),
+    path('marking/<uuid:session_id>/', full_exam_views.marking_script, name='exambank-marking-script'),
+    path('marking/<uuid:session_id>/confirm-all/', full_exam_views.marking_confirm_all,
+         name='exambank-marking-confirm-all'),
+    path('written-answers/<uuid:answer_id>/photo/', full_exam_views.written_answer_photo,
+         name='exambank-written-answer-photo'),
     # Exam access: visitors, entitlement status, codes, purchases, reports
     path('durations/preview/', access_views.duration_preview, name='exambank-duration-preview'),
     path('visitors/start/', access_views.visitor_start, name='exambank-visitor-start'),
@@ -55,5 +67,15 @@ urlpatterns = [
     path('paper-view/<uuid:paper_id>/', views.paper_view_meta, name='exambank-paper-view'),
     path('paper-view/<uuid:paper_id>/page/<int:number>/', views.paper_view_page,
          name='exambank-paper-view-page'),
+    # before the router, so 'catalog' is never read as a full exam id
+    path('full-exams/catalog/', full_exam_views.full_exam_catalog, name='exambank-full-exam-catalog'),
+    path('full-exams/<uuid:full_exam_id>/start/', full_exam_views.full_exam_start,
+         name='exambank-full-exam-start'),
+    path('full-exam-attempts/<uuid:attempt_id>/', full_exam_views.full_exam_attempt_detail,
+         name='exambank-full-exam-attempt'),
+    path('full-exam-attempts/<uuid:attempt_id>/next/', full_exam_views.full_exam_attempt_next,
+         name='exambank-full-exam-attempt-next'),
+    path('full-exam-attempts/<uuid:attempt_id>/stop/', full_exam_views.full_exam_attempt_stop,
+         name='exambank-full-exam-attempt-stop'),
     path('', include(router.urls)),
 ]

@@ -54,6 +54,23 @@
   </section>
   {% endif %}
 
+  {% if full_attempts %}
+  <section class="bg-surface border border-border rounded-2xl p-5 mb-6" aria-labelledby="xp-full">
+    <h2 id="xp-full" class="font-semibold text-base text-text mb-3">{% trans "Full exams" %}</h2>
+    <ul class="divide-y divide-border">
+      {% for fa in full_attempts %}
+      <li class="py-2 flex flex-wrap items-center justify-between gap-3 text-sm" data-full-exam-row>
+        <span class="text-muted2">{{ fa.finished_at|date:"j M Y, H:i" }} · <b class="text-text">{{ fa.title }}</b> · {{ fa.status_label }}</span>
+        <span class="shrink-0 flex items-center gap-3">
+          <span class="font-bold {% if fa.percentage >= 50 %}text-green{% else %}text-error{% endif %}">{{ fa.percentage }}% · {{ fa.grade }}</span>
+          {% if not viewing_child %}<a href="/exams/full/{{ fa.id }}/" class="text-sm font-semibold text-primary underline">{% trans "Details" %}</a>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if not p.total_attempts and not p.total_quiz_attempts %}
   <section class="bg-surface border border-border rounded-2xl p-8 text-center">
     {% if viewing_child %}
