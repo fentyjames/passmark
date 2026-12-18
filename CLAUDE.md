@@ -123,6 +123,8 @@ Key environment variables (see `.env.example`):
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
 - `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
 - `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
+- `/exams/full/<attempt_id>/` — Full exam (multi-paper) attempt runner, written runner & combined result PDF (`docs/full_exams.md`)
+- `/exams/marking/` — Teacher / reviewer marking queue for written papers (AI marks first, a person confirms)
 - `/exams/review/` — Missed & bookmarked question review list (Leitner spaced review, `apps/exambank/services/review.py`); review sittings are practice-only
 - `/exams/plan/`, `/exams/leaderboard/` — Exam countdown, daily goal & streak (`services/study.py`); opt-in weekly leaderboard (points = distinct questions answered correctly this week)
 - `/billing/refer/` — Referral code & share link (`apps/billing/promos.py`); promo codes are entered on `/pricing/` (`?promo=CODE`)
@@ -133,6 +135,7 @@ Key environment variables (see `.env.example`):
 - `/exams/reports/` — Class & institution cohort exam/quiz reports with in-page `AlPdf` PDF preview (`?inline=1`, `[data-pdf-preview]`) and CSV/XLSX/PDF exports
 - `/admin-tools/exam-bank/` — Past-paper upload workstation, staging preview, OCR/extraction jobs, AI review & publishing
 - `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
+- `/admin-tools/full-exams/` — Full exam assembly, publish checklist & unpublish
 - `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
 - `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, promo codes, encrypted gateway configuration & live connection tester
 - `/admin-tools/seats/` — School seat licences (`apps/billing/seats.py`): school admins request N seats → pro-forma invoice PDF → platform finance marks paid → school assigns seats (each mints a `source='seat'` grant; unassign/cancel revokes)
@@ -212,6 +215,6 @@ python manage.py collectstatic --noinput
 .\deploy\install-autostart.ps1 -Hardened
 .\deploy\install-autostart.ps1 -Uninstall
 
-# Run test suite (1,621 tests)
+# Run test suite (1,836 tests)
 pytest -q
 ```
