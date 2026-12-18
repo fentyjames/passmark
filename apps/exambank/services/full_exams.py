@@ -412,31 +412,50 @@ def _counted_rows(sitting):
     return WrittenAnswer.objects.filter(session=sitting, selected=True)
 
 
+def snapshot_papers(attempt) -> list:
+    """The exam's papers as they stand now, for FullExamAttempt.paper_snapshot."""
+    return [{'position': fp.position, 'paper_id': str(fp.paper_id), 'paper_label': fp.paper.paper_label,
+             'title': fp.paper.title, 'role': fp.role, 'max': str(paper_max_marks(fp)),
+             'weight': str(effective_weight(fp))}
+            for fp in attempt.full_exam.papers.select_related('paper').order_by('position')]
+
+
+def _paper_rows(attempt) -> list:
+    """Per paper {position, paper_label, title, role, max, weight}: from the
+    snapshot taken when the attempt ended, else (still running) the live
+    papers."""
+    snap = attempt.paper_snapshot or []
+    if not snap:
+        snap = snapshot_papers(attempt)
+    return [dict(row, max=Decimal(row['max']), weight=Decimal(row['weight'])) for row in snap]
+
+
 def paper_scores(attempt) -> list:
     """Per paper of the attempt: {position, role, taken, marks, max, weight,
     status} with status 'final', 'provisional' (some written mark not yet
     confirmed by a person) or 'not_taken'. Objective marks are the sitting's
-    correct answers out of its total."""
+    correct answers out of its total. Max and weight come from the attempt's
+    paper snapshot once it has ended."""
     sittings = _latest_sittings(attempt)
     out = []
-    for fp in attempt.full_exam.papers.select_related('paper').order_by('position'):
-        s = sittings.get(fp.position)
-        taken = _taken(s) and fp.position not in (attempt.skipped_positions or [])
-        weight = effective_weight(fp)
+    for fp in _paper_rows(attempt):
+        s = sittings.get(fp['position'])
+        taken = _taken(s) and fp['position'] not in (attempt.skipped_positions or [])
+        weight = fp['weight']
         if not taken:
-            marks, top, state = ZERO, paper_max_marks(fp), 'not_taken'
-        elif fp.role == ExamPaper.ROLE_OBJECTIVE:
+            marks, top, state = ZERO, fp['max'], 'not_taken'
+        elif fp['role'] == ExamPaper.ROLE_OBJECTIVE:
             marks = Decimal(s.correct)
-            top = Decimal(s.total) if s.total else paper_max_marks(fp)
+            top = Decimal(s.total) if s.total else fp['max']
             state = 'final'
         else:
             rows = list(_counted_rows(s))
-            top = paper_max_marks(fp)
+            top = fp['max']
             marks = min(sum((row_marks(r) for r in rows), ZERO), top)
             pending = any(r.status != WrittenAnswer.STATUS_CONFIRMED for r in rows)
             state = 'provisional' if pending else 'final'
-        out.append({'position': fp.position, 'role': fp.role, 'taken': taken, 'marks': marks, 'max': top,
-                    'weight': weight, 'status': state})
+        out.append({'position': fp['position'], 'role': fp['role'], 'taken': taken, 'marks': marks, 'max': top,
+                    'weight': weight, 'status': state, 'paper_label': fp['paper_label'], 'title': fp['title']})
     return out
 
 
@@ -447,6 +466,10 @@ def compute_result(attempt) -> FullExamAttempt:
     weights of all papers (a "Not taken" paper scores 0 of its weight). A
     letter grade only when every paper was taken and the attempt is final."""
     from .simulator import calculate_waec_grade
+    fields = ['total_marks', 'max_marks', 'percentage', 'grade']
+    if attempt.status != FullExamAttempt.STATUS_IN_PROGRESS and not attempt.paper_snapshot:
+        attempt.paper_snapshot = snapshot_papers(attempt)   # ended before snapshots existed
+        fields.append('paper_snapshot')
     scores = paper_scores(attempt)
     combined = sum(((sc['marks'] / sc['max']) * sc['weight'] for sc in scores if sc['taken'] and sc['max'] > 0),
                    ZERO)
@@ -458,7 +481,7 @@ def compute_result(attempt) -> FullExamAttempt:
     attempt.percentage = pct
     attempt.grade = (calculate_waec_grade(float(pct))['grade']
                      if complete and attempt.status == FullExamAttempt.STATUS_FINAL else '')
-    attempt.save(update_fields=['total_marks', 'max_marks', 'percentage', 'grade'])
+    attempt.save(update_fields=fields)
     return attempt
 
 
@@ -473,13 +496,11 @@ def result_detail(attempt) -> list:
     comment, model answer and marking scheme. Schemes and model answers
     only for a submitted sitting (never while a paper is running)."""
     sittings = _latest_sittings(attempt)
-    papers = {fp.position: fp for fp in attempt.full_exam.papers.select_related('paper')}
     out = []
     for sc in paper_scores(attempt):
-        fp, s = papers[sc['position']], sittings.get(sc['position'])
-        row = dict(sc, paper_label=fp.paper.paper_label, title=fp.paper.title, correct=None, total=None,
-                   parts=[])
-        if sc['taken'] and fp.role == ExamPaper.ROLE_OBJECTIVE:
+        s = sittings.get(sc['position'])
+        row = dict(sc, correct=None, total=None, parts=[])
+        if sc['taken'] and sc['role'] == ExamPaper.ROLE_OBJECTIVE:
             row['correct'], row['total'] = s.correct, s.total
         elif sc['taken']:
             show = s.status == ExamSession.STATUS_SUBMITTED
@@ -526,7 +547,8 @@ def _finish(attempt, reason) -> tuple:
         a.papers_taken = a.sittings.filter(status=ExamSession.STATUS_SUBMITTED).values('position').distinct().count()
         a.finished_at = sessions._now()
         a.status = written_marking.marking_status(a)   # final when nothing written is left to mark
-        a.save(update_fields=['skipped_positions', 'papers_taken', 'finished_at', 'status'])
+        a.paper_snapshot = snapshot_papers(a)   # later bank edits leave this result alone
+        a.save(update_fields=['skipped_positions', 'papers_taken', 'finished_at', 'status', 'paper_snapshot'])
         a = compute_result(a)
         if a.status == FullExamAttempt.STATUS_FINAL:   # nothing written left to mark
             pk = a.pk
@@ -545,7 +567,7 @@ def _settle(attempt) -> dict:
 
 
 def _settle_from(attempt, done):
-    for f in ('status', 'skipped_positions', 'papers_taken', 'finished_at',
+    for f in ('status', 'skipped_positions', 'papers_taken', 'finished_at', 'paper_snapshot',
               'total_marks', 'max_marks', 'percentage', 'grade'):
         setattr(attempt, f, getattr(done, f))
 

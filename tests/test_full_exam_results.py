@@ -106,6 +106,8 @@ def test_weighting_default_and_override(biology_full_exam, solo_student, maxes):
         (3, True, Decimal('5'), Decimal('10'), 'final')]
 
     _set_weights(biology_full_exam, Decimal('1'), Decimal('1'), Decimal('1'))
+    # As if the weights had been set before the attempt ended (its snapshot).
+    FullExamAttempt.objects.filter(pk=a.pk).update(paper_snapshot=[])
     a = full_exams.compute_result(FullExamAttempt.objects.get(pk=a.pk))
     a.refresh_from_db()
     assert a.percentage == Decimal('58.3')          # (0.75 + 0.5 + 0.5) / 3
@@ -320,3 +322,41 @@ def test_publish_flags_paper_from_another_exam(biology_full_exam):
     assert 'paper_mismatch:1' not in problems
     assert full_exams.problem_message('paper_mismatch:2') == (
         'Paper 2 is not from this exam: its exam, subject or year is different.')
+
+
+def test_result_keeps_paper_snapshot_after_bank_edits(biology_full_exam, solo_student, monkeypatch):
+    """Max marks and weights are frozen when the attempt ends: editing a
+    part's marks (or a weight) afterwards changes neither the stored result
+    nor the result page."""
+    from .full_exam_helpers import code_grant
+    code_grant(solo_student)
+    a, s1, _ = full_exams.start(solo_student, biology_full_exam)
+    s1.correct, s1.total = 3, 4
+    s1.status, s1.submitted_at = ExamSession.STATUS_SUBMITTED, timezone.now()
+    s1.save(update_fields=['correct', 'total', 'status', 'submitted_at'])
+    a = full_exams.stop(solo_student, a)
+    a.refresh_from_db()
+    assert [p['position'] for p in a.paper_snapshot] == [1, 2, 3]
+    theory_max = Decimal(a.paper_snapshot[1]['max'])
+    assert theory_max == Decimal('15') and a.paper_snapshot[1]['paper_label'] == 'Paper 2 (Essay)'
+    before = (a.percentage, a.max_marks, a.total_marks)
+    page_before = _result_html(solo_student, a)
+
+    theory = biology_full_exam.papers.get(position=2).paper
+    from apps.exambank.models import ExamQuestion
+    ExamQuestion.objects.filter(paper=theory).update(marks=50)
+    _set_weights(biology_full_exam, Decimal('1'), Decimal('7'), Decimal('1'))
+    a = full_exams.compute_result(FullExamAttempt.objects.get(pk=a.pk))
+    a.refresh_from_db()
+    assert (a.percentage, a.max_marks, a.total_marks) == before
+    assert [sc['max'] for sc in full_exams.paper_scores(a)][1] == theory_max
+    assert _result_html(solo_student, a) == page_before
+
+
+def _result_html(u, a):
+    c = Client()
+    c.force_login(u)
+    r = c.get(f'/exams/full/{a.pk}/')
+    assert r.status_code == 200
+    import re
+    return re.sub(r'csrfmiddlewaretoken" value="[^"]+"|nonce="[^"]+"', '', r.content.decode())

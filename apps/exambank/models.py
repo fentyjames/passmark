@@ -1211,6 +1211,10 @@ class FullExamAttempt(models.Model):
     grade = models.CharField(max_length=4, blank=True)
     papers_taken = models.PositiveSmallIntegerField(default=0)
     skipped_positions = models.JSONField(default=list, blank=True)
+    # Per paper as it stood when the attempt ended: [{position, paper_id,
+    # paper_label, title, role, max, weight}] (max/weight as decimal strings),
+    # so later bank edits never change an old result (services/full_exams.py).
+    paper_snapshot = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = 'exam_full_exam_attempts'
