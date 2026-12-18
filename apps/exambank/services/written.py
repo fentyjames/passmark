@@ -438,10 +438,12 @@ def _submit(s: ExamSession, reason: str, request=None):
 
 def _queue_marking(session_id: str) -> None:
     try:
+        from utils.task_queue import enqueue
+
         from ..tasks import mark_written_session_task
-        mark_written_session_task.delay(session_id)
+        enqueue(mark_written_session_task, session_id)
     except Exception:   # sweep_full_exams_task (written_marking.sweep_stuck_ai) retries it after 10 minutes
-        logger.warning('Could not queue AI marking for written session %s', session_id, exc_info=True)
+        logger.warning('Could not queue AI marking for written session %s', session_id)
 
 
 def submit_written(s: ExamSession, reason: str, request=None) -> ExamSession:

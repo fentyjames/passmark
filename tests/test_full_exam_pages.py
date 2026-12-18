@@ -224,3 +224,13 @@ def test_dashboard_resume_links_to_full_exam_attempt(biology_full_exam, solo_stu
     html = _html(_web(solo_student).get('/dashboard/'))
     assert f'href="/exams/full/{attempt.pk}/"' in html
     assert '/exams/practice/?tier=' not in html
+
+
+def test_runner_does_not_call_a_full_exam_paper_a_practice_set():
+    """A full exam paper is sat whole; the 'Not the complete paper — practice set'
+    warning is for practice sets only, in the header and on the result card."""
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / 'templates/exams/_exam_runner.html').read_text(encoding='utf-8')
+    shows = [line for line in html.splitlines() if 'Not the complete paper' in line]
+    assert len(shows) == 2
+    assert all('!st.full_exam_attempt_id' in line for line in shows)

@@ -548,6 +548,8 @@ def sweep_stuck_ai(now=None) -> int:
     """Queue the AI pass again for submitted sittings whose rows still wait
     for it STUCK_AI_MINUTES after submit (a lost queue message or a dead
     worker); run it here only when nothing can be queued. -> sittings handled."""
+    from utils.task_queue import enqueue
+
     from ..tasks import mark_written_session_task
     cutoff = (now or timezone.now()) - timedelta(minutes=STUCK_AI_MINUTES)
     ids = list(ExamSession.objects.filter(
@@ -557,7 +559,7 @@ def sweep_stuck_ai(now=None) -> int:
     for sid in ids:
         try:
             try:
-                mark_written_session_task.delay(str(sid))
+                enqueue(mark_written_session_task, str(sid))
             except Exception:   # no broker: do it now
                 logger.warning('Could not queue AI marking for written session %s; running it now', sid)
                 mark_session(str(sid))

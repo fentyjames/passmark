@@ -8,7 +8,7 @@
           <div style="min-width:0">
             <span class="xh-mode" :class="st.mode === 'exam' ? 'xh-mode--exam' : ''" x-text="st.mode === 'exam' ? T.modeExam : T.modePractice"></span>
             <span class="font-bold ms-2" x-text="[st.title || (st.exam_type + ' · ' + st.subject), st.year_label && !String(st.title || '').includes(String(st.year_label)) ? st.year_label : ''].filter(Boolean).join(' ')"></span>
-            <span class="xh-badge ms-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
+            <span class="xh-badge ms-2" x-show="st.is_complete_paper === false && !st.full_exam_attempt_id"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</span>
             <p class="xh-sub" x-show="st.mode === 'exam' && st.duration_label" x-text="st.duration_label"></p>
             <p class="xh-sub" x-show="st.full_exam_attempt_id" x-cloak><a class="underline" :href="'/exams/full/' + st.full_exam_attempt_id + '/'">{% trans "Full exam overview" %}</a></p>
           </div>
@@ -136,7 +136,7 @@
           <h2 id="xh-result-h" tabindex="-1" class="text-4xl font-black mt-3" x-text="Math.round(st.result.percentage) + '%'"></h2>
           <p class="text-sm xh-muted mt-1" x-text="T.scoreLine(st.result.correct, st.result.total)"></p>
           <p class="text-sm mt-2" style="color:var(--t-error);font-weight:600" x-show="st.result.submit_reason === 'time_up'" x-cloak>{% trans "Time ran out — the paper was submitted automatically." %}</p>
-          <p class="xh-badge mt-2" x-show="st.is_complete_paper === false"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</p>
+          <p class="xh-badge mt-2" x-show="st.is_complete_paper === false && !st.full_exam_attempt_id"><span aria-hidden="true">&#9888;</span> {% trans "Not the complete paper — practice set" %}</p>
           <!-- Retake after a fail (F9) when a subscription / code still covers it (services/retake.py) -->
           <template x-if="st.result.retake">
             <div class="my-4 p-3.5 rounded-xl text-start flex flex-wrap items-center justify-between gap-3" style="background:var(--t-warning-bg);border:1px solid var(--t-border2)" data-retake>

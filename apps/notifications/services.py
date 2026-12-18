@@ -86,11 +86,14 @@ def _queue_or_send_email(note: Optional[Notification], recipient_email: str, sub
         _deliver_email_now(nid, recipient_email, subject, body)
         return
     try:
+        from utils.task_queue import enqueue
+
         from .tasks import send_notification_email_task
 
-        send_notification_email_task.delay(nid, recipient_email, subject, body)
-    except Exception:
-        _deliver_email_now(nid, recipient_email, subject, body)
+        enqueue(send_notification_email_task, nid, recipient_email, subject, body)
+    except Exception:   # no broker: send it off the request thread
+        from utils.task_queue import run_soon
+        run_soon(_deliver_email_now, nid, recipient_email, subject, body)
 
 
 def dispatch_alert(

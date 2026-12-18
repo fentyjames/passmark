@@ -41,6 +41,15 @@ def _default_language():
     translation.activate(settings.LANGUAGE_CODE)
 
 
+@pytest.fixture(autouse=True)
+def _task_queue_up():
+    """A test that fakes a down broker must not leave later tests skipping the queue."""
+    from utils import task_queue
+    task_queue.reset()
+    yield
+    task_queue.reset()
+
+
 @pytest.fixture
 def superadmin_client(db):
     """A Django test Client signed in (session) as a superadmin.

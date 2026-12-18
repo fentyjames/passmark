@@ -101,8 +101,10 @@ def dispatch(job: ExamBankJob) -> str:
     how = _runner_choice()
     if how == 'celery':
         try:
+            from utils.task_queue import enqueue
+
             from ..tasks import run_exambank_job
-            run_exambank_job.delay(str(job.pk))
+            enqueue(run_exambank_job, str(job.pk))
         except Exception:
             logger.warning('Celery unavailable; exam bank job %s runs in a thread', job.pk)
             how = 'thread'
