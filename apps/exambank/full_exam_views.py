@@ -577,7 +577,7 @@ def marking_confirm(request, answer_id):
     except written_marking.MarkingError as exc:
         return _marking_error(exc.code, exc.status)
     row = WrittenAnswer.objects.select_related('session__full_exam_attempt').get(pk=row.pk)
-    return Response(_answer_body(row))
+    return _no_store(Response(_answer_body(row)))
 
 
 @api_view(['POST'])
@@ -596,7 +596,7 @@ def marking_confirm_all(request, session_id):
     status_now = None
     if s.full_exam_attempt_id:
         status_now = FullExamAttempt.objects.filter(pk=s.full_exam_attempt_id).values_list('status', flat=True).first()
-    return Response({'confirmed': n, 'attempt_status': status_now})
+    return _no_store(Response({'confirmed': n, 'attempt_status': status_now}))
 
 
 @login_required

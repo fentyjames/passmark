@@ -311,9 +311,9 @@ def photo_content_type(answer: WrittenAnswer) -> str:
 
 
 def can_view_photo(user, answer: WrittenAnswer) -> bool:
-    """Who may see a candidate's photo: the candidate, platform staff, the
-    markers whose queue holds the script (written_marking.markable_sessions)
-    and anyone who already marked a part of it."""
+    """Who may see a candidate's photo: the candidate, platform staff, and
+    markers who may open the script (written_marking.can_mark: in their
+    scope, with marking left or marked by them)."""
     from apps.accounts.permissions import is_platform_staff
 
     from . import written_marking
@@ -324,9 +324,7 @@ def can_view_photo(user, answer: WrittenAnswer) -> bool:
         return True
     if is_platform_staff(user):
         return True
-    if written_marking.markable_sessions(user).filter(pk=s.pk).exists():
-        return True
-    return written_marking.has_marked(user, s)
+    return written_marking.can_mark(user, s)
 
 
 # ── Submitting ─────────────────────────────────────────────────────────

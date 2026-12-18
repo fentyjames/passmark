@@ -316,12 +316,17 @@ def test_photo_visible_only_to_owner_markers_and_staff(biology_full_exam, school
     assert written.can_view_photo(user('admin@a.test', 'admin', school_student.organization), row)
     assert not written.can_view_photo(user('teacher@b.test', 'teacher', org('School B')), row)
     assert not written.can_view_photo(user('peer@a.test', 'student', school_student.organization), row)
-    # Once marked, the marker keeps access even after the script leaves their queue.
+    # Fully marked: still visible to the teacher who marked it, not to another one.
     written_marking.confirm_all_ai(teacher_same_school, s)
     written_marking.confirm(teacher_same_school, row, marks=1)
+    row = WrittenAnswer.objects.get(pk=row.pk)
+    assert written.can_view_photo(teacher_same_school, row)
+    assert not written.can_view_photo(user('teacher2@a.test', 'teacher', school_student.organization), row)
+    # Photo access follows script access: once out of the marker's scope, both go.
     User.objects.filter(pk=school_student.pk).update(organization=None)
     teacher = User.objects.get(pk=teacher_same_school.pk)
-    assert written.can_view_photo(teacher, WrittenAnswer.objects.get(pk=row.pk))
+    assert not written.can_view_photo(teacher, row)
+    assert not written_marking.can_mark(teacher, s)
 
 
 # ── Stuck AI sweep ─────────────────────────────────────────────────────
@@ -331,13 +336,27 @@ def test_sweep_marks_sessions_left_pending(biology_full_exam, solo_student, monk
     WrittenAnswer.objects.filter(session=s, selected=True, status=WrittenAnswer.STATUS_AWAITING_HUMAN).update(
         status=WrittenAnswer.STATUS_AWAITING_AI, ai_status=WrittenAnswer.AI_PENDING)
     seen = []
-    real = written_marking.mark_session
-    monkeypatch.setattr(written_marking, 'mark_session', lambda sid, client=None: seen.append(str(sid)) or real(sid))
+    # Eager queue: the task runs at once (as CELERY_TASK_ALWAYS_EAGER would).
+    monkeypatch.setattr(tasks.mark_written_session_task, 'delay',
+                        lambda sid: seen.append(str(sid)) or tasks.mark_written_session_task(sid))
     tasks.sweep_full_exams_task()
     assert seen == []   # submitted just now: the queued task may still be running
     ExamSession.objects.filter(pk=s.pk).update(submitted_at=timezone.now() - timedelta(minutes=11))
     tasks.sweep_full_exams_task()
     assert seen == [str(s.pk)]
+    assert not WrittenAnswer.objects.filter(session=s, ai_status=WrittenAnswer.AI_PENDING).exists()
+
+
+def test_sweep_runs_inline_when_queue_is_down(biology_full_exam, solo_student, monkeypatch):
+    _a, s = _script(solo_student, biology_full_exam, ai=None, stop=False)
+    WrittenAnswer.objects.filter(session=s, selected=True, status=WrittenAnswer.STATUS_AWAITING_HUMAN).update(
+        status=WrittenAnswer.STATUS_AWAITING_AI, ai_status=WrittenAnswer.AI_PENDING)
+    ExamSession.objects.filter(pk=s.pk).update(submitted_at=timezone.now() - timedelta(minutes=11))
+
+    def down(sid):
+        raise ConnectionError('no broker')
+    monkeypatch.setattr(tasks.mark_written_session_task, 'delay', down)
+    assert written_marking.sweep_stuck_ai() == 1
     assert not WrittenAnswer.objects.filter(session=s, ai_status=WrittenAnswer.AI_PENDING).exists()
 
 
@@ -372,3 +391,84 @@ def test_independent_workspace_without_policy_is_not_a_school(biology_full_exam,
     _a, s = _script(cand, biology_full_exam)
     assert _ids(written_marking.markable_sessions(reviewer)) == [str(s.pk)]
     assert _ids(written_marking.markable_sessions(tutor)) == []
+
+
+# ── Review fixes ───────────────────────────────────────────────────────
+
+def test_marker_sitting_the_same_exam_cannot_open_its_scripts(biology_full_exam, school_student,
+                                                             teacher_same_school):
+    _a, s = _script(school_student, biology_full_exam)
+    row = _pending_rows(s)[0]
+    code_grant(teacher_same_school)
+    t_attempt, t_s1, _r = full_exams.start(teacher_same_school, biology_full_exam)   # paper 1 running
+    assert _ids(written_marking.markable_sessions(teacher_same_school)) == []
+    c = _api(teacher_same_school)
+    assert c.get(f'{API}marking/{s.pk}/').status_code == 404
+    assert [x['id'] for x in c.get(f'{API}marking/').json()['results']] == []
+    assert c.post(f'{API}marking/answers/{row.pk}/confirm/', {}, format='json').status_code == 404
+    assert c.post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json').status_code == 404
+    assert _web(teacher_same_school).get(f'/exams/marking/?script={s.pk}').status_code == 404
+    sessions.submit(t_s1, ExamSession.REASON_TIME_UP)
+    assert c.get(f'{API}marking/{s.pk}/').status_code == 404   # paper 2 not yet sat: attempt still running
+    full_exams.stop(teacher_same_school, FullExamAttempt.objects.get(pk=t_attempt.pk))
+    assert _ids(written_marking.markable_sessions(teacher_same_school)) == [str(s.pk)]
+    assert c.get(f'{API}marking/{s.pk}/').status_code == 200
+
+
+def test_marker_with_open_sitting_on_the_paper_cannot_see_it(biology_full_exam, solo_student, reviewer):
+    _a, s = _script(solo_student, biology_full_exam)
+    own = ExamSession.objects.create(user=reviewer, mode='exam', kind=ExamSession.KIND_WRITTEN,
+                                     exam_type='WASSCE', subject='Biology', paper=s.paper,
+                                     started_at=timezone.now(), status=ExamSession.STATUS_ACTIVE)
+    assert _ids(written_marking.markable_sessions(reviewer)) == []
+    ExamSession.objects.filter(pk=own.pk).update(status=ExamSession.STATUS_SUBMITTED)
+    assert _ids(written_marking.markable_sessions(reviewer)) == [str(s.pk)]
+
+
+def test_reviewer_cannot_browse_finished_scripts(biology_full_exam, solo_student, reviewer):
+    _a, s = _script(solo_student, biology_full_exam)
+    written_marking.confirm_all_ai(reviewer, s)
+    other = user('rev3@x.test', 'exam_reviewer')
+    assert _api(other).get(f'{API}marking/{s.pk}/').status_code == 404
+    assert _api(reviewer).get(f'{API}marking/{s.pk}/').status_code == 200   # marked it
+
+
+def test_changing_a_human_mark_needs_a_new_comment(biology_full_exam, solo_student, reviewer):
+    _a, s = _script(solo_student, biology_full_exam)
+    row = _pending_rows(s)[0]   # AI 1 of 2
+    row = written_marking.confirm(reviewer, row, marks=2, comment='Both points made.')
+    with pytest.raises(written_marking.MarkingError) as e:
+        written_marking.confirm(reviewer, row, marks=Decimal('1.5'))
+    assert e.value.code == 'comment_required'
+    with pytest.raises(written_marking.MarkingError) as e:   # back to the AI mark is still a change
+        written_marking.confirm(reviewer, row)
+    assert e.value.code == 'comment_required'
+    row = written_marking.confirm(reviewer, row, marks=2)   # same mark again: earlier reason kept
+    assert row.marker_comment == 'Both points made.'
+    row = written_marking.confirm(reviewer, row, marks=Decimal('1.5'), comment='Second point vague.')
+    log = AuditLog.objects.filter(action='WRITTEN_MARK_CONFIRM', resource_id=str(row.pk)).order_by('-chain_seq')[0]
+    assert log.request_data['before']['comment'] == 'Both points made.'
+    assert log.request_data['after']['comment'] == 'Second point vague.'
+
+
+def test_reviewer_json_has_no_candidate_name_or_email(biology_full_exam, solo_student, reviewer):
+    User.objects.filter(pk=solo_student.pk).update(first_name='Aminata', last_name='Kamara')
+    _a, s = _script(solo_student, biology_full_exam)
+    c = _api(reviewer)
+    for r in (c.get(f'{API}marking/'), c.get(f'{API}marking/{s.pk}/')):
+        text = r.content.decode()
+        assert r.status_code == 200
+        assert 'Aminata' not in text and 'Kamara' not in text and solo_student.email not in text
+
+
+def test_confirm_all_by_other_school_and_unselected_row_are_404(biology_full_exam, school_student,
+                                                               teacher_same_school):
+    _a, s = _script(school_student, biology_full_exam)
+    other = _api(user('teacher@b.test', 'teacher', org('School B')))
+    assert other.post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json').status_code == 404
+    unselected = WrittenAnswer.objects.filter(session=s, selected=False).first()
+    r = _api(teacher_same_school).post(f'{API}marking/answers/{unselected.pk}/confirm/', {'marks': 1},
+                                       format='json')
+    assert r.status_code == 404
+    r = _api(teacher_same_school).post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json')
+    assert r.status_code == 200 and r['Cache-Control'] == 'private, no-store'

@@ -33,7 +33,7 @@ from apps.core import runtime_config
 from apps.core.ai.json_utils import parse_reply_json
 from utils.ids import parse_uuid
 
-from ..models import ExamSession, FullExamAttempt, WrittenAnswer
+from ..models import ExamSession, FullExamAttempt, FullExamPaper, WrittenAnswer
 from .answers import PROVIDER_AUTO, AnswerError, ask_model, provider_order
 
 logger = logging.getLogger(__name__)
@@ -246,7 +246,9 @@ def mark_session(session_id, client=None) -> dict:
 # * reviewers (role exam_reviewer, and platform staff) mark candidates with
 #   no school, plus school scripts submitted more than
 #   FULL_EXAM_SCHOOL_MARKING_DAYS ago (escalation).
-# Nobody marks their own sitting. Only selected rows are marking work.
+# Nobody marks their own sitting, nor a paper they are sitting or may still
+# sit (the script would show its marking scheme and model answer). Only
+# selected rows are marking work.
 
 COMMENT_MAX = 2000
 SCHOOL_MARKER_ROLES = ('teacher', 'admin')
@@ -302,7 +304,14 @@ def _scope(marker, now=None):
                                     user__isnull=False)
     if tier is None:
         return qs.none()
-    qs = _with_membership(qs.exclude(user_id=marker.pk))
+    qs = qs.exclude(user_id=marker.pk)
+    # Papers of a full exam the marker is sitting (attempt in progress), and
+    # papers they have an open sitting on: never shown to them.
+    running = FullExamPaper.objects.filter(full_exam__attempts__user_id=marker.pk,
+                                           full_exam__attempts__status=FullExamAttempt.STATUS_IN_PROGRESS)
+    active = ExamSession.objects.filter(user_id=marker.pk, status=ExamSession.STATUS_ACTIVE, paper__isnull=False)
+    qs = qs.exclude(paper_id__in=running.values('paper_id')).exclude(paper_id__in=active.values('paper_id'))
+    qs = _with_membership(qs)
     if tier == TIER_SCHOOL:
         return qs.filter(_school_member=True, user__organization_id=org_id)
     cutoff = (now or timezone.now()) - timedelta(days=school_days())
@@ -321,7 +330,12 @@ def markable_sessions(marker, now=None):
 
 
 def can_mark(marker, session, now=None) -> bool:
-    return _scope(marker, now).filter(pk=session.pk).exists()
+    """May `marker` open (and mark) this script: in their scope, and either
+    something is left to mark or they marked part of it. The photo
+    (written.can_view_photo) follows the same rule."""
+    if not _scope(marker, now).filter(pk=session.pk).exists():
+        return False
+    return _open_rows().filter(session=session).exists() or has_marked(marker, session)
 
 
 def has_marked(user, session) -> bool:
@@ -377,20 +391,24 @@ def _confirm(marker, answer, *, marks=None, comment='', request=None, only_open=
             new = row.ai_marks
         else:
             new = parse_marks(marks, row.max_marks)
+        human = row.status == WrittenAnswer.STATUS_CONFIRMED and row.marked_by_id is not None
+        changed_human = human and row.final_marks is not None and new != row.final_marks
         changed = row.ai_marks is not None and new != row.ai_marks
-        if changed and not comment:
+        kept = comment or (row.marker_comment if human else '')   # an earlier reason still stands
+        if (changed_human and not comment) or (changed and not kept):
             raise MarkingError('comment_required')
         before = {'final_marks': _fmt(row.final_marks), 'ai_marks': _fmt(row.ai_marks), 'status': row.status,
-                  'marked_by': str(row.marked_by_id) if row.marked_by_id else None}
+                  'marked_by': str(row.marked_by_id) if row.marked_by_id else None,
+                  'comment': row.marker_comment}
         row.final_marks = new
-        row.marker_comment = comment
+        row.marker_comment = kept
         row.marked_by = marker
         row.marked_at = timezone.now()
         row.status = WrittenAnswer.STATUS_CONFIRMED
         row.save(update_fields=['final_marks', 'marker_comment', 'marked_by', 'marked_at', 'status'])
         record_admin_action(marker, 'WRITTEN_MARK_CONFIRM', row._meta.db_table, str(row.pk), before=before,
                             after={'final_marks': _fmt(new), 'status': row.status, 'marked_by': str(marker.pk),
-                                   'comment': comment},
+                                   'comment': kept},
                             extra={'session_id': str(session.pk), 'changed_from_ai': changed,
                                    'attempt_id': str(attempt.pk) if attempt else None},
                             request=request)
@@ -518,9 +536,10 @@ STUCK_AI_BATCH = 50
 
 
 def sweep_stuck_ai(now=None) -> int:
-    """Run the AI pass again on submitted sittings whose rows still wait for
-    it STUCK_AI_MINUTES after submit (a lost queue message or a dead worker).
-    -> sittings handled."""
+    """Queue the AI pass again for submitted sittings whose rows still wait
+    for it STUCK_AI_MINUTES after submit (a lost queue message or a dead
+    worker); run it here only when nothing can be queued. -> sittings handled."""
+    from ..tasks import mark_written_session_task
     cutoff = (now or timezone.now()) - timedelta(minutes=STUCK_AI_MINUTES)
     ids = list(ExamSession.objects.filter(
         kind=ExamSession.KIND_WRITTEN, status=ExamSession.STATUS_SUBMITTED, submitted_at__lt=cutoff)
@@ -528,7 +547,11 @@ def sweep_stuck_ai(now=None) -> int:
         .order_by('submitted_at', 'pk').values_list('pk', flat=True)[:STUCK_AI_BATCH])
     for sid in ids:
         try:
-            mark_session(str(sid))
+            try:
+                mark_written_session_task.delay(str(sid))
+            except Exception:   # no broker: do it now
+                logger.warning('Could not queue AI marking for written session %s; running it now', sid)
+                mark_session(str(sid))
         except Exception:
             logger.exception('Stuck AI marking sweep failed for session %s', sid)
     return len(ids)
