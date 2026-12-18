@@ -235,8 +235,8 @@
             </p>
           </template>
 
-          <!-- Shareable result certificate (services/certificates.py): timed exams, paid/enrolled -->
-          <template x-if="!cfg.visitor && st.mode === 'exam' && st.result && st.result.attempt_id && st.result.can_download_pdf && !st.result.is_free">
+          <!-- Shareable result certificate (services/certificates.py): timed exams, paid/enrolled; a full exam's paper gets the full exam's certificate instead -->
+          <template x-if="!cfg.visitor && !st.full_exam_attempt_id && st.mode === 'exam' && st.result && st.result.attempt_id && st.result.can_download_pdf && !st.result.is_free">
             <div class="my-3 flex flex-wrap items-center justify-center gap-2" data-cert-actions>
               <button type="button" x-show="!cert" class="al-btn al-btn-primary al-btn-sm" :disabled="certBusy" @click="getCertificate()">{% trans "Get a shareable certificate" %}</button>
               <template x-if="cert">

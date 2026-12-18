@@ -381,6 +381,18 @@ def full_rows(attempt_qs, limit=200) -> List[Dict]:
     return out
 
 
+def full_header() -> List[str]:
+    return [_('Student'), _('Email'), _('Finished'), _('Exam'), _('Subject'), _('Full exam'), _('Papers taken'),
+            _('Status'), _('Score %'), _('Grade')]
+
+
+def full_cells(row) -> List:
+    """One full_rows() row as export cells (CSV, Excel, PDF)."""
+    return [student_name(row['student']), row['student'].email,
+            timezone.localtime(row['finished_at']).strftime('%Y-%m-%d %H:%M'), row['exam_type'], row['subject'],
+            row['title'], row['papers_taken'], row['status_label'], float(row['percentage']), row['grade']]
+
+
 def per_student(attempt_qs) -> List[Dict]:
     out = []
     for r in (attempt_qs.order_by().values('student_id', 'student__email', 'student__first_name',
@@ -406,7 +418,7 @@ def _cell(v):
     return "'" + s if s[:1] in ('=', '+', '-', '@', '\t', '\r') else s
 
 
-def class_csv(attempt_qs, limit=20000) -> str:
+def class_csv(attempt_qs, limit=20000, full_qs=None) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([_('Student'), _('Email'), _('National ID'), _('Class'), _('Exam'), _('Subject'), _('Mode'),
@@ -421,6 +433,14 @@ def class_csv(attempt_qs, limit=20000) -> str:
                     a.mode, a.total, a.answered, a.correct, float(a.percentage), a.grade,
                     round(a.time_used_seconds / 60, 1),
                     timezone.localtime(a.submitted_at).strftime('%Y-%m-%d %H:%M')])
+    if full_qs is not None:
+        fulls = full_rows(full_qs, limit=limit)
+        if fulls:
+            w.writerow([])
+            w.writerow([_('Full exams')])
+            w.writerow(full_header())
+            for r in fulls:
+                w.writerow([_cell(c) if isinstance(c, str) else c for c in full_cells(r)])
     return buf.getvalue()
 
 
@@ -474,6 +494,14 @@ def attempt_sheets(attempt):
     ]
 
 
+def _full_sheet(rows, with_student=True) -> list:
+    """A "Full exams" sheet, only when there are full exam rows."""
+    if not rows:
+        return []
+    cut = 0 if with_student else 2
+    return [(_('Full exams'), full_header()[cut:], [full_cells(r)[cut:] for r in rows])]
+
+
 def student_sheets(student, question_cap=5000):
     s = student_summary(student)
     papers = [_paper_row(a) for a in s['attempts']]
@@ -512,10 +540,10 @@ def student_sheets(student, question_cap=5000):
         (_('Quizzes'), [_('Submitted'), _('Exam'), _('Subject'), _('Quiz'), _('Score'), _('Max'), _('Score %'), _('Status')], quizzes_rows),
         (_('Subjects'), [_('Exam'), _('Subject'), _('Papers'), _('Average %'), _('Best %')], subjects),
         (_('Questions'), _question_header(), questions[:question_cap]),
-    ]
+    ] + _full_sheet(full_rows(student_full_attempts(student)), with_student=False)
 
 
-def class_sheets(attempt_qs, limit=20000, quiz_qs=None):
+def class_sheets(attempt_qs, limit=20000, quiz_qs=None, full_qs=None):
     students = [[x['name'], x['email']] + _ident_row(x) + [x['attempts'], x['average'], x['best']]
                 for x in per_student(attempt_qs)]
     papers = [[student_name(a.student), a.student.email] + _paper_row(a) for a in attempt_qs[:limit]]
@@ -546,6 +574,8 @@ def class_sheets(attempt_qs, limit=20000, quiz_qs=None):
              _('Score'), _('Max'), _('Score %'), _('Status')],
             quiz_rows,
         ))
+    if full_qs is not None:
+        sheets += _full_sheet(full_rows(full_qs, limit=limit))
     return sheets
 
 
@@ -616,6 +646,20 @@ def _header(st, title, student, generated_by):
         'when': timezone.localtime().strftime('%d %b %Y %H:%M'), 'who': student_name(generated_by)}, st['small']))
     out.append(Spacer(1, 4 * mm))
     return out
+
+
+def _full_pdf_table(st, rows, with_student=True):
+    """Full exams section for a PDF from full_rows() rows (same cells as the exports)."""
+    from reportlab.lib.units import mm
+    head = full_header()
+    keep = [0, 2, 5, 7, 8, 9] if with_student else [2, 5, 7, 8, 9]
+    widths = ([36, 28, 54, 24, 18, 20] if with_student else [30, 80, 30, 20, 20])
+    table = [[_p(head[i], st['bold']) for i in keep]]
+    for r in rows:
+        cells = full_cells(r)
+        cells[8] = f'{cells[8]}%'
+        table.append([_p(cells[i], st['base']) for i in keep])
+    return _table(table, [w * mm for w in widths])
 
 
 def _status_label(row):
@@ -712,11 +756,14 @@ def student_pdf(student, generated_by) -> bytes:
                 _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
             ])
         el.append(_table(qrows, [32 * mm, 22 * mm, 64 * mm, 22 * mm, 20 * mm, 20 * mm]))
+    fulls = full_rows(student_full_attempts(student))
+    if fulls:
+        el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls, with_student=False)]
     doc.build(el)
     return buf.getvalue()
 
 
-def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None) -> bytes:
+def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None, full_qs=None) -> bytes:
     from reportlab.lib.units import mm
     from reportlab.platypus import Spacer
     st = _styles()
@@ -759,6 +806,10 @@ def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None) -> bytes:
                     _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
                 ])
             el.append(_table(qrows, [42 * mm, 30 * mm, 18 * mm, 52 * mm, 20 * mm, 18 * mm]))
+    if full_qs is not None:
+        fulls = full_rows(full_qs, limit=limit)
+        if fulls:
+            el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls)]
     doc.build(el)
     return buf.getvalue()
 

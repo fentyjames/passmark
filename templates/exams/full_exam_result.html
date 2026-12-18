@@ -6,6 +6,7 @@
 {% block content %}
 {% include "exams/_exam_styles.html" %}
 <style>
+  .fx-badge--err { background: var(--t-error-bg); color: var(--t-error); border-color: var(--t-error); }
   .fx-badge--warn { background: var(--t-warning-bg); color: var(--t-warning); border-color: var(--t-warning); }
   .fx-score { font-size: 1.75rem; font-weight: 800; color: var(--t-text); }
   .fx-part { border-top: 1px solid var(--t-border); padding-top: 10px; margin-top: 10px; }
@@ -45,7 +46,9 @@
          data-pdf-preview data-pdf-title="{{ full_exam.title }}"
          data-pdf-error="{% trans 'Unable to generate PDF preview.' %}">{% trans "Preview PDF" %}</a>
       <a class="al-btn al-btn-secondary al-btn-sm" href="/exams/full/{{ attempt.pk }}/result.pdf" download>{% trans "Download PDF" %}</a>
-      {% if certificate %}
+      {% if certificate and certificate.revoked_at %}
+      <span class="xh-badge fx-badge--err" data-testid="fx-cert-revoked">{% trans "Certificate withdrawn by PassMark Online" %}</span>
+      {% elif certificate %}
       <a class="al-btn al-btn-primary al-btn-sm" href="/exams/certificates/{{ certificate.code }}.pdf" download>{% trans "Download certificate" %}</a>
       {% elif can_certify %}
       <button type="button" x-show="!cert" class="al-btn al-btn-primary al-btn-sm" :disabled="busy" @click="getCertificate($event.currentTarget)">{% trans "Get a shareable certificate" %}</button>

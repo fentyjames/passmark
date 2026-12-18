@@ -21,6 +21,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_noop as _noop
+from django.utils.translation import ngettext
 
 from ..models import ExamPracticeAttempt, ExamSession, FullExamAttempt, ResultCertificate
 
@@ -53,6 +54,8 @@ def verify_url(cert: ResultCertificate, base: Optional[str] = None) -> str:
 def _eligible(attempt: ExamPracticeAttempt) -> bool:
     from .sessions import is_session_enrolled_or_paid
     s = ExamSession.objects.filter(attempt=attempt).select_related('user').first()
+    if s is not None and s.full_exam_attempt_id:
+        return False   # one paper of a full exam: the full exam's own certificate covers it (issue_full)
     if s is not None:
         return not s.visitor_id and is_session_enrolled_or_paid(s)
     return is_session_enrolled_or_paid(ExamSession(user=attempt.student, entitlement_source=''))
@@ -222,7 +225,10 @@ def certificate_pdf(cert: ResultCertificate, base: Optional[str] = None) -> byte
     c.setFont('Helvetica', 10)
     sat = timezone.localtime(cert.sat_at)
     if cert.full_attempt_id:
-        detail = f'Full exam ({paper_count(cert)} papers) · {cert.correct} of {cert.total} marks'
+        n = paper_count(cert)
+        detail = ngettext('Full exam (%(n)s paper) · %(got)s of %(top)s marks',
+                          'Full exam (%(n)s papers) · %(got)s of %(top)s marks', n) % {
+            'n': n, 'got': cert.correct, 'top': cert.total}
     else:
         detail = f'{cert.correct} of {cert.total} correct'
     c.drawCentredString(w / 2, h - 131 * mm, f'{detail} · sat on {sat:%d %B %Y}')

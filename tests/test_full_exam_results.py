@@ -183,15 +183,18 @@ def test_certificate_only_for_final_complete_attempt(biology_full_exam, maxes):
     student = _named('ama@x.test')
     provisional = _example(student, biology_full_exam, status=PROVISIONAL)
     full_exams.compute_result(provisional)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as err:
         certificates.issue_full(student, provisional.pk)
+    assert err.value.code == 'cert_not_final'
     FullExamAttempt.objects.filter(pk=provisional.pk).update(status=FullExamAttempt.STATUS_ABANDONED)
 
     skipped = full_exams.compute_result(_example(student, biology_full_exam, skipped=[3]))
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as err:
         certificates.issue_full(student, skipped.pk)
-    with pytest.raises(ValidationError):   # someone else's attempt
+    assert err.value.code == 'cert_incomplete'
+    with pytest.raises(ValidationError) as err:   # someone else's attempt
         certificates.issue_full(_named('kofi@x.test'), skipped.pk)
+    assert err.value.code == 'not_found'
 
     done = full_exams.compute_result(_example(student, biology_full_exam))
     api = APIClient()
@@ -207,6 +210,46 @@ def test_certificate_only_for_final_complete_attempt(biology_full_exam, maxes):
     assert 'Full exam (3 papers)' in page
     pdf = _web(student).get(f'/exams/certificates/{cert.code}.pdf')
     assert pdf.status_code == 200 and pdf.content[:4] == b'%PDF'
+
+    page = _web(student).get(f'/exams/full/{done.pk}/').content.decode()
+    assert f'/exams/certificates/{cert.code}.pdf' in page
+    certificates.revoke(cert, actor=user('root@x.test', 'superadmin'), reason='Mistaken score')
+    page = _web(student).get(f'/exams/full/{done.pk}/').content.decode()
+    assert 'data-testid="fx-cert-revoked"' in page
+    assert f'/exams/certificates/{cert.code}.pdf' not in page and 'Get a shareable certificate' not in page
+
+
+def test_objective_paper_of_full_exam_gets_no_standalone_certificate(biology_full_exam):
+    from django.core.exceptions import PermissionDenied
+
+    from apps.exambank.services import sessions
+
+    from .full_exam_helpers import code_grant
+    student = _named('ama@x.test')
+    code_grant(student)
+    _attempt_row, s1, _resumed = full_exams.start(student, biology_full_exam)
+    sessions.submit(s1, ExamSession.REASON_TIME_UP)
+    s1.refresh_from_db()
+    assert s1.attempt_id and s1.full_exam_attempt_id   # its practice row is kept (reports, review)
+    with pytest.raises(PermissionDenied):
+        certificates.issue(student, s1.attempt_id)
+    assert not ResultCertificate.objects.exists()
+
+
+def test_page_load_that_ends_the_attempt_shows_the_computed_result(biology_full_exam, solo_student):
+    from apps.exambank.services import sessions
+
+    from .full_exam_helpers import code_grant
+    code_grant(solo_student)
+    a, s1, _resumed = full_exams.start(solo_student, biology_full_exam)
+    sessions.submit(s1, ExamSession.REASON_TIME_UP)          # on-commit hook not run: attempt still open
+    ExamSession.objects.filter(pk=s1.pk).update(correct=3, total=4)
+    FullExamAttempt.objects.filter(pk=a.pk).update(window_ends_at=timezone.now() - timedelta(minutes=1))
+    assert FullExamAttempt.objects.get(pk=a.pk).status == FullExamAttempt.STATUS_IN_PROGRESS
+    html = _web(solo_student).get(f'/exams/full/{a.pk}/').content.decode()   # _settle ends it on this load
+    done = FullExamAttempt.objects.get(pk=a.pk)
+    assert done.percentage == Decimal('12.5')                  # 3/4 x 4 of 4 + 15 + 5
+    assert 'data-testid="full-exam-result"' in html and '12.5%' in html
 
 
 # ── Reports ────────────────────────────────────────────────────────────
@@ -228,6 +271,18 @@ def test_report_shows_one_row_per_full_attempt(biology_full_exam, school_student
     assert cls.count('data-full-exam-row') == 1 and title in cls and a.grade in cls
     other_school = user('t@b.test', 'teacher', org('School B'))
     assert 'data-full-exam-row' not in _web(other_school).get('/exams/reports/').content.decode()
+
+    # Class exports carry the same rows (CSV, Excel, PDF) and the student report too.
+    t = _web(teacher_same_school)
+    csv_text = t.get('/exams/reports/export/?file=csv').content.decode('utf-8-sig')
+    assert 'Full exams' in csv_text and title in csv_text and '52.9' in csv_text
+    for kind in ('xlsx', 'pdf'):
+        r = t.get(f'/exams/reports/export/?file={kind}')
+        assert r.status_code == 200 and len(r.content) > 100
+    assert t.get(f'/exams/reports/students/{school_student.pk}/pdf/').status_code == 200
+    from apps.exambank.services import reports
+    sheets = dict((name, rows) for name, _head, rows in reports.student_sheets(school_student))
+    assert [r[3] for r in sheets['Full exams']] == [title]
 
     # A provisional attempt shows its status and no grade.
     FullExamAttempt.objects.filter(pk=a.pk).update(status=PROVISIONAL, grade='')

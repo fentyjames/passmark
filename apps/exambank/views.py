@@ -1907,16 +1907,17 @@ def class_reports_export(request):
     f = _class_filters(request)
     qs = reports.class_rows(request.user, **f)
     quiz_qs = reports.class_quiz_rows(request.user, **f)
+    full_qs = reports.class_full_rows(request.user, **f)
     record_admin_action(request.user, 'EXAM_REPORT_EXPORT', 'exam_attempt', '',
                         extra={'file': kind, 'kind': 'class', 'rows': qs.count(),
                                'filters': {k: v for k, v in f.items() if v}}, request=request)
     stamp = f'{timezone.localtime():%Y%m%d-%H%M}'
     if kind == 'pdf':
-        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
+        return _pdf(reports.class_pdf(qs, request.user, quiz_qs=quiz_qs, full_qs=full_qs), f'exam-class-report-{stamp}.pdf', request.GET.get('inline') == '1')
     if kind == 'xlsx':
         from utils.xlsx_export import xlsx_response
-        return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs)))
-    resp = HttpResponse('﻿' + reports.class_csv(qs), content_type='text/csv; charset=utf-8')
+        return _no_store(xlsx_response(f'exam-class-report-{stamp}.xlsx', reports.class_sheets(qs, quiz_qs=quiz_qs, full_qs=full_qs)))
+    resp = HttpResponse('﻿' + reports.class_csv(qs, full_qs=full_qs), content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = f'attachment; filename="exam-class-report-{stamp}.csv"'
     resp['Cache-Control'] = 'private, no-store'
     return resp

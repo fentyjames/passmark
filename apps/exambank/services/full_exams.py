@@ -545,7 +545,8 @@ def _settle(attempt) -> dict:
 
 
 def _settle_from(attempt, done):
-    for f in ('status', 'skipped_positions', 'papers_taken', 'finished_at'):
+    for f in ('status', 'skipped_positions', 'papers_taken', 'finished_at',
+              'total_marks', 'max_marks', 'percentage', 'grade'):
         setattr(attempt, f, getattr(done, f))
 
 
