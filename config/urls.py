@@ -31,6 +31,7 @@ from apps.billing import seat_views as billing_seat_views
 from apps.analytics import page_views as analytics_page_views
 from apps.notifications import push_views as notification_push_views
 from apps.core import contact_box, faq as faq_views, hero_views
+from apps.core import staff_views
 from apps.core import views as core_views
 from apps.core.config_views import (
     PlatformConfigSectionView,
@@ -85,6 +86,7 @@ urlpatterns = [
     path('organizations/', organizations_directory_view, name='organizations-list'),
     path('faq/', faq_views.public_faq_page, name='faq'),
     path('install/', core_views.install_page, name='install'),
+    path('about/', staff_views.about_us_view, name='about'),
     path('verify/result/', exambank_certificate_views.verify_result, name='verify-result-form'),
     path('verify/result/<str:code>/', exambank_certificate_views.verify_result, name='verify-result'),
     path('exams/certificates/<str:code>.pdf', exambank_certificate_views.certificate_pdf, name='exam-certificate-pdf'),

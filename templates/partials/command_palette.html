@@ -16,6 +16,7 @@ Search exam pages, run actions, find standalone exam quizzes.
 {% trans "Quiz Authoring Console" as t_cp_teach_quizzes %}
 {% trans "Cohort Exam Reports" as t_cp_cohort_reports %}
 {% trans "Exam Question Bank" as t_cp_exam_bank %}
+{% trans "Full exams" as t_cp_full_exams %}
 {% trans "Billing & Manual Verification" as t_cp_admin_billing %}
 {% trans "Payment Gateways" as t_cp_admin_gateways %}
 {% trans "Notifications" as t_cp_notifications %}
@@ -37,7 +38,7 @@ Search exam pages, run actions, find standalone exam quizzes.
 {% trans "Reduce motion" as t_cp_anim_off %}
 {% trans "Sign out" as t_cp_signout %}
 {% trans "quiz" as t_cp_quiz_kind %}
-{% i18n_script "al-palette-i18n" dashboard=t_cp_dashboard cbt=t_cp_cbt quizzes=t_cp_quizzes freeExam=t_cp_free reports=t_cp_reports pricing=t_cp_pricing billing=t_cp_billing faq=t_cp_faq adminFaq=t_cp_admin_faq teachQuizzes=t_cp_teach_quizzes cohortReports=t_cp_cohort_reports examBank=t_cp_exam_bank adminBilling=t_cp_admin_billing adminGateways=t_cp_admin_gateways notifications=t_cp_notifications profile=t_cp_profile settings=t_cp_settings grpPages=t_cp_grp_pages grpActions=t_cp_grp_actions grpQuizzes=t_cp_grp_quizzes focus=t_cp_focus ctx=t_cp_ctx sidebar=t_cp_sidebar themeSystem=t_cp_theme_system themeLight=t_cp_theme_light themeDark=t_cp_theme_dark themeContrast=t_cp_theme_contrast textLarger=t_cp_text_larger textSmaller=t_cp_text_smaller animOn=t_cp_anim_on animOff=t_cp_anim_off signOut=t_cp_signout quizKind=t_cp_quiz_kind %}
+{% i18n_script "al-palette-i18n" dashboard=t_cp_dashboard cbt=t_cp_cbt quizzes=t_cp_quizzes freeExam=t_cp_free reports=t_cp_reports pricing=t_cp_pricing billing=t_cp_billing faq=t_cp_faq adminFaq=t_cp_admin_faq teachQuizzes=t_cp_teach_quizzes cohortReports=t_cp_cohort_reports examBank=t_cp_exam_bank fullExams=t_cp_full_exams adminBilling=t_cp_admin_billing adminGateways=t_cp_admin_gateways notifications=t_cp_notifications profile=t_cp_profile settings=t_cp_settings grpPages=t_cp_grp_pages grpActions=t_cp_grp_actions grpQuizzes=t_cp_grp_quizzes focus=t_cp_focus ctx=t_cp_ctx sidebar=t_cp_sidebar themeSystem=t_cp_theme_system themeLight=t_cp_theme_light themeDark=t_cp_theme_dark themeContrast=t_cp_theme_contrast textLarger=t_cp_text_larger textSmaller=t_cp_text_smaller animOn=t_cp_anim_on animOff=t_cp_anim_off signOut=t_cp_signout quizKind=t_cp_quiz_kind %}
 
 <div x-data="commandPalette()"
      x-init="i18n = JSON.parse(document.getElementById('al-palette-i18n').textContent)"
@@ -118,6 +119,7 @@ Search exam pages, run actions, find standalone exam quizzes.
           { label: this.i18n.teachQuizzes,   href: '/teach/quizzes/', roles: ['teacher', 'admin', 'superadmin'] },
           { label: this.i18n.cohortReports,  href: '/exams/reports/', roles: ['teacher', 'admin', 'superadmin'] },
           { label: this.i18n.examBank,       href: '/admin-tools/exam-bank/', roles: ['exam_reviewer', 'admin', 'superadmin'] },
+          { label: this.i18n.fullExams,      href: '/admin-tools/full-exams/', roles: ['admin', 'superadmin'] },
           { label: this.i18n.adminBilling,   href: '/admin-tools/billing/', roles: ['admin', 'superadmin'] },
           { label: this.i18n.adminFaq,       href: '/admin-tools/faq/', roles: ['admin', 'superadmin'] },
           { label: this.i18n.adminGateways,  href: '/admin-tools/billing/gateways/', roles: ['superadmin'] },

@@ -122,6 +122,7 @@ Key environment variables (see `.env.example`):
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
 - `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
+- `/about/` — Public About PassMark page (`AboutUsConfig` text with built-in defaults, live usage stats from `apps/core/usage_stats.py`, featured `StaffMember` team)
 - `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
 - `/exams/full/<attempt_id>/` — Full exam (multi-paper) attempt runner, written runner & combined result PDF (`docs/full_exams.md`)
 - `/exams/marking/` — Teacher / reviewer marking queue for written papers (AI marks first, a person confirms)

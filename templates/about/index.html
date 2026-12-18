@@ -1,0 +1,155 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ about.title|default:_("About PassMark Online") }} — PassMark Online</title>
+  <meta name="description" content="{% trans 'PassMark Online helps West African candidates prepare for WASSCE, BECE, NPSE, JAMB and NECO with real past questions, timed computer-based mock exams and clear progress reports.' %}" />
+  {% include "partials/public_head.html" %}
+  <style>
+    .pm-ab-hero { background: var(--t-hero); color: var(--t-on-hero); padding: 56px 0 48px; }
+    .pm-ab-hero .section-label { color: var(--t-on-hero-muted); }
+    .pm-ab-hero h1 { font-size: clamp(1.9rem, 3.4vw, 2.7rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; margin: 6px 0 12px; max-width: 760px; }
+    .pm-ab-hero p { font-size: 1.05rem; color: var(--t-on-hero-muted); max-width: 640px; }
+    .pm-ab-banner { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 16px; margin-top: 28px; border: 1px solid var(--t-border); }
+    .pm-ab-body { padding: 40px 0 64px; display: grid; gap: 48px; }
+    .pm-ab-stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: -72px; position: relative; z-index: 2; }
+    .pm-ab-stat { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 12px; padding: 18px 20px; box-shadow: var(--elev-1); }
+    .pm-ab-stat b { display: block; font-size: 1.8rem; font-weight: 800; color: var(--t-primary); line-height: 1.1; }
+    .pm-ab-stat span { font-size: .82rem; font-weight: 600; color: var(--t-muted2); }
+    .pm-ab-h2 { font-size: 1.45rem; font-weight: 800; color: var(--t-text); margin-bottom: 10px; letter-spacing: -0.01em; }
+    .pm-ab-prose { color: var(--t-text); font-size: 1rem; line-height: 1.7; max-width: 760px; white-space: pre-line; }
+    .pm-ab-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .pm-ab-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 22px; }
+    .pm-ab-card h2, .pm-ab-card h3 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 6px; }
+    .pm-ab-card p { color: var(--t-muted2); font-size: .95rem; line-height: 1.6; white-space: pre-line; }
+    .pm-ab-offer { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    .pm-ab-offer a { color: var(--t-primary); font-weight: 600; font-size: .9rem; display: inline-block; margin-top: 10px; }
+    .pm-ab-exams { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pm-ab-exam { font-size: .8rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--t-surf2); border: 1px solid var(--t-border2); color: var(--t-text); }
+    .pm-ab-team { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+    .pm-ab-person { text-align: center; }
+    .pm-ab-photo { width: 96px; height: 96px; border-radius: 999px; object-fit: cover; margin: 0 auto 12px; border: 1px solid var(--t-border); background: var(--t-surf2); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.6rem; color: var(--t-muted); }
+    .pm-ab-role { color: var(--t-primary); font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
+    .pm-ab-cta { background: var(--t-surf2); border: 1px solid var(--t-border); border-radius: 16px; padding: 28px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+    .pm-ab-cta h2 { font-size: 1.25rem; font-weight: 800; color: var(--t-text); }
+    .pm-ab-cta p { color: var(--t-muted2); }
+    .pm-ab-cta-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  </style>
+</head>
+<body>
+{% include "partials/public_header.html" %}
+
+<main id="al-main" tabindex="-1">
+  <section class="pm-ab-hero">
+    <div class="container">
+      <p class="section-label">{% trans "About us" %}</p>
+      <h1>{{ about.title|default:_("About PassMark Online") }}</h1>
+      <p>{% if about.headline %}{{ about.headline }}{% else %}{% trans "Helping every West African candidate walk into the exam hall ready." %}{% endif %}</p>
+    </div>
+  </section>
+
+  <div class="container pm-ab-body">
+    <div class="pm-ab-stats" aria-label="{% trans 'PassMark Online statistics' %}">
+      {% if usage and usage.students %}
+      <div class="pm-ab-stat"><b title="{{ usage.students }}">{{ usage.students_display }}</b><span>{% trans "Students Practising" %}</span></div>
+      <div class="pm-ab-stat"><b title="{{ usage.tests_taken }}">{{ usage.tests_taken_display }}</b><span>{% trans "Exams &amp; Tests Taken" %}</span></div>
+      {% endif %}
+      <div class="pm-ab-stat"><b>{{ total_questions|default:0 }}</b><span>{% trans "Verified Exam Questions" %}</span></div>
+      <div class="pm-ab-stat"><b>5</b><span>{% trans "National Exam Boards" %}</span></div>
+    </div>
+
+    {% if about.banner_image %}
+    <img class="pm-ab-banner" src="{{ about.banner_image.url }}" alt="" loading="lazy">
+    {% endif %}
+
+    <section aria-labelledby="ab-story">
+      <h2 id="ab-story" class="pm-ab-h2">{% trans "Our story" %}</h2>
+      <p class="pm-ab-prose">{% if about.story %}{{ about.story }}{% else %}{% blocktrans trimmed %}
+        Too many candidates sit their national exams having never seen a real past paper under real exam conditions.
+        PassMark Online was built to change that: a place where any student with a phone or computer can practise
+        genuine WASSCE, BECE, NPSE, JAMB and NECO questions, sit timed mock exams that feel like the computer-based
+        test, and see exactly which topics still need work.
+      {% endblocktrans %}{% endif %}</p>
+    </section>
+
+    <div class="pm-ab-pair">
+      <section class="pm-ab-card" aria-labelledby="ab-mission">
+        <h2 id="ab-mission">{% trans "Our mission" %}</h2>
+        <p>{% if about.mission %}{{ about.mission }}{% else %}{% trans "To give every candidate affordable, honest exam practice: verified past questions, real exam timing and feedback that shows what to study next." %}{% endif %}</p>
+      </section>
+      <section class="pm-ab-card" aria-labelledby="ab-vision">
+        <h2 id="ab-vision">{% trans "Our vision" %}</h2>
+        <p>{% if about.vision %}{{ about.vision }}{% else %}{% trans "A West Africa where the town a student lives in or which school they attend no longer decides whether they are ready for their exams." %}{% endif %}</p>
+      </section>
+    </div>
+
+    <section aria-labelledby="ab-offer">
+      <h2 id="ab-offer" class="pm-ab-h2">{% trans "What PassMark offers" %}</h2>
+      <div class="pm-ab-offer">
+        <div class="pm-ab-card">
+          <h3>{% trans "CBT Exam Hall" %}</h3>
+          <p>{% trans "Study mode with answers explained, or timed exam mode on a server clock, just like the real computer-based test." %}</p>
+          <a href="/exams/practice/">{% trans "Start practising" %} &rarr;</a>
+        </div>
+        <div class="pm-ab-card">
+          <h3>{% trans "Full exams" %}</h3>
+          <p>{% trans "Sit every paper of an exam, objective and written, and get one combined result checked by real markers." %}</p>
+          <a href="/exams/practice/#xh-full-h">{% trans "See full exams" %} &rarr;</a>
+        </div>
+        <div class="pm-ab-card">
+          <h3>{% trans "Topic quizzes" %}</h3>
+          <p>{% trans "Short quizzes on single topics so you can fix weak areas one at a time." %}</p>
+          <a href="/quizzes/">{% trans "Browse quizzes" %} &rarr;</a>
+        </div>
+        <div class="pm-ab-card">
+          <h3>{% trans "For schools" %}</h3>
+          <p>{% trans "Seat licences, class reports and teacher marking for schools and coaching centres." %}</p>
+          <a href="/organizations/">{% trans "Schools &amp; institutions" %} &rarr;</a>
+        </div>
+      </div>
+      <div class="pm-ab-exams" aria-label="{% trans 'Examinations covered' %}">
+        <span class="pm-ab-exam">WASSCE</span><span class="pm-ab-exam">BECE</span><span class="pm-ab-exam">NPSE</span>
+        <span class="pm-ab-exam">JAMB / UTME</span><span class="pm-ab-exam">NECO</span>
+      </div>
+    </section>
+
+    {% if featured_staff %}
+    <section aria-labelledby="ab-team">
+      <h2 id="ab-team" class="pm-ab-h2">{% trans "Meet the team" %}</h2>
+      <div class="pm-ab-team">
+        {% for person in featured_staff %}
+        <div class="pm-ab-card pm-ab-person">
+          {% if person.photo %}
+          <img class="pm-ab-photo" src="{{ person.photo.url }}" alt="{{ person.name }}" loading="lazy">
+          {% else %}
+          <div class="pm-ab-photo" aria-hidden="true">{{ person.name|slice:":1"|upper }}</div>
+          {% endif %}
+          <h3>{{ person.name }}</h3>
+          <div class="pm-ab-role">{{ person.role }}</div>
+          {% if person.bio %}<p>{{ person.bio|truncatewords:40 }}</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="pm-ab-cta" aria-labelledby="ab-cta">
+      <div>
+        <h2 id="ab-cta">{% trans "Ready to start?" %}</h2>
+        <p>{% trans "Create a free account or try a free mock exam first, no payment needed." %}</p>
+      </div>
+      <div class="pm-ab-cta-btns">
+        <a href="/register/" class="al-btn al-btn-primary">{% trans "Create Free Account" %}</a>
+        <a href="/exams/free/" class="al-btn al-btn-secondary">{% trans "Try a free mock exam" %}</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+{% include "partials/public_footer.html" %}
+</body>
+</html>

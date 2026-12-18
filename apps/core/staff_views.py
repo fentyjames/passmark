@@ -511,10 +511,20 @@ def staff_directory_view(request):
 
 
 def about_us_view(request):
-    """Public About Us page with editable config and featured leadership team."""
+    """Public /about/ page: the editable AboutUsConfig text (built-in PassMark
+    copy where a field is left empty), live usage numbers and the featured
+    team (StaffMember with show_on_homepage)."""
+    from apps.core.views import _home_usage
+    from apps.exambank.models import ExamQuestion
+
     about_config = get_about_config()
-    featured_staff = get_homepage_staff()
+    try:
+        questions = ExamQuestion.objects.filter(status=ExamQuestion.STATUS_PUBLISHED).count()
+    except Exception:
+        questions = 0
     return render(request, 'about/index.html', {
         'about': about_config,
-        'featured_staff': featured_staff,
+        'featured_staff': get_homepage_staff(),
+        'usage': _home_usage(),
+        'total_questions': questions,
     })

@@ -269,7 +269,17 @@
 
   <!-- Live Bank KPIs -->
   <div class="container">
-    <div class="pm-stat-strip" aria-label="{% trans 'Question bank statistics' %}">
+    <div class="pm-stat-strip" aria-label="{% trans 'PassMark Online statistics' %}">
+      {% if usage and usage.students %}
+      <div class="pm-stat-card">
+        <div class="pm-stat-val" title="{{ usage.students }}">{{ usage.students_display }}</div>
+        <div class="pm-stat-lbl">{% trans "Students Practising" %}</div>
+      </div>
+      <div class="pm-stat-card">
+        <div class="pm-stat-val" title="{{ usage.tests_taken }}">{{ usage.tests_taken_display }}</div>
+        <div class="pm-stat-lbl">{% trans "Exams &amp; Tests Taken" %}</div>
+      </div>
+      {% endif %}
       <div class="pm-stat-card">
         <div class="pm-stat-val">{{ total_questions|default:0 }}</div>
         <div class="pm-stat-lbl">{% trans "Verified Exam Questions" %}</div>
