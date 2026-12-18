@@ -34,6 +34,11 @@ on the assembly page, by code:
   repeated question number, answer count below 1 or above the section size).
 - `paper_mismatch` - a paper is of a different exam, subject or year.
 
+**Preview** (assembly page, staff only, `GET /api/v1/exam-bank/full-exams/<id>/preview/`)
+shows every paper in sitting order with the published questions a candidate
+will get, the "answer N of M" rules, minutes, marks and weight. "Show answers
+and marking schemes" reveals the correct options and the marking schemes.
+
 Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
 `FULL_EXAM_UNPUBLISH`).
 

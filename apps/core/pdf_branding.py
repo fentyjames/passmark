@@ -1,5 +1,8 @@
 """Logos and headers for generated PassMark Online PDFs (reports, receipts, printouts)."""
+import functools
+import io
 import logging
+import math
 import os
 
 from django.conf import settings
@@ -36,29 +39,66 @@ def institution_logo_path(org):
     return path if os.path.isfile(path) else ''
 
 
-def _fit(path, max_w, max_h):
+# Logos are embedded at about this resolution at their printed size. A 1024 px
+# uploaded logo drawn 34 mm wide used to go in whole, which made a one-page
+# result PDF 2.3 MB; scaled to its printed size it is a few kB.
+LOGO_DPI = 300
+
+
+@functools.lru_cache(maxsize=32)
+def _scaled_png(path, mtime_ns, px_w, px_h):
+    """PNG bytes of the logo at most px_w x px_h pixels (never enlarged)."""
+    from PIL import Image
+    with Image.open(path) as im:
+        im.load()
+        if im.mode not in ('RGB', 'RGBA', 'L', 'LA'):
+            im = im.convert('RGBA')
+        if im.width > px_w or im.height > px_h:
+            im.thumbnail((px_w, px_h), Image.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, format='PNG', optimize=True)
+    return out.getvalue()
+
+
+def _scaled(path, max_w, max_h):
+    """(PNG bytes, draw width, draw height) of the logo fitted in max_w x max_h
+    points, or None when there is no readable logo."""
     if not path:
         return None
     try:
-        from reportlab.lib.utils import ImageReader
-        reader = ImageReader(path)
-        iw, ih = reader.getSize()
+        from PIL import Image
+        with Image.open(path) as im:
+            iw, ih = im.size
+        if not iw or not ih:
+            return None
+        scale = min(max_w / iw, max_h / ih)
+        w, h = iw * scale, ih * scale
+        px_w = max(1, math.ceil(w / 72 * LOGO_DPI))
+        px_h = max(1, math.ceil(h / 72 * LOGO_DPI))
+        data = _scaled_png(path, os.stat(path).st_mtime_ns, px_w, px_h)
     except Exception:
         logger.warning('PDF logo unreadable: %s', os.path.basename(path))
         return None
-    if not iw or not ih:
+    return data, w, h
+
+
+def _fit(path, max_w, max_h):
+    scaled = _scaled(path, max_w, max_h)
+    if not scaled:
         return None
-    scale = min(max_w / iw, max_h / ih)
-    return reader, iw * scale, ih * scale
+    from reportlab.lib.utils import ImageReader
+    data, w, h = scaled
+    return ImageReader(io.BytesIO(data)), w, h
 
 
 def logo_image(path, max_w, max_h):
-    fitted = _fit(path, max_w, max_h)
-    if not fitted:
+    scaled = _scaled(path, max_w, max_h)
+    if not scaled:
         return None
     from reportlab.platypus import Image
+    data, w, h = scaled
     try:
-        return Image(path, width=fitted[1], height=fitted[2])
+        return Image(io.BytesIO(data), width=w, height=h)
     except Exception:
         return None
 

@@ -92,8 +92,11 @@ def queue_for_notification(note, category='exam') -> None:
             send_for_notification(nid, category)
             return
         try:
+            from utils.task_queue import enqueue
+
             from .tasks import send_push_task
-            send_push_task.delay(nid, category)
-        except Exception:
-            send_for_notification(nid, category)
+            enqueue(send_push_task, nid, category)
+        except Exception:   # no broker: push off the request thread
+            from utils.task_queue import run_soon
+            run_soon(send_for_notification, nid, category)
     transaction.on_commit(_go)

@@ -80,8 +80,9 @@ def dispatch_processing(paper):
     """Queue extraction. With no reachable broker (a plain runserver box) run
     it now when EXAMBANK_INLINE_FALLBACK is on, else leave it queued for
     `manage.py process_exam_papers` / the beat sweep."""
+    from utils.task_queue import enqueue
     try:
-        process_exam_paper_task.delay(str(paper.pk))
+        enqueue(process_exam_paper_task, str(paper.pk))
         return 'queued'
     except Exception:
         logger.warning('Celery unavailable; exam paper %s not queued', paper.pk)

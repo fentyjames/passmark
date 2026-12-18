@@ -130,5 +130,9 @@ def test_receipt_pdf_embeds_uploaded_logo(client, superadmin, student):
     _upload(client, _logo(size=(640, 200)))
     branded = services.generate_receipt_pdf(order)
     assert branded.startswith(b'%PDF')
-    # The uploaded 640×200 logo is embedded as an image XObject.
-    assert b'/Width 640' in branded and b'/Height 200' in branded
+    # The uploaded 640×200 logo is embedded as an image XObject, scaled to its
+    # printed size (apps.core.pdf_branding.LOGO_DPI) with its shape kept.
+    import re
+    images = re.findall(rb'<<[^>]*?/Subtype /Image[^>]*>>', branded)
+    sizes = [(int(re.search(rb'/Width (\d+)', d)[1]), int(re.search(rb'/Height (\d+)', d)[1])) for d in images]
+    assert any(abs(w / h - 3.2) < 0.05 and w < 640 for w, h in sizes), sizes

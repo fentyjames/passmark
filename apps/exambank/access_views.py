@@ -1645,7 +1645,8 @@ class MockViewSet(viewsets.ModelViewSet):
                 return
             try:
                 from apps.notifications.tasks import notify_published_assessment_task
-                notify_published_assessment_task.delay('mock', mock_id)
+                from utils.task_queue import enqueue
+                enqueue(notify_published_assessment_task, 'mock', mock_id)
             except Exception:
                 from apps.notifications.services import notify_assessment_published
                 notify_assessment_published('mock', mock_id)

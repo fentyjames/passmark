@@ -108,7 +108,8 @@ class QuizViewSet(viewsets.ModelViewSet):
                 return
             try:
                 from apps.notifications.tasks import notify_published_assessment_task
-                notify_published_assessment_task.delay('quiz', quiz_id)
+                from utils.task_queue import enqueue
+                enqueue(notify_published_assessment_task, 'quiz', quiz_id)
             except Exception:
                 from apps.notifications.services import notify_assessment_published
                 notify_assessment_published('quiz', quiz_id)

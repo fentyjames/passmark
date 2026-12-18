@@ -18,6 +18,19 @@
   .fx-note { font-size: .8125rem; padding: 10px 12px; border-radius: 6px; background: var(--t-surf2); border: 1px solid var(--t-border); color: var(--t-muted2); margin-bottom: 14px; }
   .fx-problems { margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; }
   .fx-muted { color: var(--t-muted2); font-size: .8125rem; }
+  .fx-pv-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  [aria-labelledby="fx-preview-h"]:focus:not(:focus-visible) { outline: none; }
+  .fx-pv-paper { border-top: 1px solid var(--t-border); padding-top: 14px; margin-top: 14px; }
+  .fx-pv-rules { margin: 6px 0 0; padding-inline-start: 1.25rem; font-size: .8125rem; color: var(--t-muted2); }
+  .fx-pv-lead { font-weight: 700; margin-top: 14px; }
+  .fx-pv-q { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 4px 10px; padding: 10px 0; border-bottom: 1px dashed var(--t-border); }
+  .fx-pv-num { font-weight: 700; color: var(--t-muted); }
+  .fx-pv-opts { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .fx-pv-opt { justify-self: start; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; }
+  .fx-pv-opt--ok { background: var(--t-success-bg); border-color: var(--t-success); }
+  .fx-pv-key { margin-top: 6px; font-size: .8125rem; padding: 8px 10px; border-radius: 6px; background: var(--t-surf2); border: 1px solid var(--t-border); }
+  .fx-pv-key span { white-space: pre-line; }
+  .fx-pv-img { max-width: min(100%, 28rem); margin-top: 8px; border: 1px solid var(--t-border); border-radius: 6px; }
   @media (max-width: 640px) { .fx-paper { grid-template-columns: 1fr 1fr; } .fx-actions .al-btn { flex: 1 1 100%; } }
 </style>
 {% endblock %}
@@ -93,6 +106,52 @@
     </ul>
   </section>
 
+  <section class="fx-card" x-show="pv" x-cloak aria-labelledby="fx-preview-h" tabindex="-1" x-ref="pv">
+    <div class="fx-pv-head">
+      <h2 id="fx-preview-h" class="font-bold" x-text="pv && (T.preview + ': ' + pv.title)"></h2>
+      <div class="fx-actions" style="margin:0">
+        <label class="fx-muted"><input type="checkbox" x-model="pvAnswers"> {% trans "Show answers and marking schemes" %}</label>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="closePreview()">{% trans "Close preview" %}</button>
+      </div>
+    </div>
+    <p class="fx-muted" x-show="pv && pv.loading">{% trans "Loading the papers…" %}</p>
+    <template x-for="p in (pv ? pv.papers : [])" :key="p.paper_id">
+      <div class="fx-pv-paper">
+        <h3 class="font-bold" x-text="p.position + '. ' + p.label"></h3>
+        <div class="fx-muted" x-text="paperFacts(p)"></div>
+        <ul class="fx-pv-rules" x-show="p.section_rules.length">
+          <template x-for="rule in p.section_rules" :key="rule.label"><li x-text="ruleText(rule)"></li></template>
+        </ul>
+        <p class="fx-muted" x-show="!p.questions.length">{% trans "No published questions on this paper." %}</p>
+        <template x-for="(q, i) in p.questions" :key="q.id">
+          <div>
+            <div class="fx-pv-lead" x-show="q.parent_stem && (i === 0 || p.questions[i - 1].parent_stem !== q.parent_stem)" x-text="q.parent_stem"></div>
+            <div class="fx-pv-q">
+              <div class="fx-pv-num" x-text="(q.number || '') + (q.part_label ? ' ' + q.part_label : '')"></div>
+              <div>
+                <div class="fx-muted" x-show="q.instructions" x-text="q.instructions"></div>
+                <div style="white-space:pre-line" x-text="q.stem"></div>
+                <img class="fx-pv-img" x-show="q.diagram" :src="q.diagram || ''" :alt="T.diagram" loading="lazy">
+                <ol class="fx-pv-opts" x-show="q.options.length" type="A">
+                  <template x-for="(o, k) in q.options" :key="k">
+                    <li class="fx-pv-opt" :class="pvAnswers && o.is_correct ? 'fx-pv-opt--ok' : ''">
+                      <b x-text="String.fromCharCode(65 + k) + '.'"></b> <span x-text="o.text"></span>
+                      <span class="fx-badge fx-badge--ok" x-show="pvAnswers && o.is_correct">{% trans "Correct" %}</span>
+                    </li>
+                  </template>
+                </ol>
+                <div class="fx-muted" x-show="!q.options.length" x-text="writtenFacts(q)"></div>
+                <div class="fx-pv-key" x-show="pvAnswers && !q.options.length && (q.marking_scheme || q.correct_answer)">
+                  <b>{% trans "Marking scheme" %}:</b> <span x-text="q.marking_scheme || q.correct_answer"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </template>
+  </section>
+
   <div class="fx-card" style="overflow-x:auto">
     <table class="fx-table">
       <caption class="sr-only">{% trans "Full exams" %}</caption>
@@ -113,6 +172,7 @@
               <div class="fx-actions" style="margin:0">
                 <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="editExam(r, $event.currentTarget)">{% trans "Edit" %}</button>
                 <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="showChecklist(r)">{% trans "Checklist" %}</button>
+                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="showPreview(r, $event.currentTarget)">{% trans "Preview" %}</button>
                 <button type="button" class="al-btn al-btn-primary al-btn-sm" x-show="!r.is_published" @click="publish(r)">{% trans "Publish" %}</button>
                 <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="r.is_published" @click="unpublish(r)">{% trans "Unpublish" %}</button>
                 <button type="button" class="al-btn al-btn-danger al-btn-sm" @click="remove(r)">{% trans "Delete" %}</button>
