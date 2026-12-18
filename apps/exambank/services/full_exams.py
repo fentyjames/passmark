@@ -7,7 +7,7 @@ Problem codes are stable machine strings (``paper_has_no_questions:2``);
 import logging
 from collections import defaultdict
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -17,7 +17,7 @@ from django.utils.translation import gettext_noop as _noop
 from apps.accounts.audit_chain import record_admin_action
 
 from ..models import (EXAM_TYPES, ExamAccessGrant, ExamPaper, ExamQuestion, ExamSession, FullExam,
-                      FullExamAttempt, FullExamPaper)
+                      FullExamAttempt, FullExamPaper, WrittenAnswer)
 from . import durations, entitlements, section_rules, sessions, written_marking
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,12 @@ def _section_rule_reason(paper):
     return ''
 
 
+def _same_exam(fe: FullExam, paper: ExamPaper) -> bool:
+    """The paper is from this exam: same exam type, subject (any case) and year."""
+    return (paper.exam_type == fe.exam_type and (paper.subject or '').strip().casefold()
+            == (fe.subject or '').strip().casefold() and paper.year == fe.year)
+
+
 def publish_problems(fe: FullExam) -> list:
     """Everything that stops this exam being published (empty = ready)."""
     rows = list(fe.papers.select_related('paper').order_by('position'))
@@ -108,6 +114,8 @@ def publish_problems(fe: FullExam) -> list:
             problems.append(f'paper_no_duration:{pos}')
         if not paper.rights_confirmed:
             problems.append(f'paper_rights_not_confirmed:{pos}')
+        if not _same_exam(fe, paper):
+            problems.append(f'paper_mismatch:{pos}')
         if row.role != ExamPaper.ROLE_OBJECTIVE:
             for q in questions:
                 if _is_auto(q):
@@ -131,6 +139,8 @@ def problem_message(code: str) -> str:
         return _('Paper %(pos)s has no approved exam time. Add one in Exam settings.') % {'pos': arg}
     if kind == 'paper_rights_not_confirmed':
         return _('Paper %(pos)s: confirm that we may use this paper.') % {'pos': arg}
+    if kind == 'paper_mismatch':
+        return _('Paper %(pos)s is not from this exam: its exam, subject or year is different.') % {'pos': arg}
     if kind == 'part_missing_marks':
         return _('A part of a written question (id %(id)s) has no marks.') % {'id': arg}
     if kind == 'part_missing_scheme':
@@ -375,12 +385,120 @@ def next_step(attempt) -> dict:
     return {'position': pos, 'role': role, 'can_continue': not reason, 'reason': reason}
 
 
-def compute_result(attempt) -> FullExamAttempt:
-    """Combined marks, percentage and grade of a finished attempt.
+def _latest_sittings(attempt) -> dict:
+    """position -> the latest sitting of that paper."""
+    out = {}
+    for s in attempt.sittings.order_by('position', 'started_at'):
+        out[s.position] = s
+    return out
 
-    Placeholder until Task 10 fills it: only saves and returns the attempt."""
-    attempt.save()
+
+def _taken(sitting) -> bool:
+    return sitting is not None and sitting.status == ExamSession.STATUS_SUBMITTED
+
+
+def row_marks(row) -> Decimal:
+    """Marks of one selected written row: the confirmed mark, else the AI
+    mark (provisional), else 0."""
+    if row.status == WrittenAnswer.STATUS_CONFIRMED and row.final_marks is not None:
+        return row.final_marks
+    if row.ai_marks is not None:
+        return row.ai_marks
+    return ZERO
+
+
+def _counted_rows(sitting):
+    # Only chosen questions count; unchosen ones are confirmed with no mark.
+    return WrittenAnswer.objects.filter(session=sitting, selected=True)
+
+
+def paper_scores(attempt) -> list:
+    """Per paper of the attempt: {position, role, taken, marks, max, weight,
+    status} with status 'final', 'provisional' (some written mark not yet
+    confirmed by a person) or 'not_taken'. Objective marks are the sitting's
+    correct answers out of its total."""
+    sittings = _latest_sittings(attempt)
+    out = []
+    for fp in attempt.full_exam.papers.select_related('paper').order_by('position'):
+        s = sittings.get(fp.position)
+        taken = _taken(s) and fp.position not in (attempt.skipped_positions or [])
+        weight = effective_weight(fp)
+        if not taken:
+            marks, top, state = ZERO, paper_max_marks(fp), 'not_taken'
+        elif fp.role == ExamPaper.ROLE_OBJECTIVE:
+            marks = Decimal(s.correct)
+            top = Decimal(s.total) if s.total else paper_max_marks(fp)
+            state = 'final'
+        else:
+            rows = list(_counted_rows(s))
+            top = paper_max_marks(fp)
+            marks = min(sum((row_marks(r) for r in rows), ZERO), top)
+            pending = any(r.status != WrittenAnswer.STATUS_CONFIRMED for r in rows)
+            state = 'provisional' if pending else 'final'
+        out.append({'position': fp.position, 'role': fp.role, 'taken': taken, 'marks': marks, 'max': top,
+                    'weight': weight, 'status': state})
+    return out
+
+
+def compute_result(attempt) -> FullExamAttempt:
+    """Combined marks, percentage and grade (spec §9).
+
+    combined = sum over taken papers of marks / max x weight; max_marks = the
+    weights of all papers (a "Not taken" paper scores 0 of its weight). A
+    letter grade only when every paper was taken and the attempt is final."""
+    from .simulator import calculate_waec_grade
+    scores = paper_scores(attempt)
+    combined = sum(((sc['marks'] / sc['max']) * sc['weight'] for sc in scores if sc['taken'] and sc['max'] > 0),
+                   ZERO)
+    top = sum((sc['weight'] for sc in scores), ZERO)
+    pct = (combined / top * 100).quantize(Decimal('0.1'), ROUND_HALF_UP) if top > 0 else Decimal('0.0')
+    complete = bool(scores) and all(sc['taken'] for sc in scores) and not attempt.skipped_positions
+    attempt.total_marks = combined.quantize(Decimal('0.01'), ROUND_HALF_UP)
+    attempt.max_marks = top.quantize(Decimal('0.01'), ROUND_HALF_UP)
+    attempt.percentage = pct
+    attempt.grade = (calculate_waec_grade(float(pct))['grade']
+                     if complete and attempt.status == FullExamAttempt.STATUS_FINAL else '')
+    attempt.save(update_fields=['total_marks', 'max_marks', 'percentage', 'grade'])
     return attempt
+
+
+def is_complete(attempt) -> bool:
+    """Every paper sat (none "Not taken")."""
+    return not attempt.skipped_positions and all(sc['taken'] for sc in paper_scores(attempt))
+
+
+def result_detail(attempt) -> list:
+    """paper_scores plus what the result page and PDF show per paper: the
+    objective score, and per written part the marks, AI feedback, marker
+    comment, model answer and marking scheme. Schemes and model answers
+    only for a submitted sitting (never while a paper is running)."""
+    sittings = _latest_sittings(attempt)
+    papers = {fp.position: fp for fp in attempt.full_exam.papers.select_related('paper')}
+    out = []
+    for sc in paper_scores(attempt):
+        fp, s = papers[sc['position']], sittings.get(sc['position'])
+        row = dict(sc, paper_label=fp.paper.paper_label, title=fp.paper.title, correct=None, total=None,
+                   parts=[])
+        if sc['taken'] and fp.role == ExamPaper.ROLE_OBJECTIVE:
+            row['correct'], row['total'] = s.correct, s.total
+        elif sc['taken']:
+            show = s.status == ExamSession.STATUS_SUBMITTED
+            for r in _counted_rows(s).order_by('question_number', 'part_label', 'question_key'):
+                if r.status == WrittenAnswer.STATUS_CONFIRMED and r.final_marks is not None:
+                    state, marks = 'final', r.final_marks
+                elif r.ai_marks is not None:
+                    state, marks = 'ai', r.ai_marks
+                else:
+                    state, marks = 'awaiting', None   # e.g. a photo-only answer: no AI mark
+                row['parts'].append({
+                    'number': r.question_number, 'part_label': r.part_label, 'stem': r.stem_snapshot,
+                    'max': r.max_marks, 'marks': marks, 'state': state, 'text': r.text, 'has_photo': bool(r.photo),
+                    'photo_id': str(r.pk), 'ai_feedback': r.ai_feedback if r.ai_marks is not None else '',
+                    'marker_comment': r.marker_comment if r.status == WrittenAnswer.STATUS_CONFIRMED else '',
+                    'model_answer': r.model_answer_snapshot if show else '',
+                    'scheme': r.marking_scheme_snapshot if show else ''})
+        out.append(row)
+    return out
 
 
 def _finish(attempt, reason) -> tuple:

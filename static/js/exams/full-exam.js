@@ -3,6 +3,7 @@
  *   fullExamStart  the exam hall's "Full exams" section: start a full exam
  *   fullExam       /exams/full/<attempt>/: continue to the next paper, or stop
  *   writtenRunner  a written paper (Essay / Theory, Alternative to Practical)
+ *   fullExamResult the finished attempt's result: get a shareable certificate
  *
  * API: /api/v1/exam-bank/ (apps/exambank/full_exam_views.py). Everything goes
  * through Auth.apiFetch, so photos reach AlUpload (progress, cancel, 401 refresh).
@@ -434,6 +435,26 @@
           } catch (e) {
             AlDialog.apiError(null, { title: fxT().cantSubmit, returnFocus: opener });
           } finally { this.submitting = false; }
+        },
+      };
+    });
+
+    // ── Result: certificate for a final attempt with every paper taken ───
+    Alpine.data('fullExamResult', function () {
+      return {
+        busy: false, cert: null, announce: '',
+        async getCertificate(opener) {
+          var el = this.$root, d = el.dataset;
+          if (this.busy) return;
+          this.busy = true;
+          try {
+            var r = await api('certificates/', post({ full_attempt_id: d.attemptId }));
+            if (!r.res) return;
+            if (r.res.ok) { this.cert = r.body; this.announce = d.certReady || ''; }
+            else AlDialog.apiError(r.body, { title: d.certFail, returnFocus: opener });
+          } catch (e) {
+            AlDialog.apiError(null, { title: d.certFail, returnFocus: opener });
+          } finally { this.busy = false; }
         },
       };
     });

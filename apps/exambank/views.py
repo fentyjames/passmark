@@ -1710,6 +1710,7 @@ def progress_page(request):
         'quiz_count': summary.get('quiz_count', 0),
         'quiz_average': summary.get('quiz_average'),
         'quiz_best': summary.get('quiz_best'),
+        'full_attempts': reports.full_rows(reports.student_full_attempts(target)),
         'can_view_class_reports': reports.can_view_class_reports(request.user),
     })
 
@@ -1886,6 +1887,7 @@ def class_reports_page(request):
         'summary': reports.student_summary(student) if student else None,
         'quiz_attempts': list(quiz_qs[:50]),
         'quiz_total': quiz_qs.count(),
+        'full_attempts': reports.full_rows(reports.class_full_rows(request.user, **f), limit=50),
         'query': query, 'exam_types': EXAM_TYPES, 'subjects': subjects, 'total': page.paginator.count,
         'is_superadmin': reports.is_superadmin(request.user),
         'pending': list(reports.pending_deletions(request.user)[:100]),

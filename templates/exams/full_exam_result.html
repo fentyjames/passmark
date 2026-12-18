@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ full_exam.title }} — PassMark Online{% endblock %}
+{% block nav_cbt %}active{% endblock %}
+
+{% block content %}
+{% include "exams/_exam_styles.html" %}
+<style>
+  .fx-badge--warn { background: var(--t-warning-bg); color: var(--t-warning); border-color: var(--t-warning); }
+  .fx-score { font-size: 1.75rem; font-weight: 800; color: var(--t-text); }
+  .fx-part { border-top: 1px solid var(--t-border); padding-top: 10px; margin-top: 10px; }
+  .fx-part dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: .8125rem; margin-top: 6px; }
+  .fx-part dt { color: var(--t-muted); }
+  .fx-part dd { color: var(--t-text); white-space: pre-line; }
+</style>
+{% trans "Your marks on each paper and the combined result." as t_desc %}
+{% trans "Provisional — awaiting teacher confirmation" as t_provisional %}
+
+<div class="al-page xh pt-2.5 sm:pt-3 pb-8" data-testid="full-exam-result" x-data="fullExamResult()"
+     data-attempt-id="{{ attempt.pk }}"
+     data-cert-ready="{% trans 'Your certificate is ready' %}"
+     data-cert-fail="{% trans 'Could not create the certificate' %}">
+  {% include "partials/page_header.html" with title=full_exam.title description=t_desc %}
+  <p class="sr-only" role="status" aria-live="polite" x-text="announce"></p>
+
+  <section class="xh-card" aria-labelledby="fx-total-h">
+    <h2 id="fx-total-h" class="text-base font-bold">{% trans "Overall result" %}</h2>
+    <p class="mt-2" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <span class="fx-score" data-testid="fx-percentage">{{ attempt.percentage }}%</span>
+      {% if attempt.grade %}<span class="xh-badge xh-badge--ok">{% blocktrans with g=attempt.grade %}Grade {{ g }}{% endblocktrans %}</span>{% endif %}
+      {% if final %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>
+      {% elif marking %}<span class="xh-badge fx-badge--warn">{{ t_provisional }}</span>{% endif %}
+    </p>
+    <p class="xh-sub">{% blocktrans with got=attempt.total_marks top=attempt.max_marks %}{{ got }} of {{ top }} marks{% endblocktrans %}</p>
+    {% if not complete %}
+    <p class="xh-note xh-note--warn mt-2" data-testid="fx-no-grade">{% trans "No overall grade — not all papers taken" %}</p>
+    {% elif not final %}
+    <p class="xh-sub">{% trans "Your grade appears once a teacher or reviewer has confirmed every written mark." %}</p>
+    {% endif %}
+    {% if attempt.status == 'awaiting_marking' %}
+    <p class="xh-sub">{% trans "Your written answers are being marked. You will be notified when your results are ready." %}</p>
+    {% endif %}
+    <div class="mt-3" style="display:flex;flex-wrap:wrap;gap:8px">
+      <a class="al-btn al-btn-secondary al-btn-sm" href="/exams/full/{{ attempt.pk }}/result.pdf?inline=1"
+         data-pdf-preview data-pdf-title="{{ full_exam.title }}"
+         data-pdf-error="{% trans 'Unable to generate PDF preview.' %}">{% trans "Preview PDF" %}</a>
+      <a class="al-btn al-btn-secondary al-btn-sm" href="/exams/full/{{ attempt.pk }}/result.pdf" download>{% trans "Download PDF" %}</a>
+      {% if certificate %}
+      <a class="al-btn al-btn-primary al-btn-sm" href="/exams/certificates/{{ certificate.code }}.pdf" download>{% trans "Download certificate" %}</a>
+      {% elif can_certify %}
+      <button type="button" x-show="!cert" class="al-btn al-btn-primary al-btn-sm" :disabled="busy" @click="getCertificate($event.currentTarget)">{% trans "Get a shareable certificate" %}</button>
+      <a x-show="cert" x-cloak class="al-btn al-btn-primary al-btn-sm" :href="cert && cert.pdf_url" download>{% trans "Download certificate" %}</a>
+      {% endif %}
+      <a class="al-btn al-btn-ghost al-btn-sm" href="/exams/practice/">{% trans "Back to the exam hall" %}</a>
+    </div>
+  </section>
+
+  <section class="xh-card mt-4" aria-labelledby="fx-papers-h">
+    <h2 id="fx-papers-h" class="text-base font-bold">{% trans "Papers" %}</h2>
+    <div class="overflow-x-auto mt-2">
+      <table class="w-full text-sm al-table-cards">
+        <thead>
+          <tr class="text-xs text-muted border-b border-border">
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Paper" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Marks" %}</th>
+            <th scope="col" class="py-2 pe-3 text-start font-semibold">{% trans "Weight" %}</th>
+            <th scope="col" class="py-2 text-start font-semibold">{% trans "Status" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in papers %}
+          <tr class="border-b border-border last:border-0" data-paper-position="{{ p.position }}">
+            <td class="py-2 pe-3" data-label="{% trans 'Paper' %}"><b>{% blocktrans with n=p.position %}Paper {{ n }}{% endblocktrans %}</b> &mdash; {{ p.role_label }}{% if p.paper_label %} <span class="xh-muted">({{ p.paper_label }})</span>{% endif %}</td>
+            <td class="py-2 pe-3" data-label="{% trans 'Marks' %}">{% if p.taken %}{{ p.marks|floatformat:"-2" }} / {{ p.max|floatformat:"-2" }}{% else %}—{% endif %}</td>
+            <td class="py-2 pe-3" data-label="{% trans 'Weight' %}">{{ p.weight|floatformat:"-2" }}</td>
+            <td class="py-2" data-label="{% trans 'Status' %}"><span class="xh-badge{% if p.status == 'final' %} xh-badge--ok{% elif p.status == 'provisional' %} fx-badge--warn{% endif %}">{{ p.status_label }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% for p in papers %}{% if p.taken %}
+  <section class="xh-card mt-4" aria-labelledby="fx-paper-{{ p.position }}-h">
+    <h2 id="fx-paper-{{ p.position }}-h" class="text-base font-bold">{% blocktrans with n=p.position role=p.role_label %}Paper {{ n }}: {{ role }}{% endblocktrans %}</h2>
+    {% if p.role == 'objective' %}
+    <p class="xh-sub">{% blocktrans with c=p.correct t=p.total %}{{ c }} of {{ t }} correct.{% endblocktrans %} {% trans "Open the exam hall to review each question." %}</p>
+    {% else %}
+    {% for part in p.parts %}
+    <div class="fx-part" data-part>
+      <p class="text-sm"><b>{% blocktrans with n=part.number part=part.part_label %}Question {{ n }}{{ part }}{% endblocktrans %}</b>
+        &mdash;
+        {% if part.state == 'awaiting' %}<span class="xh-badge fx-badge--warn">{% trans "Awaiting teacher" %}</span>
+        {% else %}{% blocktrans with m=part.marks|floatformat:"-2" top=part.max %}{{ m }} of {{ top }} marks{% endblocktrans %}
+          {% if part.state == 'ai' %}<span class="xh-badge fx-badge--warn">{% trans "AI mark, awaiting teacher" %}</span>{% else %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>{% endif %}
+        {% endif %}
+      </p>
+      {% if part.stem %}<p class="xh-sub">{{ part.stem }}</p>{% endif %}
+      <dl>
+        <dt>{% trans "Your answer" %}</dt><dd>{{ part.text|default:"—" }}{% if part.has_photo %} <a class="underline" href="/api/v1/exam-bank/written-answers/{{ part.photo_id }}/photo/" target="_blank" rel="noopener">{% trans "Photo" %}</a>{% endif %}</dd>
+        {% if part.ai_feedback %}<dt>{% trans "AI feedback" %}</dt><dd>{{ part.ai_feedback }}</dd>{% endif %}
+        {% if part.marker_comment %}<dt>{% trans "Marker comment" %}</dt><dd>{{ part.marker_comment }}</dd>{% endif %}
+        {% if part.model_answer %}<dt>{% trans "Model answer" %}</dt><dd>{{ part.model_answer }}</dd>{% endif %}
+        {% if part.scheme %}<dt>{% trans "Marking scheme" %}</dt><dd>{{ part.scheme }}</dd>{% endif %}
+      </dl>
+    </div>
+    {% empty %}
+    <p class="xh-sub">{% trans "No answers were written on this paper." %}</p>
+    {% endfor %}
+    {% endif %}
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% endblock %}

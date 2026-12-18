@@ -47,8 +47,9 @@
           <dt>{% trans "Certificate no." %}</dt><dd class="font-mono">{{ cert.code }}</dd>
           <dt>{% trans "Candidate" %}</dt><dd>{{ cert.candidate_name }}</dd>
           <dt>{% trans "Examination" %}</dt><dd>{{ exam_label }}</dd>
+          {% if full_papers %}<dt>{% trans "Sitting" %}</dt><dd data-full-exam>{% blocktrans count n=full_papers %}Full exam ({{ n }} paper){% plural %}Full exam ({{ n }} papers){% endblocktrans %}</dd>{% endif %}
           <dt>{% trans "Subject" %}</dt><dd>{{ cert.subject }}</dd>
-          <dt>{% trans "Score" %}</dt><dd>{{ cert.percentage }}%{% if cert.grade %} · {% trans "Grade" %} {{ cert.grade }}{% endif %} ({{ cert.correct }} / {{ cert.total }})</dd>
+          <dt>{% trans "Score" %}</dt><dd>{{ cert.percentage }}%{% if cert.grade %} · {% trans "Grade" %} {{ cert.grade }}{% endif %} ({{ cert.correct }} / {{ cert.total }}{% if full_papers %} {% trans "marks" %}{% endif %})</dd>
           <dt>{% trans "Date sat" %}</dt><dd>{{ cert.sat_at|date:"j F Y" }}</dd>
           <dt>{% trans "Issued" %}</dt><dd>{{ cert.issued_at|date:"j F Y" }}</dd>
         </dl>

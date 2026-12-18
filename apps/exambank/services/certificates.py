@@ -13,14 +13,16 @@
 """
 import io
 import secrets
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext_noop as _noop
 
-from ..models import ExamPracticeAttempt, ExamSession, ResultCertificate
+from ..models import ExamPracticeAttempt, ExamSession, FullExamAttempt, ResultCertificate
 
 ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'   # no 0/O/1/I/L
 
@@ -68,17 +70,14 @@ def issue(user, attempt_id) -> ResultCertificate:
         raise ValidationError('Certificates are for timed exam results only.', code='cert_exam_only')
     if attempt.delete_requested_at:
         raise ValidationError('This result is waiting to be deleted.', code='cert_unavailable')
-    name = (user.get_full_name() or '').strip()
-    if not name:
-        raise ValidationError('Add your first and last name in your profile first; it is printed on the certificate.',
-                              code='cert_name_required')
+    name = _candidate_name(user)
     if not _eligible(attempt):
         raise PermissionDenied('cert_requires_plan')
     for _try in range(5):
         try:
             with transaction.atomic():
                 return ResultCertificate.objects.create(
-                    code=_new_code(), attempt=attempt, student=user, candidate_name=name[:150],
+                    code=_new_code(), attempt=attempt, student=user, candidate_name=name,
                     exam_type=attempt.exam_type, subject=attempt.subject, correct=attempt.correct,
                     total=attempt.total, percentage=attempt.percentage, grade=attempt.grade or '',
                     sat_at=attempt.submitted_at)
@@ -87,6 +86,60 @@ def issue(user, attempt_id) -> ResultCertificate:
             if existing is not None:
                 return existing
     raise ValidationError('Could not issue a certificate; try again.', code='cert_retry')
+
+
+def _candidate_name(user) -> str:
+    name = (user.get_full_name() or '').strip()
+    if not name:
+        raise ValidationError('Add your first and last name in your profile first; it is printed on the certificate.',
+                              code='cert_name_required')
+    return name[:150]
+
+
+def issue_full(user, full_attempt_id) -> ResultCertificate:
+    """Certificate for a whole full exam: only when the attempt is final and
+    every paper was taken. Idempotent. A full exam is never on the free trial
+    (services/full_exams.start), so no plan check is needed here. Snapshot:
+    `correct` = combined marks rounded, `total` = the exam's total marks."""
+    from utils.ids import parse_uuid
+
+    from . import full_exams
+    pk = parse_uuid(full_attempt_id)
+    attempt = (FullExamAttempt.objects.filter(pk=pk, user=user).select_related('full_exam').first()
+               if pk and getattr(user, 'is_authenticated', False) else None)
+    if attempt is None:
+        raise ValidationError('That result was not found.', code='not_found')
+    existing = ResultCertificate.objects.filter(full_attempt=attempt).first()
+    if existing is not None:
+        return existing
+    if attempt.status != FullExamAttempt.STATUS_FINAL:
+        raise ValidationError(_noop('A certificate is issued once every answer has been marked.'), code='cert_not_final')
+    if not full_exams.is_complete(attempt):
+        raise ValidationError(_noop('Certificates are for full exams with every paper taken.'), code='cert_incomplete')
+    name = _candidate_name(user)
+    fe = attempt.full_exam
+    for _try in range(5):
+        try:
+            with transaction.atomic():
+                return ResultCertificate.objects.create(
+                    code=_new_code(), full_attempt=attempt, student=user, candidate_name=name,
+                    exam_type=fe.exam_type, subject=fe.subject,
+                    correct=int(attempt.total_marks.quantize(Decimal('1'), ROUND_HALF_UP)),
+                    total=int(attempt.max_marks.quantize(Decimal('1'), ROUND_HALF_UP)),
+                    percentage=attempt.percentage, grade=attempt.grade or '',
+                    sat_at=attempt.finished_at or attempt.started_at)
+        except IntegrityError:
+            existing = ResultCertificate.objects.filter(full_attempt=attempt).first()
+            if existing is not None:
+                return existing
+    raise ValidationError('Could not issue a certificate; try again.', code='cert_retry')
+
+
+def paper_count(cert: ResultCertificate) -> int:
+    """Papers in the full exam a certificate covers (0 for a single paper)."""
+    if not cert.full_attempt_id:
+        return 0
+    return cert.full_attempt.full_exam.papers.count()
 
 
 def lookup(code: str) -> Optional[ResultCertificate]:
@@ -168,8 +221,11 @@ def certificate_pdf(cert: ResultCertificate, base: Optional[str] = None) -> byte
     c.setFillColor(muted)
     c.setFont('Helvetica', 10)
     sat = timezone.localtime(cert.sat_at)
-    c.drawCentredString(w / 2, h - 131 * mm,
-                        f'{cert.correct} of {cert.total} correct · sat on {sat:%d %B %Y}')
+    if cert.full_attempt_id:
+        detail = f'Full exam ({paper_count(cert)} papers) · {cert.correct} of {cert.total} marks'
+    else:
+        detail = f'{cert.correct} of {cert.total} correct'
+    c.drawCentredString(w / 2, h - 131 * mm, f'{detail} · sat on {sat:%d %B %Y}')
 
     qr = QrCodeWidget(url)
     x0, y0, x1, y1 = qr.getBounds()

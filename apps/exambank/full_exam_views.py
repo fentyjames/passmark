@@ -7,8 +7,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import ProtectedError
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
@@ -464,6 +465,8 @@ def full_exam_attempt_page(request, attempt_id):
         full_exams._settle(attempt)
     except full_exams.FullExamError:
         raise Http404
+    if attempt.status != FullExamAttempt.STATUS_IN_PROGRESS:
+        return _result_page(request, attempt)
     body = _attempt_body(attempt)
     labels = role_labels()
     active = None
@@ -486,6 +489,62 @@ def full_exam_attempt_page(request, attempt_id):
     })
     resp['Cache-Control'] = 'private, no-store'
     return resp
+
+
+def paper_status_labels() -> dict:
+    return {'final': _('Final'), 'provisional': _('Provisional — awaiting teacher confirmation'),
+            'not_taken': _('Not taken')}
+
+
+def result_papers(attempt) -> list:
+    """services/full_exams.result_detail with display labels."""
+    roles, states = role_labels(), paper_status_labels()
+    papers = full_exams.result_detail(attempt)
+    for p in papers:
+        p['role_label'] = str(roles.get(p['role'], p['role']))
+        p['status_label'] = str(states[p['status']])
+    return papers
+
+
+def _result_page(request, attempt):
+    """The finished attempt: per-paper marks and the combined result (spec §9)."""
+    from .models import ResultCertificate
+    papers = result_papers(attempt)
+    complete = all(p['taken'] for p in papers) and not attempt.skipped_positions
+    final = attempt.status == FullExamAttempt.STATUS_FINAL
+    resp = render(request, 'exams/full_exam_result.html', {
+        'attempt': attempt, 'full_exam': attempt.full_exam, 'papers': papers, 'complete': complete,
+        'final': final, 'marking': attempt.status in (FullExamAttempt.STATUS_AWAITING,
+                                                      FullExamAttempt.STATUS_PROVISIONAL),
+        'certificate': ResultCertificate.objects.filter(full_attempt=attempt).first(),
+        'can_certify': final and complete,
+    })
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@login_required
+def full_exam_result_pdf(request, attempt_id):
+    """/exams/full/<attempt_id>/result.pdf: the result as a branded PDF.
+    Owner only (404 for anyone else); ?inline=1 for the in-page preview."""
+    from .services import reports
+    attempt = (FullExamAttempt.objects.select_related('full_exam', 'user')
+               .filter(pk=attempt_id, user=request.user).first())
+    if attempt is None or attempt.status == FullExamAttempt.STATUS_IN_PROGRESS:
+        raise Http404
+    pdf = reports.full_exam_pdf(attempt, result_papers(attempt), request.user)
+    stamp = f'{timezone.localtime(attempt.finished_at or attempt.started_at):%Y%m%d}'
+    name = f'full-exam-{attempt.full_exam.exam_type}-{_slug(attempt.full_exam.subject)}-{stamp}.pdf'
+    resp = HttpResponse(pdf, content_type='application/pdf')
+    disp = 'inline' if request.GET.get('inline') == '1' else 'attachment'
+    resp['Content-Disposition'] = f'{disp}; filename="{name}"'
+    resp['X-Frame-Options'] = 'SAMEORIGIN'
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _slug(s):
+    return ''.join(c if c.isalnum() else '-' for c in str(s)).strip('-')[:40] or 'exam'
 
 
 # ── Markers: the marking queue (services/written_marking.py) ────────────

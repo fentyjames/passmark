@@ -189,7 +189,7 @@ _MARKING = (FullExamAttempt.STATUS_AWAITING, FullExamAttempt.STATUS_PROVISIONAL)
 def refresh_attempt_status(attempt) -> FullExamAttempt:
     """awaiting_marking while any answer waits for AI; provisional when none
     does but some are unconfirmed; final when all are confirmed (then the
-    combined result is computed). Attempts still running (papers remain),
+    combined result is recomputed). Attempts still running (papers remain),
     abandoned or already final are left alone. Locks the attempt row."""
     from . import full_exams
     with transaction.atomic():
@@ -197,13 +197,16 @@ def refresh_attempt_status(attempt) -> FullExamAttempt:
         if a.status not in _MARKING:
             return a
         new = marking_status(a)
-        if new != a.status:
+        changed = new != a.status
+        if changed:
             a.status = new
             a.save(update_fields=['status'])
-            a = full_exams.compute_result(a)
-            if new == FullExamAttempt.STATUS_FINAL:
-                pk = a.pk
-                transaction.on_commit(lambda: notify_final(pk))
+        # Recompute on every pass: a confirmed or AI mark changes the
+        # provisional total even when the status stays the same.
+        a = full_exams.compute_result(a)
+        if changed and new == FullExamAttempt.STATUS_FINAL:
+            pk = a.pk
+            transaction.on_commit(lambda: notify_final(pk))
     return a
 
 

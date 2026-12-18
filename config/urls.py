@@ -93,6 +93,7 @@ urlpatterns = [
     # Examination Practice, CBT Simulator & Unified Reports
     path('exams/practice/', exambank_views.national_exam_simulator_view, name='national-exam-simulator'),
     path('exams/full/<uuid:attempt_id>/', full_exam_views.full_exam_attempt_page, name='exam-full-attempt'),
+    path('exams/full/<uuid:attempt_id>/result.pdf', full_exam_views.full_exam_result_pdf, name='exam-full-result-pdf'),
     path('exams/marking/', full_exam_views.marking_page, name='exam-marking'),
     path('exams/practice/paper/', exambank_views.visitor_practice_paper, name='exam-practice-visitor-paper'),
     path('curriculum/exam-practice/', exambank_views.national_exam_simulator_view, name='curriculum-exam-practice-alias'),
