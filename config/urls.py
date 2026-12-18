@@ -38,6 +38,7 @@ from apps.core.config_views import (
     PlatformConfigView,
     PlatformSecretView,
 )
+from apps.core.health import HealthView
 from apps.core.views import (
     AITutorTestView,
     AITutorUnloadView,
@@ -181,6 +182,7 @@ urlpatterns = [
     # Django Admin & OpenAPI Schema
     path('admin/mfa-challenge/', admin_mfa_challenge, name='admin-mfa-challenge'),
     path('admin/', admin.site.urls),
+    path('api/v1/health/', HealthView.as_view(), name='health'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),

@@ -63,3 +63,15 @@ class MarkingThrottle(_UserOrIPThrottle):
     """Teachers' and reviewers' mark confirmations (apps/exambank
     full_exam_views): each one writes an audit-chain row."""
     scope = 'exam_marking'
+
+
+class HealthThrottle(_Tolerant, AnonRateThrottle):
+    """Public health check (apps/core/health.py), per IP. If the cache itself
+    is down the request is let through, so the check can report that."""
+    scope = 'health'
+
+    def allow_request(self, request, view):
+        try:
+            return super().allow_request(request, view)
+        except Exception:  # noqa: BLE001 — throttle store unavailable
+            return True
