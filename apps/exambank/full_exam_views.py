@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import Exists, OuterRef, ProtectedError
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -102,12 +102,17 @@ class FullExamSerializer(serializers.ModelSerializer):
                                                       allow_null=True)
     papers = PaperLinksField(required=False)
     problem_count = serializers.SerializerMethodField()
+    has_attempts = serializers.SerializerMethodField()
 
     class Meta:
         model = FullExam
         fields = ['id', 'title', 'exam_type', 'country', 'subject', 'year', 'sitting', 'organization',
-                  'attempt_window_days', 'is_published', 'papers', 'problem_count', 'created_at', 'updated_at']
+                  'attempt_window_days', 'is_published', 'papers', 'problem_count', 'has_attempts', 'created_at', 'updated_at']
         read_only_fields = ['is_published', 'created_at', 'updated_at']
+
+    def get_has_attempts(self, obj):
+        known = getattr(obj, 'has_attempts_flag', None)
+        return known if known is not None else obj.attempts.exists()
 
     def get_problem_count(self, obj):
         return len(full_exams.publish_problems(obj))
@@ -124,7 +129,9 @@ class FullExamViewSet(viewsets.ModelViewSet):
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        qs = FullExam.objects.select_related('organization').order_by('-year', 'subject', 'title', 'pk')
+        qs = (FullExam.objects.select_related('organization')
+              .annotate(has_attempts_flag=Exists(FullExamAttempt.objects.filter(full_exam=OuterRef('pk'))))
+              .order_by('-year', 'subject', 'title', 'pk'))
         return exam_admin.scope(qs, self.request.user)
 
     def handle_exception(self, exc):

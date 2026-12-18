@@ -214,12 +214,12 @@
               <p class="font-bold">{{ fe.title }}</p>
               <p class="xh-muted text-sm">
                 {% blocktrans count n=fe.papers|length with m=fe.total_minutes %}{{ n }} paper, {{ m }} minutes in all{% plural %}{{ n }} papers, {{ m }} minutes in all{% endblocktrans %}
-                &middot; {% blocktrans with marks=fe.total_marks %}{{ marks }} marks{% endblocktrans %}
+                &middot; {% blocktrans with marks=fe.total_marks|floatformat:"-2" %}{{ marks }} marks{% endblocktrans %}
               </p>
               <ol class="xh-list" style="list-style:decimal">
                 {% for p in fe.papers %}
                 <li>{{ p.role_label }}{% if p.paper_label %} &mdash; {{ p.paper_label }}{% endif %}
-                  <span class="xh-muted">({% blocktrans with m=p.minutes %}{{ m }} min{% endblocktrans %}, {% blocktrans with marks=p.max_marks %}{{ marks }} marks{% endblocktrans %})</span></li>
+                  <span class="xh-muted">({% blocktrans with m=p.minutes %}{{ m }} min{% endblocktrans %}, {% blocktrans with marks=p.max_marks|floatformat:"-2" %}{{ marks }} marks{% endblocktrans %})</span></li>
                 {% endfor %}
               </ol>
             </div>

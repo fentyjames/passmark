@@ -865,7 +865,7 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
         rows = [[_p(_('Question'), st['bold']), _p(_('Marks'), st['bold']), _p(_('Feedback'), st['bold'])]]
         for part in p['parts']:
             if part['state'] == 'awaiting':
-                marks = _('Awaiting teacher')
+                marks = _('Awaiting marker')
             else:
                 marks = f"{_num(part['marks'])} / {part['max']}"
                 if part['state'] == 'ai':

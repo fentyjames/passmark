@@ -52,13 +52,13 @@
         return { title: '', exam_type: 'WASSCE', subject: '', year: '', sitting: '', attempt_window_days: 14,
                  papers: [{ position: 1, paper_id: '', weight: '' }] };
       },
-      newExam(opener) { this._opener = opener; this.form = { id: null, d: this.blank(), busy: false, locked: false }; this.loadPapers(); },
+      newExam(opener) { this._opener = opener; this.form = { id: null, d: this.blank(), busy: false, locked: false, sat: false }; this.loadPapers(); },
       editExam(r, opener) {
         this._opener = opener;
         var d = { title: r.title, exam_type: r.exam_type, subject: r.subject, year: r.year || '', sitting: r.sitting,
                   attempt_window_days: r.attempt_window_days,
                   papers: r.papers.map(function (p) { return { position: p.position, paper_id: p.paper_id, weight: p.weight || '', max_marks: p.max_marks }; }) };
-        this.form = { id: r.id, d: d, busy: false, locked: r.is_published };
+        this.form = { id: r.id, d: d, busy: false, locked: r.is_published || !!r.has_attempts, sat: !!r.has_attempts };
         this.loadPapers();
       },
       closeForm() { this.form = null; if (this._opener) this._opener.focus(); },
@@ -71,8 +71,8 @@
         var f = this.form; if (!f || f.busy) return;
         f.busy = true;
         var d = f.d;
-        var body = { title: d.title, exam_type: d.exam_type, subject: d.subject, year: d.year || null, sitting: d.sitting,
-                     attempt_window_days: d.attempt_window_days };
+        var body = { title: d.title, sitting: d.sitting, attempt_window_days: d.attempt_window_days };
+        if (!f.sat) { body.exam_type = d.exam_type; body.subject = d.subject; body.year = d.year || null; }
         if (!f.locked) {
           body.papers = d.papers.filter(function (p) { return p.paper_id; }).map(function (p) {
             return { paper_id: p.paper_id, position: p.position, weight: p.weight === '' ? null : p.weight };

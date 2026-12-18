@@ -174,7 +174,7 @@ def test_result_page_badges_and_no_grade_line(biology_full_exam, solo_student, m
     assert 'No overall grade — not all papers taken' in html
     assert 'AI says q5' in html and 'Well argued.' in html
     assert 'Scheme q2' in html and 'Model q2' in html
-    assert 'Awaiting teacher' in html
+    assert 'Awaiting marker' in html and 'Awaiting teacher' not in html
     other = _web(user('other@x.test', 'student'))
     assert other.get(f'/exams/full/{a.pk}/').status_code == 404
 

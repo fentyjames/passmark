@@ -83,6 +83,12 @@ def test_hall_hides_unpublished_full_exam(biology_full_exam, solo_student):
     assert biology_full_exam.title not in html
 
 
+def test_hall_shows_whole_marks_without_decimals(biology_full_exam, solo_student):
+    html = _html(_web(solo_student).get('/exams/practice/'))
+    assert '24 marks' in html and '4 marks' in html
+    assert '.00 marks' not in html
+
+
 # ── attempt page ───────────────────────────────────────────────────────
 
 def test_attempt_page_shows_continue_and_stop_after_objective(biology_full_exam, solo_student, commit):

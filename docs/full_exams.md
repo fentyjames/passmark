@@ -49,7 +49,8 @@ Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
 - A refund revokes the grant: the attempt, including an open paper, ends.
 - Once anyone has started an exam, its papers, weights, exam type, subject and
   year are fixed (`409 has_attempts`); the title, attempt window and publish
-  state may still change. To change the papers, create a new full exam.
+  state may still change. To change the papers, create a new full exam. The admin form greys
+  out the fixed fields once anyone has sat the exam.
 - Written papers autosave. Drawing answers are photos (JPEG or PNG, up to
   `FULL_EXAM_PHOTO_MAX_MB`, 40 megapixels at most) uploaded to private storage.
   Each photo is virus-scanned, turned upright and re-encoded without its

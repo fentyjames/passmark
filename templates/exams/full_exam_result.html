@@ -32,7 +32,7 @@
       {% if final %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>
       {% elif marking %}<span class="xh-badge fx-badge--warn">{{ t_provisional }}</span>{% endif %}
     </p>
-    <p class="xh-sub">{% blocktrans with got=attempt.total_marks top=attempt.max_marks %}{{ got }} of {{ top }} marks{% endblocktrans %}</p>
+    <p class="xh-sub">{% blocktrans with got=attempt.total_marks|floatformat:"-2" top=attempt.max_marks|floatformat:"-2" %}{{ got }} of {{ top }} marks{% endblocktrans %}</p>
     {% if not complete %}
     <p class="xh-note xh-note--warn mt-2" data-testid="fx-no-grade">{% trans "No overall grade — not all papers taken" %}</p>
     {% elif not final %}
@@ -94,8 +94,8 @@
     <div class="fx-part" data-part>
       <p class="text-sm"><b>{% blocktrans with n=part.number part=part.part_label %}Question {{ n }}{{ part }}{% endblocktrans %}</b>
         &mdash;
-        {% if part.state == 'awaiting' %}<span class="xh-badge fx-badge--warn">{% trans "Awaiting teacher" %}</span>
-        {% else %}{% blocktrans with m=part.marks|floatformat:"-2" top=part.max %}{{ m }} of {{ top }} marks{% endblocktrans %}
+        {% if part.state == 'awaiting' %}<span class="xh-badge fx-badge--warn">{% trans "Awaiting marker" %}</span>
+        {% else %}{% blocktrans with m=part.marks|floatformat:"-2" top=part.max|floatformat:"-2" %}{{ m }} of {{ top }} marks{% endblocktrans %}
           {% if part.state == 'ai' %}<span class="xh-badge fx-badge--warn">{% trans "AI mark, awaiting marker" %}</span>{% else %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>{% endif %}
         {% endif %}
       </p>

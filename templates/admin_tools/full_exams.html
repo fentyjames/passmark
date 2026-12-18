@@ -45,11 +45,11 @@
           <div class="al-field"><label class="al-field__label" for="fx-title">{% trans "Title" %}</label>
             <input id="fx-title" class="al-field__control" x-model="form.d.title" required aria-required="true" maxlength="255"></div>
           <div class="al-field"><label class="al-field__label" for="fx-exam">{% trans "Exam" %}</label>
-            <select id="fx-exam" class="al-field__control" x-model="form.d.exam_type"><option>WASSCE</option><option>BECE</option><option>NPSE</option><option>NECO</option><option>JAMB</option></select></div>
+            <select id="fx-exam" class="al-field__control" x-model="form.d.exam_type" :disabled="form.sat"><option>WASSCE</option><option>BECE</option><option>NPSE</option><option>NECO</option><option>JAMB</option></select></div>
           <div class="al-field"><label class="al-field__label" for="fx-subject">{% trans "Subject" %}</label>
-            <input id="fx-subject" class="al-field__control" x-model="form.d.subject" required aria-required="true" maxlength="100" @change="loadPapers()"></div>
+            <input id="fx-subject" class="al-field__control" x-model="form.d.subject" required aria-required="true" maxlength="100" @change="loadPapers()" :disabled="form.sat"></div>
           <div class="al-field"><label class="al-field__label" for="fx-year">{% trans "Year" %}</label>
-            <input id="fx-year" class="al-field__control" type="number" min="1990" max="2100" x-model.number="form.d.year"></div>
+            <input id="fx-year" class="al-field__control" type="number" min="1990" max="2100" x-model.number="form.d.year" :disabled="form.sat"></div>
           <div class="al-field"><label class="al-field__label" for="fx-sitting">{% trans "Sitting" %}</label>
             <select id="fx-sitting" class="al-field__control" x-model="form.d.sitting">
               <option value="">{% trans "Not stated" %}</option><option value="may_june">{% trans "May/June" %}</option>
@@ -64,18 +64,19 @@
         <template x-for="(p, i) in form.d.papers" :key="i">
           <div class="fx-paper">
             <div class="al-field"><label class="al-field__label" :for="'fx-pos' + i">{% trans "Position" %}</label>
-              <input :id="'fx-pos' + i" class="al-field__control" type="number" min="1" max="6" x-model.number="p.position"></div>
+              <input :id="'fx-pos' + i" class="al-field__control" type="number" min="1" max="6" x-model.number="p.position" :disabled="form.locked"></div>
             <div class="al-field"><label class="al-field__label" :for="'fx-paper' + i">{% trans "Paper" %}</label>
-              <select :id="'fx-paper' + i" class="al-field__control" x-model="p.paper_id">
+              <select :id="'fx-paper' + i" class="al-field__control" x-model="p.paper_id" :disabled="form.locked">
                 <option value="">{% trans "Choose…" %}</option>
                 <template x-for="o in papers" :key="o.id"><option :value="o.id" :selected="o.id === p.paper_id" x-text="paperName(o)"></option></template></select></div>
             <div class="al-field"><label class="al-field__label" :for="'fx-w' + i">{% trans "Weight" %}</label>
-              <input :id="'fx-w' + i" class="al-field__control" type="number" min="0" step="0.01" x-model="p.weight" :placeholder="p.max_marks || ''"></div>
-            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="removePaper(i)" :aria-label="T.removePaper">{% trans "Remove" %}</button>
+              <input :id="'fx-w' + i" class="al-field__control" type="number" min="0" step="0.01" x-model="p.weight" :placeholder="p.max_marks || ''" :disabled="form.locked"></div>
+            <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="removePaper(i)" :aria-label="T.removePaper" :disabled="form.locked">{% trans "Remove" %}</button>
           </div>
         </template>
-        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="addPaper()" :disabled="form.d.papers.length >= 6">{% trans "Add a paper" %}</button>
-        <p class="fx-note mt-3" x-show="form.locked" x-cloak>{% trans "This exam is published. Unpublish it before changing its papers." %}</p>
+        <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="addPaper()" :disabled="form.locked || form.d.papers.length >= 6">{% trans "Add a paper" %}</button>
+        <p class="fx-note mt-3" x-show="form.sat" x-cloak>{% trans "Candidates have already sat this exam. Its exam, subject, year and papers are fixed; create a new full exam to change them." %}</p>
+        <p class="fx-note mt-3" x-show="form.locked && !form.sat" x-cloak>{% trans "This exam is published. Unpublish it before changing its papers." %}</p>
       </div>
     </template>
     <div class="fx-actions">

@@ -236,3 +236,25 @@ def test_title_and_window_still_editable_with_attempts(biology_full_exam, school
     assert r.status_code == 200, r.content
     fe.refresh_from_db()
     assert fe.title == 'Renamed' and fe.attempt_window_days == 30
+
+
+def test_list_and_form_flag_exams_that_have_been_sat(biology_full_exam, school_student):
+    from pathlib import Path
+
+    from django.conf import settings
+    fe = _draft(biology_full_exam)
+    c = _client(_admin())
+    rows = {r['id']: r for r in c.get(API).data['results']}
+    assert rows[str(fe.pk)]['has_attempts'] is False
+    _with_attempt(fe, school_student)
+    rows = {r['id']: r for r in c.get(API).data['results']}
+    assert rows[str(fe.pk)]['has_attempts'] is True
+    assert c.get(f'{API}{fe.pk}/').data['has_attempts'] is True
+    # a title-only save from the greyed-out form (no exam/subject/year/papers sent) still works
+    r = c.patch(f'{API}{fe.pk}/', {'title': 'Renamed', 'sitting': 'may_june', 'attempt_window_days': 21},
+                format='json')
+    assert r.status_code == 200, r.content
+    page = (Path(settings.BASE_DIR) / 'templates' / 'admin_tools' / 'full_exams.html').read_text(encoding='utf-8')
+    assert page.count(':disabled="form.sat"') == 3
+    js = (Path(settings.BASE_DIR) / 'static' / 'js' / 'exams' / 'full-exam-admin.js').read_text(encoding='utf-8')
+    assert 'if (!f.sat)' in js and 'sat: !!r.has_attempts' in js
