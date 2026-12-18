@@ -32,8 +32,11 @@ def _error(exc: full_exams.FullExamError):
     texts = {'not_ready': _('This exam is not ready to publish.'),
              'published_locked': _('Unpublish this exam before changing its papers.'),
              'has_attempts': _('Candidates have already sat this exam, so it cannot be deleted. '
-                               'Unpublish it instead.')}
-    return Response({'detail': str(texts.get(exc.code, exc.code)), 'status_code': exc.status,
+                               'Unpublish it instead.'),
+             'has_attempts_update': _('Candidates have already sat this exam, so its papers, weights, exam '
+                                      'type, subject and year cannot change. Create a new full exam instead.')}
+    key = getattr(exc, 'text_key', exc.code)
+    return Response({'detail': str(texts.get(key, exc.code)), 'status_code': exc.status,
                      'error_type': exc.code, 'errors': dict(exc.extra)}, status=exc.status)
 
 
@@ -148,6 +151,30 @@ class FullExamViewSet(viewsets.ModelViewSet):
             FullExamPaper(full_exam=fe, paper=paper, position=link['position'], role=paper.paper_role,
                           weight=link['weight']) for paper, link in rows])
 
+    @staticmethod
+    def _links_of(fe):
+        return [{'paper_id': str(fp.paper_id), 'position': fp.position, 'weight': fp.weight}
+                for fp in fe.papers.order_by('position')]
+
+    @staticmethod
+    def _same_links(fe, links):
+        mine = [dict(link, paper_id=str(link['paper_id'])) for link in links]
+        return mine == FullExamViewSet._links_of(fe)
+
+    def _refuse_if_sat(self, fe, d, links):
+        """Results, PDFs and start_next read the exam's papers by position, so
+        once anyone has an attempt its papers, weights and identity are fixed
+        (409 has_attempts). Title, window and publish state may still change."""
+        if not fe.attempts.exists():
+            return
+        changed = any(f in d and d[f] != getattr(fe, f) for f in ('exam_type', 'subject', 'year'))
+        if links is not None and not self._same_links(fe, links):
+            changed = True
+        if changed:
+            exc = full_exams.FullExamError('has_attempts', 409)
+            exc.text_key = 'has_attempts_update'
+            raise exc
+
     def _audit(self, action_name, fe, before=None):
         record_admin_action(self.request.user, action_name, fe._meta.db_table, str(fe.pk), before=before,
                             after=FullExamSerializer(fe).data, request=self.request)
@@ -173,6 +200,9 @@ class FullExamViewSet(viewsets.ModelViewSet):
             d.pop('organization', None)
         before = FullExamSerializer(fe).data
         links = d.pop('papers', None)
+        self._refuse_if_sat(fe, d, links)
+        if links is not None and self._same_links(fe, links):
+            links = None   # unchanged: nothing to rewrite
         rows = None
         if links is not None:
             if fe.is_published:

@@ -190,3 +190,49 @@ def test_admin_page_refuses_non_admin():
     c = Client()
     c.force_login(user('t@x.test', 'teacher'))
     assert c.get('/admin-tools/full-exams/').status_code == 403
+
+
+def _with_attempt(fe, student):
+    from django.utils import timezone
+
+    from apps.exambank.models import FullExamAttempt
+    FullExamAttempt.objects.create(user=student, full_exam=fe, started_at=timezone.now(),
+                                   window_ends_at=timezone.now(), status=FullExamAttempt.STATUS_ABANDONED)
+
+
+def _links(fe):
+    return [(str(fp.paper_id), fp.position, fp.weight) for fp in fe.papers.order_by('position')]
+
+
+def test_papers_locked_once_exam_has_attempts(biology_full_exam, school_student):
+    fe = _draft(biology_full_exam)
+    _with_attempt(fe, school_student)
+    before = _links(fe)
+    c = _client(_admin())
+    swapped = [{'paper_id': str(fp.paper_id), 'position': 4 - fp.position, 'weight': None}
+               for fp in fe.papers.all()]
+    r = c.patch(f'{API}{fe.pk}/', {'papers': swapped}, format='json')
+    assert r.status_code == 409 and r.data['error_type'] == 'has_attempts'
+    assert 'new full exam' in r.data['detail']
+    assert _links(fe) == before
+    reweighted = [{'paper_id': str(fp.paper_id), 'position': fp.position, 'weight': '10'} for fp in fe.papers.all()]
+    assert c.patch(f'{API}{fe.pk}/', {'papers': reweighted}, format='json').status_code == 409
+    for field, value in (('subject', 'Chemistry'), ('year', 2024), ('exam_type', 'BECE')):
+        r = c.patch(f'{API}{fe.pk}/', {field: value}, format='json')
+        assert r.status_code == 409, field
+    fe.refresh_from_db()
+    assert (fe.subject, fe.year, fe.exam_type) == ('Biology', 2025, 'WASSCE')
+    assert _links(fe) == before
+
+
+def test_title_and_window_still_editable_with_attempts(biology_full_exam, school_student):
+    fe = _draft(biology_full_exam)
+    _with_attempt(fe, school_student)
+    same = [{'paper_id': str(fp.paper_id), 'position': fp.position, 'weight': fp.weight}
+            for fp in fe.papers.all()]
+    r = _client(_admin()).patch(f'{API}{fe.pk}/', {'title': 'Renamed', 'attempt_window_days': 30, 'subject': 'Biology',
+                                                   'year': 2025, 'exam_type': 'WASSCE', 'papers': same},
+                                format='json')
+    assert r.status_code == 200, r.content
+    fe.refresh_from_db()
+    assert fe.title == 'Renamed' and fe.attempt_window_days == 30

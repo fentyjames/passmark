@@ -750,7 +750,11 @@ def _clean_answers(s: ExamSession, raw) -> Dict[str, Optional[int]]:
 
 def save_answers(s: ExamSession, raw, request=None) -> ExamSession:
     """Merge {key: option_index | null} into the sitting. Refused once the
-    sitting is closed, or ('time_up') after deadline + grace."""
+    sitting is closed, or ('time_up') after deadline + grace. Written
+    sittings have no option answers ('invalid_kind'; they autosave through
+    services/written.py)."""
+    if s.kind == ExamSession.KIND_WRITTEN:
+        raise SessionError('invalid_kind')
     s = expire_if_due(s, request=request)
     if s.status != ExamSession.STATUS_ACTIVE:
         raise SessionError('time_up' if s.submit_reason == ExamSession.REASON_TIME_UP else 'session_closed', 409)

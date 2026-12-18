@@ -314,3 +314,10 @@ def test_mark_session_placeholder_and_task(biology_full_exam, solo_student):
     s = _written_sitting(solo_student, biology_full_exam)
     assert written_marking.mark_session(str(s.pk)) == {'done': 0, 'skipped': 0, 'failed': 0}
     tasks.mark_written_session_task(str(s.pk))
+
+
+def test_patch_objective_answers_on_written_sitting_is_400(biology_full_exam, solo_student):
+    s = _written_sitting(solo_student, biology_full_exam)
+    r = _client(solo_student).patch(f'{API}sessions/{s.pk}/answers/', {'answers': {'x': 0}}, format='json')
+    assert r.status_code == 400, r.content
+    assert r.json()['error_type'] == 'invalid_kind'
