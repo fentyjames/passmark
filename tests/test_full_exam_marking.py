@@ -381,3 +381,16 @@ def test_reviewer_candidate_label_is_translated(biology_full_exam, solo_student,
     assert written_marking.candidate_label(s, written_marking.TIER_REVIEWER) == f'Candidate {code}'
     monkeypatch.setattr(tr, 'gettext', lambda msg: msg.replace('Candidate', 'Kandidet'))
     assert written_marking.candidate_label(s, written_marking.TIER_REVIEWER) == f'Kandidet {code}'
+
+
+@pytest.mark.parametrize('who, shown', [('orgless_teacher', False), ('school_teacher', True),
+                                        ('reviewer', True), ('student', False)])
+def test_mark_written_nav_only_for_markers(who, shown, school_a):
+    people = {'orgless_teacher': lambda: user('t0@x.test', 'teacher'),
+              'school_teacher': lambda: user('t1@a.test', 'teacher', school_a),
+              'reviewer': lambda: user('r1@x.test', 'exam_reviewer'),
+              'student': lambda: user('s1@a.test', 'student', school_a)}
+    c = Client()
+    c.force_login(people[who]())
+    html = c.get('/dashboard/').content.decode()
+    assert ('href="/exams/marking/"' in html) is shown
