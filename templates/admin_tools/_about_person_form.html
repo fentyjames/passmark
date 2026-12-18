@@ -1,0 +1,50 @@
+{% load i18n %}<form method="post" enctype="multipart/form-data"
+      action="{% if person %}{% url 'admin-staff-update' person.id %}{% else %}{% url 'admin-staff-create' %}{% endif %}">
+  {% csrf_token %}
+  <div class="ab-grid ab-grid--2">
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-name">{% trans "Full name" %}</label>
+      <input id="ab-{{ prefix }}-name" name="name" class="al-field__control" type="text" maxlength="255" required value="{{ person.name|default:'' }}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-role">{% trans "Role or title" %}</label>
+      <input id="ab-{{ prefix }}-role" name="role" class="al-field__control" type="text" maxlength="255" required value="{{ person.role|default:'' }}" placeholder="{% trans 'Head of Content' %}">
+    </div>
+  </div>
+  <div class="al-field mt-3">
+    <label class="al-field__label" for="ab-{{ prefix }}-bio">{% trans "Short biography (optional)" %}</label>
+    <textarea id="ab-{{ prefix }}-bio" name="bio" class="al-field__control" rows="3" aria-describedby="ab-{{ prefix }}-bio-hint">{{ person.bio|default:'' }}</textarea>
+    <p class="ab-hint" id="ab-{{ prefix }}-bio-hint">{% trans "The About page shows the first 40 words." %}</p>
+  </div>
+  <div class="ab-grid ab-grid--2 mt-3">
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-email">{% trans "Email (optional)" %}</label>
+      <input id="ab-{{ prefix }}-email" name="email" class="al-field__control" type="email" maxlength="254" dir="ltr" autocomplete="off" value="{{ person.email|default:'' }}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-order">{% trans "Order on the page" %}</label>
+      <input id="ab-{{ prefix }}-order" name="display_order" class="al-field__control" type="number" min="0" max="100000" inputmode="numeric" value="{{ person.display_order|default:0 }}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-li">{% trans "LinkedIn link (optional)" %}</label>
+      <input id="ab-{{ prefix }}-li" name="linkedin_url" class="al-field__control" type="url" maxlength="500" dir="ltr" placeholder="https://" value="{{ person.linkedin_url|default:'' }}">
+    </div>
+    <div class="al-field">
+      <label class="al-field__label" for="ab-{{ prefix }}-tw">{% trans "X / Twitter link (optional)" %}</label>
+      <input id="ab-{{ prefix }}-tw" name="twitter_url" class="al-field__control" type="url" maxlength="500" dir="ltr" placeholder="https://" value="{{ person.twitter_url|default:'' }}">
+    </div>
+  </div>
+  <div class="al-field mt-3">
+    <label class="al-field__label" for="ab-{{ prefix }}-photo">{% if person.photo_url %}{% trans "Replace photo (optional)" %}{% else %}{% trans "Photo (optional)" %}{% endif %}</label>
+    <input id="ab-{{ prefix }}-photo" name="photo" class="al-field__control" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="ab-{{ prefix }}-photo-hint">
+    <p class="ab-hint" id="ab-{{ prefix }}-photo-hint">{% trans "PNG, JPEG or WEBP, at least 100 × 100 pixels, up to 5 MB. A square picture works best." %}</p>
+  </div>
+  <input type="hidden" name="show_on_homepage" value="false">
+  <label class="ab-check mt-3">
+    <input type="checkbox" name="show_on_homepage" value="true" {% if not person or person.show_on_homepage and person.is_active %}checked{% endif %}>
+    <span>{% trans "Show on the About page" %}</span>
+  </label>
+  <div class="ab-actions">
+    <button type="submit" class="al-btn al-btn-primary">{% if person %}{% trans "Save changes" %}{% else %}{% trans "Add to the team" %}{% endif %}</button>
+  </div>
+</form>

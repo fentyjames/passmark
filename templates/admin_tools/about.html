@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "About page" %} — PassMark Online{% endblock %}
+{% block nav_admin_about %}nav-active{% endblock %}
+
+{% block content %}
+<style>
+  /* Scoped: layout pieces the committed tailwind.css may not carry. */
+  .ab-grid { display: grid; gap: 12px 16px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 720px) { .ab-grid--2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .ab-section { border-top: 1px solid var(--t-border); padding-top: 16px; margin-top: 16px; }
+  .ab-section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .ab-h2 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 4px; }
+  .ab-hint { font-size: .85rem; color: var(--t-muted2); margin-top: 4px; }
+  .ab-note { border: 1px solid var(--t-border2); border-radius: var(--r-card); padding: 10px 12px; font-size: .9rem; margin-bottom: 12px; }
+  .ab-note--ok { background: var(--t-success-bg, var(--t-surf2)); color: var(--t-success, var(--t-text)); }
+  .ab-note--err { background: var(--t-error-bg, var(--t-surf2)); color: var(--t-error, var(--t-text)); }
+  .ab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .ab-check { display: flex; align-items: flex-start; gap: 10px; font-size: .9rem; color: var(--t-text); }
+  .ab-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--t-primary); }
+  .ab-banner { display: block; max-width: 100%; max-height: 180px; object-fit: cover; border-radius: var(--r-card); border: 1px solid var(--t-border); margin-bottom: 8px; }
+  .ab-team { display: grid; gap: 12px; }
+  .ab-person { border: 1px solid var(--t-border); border-radius: var(--r-card); background: var(--t-surface); }
+  .ab-person__row { display: flex; align-items: center; gap: 12px; padding: 12px; flex-wrap: wrap; }
+  .ab-photo { width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex: none; border: 1px solid var(--t-border); background: var(--t-surf2); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--t-muted); }
+  .ab-person__who { flex: 1 1 180px; min-width: 0; }
+  .ab-person__who b { display: block; color: var(--t-text); }
+  .ab-person__who span { font-size: .85rem; color: var(--t-muted2); }
+  .ab-tag { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--t-border2); background: var(--t-surf2); color: var(--t-muted2); }
+  .ab-tag--on { background: var(--t-success-bg, var(--t-surf2)); color: var(--t-success, var(--t-text)); }
+  .ab-person details { border-top: 1px solid var(--t-border); }
+  .ab-person summary { cursor: pointer; padding: 10px 12px; font-size: .9rem; font-weight: 600; color: var(--t-primary); }
+  .ab-person__edit { padding: 0 12px 12px; }
+  .ab-inline { display: inline; }
+  .ab-danger { color: var(--t-error); }
+  .ab-danger:hover:not(:disabled) { background: var(--t-error-bg); color: var(--t-error); }
+</style>
+
+<div class="al-page pt-2.5 sm:pt-3 pb-8">
+  <header class="al-page-head">
+    <div class="al-page-head__row">
+      <div class="al-page-head__lead">
+        <h1 class="al-page-head__title">{% trans "About page" %}</h1>
+        <p class="al-page-head__desc text-muted2 leading-relaxed text-sm max-w-2xl text-pretty">
+          {% trans "Edit what visitors read on the public About PassMark page: the heading, your story, mission and vision, an optional banner picture and the team. Leave a text box empty to show PassMark's built-in wording. The student and test numbers on the page are counted automatically." %}
+        </p>
+      </div>
+      <div class="al-page-head__actions">
+        <a href="/about/" class="al-btn al-btn-secondary" target="_blank" rel="noopener">{% trans "View the About page" %}</a>
+      </div>
+    </div>
+  </header>
+
+  {% for message in messages %}
+  <p class="ab-note {% if message.level_tag == 'error' %}ab-note--err{% else %}ab-note--ok{% endif %}"
+     role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>
+  {% endfor %}
+
+  <section class="al-card p-4 mb-6" aria-labelledby="ab-text-h">
+    <h2 class="ab-h2" id="ab-text-h">{% trans "Page text" %}</h2>
+    <form method="post" action="{% url 'admin-about-update' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="ab-section">
+        <div class="ab-grid ab-grid--2">
+          <div class="al-field">
+            <label class="al-field__label" for="ab-title">{% trans "Page title" %}</label>
+            <input id="ab-title" name="title" class="al-field__control" type="text" maxlength="255" required
+                   value="{{ about_config.title }}" placeholder="{% trans 'About PassMark Online' %}">
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ab-headline">{% trans "Headline under the title" %}</label>
+            <input id="ab-headline" name="headline" class="al-field__control" type="text" maxlength="500" required
+                   value="{{ about_config.headline }}" placeholder="{% trans 'Helping every West African candidate walk into the exam hall ready.' %}">
+          </div>
+        </div>
+      </div>
+
+      <div class="ab-section">
+        <div class="al-field">
+          <label class="al-field__label" for="ab-story">{% trans "Our story" %}</label>
+          <textarea id="ab-story" name="story" class="al-field__control" rows="6" aria-describedby="ab-story-hint">{{ about_config.story }}</textarea>
+          <p class="ab-hint" id="ab-story-hint">{% trans "Leave empty to use the built-in story. Blank lines start a new paragraph." %}</p>
+        </div>
+        <div class="ab-grid ab-grid--2 mt-3">
+          <div class="al-field">
+            <label class="al-field__label" for="ab-mission">{% trans "Our mission" %}</label>
+            <textarea id="ab-mission" name="mission" class="al-field__control" rows="4">{{ about_config.mission }}</textarea>
+          </div>
+          <div class="al-field">
+            <label class="al-field__label" for="ab-vision">{% trans "Our vision" %}</label>
+            <textarea id="ab-vision" name="vision" class="al-field__control" rows="4">{{ about_config.vision }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="ab-section">
+        <h3 class="ab-h2">{% trans "Banner picture (optional)" %}</h3>
+        {% if about_config.banner_url %}
+        <img class="ab-banner" src="{{ about_config.banner_url }}" alt="{% trans 'Current banner picture' %}">
+        <label class="ab-check mb-3"><input type="checkbox" name="remove_banner" value="on"> <span>{% trans "Remove this picture" %}</span></label>
+        {% endif %}
+        <div class="al-field">
+          <label class="al-field__label" for="ab-banner">{% if about_config.banner_url %}{% trans "Replace with a new picture" %}{% else %}{% trans "Upload a picture" %}{% endif %}</label>
+          <input id="ab-banner" name="banner_image" class="al-field__control" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="ab-banner-hint">
+          <p class="ab-hint" id="ab-banner-hint">{% trans "PNG, JPEG or WEBP, up to 5 MB. A wide picture works best." %}</p>
+        </div>
+      </div>
+
+      <div class="ab-actions">
+        <button type="submit" class="al-btn al-btn-primary">{% trans "Save page text" %}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="al-card p-4 mb-6" aria-labelledby="ab-team-h">
+    <h2 class="ab-h2" id="ab-team-h">{% trans "Team" %}</h2>
+    <p class="ab-hint mb-3">
+      {% blocktrans count counter=shown_count %}{{ counter }} person is shown on the About page.{% plural %}{{ counter }} people are shown on the About page.{% endblocktrans %}
+      {% trans "The section is hidden when nobody is shown. Lower order numbers come first." %}
+    </p>
+
+    {% if staff_members %}
+    <div class="ab-team">
+      {% for s in staff_members %}
+      <article class="ab-person" aria-labelledby="ab-p-{{ s.id }}">
+        <div class="ab-person__row">
+          {% if s.photo_url %}<img class="ab-photo" src="{{ s.photo_url }}" alt="">{% else %}<span class="ab-photo" aria-hidden="true">{{ s.name|first|upper }}</span>{% endif %}
+          <div class="ab-person__who">
+            <b id="ab-p-{{ s.id }}">{{ s.name }}</b>
+            <span>{{ s.role }} · {% blocktrans with n=s.display_order %}order {{ n }}{% endblocktrans %}</span>
+          </div>
+          {% if s.is_active and s.show_on_homepage %}
+          <span class="ab-tag ab-tag--on">{% trans "Shown" %}</span>
+          {% else %}
+          <span class="ab-tag">{% trans "Hidden" %}</span>
+          {% endif %}
+          <form method="post" action="{% url 'admin-staff-toggle' s.id %}" class="ab-inline">
+            {% csrf_token %}
+            <input type="hidden" name="field" value="show_on_homepage">
+            <input type="hidden" name="value" value="{% if s.is_active and s.show_on_homepage %}false{% else %}true{% endif %}">
+            <button type="submit" class="al-btn al-btn-ghost al-btn-sm">
+              {% if s.is_active and s.show_on_homepage %}{% trans "Hide" %}{% else %}{% trans "Show" %}{% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'admin-staff-delete' s.id %}" class="ab-inline" data-ab-delete>
+            {% csrf_token %}
+            <button type="submit" class="al-btn al-btn-ghost al-btn-sm ab-danger">{% trans "Remove" %}</button>
+          </form>
+        </div>
+        <details>
+          <summary>{% blocktrans with name=s.name %}Edit {{ name }}{% endblocktrans %}</summary>
+          <div class="ab-person__edit">
+            {% include "admin_tools/_about_person_form.html" with person=s prefix=s.id %}
+          </div>
+        </details>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="al-card p-6 text-center text-sm text-muted2">{% trans "No team members yet. Add the first one below." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="al-card p-4" aria-labelledby="ab-add-h">
+    <h2 class="ab-h2" id="ab-add-h">{% trans "Add a team member" %}</h2>
+    {% include "admin_tools/_about_person_form.html" with person=None prefix="new" %}
+  </section>
+</div>
+
+<script>
+document.addEventListener('submit', async function (ev) {
+  const form = ev.target;
+  if (!form.matches || !form.matches('form[data-ab-delete]') || form.dataset.confirmed === '1') return;
+  ev.preventDefault();
+  const title = '{{ _("Remove this team member?")|escapejs }}';
+  const text = '{{ _("They will no longer appear on the About page. Their details are kept in the audit log.")|escapejs }}';
+  let ok;
+  if (window.AlDialog && AlDialog.confirm) {
+    ok = (await AlDialog.confirm({ icon: 'warning', title: title, text: text,
+      confirmText: '{{ _("Remove")|escapejs }}', danger: true })).isConfirmed;
+  } else {
+    ok = window.confirm(title);
+  }
+  if (!ok) return;
+  form.dataset.confirmed = '1';
+  form.submit();
+});
+</script>
+{% endblock %}

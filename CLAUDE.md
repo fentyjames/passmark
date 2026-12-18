@@ -138,6 +138,7 @@ Key environment variables (see `.env.example`):
 - `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
 - `/admin-tools/full-exams/` — Full exam assembly, publish checklist & unpublish
 - `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
+- `/admin-tools/about/` — Superadmin editor for the public About page: text, banner and team (`apps/core/staff_views.py`, audited)
 - `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, promo codes, encrypted gateway configuration & live connection tester
 - `/admin-tools/seats/` — School seat licences (`apps/billing/seats.py`): school admins request N seats → pro-forma invoice PDF → platform finance marks paid → school assigns seats (each mints a `source='seat'` grant; unassign/cancel revokes)
 - `/admin-tools/users/`, `/admin-tools/institutions/`, `/admin-tools/campuses/`, `/admin-tools/sessions/`, `/admin-tools/security/`, `/admin-tools/system-config/`, `/admin-tools/sms/`, `/admin-tools/hero-images/`, `/admin-tools/contact-box/`, `/audit/`

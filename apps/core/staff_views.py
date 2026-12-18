@@ -64,7 +64,7 @@ def _parse_bool(value, default=True):
     return str(value).strip().lower() in ('true', '1', 'on', 'yes')
 
 
-def _error_response(request, message, status=400, redirect_name='admin-staff'):
+def _error_response(request, message, status=400, redirect_name='admin-about'):
     if _wants_json(request):
         return JsonResponse({'status': 'error', 'message': message}, status=status)
     messages.error(request, message)
@@ -97,28 +97,6 @@ def _serialize_staff(staff):
         'is_active': staff.is_active,
         'show_on_homepage': staff.show_on_homepage,
     }
-
-
-@superadmin_required
-def admin_staff_list(request):
-    """Superadmin workspace for managing staff members and About Us configuration."""
-    staff_members = list(
-        StaffMember.objects.filter(is_deleted=False).order_by('display_order', '-created_at')
-    )
-
-    total_count = len(staff_members)
-    active_count = sum(1 for s in staff_members if s.is_active)
-    homepage_count = sum(1 for s in staff_members if s.is_active and s.show_on_homepage)
-    about_config = AboutUsConfig.get_solo()
-
-    context = {
-        'staff_members': staff_members,
-        'total_count': total_count,
-        'active_count': active_count,
-        'homepage_count': homepage_count,
-        'about_config': about_config,
-    }
-    return render(request, 'admin_tools/staff.html', context)
 
 
 @superadmin_required
@@ -201,7 +179,7 @@ def admin_staff_create(request):
         return JsonResponse({'status': 'ok', 'message': msg, 'staff': _serialize_staff(staff)})
 
     messages.success(request, msg)
-    return redirect('admin-staff')
+    return redirect('admin-about')
 
 
 @superadmin_required
@@ -261,6 +239,10 @@ def admin_staff_update(request, pk):
         staff.show_on_homepage = _parse_bool(
             request.POST.get('show_on_homepage'), default=staff.show_on_homepage
         )
+        if staff.show_on_homepage and 'is_active' not in request.POST:
+            # The editor has one "Show on the About page" box: ticking it
+            # brings a deactivated member back as well.
+            staff.is_active = True
 
     new_photo = request.FILES.get('photo')
     if new_photo:
@@ -303,7 +285,7 @@ def admin_staff_update(request, pk):
         return JsonResponse({'status': 'ok', 'message': msg, 'staff': _serialize_staff(staff)})
 
     messages.success(request, msg)
-    return redirect('admin-staff')
+    return redirect('admin-about')
 
 
 @superadmin_required
@@ -315,7 +297,7 @@ def admin_staff_toggle(request, pk):
 
     field = payload.get('field', '')
     if field not in ('is_active', 'show_on_homepage'):
-        return JsonResponse({'status': 'error', 'message': _("Invalid toggle field.")}, status=400)
+        return _error_response(request, _("Invalid toggle field."))
 
     val_raw = payload.get('value')
     if val_raw is not None:
@@ -325,7 +307,12 @@ def admin_staff_toggle(request, pk):
 
     before_val = getattr(staff, field)
     setattr(staff, field, new_val)
-    staff.save(update_fields=[field, 'updated_at'])
+    update_fields = [field, 'updated_at']
+    if field == 'show_on_homepage' and new_val and not staff.is_active:
+        # "Show" on the About page brings a deactivated member back too.
+        staff.is_active = True
+        update_fields.append('is_active')
+    staff.save(update_fields=update_fields)
 
     invalidate_staff_caches()
 
@@ -339,11 +326,15 @@ def admin_staff_toggle(request, pk):
         request=request,
     )
 
+    msg = _("'%(name)s' updated.") % {'name': staff.name}
+    if not _wants_json(request):
+        messages.success(request, msg)
+        return redirect('admin-about')
     return JsonResponse({
         'status': 'ok',
         'field': field,
         'value': new_val,
-        'message': _("Field '%(field)s' updated.") % {'field': field},
+        'message': msg,
     })
 
 
@@ -371,7 +362,7 @@ def admin_staff_delete(request, pk):
         return JsonResponse({'status': 'ok', 'message': msg})
 
     messages.success(request, msg)
-    return redirect('admin-staff')
+    return redirect('admin-about')
 
 
 @superadmin_required
@@ -412,14 +403,17 @@ def admin_staff_reorder(request):
     return JsonResponse({'status': 'ok', 'message': _("Staff display order updated.")})
 
 
-# Pages the About Us form may send you back to (never a URL from the request).
-ABOUT_RETURN_PAGES = ('admin-about', 'admin-staff')
-
-
 @superadmin_required
 def admin_about_page(request):
-    """Superadmin page for the public /about/ page content (Website & outreach)."""
-    return render(request, 'admin_tools/about.html', {'about_config': AboutUsConfig.get_solo()})
+    """Superadmin editor for the public /about/ page: its text, banner and team."""
+    staff_members = list(
+        StaffMember.objects.filter(is_deleted=False).order_by('display_order', '-created_at')
+    )
+    return render(request, 'admin_tools/about.html', {
+        'about_config': AboutUsConfig.get_solo(),
+        'staff_members': staff_members,
+        'shown_count': sum(1 for s in staff_members if s.is_active and s.show_on_homepage),
+    })
 
 
 @superadmin_required
@@ -427,8 +421,7 @@ def admin_about_page(request):
 def admin_about_update(request):
     """Update the singleton AboutUsConfig fields and optional banner image."""
     config = AboutUsConfig.get_solo()
-    back = request.POST.get('return_to')
-    back = back if back in ABOUT_RETURN_PAGES else 'admin-staff'
+    back = 'admin-about'
 
     title = (request.POST.get('title') if 'title' in request.POST else config.title or '').strip()
     headline = (request.POST.get('headline') if 'headline' in request.POST else config.headline or '').strip()
@@ -464,6 +457,8 @@ def admin_about_update(request):
     config.vision = vision
     if banner_image:
         config.banner_image = banner_image
+    elif _parse_bool(request.POST.get('remove_banner'), default=False):
+        config.banner_image = None
 
     config.save()
     invalidate_staff_caches()
