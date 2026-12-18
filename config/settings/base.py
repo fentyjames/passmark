@@ -421,6 +421,8 @@ REST_FRAMEWORK = {
         # View-only original paper pages (apps/exambank/services/paper_viewer.py).
         'paper_view': '60/min',
         'paper_view_page': '300/min',
+        # Public health check (apps/core/health.py), per IP.
+        'health': '60/min',
     },
     'EXCEPTION_HANDLER': 'utils.exceptions.custom_exception_handler',
     'PAGE_SIZE': 20,
