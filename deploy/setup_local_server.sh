@@ -116,7 +116,7 @@ docker compose -f docker-compose.local.yml up -d
 
 # Wait for Django to be ready
 echo "Waiting for Django to be ready..."
-timeout 120 bash -c 'until curl -sf http://localhost/api/schema/ > /dev/null 2>&1; do sleep 3; done' \
+timeout 120 bash -c 'until curl -sf http://localhost/api/v1/health/ > /dev/null 2>&1; do sleep 3; done' \
   && echo "Django ready." \
   || echo "Warning: Django health check timed out. Check logs with: docker compose -f docker-compose.local.yml logs django"
 
