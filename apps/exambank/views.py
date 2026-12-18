@@ -2188,15 +2188,20 @@ def _admin_results_scope(user):
     sitting. Institution admins see only their own organisation's candidates —
     never other tenants' sittings and never guest visitors (whose PII belongs
     to the platform, not to any one school). Anyone else gets PermissionDenied.
+
+    Written full-exam sittings are left out (spec §9): they carry no
+    percentage of their own (saved as 0) and are scored on the full exam's
+    result instead.
     """
     from django.core.exceptions import PermissionDenied
 
+    sittings = ExamSession.objects.exclude(kind=ExamSession.KIND_WRITTEN)
     if user.is_superuser or perms.is_platform_staff(user) or (
         user.is_staff and not getattr(user, 'organization_id', None)
     ):
-        return ExamSession.objects.all()
+        return sittings
     if user.has_role_or_above('admin') and getattr(user, 'organization_id', None):
-        return ExamSession.objects.filter(
+        return sittings.filter(
             organization_id=user.organization_id, visitor__isnull=True,
         )
     raise PermissionDenied
