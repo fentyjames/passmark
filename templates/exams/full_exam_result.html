@@ -15,7 +15,7 @@
   .fx-part dd { color: var(--t-text); white-space: pre-line; }
 </style>
 {% trans "Your marks on each paper and the combined result." as t_desc %}
-{% trans "Provisional — awaiting teacher confirmation" as t_provisional %}
+{% trans "Provisional — awaiting marker confirmation" as t_provisional %}
 
 <div class="al-page xh pt-2.5 sm:pt-3 pb-8" data-testid="full-exam-result" x-data="fullExamResult()"
      data-attempt-id="{{ attempt.pk }}"
@@ -96,7 +96,7 @@
         &mdash;
         {% if part.state == 'awaiting' %}<span class="xh-badge fx-badge--warn">{% trans "Awaiting teacher" %}</span>
         {% else %}{% blocktrans with m=part.marks|floatformat:"-2" top=part.max %}{{ m }} of {{ top }} marks{% endblocktrans %}
-          {% if part.state == 'ai' %}<span class="xh-badge fx-badge--warn">{% trans "AI mark, awaiting teacher" %}</span>{% else %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>{% endif %}
+          {% if part.state == 'ai' %}<span class="xh-badge fx-badge--warn">{% trans "AI mark, awaiting marker" %}</span>{% else %}<span class="xh-badge xh-badge--ok">{% trans "Final" %}</span>{% endif %}
         {% endif %}
       </p>
       {% if part.stem %}<p class="xh-sub">{{ part.stem }}</p>{% endif %}

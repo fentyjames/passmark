@@ -522,7 +522,7 @@ def full_exam_attempt_page(request, attempt_id):
 
 
 def paper_status_labels() -> dict:
-    return {'final': _('Final'), 'provisional': _('Provisional — awaiting teacher confirmation'),
+    return {'final': _('Final'), 'provisional': _('Provisional — awaiting marker confirmation'),
             'not_taken': _('Not taken')}
 
 

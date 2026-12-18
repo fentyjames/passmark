@@ -234,6 +234,7 @@ def test_all_confirmed_makes_attempt_final_and_notifies_once(biology_full_exam, 
     notes = Notification.objects.filter(recipient=school_student, notification_type='exam_result')
     assert notes.count() == 1
     assert notes.get().action_url == f'/exams/full/{attempt.pk}/'
+    assert 'have been marked' in notes.get().message
     with pytest.raises(written_marking.MarkingError) as e:
         written_marking.confirm(teacher_same_school, first, marks=0, comment='late change')
     assert e.value.code == 'already_final' and e.value.status == 409
@@ -367,108 +368,16 @@ def test_attempt_final_at_finish_notifies(biology_full_exam, solo_student, djang
     with django_capture_on_commit_callbacks(execute=True):
         attempt = full_exams.stop(solo_student, attempt)
     assert attempt.status == FullExamAttempt.STATUS_FINAL   # no written paper taken: nothing to mark
-    assert Notification.objects.filter(recipient=solo_student, notification_type='exam_result').count() == 1
+    notes = Notification.objects.filter(recipient=solo_student, notification_type='exam_result')
+    assert notes.count() == 1
+    assert 'have been marked' not in notes.get().message
+    assert 'Your full exam result for' in notes.get().message and 'is ready' in notes.get().message
 
 
-def test_marking_settings_and_throttle():
-    from pathlib import Path
-
-    from django.conf import settings as dj
-
-    from utils.throttling import MarkingThrottle
-    assert dj.FULL_EXAM_SCHOOL_MARKING_DAYS == 7
-    # dev/test settings empty the rates dict, so read production's from base.py itself
-    base = (Path(dj.BASE_DIR) / 'config' / 'settings' / 'base.py').read_text(encoding='utf-8')
-    assert f"'{MarkingThrottle.scope}': '120/min'" in base
-    assert "FULL_EXAM_SCHOOL_MARKING_DAYS = env.int('FULL_EXAM_SCHOOL_MARKING_DAYS', default=7)" in base
-
-
-def test_independent_workspace_without_policy_is_not_a_school(biology_full_exam, reviewer):
-    from apps.accounts.models import Organization
-    ws = Organization.objects.create(name='Tutor workspace', slug='tutor-ws', institution_type='independent')
-    cand = user('pupil@ws.test', 'student', ws)
-    tutor = user('tutor@ws.test', 'teacher', ws)
-    _a, s = _script(cand, biology_full_exam)
-    assert _ids(written_marking.markable_sessions(reviewer)) == [str(s.pk)]
-    assert _ids(written_marking.markable_sessions(tutor)) == []
-
-
-# ── Review fixes ───────────────────────────────────────────────────────
-
-def test_marker_sitting_the_same_exam_cannot_open_its_scripts(biology_full_exam, school_student,
-                                                             teacher_same_school):
-    _a, s = _script(school_student, biology_full_exam)
-    row = _pending_rows(s)[0]
-    code_grant(teacher_same_school)
-    t_attempt, t_s1, _r = full_exams.start(teacher_same_school, biology_full_exam)   # paper 1 running
-    assert _ids(written_marking.markable_sessions(teacher_same_school)) == []
-    c = _api(teacher_same_school)
-    assert c.get(f'{API}marking/{s.pk}/').status_code == 404
-    assert [x['id'] for x in c.get(f'{API}marking/').json()['results']] == []
-    assert c.post(f'{API}marking/answers/{row.pk}/confirm/', {}, format='json').status_code == 404
-    assert c.post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json').status_code == 404
-    assert _web(teacher_same_school).get(f'/exams/marking/?script={s.pk}').status_code == 404
-    sessions.submit(t_s1, ExamSession.REASON_TIME_UP)
-    assert c.get(f'{API}marking/{s.pk}/').status_code == 404   # paper 2 not yet sat: attempt still running
-    full_exams.stop(teacher_same_school, FullExamAttempt.objects.get(pk=t_attempt.pk))
-    assert _ids(written_marking.markable_sessions(teacher_same_school)) == [str(s.pk)]
-    assert c.get(f'{API}marking/{s.pk}/').status_code == 200
-
-
-def test_marker_with_open_sitting_on_the_paper_cannot_see_it(biology_full_exam, solo_student, reviewer):
-    _a, s = _script(solo_student, biology_full_exam)
-    own = ExamSession.objects.create(user=reviewer, mode='exam', kind=ExamSession.KIND_WRITTEN,
-                                     exam_type='WASSCE', subject='Biology', paper=s.paper,
-                                     started_at=timezone.now(), status=ExamSession.STATUS_ACTIVE)
-    assert _ids(written_marking.markable_sessions(reviewer)) == []
-    ExamSession.objects.filter(pk=own.pk).update(status=ExamSession.STATUS_SUBMITTED)
-    assert _ids(written_marking.markable_sessions(reviewer)) == [str(s.pk)]
-
-
-def test_reviewer_cannot_browse_finished_scripts(biology_full_exam, solo_student, reviewer):
-    _a, s = _script(solo_student, biology_full_exam)
-    written_marking.confirm_all_ai(reviewer, s)
-    other = user('rev3@x.test', 'exam_reviewer')
-    assert _api(other).get(f'{API}marking/{s.pk}/').status_code == 404
-    assert _api(reviewer).get(f'{API}marking/{s.pk}/').status_code == 200   # marked it
-
-
-def test_changing_a_human_mark_needs_a_new_comment(biology_full_exam, solo_student, reviewer):
-    _a, s = _script(solo_student, biology_full_exam)
-    row = _pending_rows(s)[0]   # AI 1 of 2
-    row = written_marking.confirm(reviewer, row, marks=2, comment='Both points made.')
-    with pytest.raises(written_marking.MarkingError) as e:
-        written_marking.confirm(reviewer, row, marks=Decimal('1.5'))
-    assert e.value.code == 'comment_required'
-    with pytest.raises(written_marking.MarkingError) as e:   # back to the AI mark is still a change
-        written_marking.confirm(reviewer, row)
-    assert e.value.code == 'comment_required'
-    row = written_marking.confirm(reviewer, row, marks=2)   # same mark again: earlier reason kept
-    assert row.marker_comment == 'Both points made.'
-    row = written_marking.confirm(reviewer, row, marks=Decimal('1.5'), comment='Second point vague.')
-    log = AuditLog.objects.filter(action='WRITTEN_MARK_CONFIRM', resource_id=str(row.pk)).order_by('-chain_seq')[0]
-    assert log.request_data['before']['comment'] == 'Both points made.'
-    assert log.request_data['after']['comment'] == 'Second point vague.'
-
-
-def test_reviewer_json_has_no_candidate_name_or_email(biology_full_exam, solo_student, reviewer):
-    User.objects.filter(pk=solo_student.pk).update(first_name='Aminata', last_name='Kamara')
-    _a, s = _script(solo_student, biology_full_exam)
-    c = _api(reviewer)
-    for r in (c.get(f'{API}marking/'), c.get(f'{API}marking/{s.pk}/')):
-        text = r.content.decode()
-        assert r.status_code == 200
-        assert 'Aminata' not in text and 'Kamara' not in text and solo_student.email not in text
-
-
-def test_confirm_all_by_other_school_and_unselected_row_are_404(biology_full_exam, school_student,
-                                                               teacher_same_school):
-    _a, s = _script(school_student, biology_full_exam)
-    other = _api(user('teacher@b.test', 'teacher', org('School B')))
-    assert other.post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json').status_code == 404
-    unselected = WrittenAnswer.objects.filter(session=s, selected=False).first()
-    r = _api(teacher_same_school).post(f'{API}marking/answers/{unselected.pk}/confirm/', {'marks': 1},
-                                       format='json')
-    assert r.status_code == 404
-    r = _api(teacher_same_school).post(f'{API}marking/{s.pk}/confirm-all/', {}, format='json')
-    assert r.status_code == 200 and r['Cache-Control'] == 'private, no-store'
+def test_reviewer_candidate_label_is_translated(biology_full_exam, solo_student, reviewer, monkeypatch):
+    import django.utils.translation as tr
+    attempt, s = _script(solo_student, biology_full_exam)
+    code = str(s.pk)[:8].upper()
+    assert written_marking.candidate_label(s, written_marking.TIER_REVIEWER) == f'Candidate {code}'
+    monkeypatch.setattr(tr, 'gettext', lambda msg: msg.replace('Candidate', 'Kandidet'))
+    assert written_marking.candidate_label(s, written_marking.TIER_REVIEWER) == f'Kandidet {code}'

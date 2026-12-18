@@ -838,7 +838,7 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
     elif not complete:
         grade = _('No overall grade — not all papers taken')
     else:
-        grade = _('Provisional — awaiting teacher confirmation')
+        grade = _('Provisional — awaiting marker confirmation')
     summary = [
         [_p(_('Finished'), st['bold']), _p(when, st['base']), _p(_('Status'), st['bold']),
          _p(full_status_label(attempt.status), st['base'])],
@@ -869,7 +869,7 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
             else:
                 marks = f"{_num(part['marks'])} / {part['max']}"
                 if part['state'] == 'ai':
-                    marks = f"{marks} ({_('AI mark, awaiting teacher')})"
+                    marks = f"{marks} ({_('AI mark, awaiting marker')})"
             notes = '\n'.join(x for x in (part['marker_comment'], part['ai_feedback']) if x)
             rows.append([_p(f"{part['number'] or ''}{part['part_label']}", st['base']), _p(marks, st['base']),
                          _p(notes, st['small'])])

@@ -455,11 +455,16 @@ def notify_final(attempt_id):
     a = FullExamAttempt.objects.select_related('user', 'full_exam').filter(pk=attempt_id).first()
     if a is None or a.status != FullExamAttempt.STATUS_FINAL:
         return None
+    wrote = WrittenAnswer.objects.filter(session__full_exam_attempt=a, selected=True).filter(
+        ~Q(text='') | ~Q(photo='')).exists()
+    if wrote:
+        message = _('All your answers in %(title)s have been marked. Your result is final.')
+    else:   # e.g. stopped or the window closed with nothing written to mark
+        message = _('Your full exam result for %(title)s is ready.')
     try:
         return dispatch_alert(
             a.user, notification_type='exam_result', title=_('Your exam result is ready'),
-            message=_('All your answers in %(title)s have been marked. Your result is final.')
-            % {'title': a.full_exam.title},
+            message=message % {'title': a.full_exam.title},
             action_url=f'/exams/full/{a.pk}/', action_text=_('See result'),
             related_object_type='full_exam_attempt', related_object_id=str(a.pk),
             idempotency_key=f'full-exam-final-{a.pk}', category='exam')
@@ -498,7 +503,8 @@ def candidate_label(session, tier) -> str:
     if tier == TIER_SCHOOL and session.user_id:
         u = session.user
         return (u.get_full_name() or '').strip() or u.email
-    return f'Candidate {str(session.pk)[:8].upper()}'
+    from django.utils.translation import gettext as _
+    return _('Candidate %(code)s') % {'code': str(session.pk)[:8].upper()}
 
 
 def script(marker, session) -> dict:

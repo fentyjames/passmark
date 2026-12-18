@@ -169,7 +169,7 @@ def test_result_page_badges_and_no_grade_line(biology_full_exam, solo_student, m
     full_exams.compute_result(a)
     html = _web(solo_student).get(f'/exams/full/{a.pk}/').content.decode()
     assert 'data-testid="full-exam-result"' in html
-    assert 'Provisional — awaiting teacher confirmation' in html
+    assert 'Provisional — awaiting marker confirmation' in html
     assert 'Not taken' in html and 'Final' in html
     assert 'No overall grade — not all papers taken' in html
     assert 'AI says q5' in html and 'Well argued.' in html

@@ -118,7 +118,7 @@ Uploads go through `Auth.apiFetch` / `AlUpload.send` (invariant §0.1), are magi
 - Candidate text is untrusted: instructions inside it must not change the rubric (prompt says so; output is clamped; a human confirms every mark anyway).
 - Photo-only answers and drawing parts: `ai_status=skipped` — human only in phase 1.
 - When AI is off (`AI_ONLINE_PROVIDERS_ALLOWED` false) or no provider is configured, every answer is `skipped` and goes straight to the human queue.
-- When all AI work is done the attempt becomes `provisional`; the candidate sees AI marks labelled "Provisional — awaiting teacher confirmation".
+- When all AI work is done the attempt becomes `provisional`; the candidate sees AI marks labelled "Provisional — awaiting marker confirmation".
 
 **Human pass** — marking queue at `/exams/marking/`:
 - Who sees a script: if the candidate is a member of a school (`entitlements.membership`), teachers of that organization; otherwise users with role `exam_reviewer` (and admins/superadmins). Builder may narrow teachers by group/subject if the data allows; not required.
