@@ -65,7 +65,10 @@ Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
    rescues answers stuck in AI marking.
 2. A person confirms every mark before it is final (`/exams/marking/`). Changing
    the mark needs a comment. Confirmations are audited (`WRITTEN_MARK_CONFIRM`)
-   and the candidate gets a final notification.
+   and the candidate gets a final notification (an attempt with nothing
+   written to mark, e.g. stopped after the objective paper, gets a plain
+   "result is ready" notice).
+   The "Mark written papers" link shows only to people who can mark.
 3. Who marks: school teachers and school admins mark their own school's
    scripts. `exam_reviewer`, superadmins and admins without an organization
    mark solo candidates, and also school scripts still unconfirmed after
@@ -78,8 +81,11 @@ Publishing and unpublishing are audited (`FULL_EXAM_PUBLISH`,
 - Each paper has a weight; the default weight is the paper's maximum marks.
   Combined = sum over taken papers of (marks / max) x weight; maximum = all
   weights. A "Not taken" paper scores 0 of its weight.
-- Status per paper: `final`, `provisional` (a written mark not yet confirmed)
-  or `not_taken`.
+- Each paper's maximum and weight are frozen on the attempt when it ends
+  (`FullExamAttempt.paper_snapshot`), so later bank edits never change an old
+  result, page or PDF.
+- Status per paper: `final`, `provisional` (a written mark not yet confirmed;
+  shown as "Provisional — awaiting marker confirmation") or `not_taken`.
 - A letter grade is shown only when every paper was taken and the attempt is
   final; otherwise the result is provisional.
 - Certificates (QR) only for final, complete attempts. The objective paper of a
