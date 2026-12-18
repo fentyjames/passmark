@@ -30,7 +30,11 @@
       <h2 class="text-base font-bold text-text">{{ active_exam.exam_type }} · {{ active_exam.subject }}</h2>
       <p class="text-xs text-muted">{% trans "Your server-timed exam clock is running. Resume immediately where you left off." %}</p>
     </div>
+    {% if active_exam.full_exam_attempt_id %}
+    <a href="/exams/full/{{ active_exam.full_exam_attempt_id }}/" class="al-btn al-btn-primary">
+    {% else %}
     <a href="/exams/practice/?tier={{ active_exam.exam_type|urlencode }}&amp;subject={{ active_exam.subject|urlencode }}" class="al-btn al-btn-primary">
+    {% endif %}
       {% trans "Resume Timed Exam" %} &rarr;
     </a>
   </section>

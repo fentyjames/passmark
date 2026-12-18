@@ -209,3 +209,12 @@ def test_autosave_retries_only_transient_failures():
     assert 'warnOnce' in js and 'if (shownErr === code) return;' in js
     assert 'comp.keyChosen(k)' in js
     assert 'opts.body.length < 60000' in js
+
+
+def test_dashboard_resume_links_to_full_exam_attempt(biology_full_exam, solo_student):
+    code_grant(solo_student, attempts=1)
+    attempt, s1, _r = full_exams.start(solo_student, biology_full_exam)
+    assert s1.status == ExamSession.STATUS_ACTIVE and s1.full_exam_attempt_id == attempt.pk
+    html = _html(_web(solo_student).get('/dashboard/'))
+    assert f'href="/exams/full/{attempt.pk}/"' in html
+    assert '/exams/practice/?tier=' not in html
