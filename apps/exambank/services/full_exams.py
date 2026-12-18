@@ -10,7 +10,7 @@ from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop as _noop
 
@@ -127,6 +127,36 @@ def publish_problems(fe: FullExam) -> list:
             if _section_rule_reason(paper):
                 problems.append(f'bad_section_rules:{pos}')
     return problems
+
+
+def _preview_question(q) -> dict:
+    return {
+        'id': str(q.id), 'number': q.question_number, 'part_label': q.part_label or '',
+        'parent_stem': q.parent_stem or '', 'instructions': q.instructions or '', 'stem': q.stem,
+        'question_type': q.question_type, 'answer_format': q.answer_format or ExamQuestion.FORMAT_TEXT,
+        'options': [{'text': o.get('text', ''), 'is_correct': bool(o.get('is_correct'))}
+                    for o in (q.options or []) if isinstance(o, dict)],
+        'marks': q.marks, 'marking_scheme': q.marking_scheme or '', 'correct_answer': q.correct_answer or '',
+        'diagram': q.student_diagram_url,
+    }
+
+
+def preview(fe: FullExam) -> list:
+    """Staff preview of every paper, in sitting order: the published questions a
+    candidate will get, with the answer key and marking scheme (never sent to
+    candidates; the API action is admin-only)."""
+    out = []
+    for row in fe.papers.select_related('paper').order_by('position'):
+        questions = (_published(row.paper).select_related('diagram')
+                     .order_by(F('question_number').asc(nulls_last=True), 'part_label', 'created_at', 'id'))
+        out.append({
+            'position': row.position, 'role': row.role, 'paper_id': str(row.paper_id),
+            'label': row.paper.paper_label or row.paper.title, 'minutes': paper_minutes(fe, row),
+            'max_marks': str(paper_max_marks(row)), 'weight': str(effective_weight(row)),
+            'section_rules': row.paper.section_rules or [],
+            'questions': [_preview_question(q) for q in questions],
+        })
+    return out
 
 
 def problem_message(code: str) -> str:

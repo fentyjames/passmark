@@ -258,3 +258,52 @@ def test_list_and_form_flag_exams_that_have_been_sat(biology_full_exam, school_s
     assert page.count(':disabled="form.sat"') == 3
     js = (Path(settings.BASE_DIR) / 'static' / 'js' / 'exams' / 'full-exam-admin.js').read_text(encoding='utf-8')
     assert 'if (!f.sat)' in js and 'sat: !!r.has_attempts' in js
+
+
+# ── Paper preview: every paper's questions, in sitting order, with the key ──
+
+def test_preview_lists_papers_in_order_with_questions_and_key(biology_full_exam):
+    r = _client(_admin()).get(f'{API}{biology_full_exam.pk}/preview/')
+    assert r.status_code == 200
+    papers = r.data['papers']
+    assert [p['position'] for p in papers] == [1, 2, 3]
+    assert [p['role'] for p in papers] == ['objective', 'theory', 'practical']
+    obj, theory, prac = papers
+    assert len(obj['questions']) == 4
+    assert all(sum(o['is_correct'] for o in q['options']) == 1 for q in obj['questions'])
+    assert obj['minutes'] == 60 and obj['max_marks'] == '4'
+    # written parts in question/part order, with marks and the marking scheme
+    assert [(q['number'], q['part_label']) for q in theory['questions']][:2] == [(1, '(a)'), (1, '(b)(i)')]
+    assert theory['questions'][0]['parent_stem'] == 'Question 1 lead-in'
+    assert theory['questions'][0]['marks'] == 2 and theory['questions'][0]['marking_scheme'] == 'Two points.'
+    assert theory['section_rules'][0]['answer'] == 2
+    assert prac['questions'][0]['answer_format'] == 'drawing'
+
+
+def test_preview_skips_unpublished_questions(biology_full_exam):
+    paper = biology_full_exam.papers.get(position=1).paper
+    q = ExamQuestion.objects.filter(paper=paper).first()
+    ExamQuestion.objects.filter(pk=q.pk).update(status=ExamQuestion.STATUS_DRAFT)
+    r = _client(_admin()).get(f'{API}{biology_full_exam.pk}/preview/')
+    assert str(q.pk) not in {x['id'] for x in r.data['papers'][0]['questions']}
+    assert len(r.data['papers'][0]['questions']) == 3
+
+
+@pytest.mark.parametrize('role', ['student', 'teacher', 'parent'])
+def test_preview_refused_to_non_staff(biology_full_exam, role):
+    r = _client(user(f'{role}@x.test', role)).get(f'{API}{biology_full_exam.pk}/preview/')
+    assert r.status_code == 403
+
+
+def test_preview_scoped_to_institution(biology_full_exam, school_a):
+    FullExam.objects.filter(pk=biology_full_exam.pk).update(organization=school_a)
+    from .exambank_helpers import org
+    stranger = _client(user('adm@b.test', 'admin', org('School B')))
+    assert stranger.get(f'{API}{biology_full_exam.pk}/preview/').status_code == 404
+
+
+def test_admin_page_has_preview_button():
+    c = Client()
+    c.force_login(_admin())
+    html = c.get('/admin-tools/full-exams/').content.decode()
+    assert 'showPreview(r' in html and 'fx-preview-h' in html

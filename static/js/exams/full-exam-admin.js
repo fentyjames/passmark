@@ -5,6 +5,11 @@
   'use strict';
   var API = '/api/v1/exam-bank/';
   function gt(s) { return window.gettext ? window.gettext(s) : s; }
+  function fmt(s, args, named) {
+    if (window.interpolate) return window.interpolate(s, args, named);
+    if (named) return s.replace(/%\((\w+)\)s/g, function (m, k) { return args[k]; });
+    var a = args.slice(); return s.replace(/%s/g, function () { return a.shift(); });
+  }
 
   async function api(path, opts) {
     var res = await Auth.apiFetch(API + path, opts || {});
@@ -24,11 +29,16 @@
         edit: gt('Edit this full exam'), create: gt('New full exam'), removePaper: gt('Remove this paper'),
         cantLoad: gt('Could not load the full exams. Try again.'),
         checklist: gt('Before publishing'),
+        preview: gt('Preview'), diagram: gt('Diagram for this question'), minutes: gt('min'),
+        maxMarks: gt('marks'), weight: gt('weight'), questions: gt('questions'),
+        drawing: gt('Answer by drawing (photo upload)'), written: gt('Written answer'),
+        markOne: gt('1 mark'), markMany: gt('%s marks'),
+        rule: gt('%(label)s: answer %(answer)s of questions %(questions)s'),
         deleteQ: gt('Delete this full exam?'), delete: gt('Delete'), cancel: gt('Cancel'),
         roles: { objective: gt('Objective'), theory: gt('Essay / Theory'), practical: gt('Alternative to Practical') }
       },
       list: { rows: [], count: 0, loading: false },
-      papers: [], form: null, check: null, loadErr: '', _opener: null,
+      papers: [], form: null, check: null, pv: null, pvAnswers: false, loadErr: '', _opener: null,
 
       init() { this.load(); this.loadPapers(); },
       roleName(r) { return this.T.roles[r] || r; },
@@ -86,6 +96,31 @@
       async showChecklist(r) {
         var c = await api('full-exams/' + r.id + '/checklist/');
         if (c.res && c.res.ok) this.check = { title: this.T.checklist + ': ' + r.title, messages: c.body.messages || [] };
+      },
+      async showPreview(r, opener) {
+        this._opener = opener || null;
+        this.pv = { title: r.title, papers: [], loading: true };
+        var c = await api('full-exams/' + r.id + '/preview/');
+        if (!c.res || !c.res.ok) { this.pv = null; window.AlDialog && AlDialog.apiError(c.body, { returnFocus: opener }); return; }
+        this.pv = { title: c.body.title, papers: c.body.papers || [], loading: false };
+        this.$nextTick(() => { if (this.$refs.pv) this.$refs.pv.focus(); });
+      },
+      closePreview() {
+        this.pv = null; this.pvAnswers = false;
+        if (this._opener && this._opener.focus) this._opener.focus();
+      },
+      paperFacts(p) {
+        return [this.roleName(p.role), p.minutes + ' ' + this.T.minutes, p.questions.length + ' ' + this.T.questions,
+                p.max_marks + ' ' + this.T.maxMarks, this.T.weight + ' ' + p.weight].join(' · ');
+      },
+      ruleText(rule) {
+        return fmt(this.T.rule, { label: rule.label || '', answer: rule.answer,
+                                          questions: (rule.questions || []).join(', ') }, true);
+      },
+      writtenFacts(q) {
+        var kind = q.answer_format === 'drawing' ? this.T.drawing : this.T.written;
+        if (q.marks == null) return kind;
+        return kind + ' · ' + (q.marks === 1 ? this.T.markOne : fmt(this.T.markMany, [q.marks]));
       },
       async publish(r) {
         var c = await api('full-exams/' + r.id + '/publish/', json('POST'));

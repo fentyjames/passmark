@@ -237,6 +237,11 @@ class FullExamViewSet(viewsets.ModelViewSet):
         return Response({'ready': not problems, 'problems': problems,
                          'messages': full_exams.problem_messages(fe, problems)})
 
+    @action(detail=True, methods=['get'])
+    def preview(self, request, pk=None):
+        fe = self.get_object()
+        return Response({'id': str(fe.pk), 'title': fe.title, 'papers': full_exams.preview(fe)})
+
     @action(detail=True, methods=['post'])
     def publish(self, request, pk=None):
         fe = full_exams.publish(self.get_object(), request.user, request=request)
