@@ -122,6 +122,7 @@ Key environment variables (see `.env.example`):
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
 - `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
+- `/about/` — Public About PassMark page (`AboutUsConfig` text with built-in defaults, live usage stats from `apps/core/usage_stats.py`, featured `StaffMember` team)
 - `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
 - `/exams/full/<attempt_id>/` — Full exam (multi-paper) attempt runner, written runner & combined result PDF (`docs/full_exams.md`)
 - `/exams/marking/` — Teacher / reviewer marking queue for written papers (AI marks first, a person confirms)
@@ -137,6 +138,7 @@ Key environment variables (see `.env.example`):
 - `/admin-tools/exam-access-codes/` — Batch 10-character voucher generator (`XXXX-XXXX-XX`, unambiguous alphabet without `0/O/1/I/L`) & PDF/XLSX/CSV voucher exports
 - `/admin-tools/full-exams/` — Full exam assembly, publish checklist & unpublish
 - `/admin-tools/exam-settings/`, `/admin-tools/exam-results/` — Official exam durations, institution policies, mocks, and results audit
+- `/admin-tools/about/` — Superadmin editor for the public About page: text, banner and team (`apps/core/staff_views.py`, audited)
 - `/admin-tools/billing/`, `/admin-tools/billing/gateways/` — `ExamPlan` manager, order & manual slip verification queue, promo codes, encrypted gateway configuration & live connection tester
 - `/admin-tools/seats/` — School seat licences (`apps/billing/seats.py`): school admins request N seats → pro-forma invoice PDF → platform finance marks paid → school assigns seats (each mints a `source='seat'` grant; unassign/cancel revokes)
 - `/admin-tools/users/`, `/admin-tools/institutions/`, `/admin-tools/campuses/`, `/admin-tools/sessions/`, `/admin-tools/security/`, `/admin-tools/system-config/`, `/admin-tools/sms/`, `/admin-tools/hero-images/`, `/admin-tools/contact-box/`, `/audit/`

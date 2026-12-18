@@ -91,6 +91,7 @@ ADMIN_GROUPS = {
     'al-nav-exambank': {
         '/admin-tools/exam-bank/': AD,
         '/admin-tools/exam-settings/': AD,
+        '/admin-tools/full-exams/': AD,
         '/admin-tools/exam-question-reports/': AD,
         '/admin-tools/exam-access-codes/': AD,   # plus a server-side superadmin {% if %}
         '/admin-tools/exam-access-codes/stock/': AD,
@@ -120,6 +121,7 @@ ADMIN_GROUPS = {
         '/admin-tools/system-config/': SA,
         '/admin-tools/sms/': SA,
         '/admin-tools/contact-box/': SA,
+        '/admin-tools/about/': SA,
         '/admin/': SA,
     },
 }
@@ -175,9 +177,11 @@ def test_group_toggle_is_an_accessible_button(superadmin):
     ('/admin-tools/sessions/', 'al-nav-secsys'),
     ('/admin-tools/system-config/', 'al-nav-secsys'),
     ('/admin-tools/contact-box/', 'al-nav-secsys'),
+    ('/admin-tools/about/', 'al-nav-secsys'),
     ('/admin-tools/hero-images/', 'al-nav-secsys'),
     ('/admin-tools/billing/', 'al-nav-billing'),
     ('/admin-tools/exam-bank/', 'al-nav-exambank'),
+    ('/admin-tools/full-exams/', 'al-nav-exambank'),
 ])
 def test_group_renders_open_with_active_child_on_its_pages(superadmin, url, gid):
     html = _get(superadmin, url)

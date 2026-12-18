@@ -44,6 +44,15 @@ def _home_hero():
         return {'slides': [], 'interval': 6, 'bg': {'mode': 'default', 'css': '', 'animate': False}}
 
 
+def _home_usage():
+    """Students practising / exams taken for the home page; never breaks the landing page."""
+    try:
+        from apps.core import usage_stats
+        return usage_stats.home_usage_stats()
+    except Exception:
+        return None
+
+
 def home_view(request):
     """PassMark Online Landing Page (/): West Africa exam hub, live bank stats, featured plans & code redemption."""
     from django.db.models import Count
@@ -72,6 +81,7 @@ def home_view(request):
         'referral': {'enabled': ref_on and ref_pct > 0, 'percent': ref_pct},
         'vendors': vendors,
         'vendor_lap': lap,
+        'usage': _home_usage(),
         'total_questions': published_q.count(),
         'total_papers': ExamPaper.objects.count(),
         'total_quizzes': Quiz.objects.filter(is_active=True, is_published=True).count(),

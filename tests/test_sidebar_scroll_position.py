@@ -58,8 +58,10 @@ def test_submenu_toggle_ensures_expanded_panel_in_view():
 
 
 def test_exam_management_group_includes_exam_access_codes():
-    """The Exam Management submenu opens on every /admin-tools/exam-* page, access codes included."""
-    assert "{% if '/admin-tools/exam-' in request.path %}is-open has-active{% endif %}" in BASE_HTML
+    """The Exam Management submenu opens on every /admin-tools/exam-* page, access codes included,
+    and on /admin-tools/full-exams/."""
+    assert ("{% if '/admin-tools/exam-' in request.path or '/admin-tools/full-exams/' in request.path %}"
+            "is-open has-active{% endif %}") in BASE_HTML
     assert 'href="/admin-tools/exam-access-codes/"' in BASE_HTML
 
 
