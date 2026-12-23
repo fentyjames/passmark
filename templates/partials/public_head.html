@@ -1128,4 +1128,21 @@
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition: none !important; }
     }
+
+    /* Touch screens: every public link and control is a comfortable 44px. */
+    @media (pointer: coarse) {
+      .nav-logo, .footer-col a, .footer-links a, .footer-contact-group a,
+      .pm-feature-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .nav-logo { display: flex; }
+      .footer-col ul { gap: 0; }
+      .footer-contact-group ul { gap: 0; }
+      .lang-form select, .lang-form button { min-height: 44px; }
+      .pm-cur-btn, .pm-faq-pill, .pm-inst-url, .m-theme-btn { min-height: 44px; }
+      .cbar-inner { min-height: 44px; }
+      .cbar-item { line-height: 44px; }
+      .cbar-close { width: 44px; height: 44px; inset-inline-end: 0; }
+    }
+    @media (pointer: coarse) and (max-width: 640px) { .cbar-inner { padding-inline-end: 48px; } }
   </style>
+  <link rel="stylesheet" href="/static/css/mobile.css?v=15" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/mobile.css?v=15" /></noscript>

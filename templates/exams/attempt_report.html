@@ -149,7 +149,7 @@
       {% for r in items %}
       <li class="border border-border rounded-xl p-4">
         <div class="flex items-start justify-between gap-3">
-          <p class="text-sm text-text"><span class="font-bold">{{ r.number }}.</span> {% if r.question %}{{ r.question|linebreaksbr }}{% else %}<span class="text-muted">{% trans "(question text not recorded for this older paper)" %}</span>{% endif %}</p>
+          <p class="min-w-0 text-sm text-text" style="overflow-wrap:anywhere"><span class="font-bold">{{ r.number }}.</span> {% if r.question %}{{ r.question|linebreaksbr }}{% else %}<span class="text-muted">{% trans "(question text not recorded for this older paper)" %}</span>{% endif %}</p>
           <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full
             {% if r.status == 'correct' %}bg-success-subtle text-green{% elif r.status == 'wrong' %}bg-error-subtle text-error{% else %}bg-surf2 text-muted{% endif %}">
             {% if r.status == 'correct' %}{% trans "Correct" %}{% elif r.status == 'wrong' %}{% trans "Wrong" %}{% else %}{% trans "Not answered" %}{% endif %}

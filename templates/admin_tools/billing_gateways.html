@@ -58,7 +58,7 @@
         <template x-if="g.webhook_urls && g.webhook_urls[g.mode || 'live']">
           <div class="p-3 rounded-xl bg-surf2 border border-border text-xs">
             <span class="font-bold text-muted uppercase">{% trans "Signed Webhook URL:" %}</span>
-            <code class="ms-2 font-mono text-text select-all" x-text="g.webhook_urls[g.mode || 'live']"></code>
+            <code class="ms-2 font-mono text-text select-all break-all" x-text="g.webhook_urls[g.mode || 'live']"></code>
           </div>
         </template>
 

@@ -24,7 +24,7 @@
     <div class="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-1.5 shadow-2xs">
       <span class="text-[11px] font-semibold text-muted shrink-0">🏛️ {% trans "Switch Institution" %}:</span>
       <select @change="onSwitchSchool($event.target.value)"
-              class="bg-transparent border-0 text-xs text-text font-semibold outline-none cursor-pointer pr-2">
+              class="flex-1 min-w-0 bg-transparent border-0 text-xs text-text font-semibold outline-none cursor-pointer pr-2">
         {% for s in schools_list %}
         <option value="{{ s.id }}" {% if s.id|stringformat:"s" == org.id|stringformat:"s" %}selected{% endif %}>
           {{ s.name }} ({{ s.code|default:"—" }})

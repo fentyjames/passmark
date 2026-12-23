@@ -103,7 +103,7 @@
     </div>
 
     <!-- Search filter -->
-    <div class="relative flex-1 min-w-56 max-w-sm">
+    <div class="relative max-w-sm" style="flex:1 1 min(14rem, 100%)">
       <svg class="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <label class="sr-only" for="notif-search">{% trans "Search notifications" %}</label>
       <input type="search" id="notif-search" x-model="search"

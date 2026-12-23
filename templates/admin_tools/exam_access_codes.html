@@ -506,7 +506,7 @@
   <dialog id="xc-sale-modal" class="xc-dlg">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-lg font-bold text-text">{% trans "Record Voucher Sale" %}</h3>
-      <button type="button" class="text-muted hover:text-text" @click="closeModal('xc-sale-modal')">✕</button>
+      <button type="button" class="text-muted hover:text-text" @click="closeModal('xc-sale-modal')" aria-label="{% trans 'Close' %}">✕</button>
     </div>
     <p class="text-xs text-muted mb-4">{% trans "Recording the sale activates the pre-printed card so the buyer can redeem it immediately (minimum SLE 2.00)." %}</p>
     <form @submit.prevent="submitRecordSale()" class="space-y-3">
@@ -668,7 +668,7 @@
   <dialog id="xc-share-modal" class="xc-dlg">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-lg font-bold text-text">{% trans "Share Voucher Card" %}</h3>
-      <button type="button" class="text-muted hover:text-text" @click="closeModal('xc-share-modal')">✕</button>
+      <button type="button" class="text-muted hover:text-text" @click="closeModal('xc-share-modal')" aria-label="{% trans 'Close' %}">✕</button>
     </div>
     <template x-if="shareTarget">
       <div class="space-y-4">
@@ -708,7 +708,7 @@
           <h2 class="text-lg font-bold text-text">{% trans "Redemption & Usage History" %}</h2>
           <p class="text-xs text-muted" x-text="selectedCode ? (selectedCode.label || ('Code •••••-••' + selectedCode.code_hint)) : ''"></p>
         </div>
-        <button type="button" class="text-muted hover:text-text p-1 text-lg" @click="drawerOpen = false">✕</button>
+        <button type="button" class="text-muted hover:text-text p-1 text-lg" @click="drawerOpen = false" aria-label="{% trans 'Close' %}">✕</button>
       </div>
 
       <template x-if="historyLoading">

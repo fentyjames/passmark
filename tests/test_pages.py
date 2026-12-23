@@ -77,8 +77,8 @@ def test_tailwind_css_deferred_with_critical_inline(superadmin_client):
 def test_mobile_css_deferred_with_root_tokens_inline(superadmin_client):
     resp = superadmin_client.get('/dashboard/')
     html = resp.content.decode()
-    assert '<link rel="stylesheet" href="/static/css/mobile.css?v=14" media="print" onload="this.media=\'all\'" />' in html
-    assert "<noscript><link rel=\"stylesheet\" href=\"/static/css/mobile.css?v=14\" /></noscript>" in html
+    assert '<link rel="stylesheet" href="/static/css/mobile.css?v=15" media="print" onload="this.media=\'all\'" />' in html
+    assert "<noscript><link rel=\"stylesheet\" href=\"/static/css/mobile.css?v=15\" /></noscript>" in html
     assert '<link rel="stylesheet" href="/static/css/mobile.css?v=13" />' not in html
     assert "--fs-base: clamp(0.92rem, 0.86rem + 0.30vw, 1.02rem);" in html
 
@@ -93,7 +93,7 @@ def test_deferred_stylesheets_use_media_print_fallback_not_preload(superadmin_cl
     assert 'rel="preload"' not in html, "no stylesheet should rely on rel=preload support"
     for href in (
         f'/static/css/tailwind.css?v={TAILWIND_V}',
-        '/static/css/mobile.css?v=14',
+        '/static/css/mobile.css?v=15',
         '/static/css/animations.css?v=5',
         '/static/css/al-voicebar.css?v=3',
     ):

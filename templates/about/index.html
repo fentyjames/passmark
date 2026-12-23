@@ -15,19 +15,20 @@
     .pm-ab-hero h1 { font-size: clamp(1.9rem, 3.4vw, 2.7rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; margin: 6px 0 12px; max-width: 760px; }
     .pm-ab-hero p { font-size: 1.05rem; color: var(--t-on-hero-muted); max-width: 640px; }
     .pm-ab-banner { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 16px; margin-top: 28px; border: 1px solid var(--t-border); }
-    .pm-ab-body { padding: 40px 0 64px; display: grid; gap: 48px; }
-    .pm-ab-stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: -72px; position: relative; z-index: 2; }
+    .pm-ab-body { padding-block: 40px 64px; display: grid; gap: 48px; }
+    .pm-ab-stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); margin-top: -72px; position: relative; z-index: 2; }
     .pm-ab-stat { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 12px; padding: 18px 20px; box-shadow: var(--elev-1); }
     .pm-ab-stat b { display: block; font-size: 1.8rem; font-weight: 800; color: var(--t-primary); line-height: 1.1; }
     .pm-ab-stat span { font-size: .82rem; font-weight: 600; color: var(--t-muted2); }
     .pm-ab-h2 { font-size: 1.45rem; font-weight: 800; color: var(--t-text); margin-bottom: 10px; letter-spacing: -0.01em; }
     .pm-ab-prose { color: var(--t-text); font-size: 1rem; line-height: 1.7; max-width: 760px; white-space: pre-line; }
-    .pm-ab-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .pm-ab-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
     .pm-ab-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 22px; }
     .pm-ab-card h2, .pm-ab-card h3 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 6px; }
     .pm-ab-card p { color: var(--t-muted2); font-size: .95rem; line-height: 1.6; white-space: pre-line; }
-    .pm-ab-offer { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    .pm-ab-offer { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
     .pm-ab-offer a { color: var(--t-primary); font-weight: 600; font-size: .9rem; display: inline-block; margin-top: 10px; }
+    @media (pointer: coarse) { .pm-ab-offer a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; } }
     .pm-ab-exams { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .pm-ab-exam { font-size: .8rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--t-surf2); border: 1px solid var(--t-border2); color: var(--t-text); }
     .pm-ab-team { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }

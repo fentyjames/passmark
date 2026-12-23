@@ -63,8 +63,8 @@
               </td>
               <td class="px-4 py-3" data-label="{% trans 'Contact person' %}">
                 <span x-text="v.contact_person"></span>
-                <a class="block text-xs text-primary" :href="'tel:' + v.phone" x-text="v.phone"></a>
-                <a x-show="v.email" class="block text-xs text-primary break-all" :href="'mailto:' + v.email" x-text="v.email"></a>
+                <span class="block"><a class="al-touch text-xs text-primary" :href="'tel:' + v.phone" x-text="v.phone"></a></span>
+                <span x-show="v.email" class="block"><a class="al-touch text-xs text-primary break-all" :href="'mailto:' + v.email" x-text="v.email"></a></span>
                 <span x-show="(v.accounts || []).length" class="block text-xs text-muted mt-1"
                       x-text="'{{ _("Login:")|escapejs }} ' + v.accounts.map(a => a.email).join(', ')"></span>
               </td>
@@ -73,7 +73,7 @@
                 <span class="block text-xs text-muted" x-text="[v.city, v.region, v.country].filter(Boolean).join(', ')"></span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap" data-label="{% trans 'Codes' %}">
-                <span x-text="v.codes_in_stock"></span> {% trans "in stock" %}
+                <span><span x-text="v.codes_in_stock"></span> {% trans "in stock" %}</span>
                 <span class="block text-xs text-muted"><span x-text="v.codes_sold"></span> {% trans "sold" %}</span>
               </td>
               <td class="px-4 py-3" data-label="{% trans 'Status' %}">

@@ -22,8 +22,6 @@
     width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow-y: auto;
     background: var(--t-surface); border: 1px solid var(--t-border2); border-radius: var(--r-card); box-shadow: var(--elev-3); }
   [data-theme="contrast"] .lg-help, [data-theme="contrast"] .lg-help-fab { box-shadow: none; }
-  /* room below the page so the floating button never covers the last links on a phone */
-  @media (max-width: 640px) { html body { padding-bottom: 76px; } }
   .lg-help__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 16px;
     background: var(--t-surface); border-bottom: 1px solid var(--t-border); }
   .lg-help__head > svg { width: 18px; height: 18px; color: var(--t-primary); flex-shrink: 0; }
@@ -141,27 +139,36 @@
     right: auto;
     left: calc(100% + 10px);
   }
-  /* Phones: the vertical dock sat over the email/password fields. It becomes
-     a short horizontal bar on the bottom-left, beside the Help button, in the
-     space the page already keeps free below the card. */
+  /* Phones: nothing floats. A fixed bar covered "Remember password", Sign in
+     or Create account depending on the phone's height, so the Help button and
+     the dock sit in the page, centred below the card. */
   @media (max-width: 640px) {
+    html body { flex-direction: column; }
+    .lg-help-fab { position: static; display: flex; margin: 16px auto 0; box-shadow: none; }
+    .lg-help { bottom: 16px; max-height: calc(100dvh - 32px); }
     .al-action-dock {
+      position: relative;
+      z-index: auto;
       top: auto;
-      bottom: 16px;
-      inset-inline-end: auto;
-      inset-inline-start: 16px;
+      inset-inline: auto;
       transform: none;
       flex-direction: row;
-      width: auto;
-      height: 44px;
-      padding: 4px 6px;
+      width: max-content;
+      max-width: 100%;
+      margin: 12px auto 0;
+      padding: 2px 6px;
       gap: 2px;
+      box-shadow: none;
     }
-    .al-action-dock__btn { width: 36px; height: 36px; }
+    .al-action-dock__btn { width: 44px; height: 44px; }
     .al-action-dock__div { width: 1px; height: 20px; margin: 0 3px; }
     .al-action-dock__pct { display: none; }
     .al-action-dock__toast { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); transform: none; }
     [dir="rtl"] .al-action-dock__toast { left: auto; right: 0; }
+  }
+  @media (pointer: coarse) and (min-width: 641px) {
+    .al-action-dock { width: auto; }
+    .al-action-dock__btn { width: 44px; height: 44px; }
   }
   /* Very narrow phones: X and Telegram go; "Share link" opens the phone's own
      share sheet, which offers both. */
@@ -206,7 +213,7 @@
       {# items-baseline, not items-center: .al-field__label keeps its 6px margin-bottom, which would push "Password" ~3px above the link. #}
       <div class="flex items-baseline justify-between">
         <label for="login-password" class="al-field__label">{% trans "Password" %}</label>
-        <button type="button" @click="openForgot()" class="text-xs text-sky hover:text-sky/80 transition-colors">{% trans "Forgot password?" %}</button>
+        <button type="button" @click="openForgot()" class="py-1.5 text-xs text-sky hover:text-sky/80 transition-colors">{% trans "Forgot password?" %}</button>
       </div>
       <div class="relative">
         <input id="login-password" name="password" :type="showPw ? 'text' : 'password'" x-model="password" required autocomplete="current-password"
@@ -215,7 +222,7 @@
         {% trans "Show password" as t_show_pw %}{% trans "Hide password" as t_hide_pw %}
         <button type="button" @click="showPw = !showPw"
                 :aria-label="showPw ? '{{ t_hide_pw|escapejs }}' : '{{ t_show_pw|escapejs }}'"
-                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-muted2 transition-colors">
+                class="al-hit absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-muted2 transition-colors">
           <svg x-show="!showPw" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           <svg x-show="showPw" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
         </button>

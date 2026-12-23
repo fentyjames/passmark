@@ -288,7 +288,7 @@
           </a>
         </div>
       </template>
-      <span class="ms-auto flex gap-2" x-show="can('export')">
+      <span class="ms-auto flex flex-wrap gap-2" x-show="can('export')">
         <a href="/chat/?compose=1" class="al-btn al-btn-secondary al-btn-sm">{{ t_message }}</a>
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'csv')">{{ t_export_csv }}</button>
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'xlsx')">{{ t_export_xlsx }}</button>

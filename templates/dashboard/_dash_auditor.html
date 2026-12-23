@@ -101,7 +101,7 @@ standalone /audit/ page.
       <div class="bg-surface border border-border rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <h2 class="font-display font-bold text-lg">{% trans "Activity log" %}</h2>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <select x-model="filters.action" @change="reload()" aria-label="{% trans 'Filter by action' %}"
                     class="bg-surf2 border border-border rounded-lg px-2 py-1.5 text-xs text-text cursor-pointer">
               <option value="">{% trans "All actions" %}</option>

@@ -47,6 +47,41 @@
      controls (.al-touch) reach a full 44px on touch screens only. */
   .al-btn, .al-touch { min-height: 44px; }
   .al-touch { display: inline-flex; align-items: center; }
+  /* The bar must never squeeze its own targets: spill is handled by the
+     narrower-width rules below, not by shrinking buttons. */
+  #al-topnav > button, #al-topnav > a, #al-topnav > div > button { flex-shrink: 0; }
+  #al-topnav > a[href="/"] { min-width: 44px; min-height: 44px; }
+  #al-topnav .menu-pop a, #al-topnav .menu-pop button,
+  #al-sidebar a, #al-sidebar button, #al-context .ctx-tab, #al-context a { min-height: 44px; }
+  #al-sidebar button[aria-label], .float-btn { min-width: 44px; min-height: 44px; }
+  /* Dialog close crosses */
+  dialog button[aria-label], [role="dialog"] button[aria-label] { min-width: 44px; min-height: 44px; }
+  /* Text fields and dropdowns: same 44px as the buttons beside them. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="color"], [type="file"]),
+  select { min-height: 44px; }
+  /* Native ticks are 13px: too small for a thumb, most of all in table rows. */
+  /* (visually hidden inputs behind a styled label stay hidden) */
+  input[type="checkbox"]:not(.al-seg__radio, .sr-only, .peer), input[type="radio"]:not(.al-seg__radio, .sr-only, .peer) { width: 24px; height: 24px; flex-shrink: 0; }
+  /* Hand-rolled pill / segmented buttons inside pages (no .al-btn). */
+  #al-main button.rounded-lg, #al-main button.rounded-xl,
+  #al-main button[role="tab"] { min-height: 44px; }
+  /* Stand-alone text links ("Full report", "PDF", "Details"): the text keeps
+     its size, an invisible 44px strip around it takes the tap. */
+  #al-main a.text-xs.font-semibold::after,
+  #al-main a.text-sm.font-semibold::after,
+  #al-main td a.hover\:underline::after,
+  #al-main .al-link-hit::after {
+    content: ""; position: absolute; inset-inline: -4px; top: 50%;
+    height: 44px; transform: translateY(-50%);
+  }
+}
+
+/* ── No zoom-on-focus (iPhone / iPad) ─────────────────────────────
+   Safari zooms the whole page when a focused field's text is under 16px and
+   never zooms back. !important: page templates size fields with utilities. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="color"], [type="file"]),
+  select, textarea { font-size: max(16px, 1rem) !important; }
 }
 
 /* ── Safe-area helpers (notches / home indicator) ─────────────── */
@@ -125,6 +160,15 @@
   }
   /* keep value side from blowing out the card; truncate within its flex slot */
   table.al-table-cards td > * { min-width: 0; max-width: 100%; }
+  /* A cell holding several values (name + phone + email): label on the start
+     side, values stacked on the end side instead of squeezed into one line. */
+  table.al-table-cards td[data-label]:not([colspan]):has(> :nth-child(2)) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: start; row-gap: 0; justify-items: end;
+  }
+  table.al-table-cards td[data-label]:not([colspan]):has(> :nth-child(2))::before {
+    grid-row: 1 / span 12; justify-self: start;
+  }
   table.al-table-cards td::before {
     content: attr(data-label); font-weight: 700; color: var(--t-muted);
     font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
@@ -206,12 +250,14 @@
     height: calc(100dvh - var(--navbar-h)) !important;
     max-height: calc(100dvh - var(--navbar-h)) !important;
     z-index: 55 !important;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.28) !important;
+    /* Closed: no shadow, or it bleeds a grey band down the page's left edge. */
+    box-shadow: none !important;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .mobile-sidebar-open #al-sidebar {
     transform: translateX(0) !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.28) !important;
   }
   #al-overlay {
     z-index: 54 !important;
@@ -247,7 +293,28 @@
    position:sticky (e.g. the chat/AI composers) keeps working. Real content
    overflow is handled per-surface and verified separately. */
 @media (max-width: 1023px) {
-  html { overflow-x: clip; }
+  html {
+    overflow-x: clip;
+    /* Focus and "scroll to" stop clear of the fixed top and bottom bars. */
+    scroll-padding-block: calc(var(--navbar-h, 56px) + 8px) calc(72px + env(safe-area-inset-bottom));
+  }
+  /* A grid item's default min-width:auto lets one long word, table or toolbar
+     push its column (and the card) past the screen edge. */
+  #al-main .grid > * { min-width: 0; }
+  /* Closed context panel: fully gone (not just parked off-screen), so it can
+     never peek in from the edge or take keyboard focus. */
+  #al-context { visibility: hidden; transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+  .context-open #al-context { visibility: visible; transition: transform 0.2s ease; }
+}
+/* Top-bar dropdowns hang from their own button, so on a phone the wide ones
+   (notifications, theme) ran off the far edge. Pin them to the screen edge. */
+@media (max-width: 639px) {
+  #al-topnav .relative > .menu-pop {
+    position: fixed; top: calc(var(--navbar-h) + 4px); right: 12px; left: auto;
+    margin-top: 0; max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - var(--navbar-h) - 80px); overflow-y: auto;
+  }
+  [dir="rtl"] #al-topnav .relative > .menu-pop { right: auto; left: 12px; }
 }
 
 /* ── Phones: thin the top nav so 44px touch targets fit ───────────
@@ -257,6 +324,12 @@
    connection pill (state is mirrored in the sidebar sync footer) — and
    tighten the gap. Theme + language stay reachable in the bar; tablets
    (≥640px) keep the full set. */
+/* Tablets: the initials identify the account; the name pushed the avatar menu
+   off the right edge at 768px once every control is 44px wide. */
+@media (max-width: 1023px) {
+  #al-topnav { gap: 0.375rem; }
+  #al-topnav .al-avatar-name { display: none; }
+}
 @media (max-width: 639px) {
   #al-topnav { gap: 0.25rem; }
   #al-topnav .net-pill,
