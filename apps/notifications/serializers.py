@@ -1,8 +1,25 @@
 ﻿"""
 Notification Serializers for PassMark Online
 """
+from urllib.parse import urlsplit
+
+from django.urls import Resolver404, resolve
 from rest_framework import serializers
 from .models import Notification, NotificationPreference
+
+
+def live_action_url(url):
+    """`url`, or '' when it is a path on this site that no longer has a page.
+
+    Old notifications keep links to retired pages (chat, courses, finance).
+    """
+    url = (url or '').strip()
+    if url.startswith('/') and not url.startswith('//'):
+        try:
+            resolve(urlsplit(url).path)
+        except Resolver404:
+            return ''
+    return url
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -19,6 +36,11 @@ class NotificationSerializer(serializers.ModelSerializer):
             'created_at', 'read_at',
         ]
         read_only_fields = ['id', 'created_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['action_url'] = live_action_url(data['action_url'])
+        return data
 
 
 class NotificationPreferenceSerializer(serializers.ModelSerializer):
