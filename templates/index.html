@@ -73,6 +73,9 @@
     .hero.hero--carousel { padding-bottom: 108px; }
     .hero.hero--carousel .hero-captions { inset-block-end: 40px; }
     .hero.hero--carousel .hero-carousel-ctrl { inset-block-end: 36px; }
+    /* Phones and tablets: guide_video.html moves its button and player in here. */
+    .gv-slot { display: none; }
+    @media (max-width: 1080px) { .gv-slot { display: block; min-height: 44px; margin: -12px 0 20px; } }
     @media (max-width: 640px) {
       .hero.hero--carousel { padding-bottom: 96px; }
       .hero.hero--carousel .hero-captions { inset-block-end: 36px; }
@@ -196,6 +199,7 @@
           <a href="/exams/free/" class="al-btn al-btn-lg al-btn-onhero-outline">{% trans "Sit Free Timed Mock" %}</a>
           <a href="/quizzes/" class="al-btn al-btn-lg al-btn-onhero-outline">{% trans "Browse Exam Quizzes" %}</a>
         </div>
+        {% if guide_video %}<div class="gv-slot" id="guide-video-slot"></div>{% endif %}
         <ul class="hero-facts">
           <li>
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>

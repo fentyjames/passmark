@@ -9,35 +9,7 @@
   <title>{% trans "Install the PassMark app" %} — PassMark Online</title>
   <meta name="description" content="{% trans 'Install PassMark Online on your Android phone, iPhone, iPad or computer in a few seconds. Free, no app store needed, same account.' %}" />
   {% include "partials/public_head.html" %}
-  <style>
-    .pm-inst-hero { background: var(--t-hero); color: var(--t-on-hero); padding: 48px 0 40px; }
-    .pm-inst-hero h1 { font-size: clamp(1.75rem, 3vw, 2.45rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 10px; }
-    .pm-inst-hero p { font-size: 1rem; color: var(--t-on-hero-muted); max-width: 620px; margin-bottom: 22px; }
-    .pm-inst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-    .pm-inst-status { font-size: .9rem; font-weight: 600; color: var(--t-on-hero-muted); }
-    .pm-inst-body { padding: 36px 0 56px; }
-    .pm-inst-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-    .pm-inst-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 20px; outline: none; }
-    .pm-inst-card.is-recommended { border: 2px solid var(--t-primary); }
-    .pm-inst-card h2 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 2px; }
-    .pm-inst-card .pm-inst-for { font-size: .8rem; color: var(--t-muted); margin-bottom: 12px; }
-    .pm-inst-badge { display: none; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
-      color: var(--t-primary); margin-bottom: 6px; }
-    .pm-inst-card.is-recommended .pm-inst-badge { display: block; }
-    .pm-inst-card ol { padding-inline-start: 1.2rem; display: grid; gap: 8px; color: var(--t-text); font-size: .92rem; list-style: decimal; }
-    .pm-inst-perks { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 28px 0; }
-    .pm-inst-perk { background: var(--t-surf2); border: 1px solid var(--t-border); border-radius: 12px; padding: 14px 16px; font-size: .9rem; color: var(--t-text); }
-    .pm-inst-perk strong { display: block; margin-bottom: 2px; }
-    .pm-inst-share { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 16px; padding: 20px; }
-    .pm-inst-share h2 { font-size: 1.05rem; font-weight: 700; color: var(--t-text); margin-bottom: 4px; }
-    .pm-inst-share p { font-size: .9rem; color: var(--t-muted); margin-bottom: 12px; }
-    .pm-inst-url { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, monospace; font-size: .9rem;
-      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--t-border2);
-      background: var(--t-bg); color: var(--t-text); }
-    html.pwa-standalone [data-hide-when-installed] { display: none !important; }
-    [data-show-when-installed] { display: none; }
-    html.pwa-standalone [data-show-when-installed] { display: block; }
-  </style>
+  {% include "partials/install_css.html" %}
 </head>
 <body>
 {% include "partials/public_header.html" %}

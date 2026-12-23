@@ -1,5 +1,6 @@
 {% load i18n %}
-{# Floating "how to use" video box (homepage). Context: guide_video (apps/core/guide_video.py). #}
+{# "How to use" video box (homepage). Context: guide_video (apps/core/guide_video.py). #}
+{# Floats in the corner on computers; up to 1080px wide it sits in #guide-video-slot in the hero, covering nothing. #}
 {# The video is only fetched once the box is open; the visitor's last hide/show choice is remembered. #}
 <aside class="gv" id="guide-video" aria-label="{% trans 'How-to video' %}" data-start-open="{{ guide_video.start_open|yesno:'1,0' }}">
   <div class="gv-panel" id="guide-video-panel" hidden>
@@ -41,7 +42,10 @@
     font: inherit; font-size: 0.88rem; font-weight: 700; color: var(--t-on-primary); background: var(--t-primary);
     border: 1px solid var(--t-border2); border-radius: 999px; box-shadow: var(--elev-2);
   }
-  @media (max-width: 640px) { .gv { inset-inline-start: 16px; bottom: 24px; max-width: calc(100vw - 32px); } }
+  .gv--inline { position: static; max-width: none; }
+  .gv--inline .gv-panel { width: 100%; max-width: 480px; scroll-margin-block: 80px 16px; }
+  .gv--inline .gv-show { padding-inline: 4px 12px; color: var(--t-on-hero); background: none; border-color: transparent; box-shadow: none; }
+  .gv--inline .gv-show svg { box-sizing: content-box; padding: 6px; border: 1.5px solid currentColor; border-radius: 999px; }
 </style>
 <script>
   (function () {
@@ -57,6 +61,7 @@
     function choose(open) {
       setOpen(open);
       (open ? hide : show).focus({ preventScroll: true });
+      if (open && box.classList.contains('gv--inline')) panel.scrollIntoView({ block: 'nearest' });
       try { localStorage.setItem(KEY, open ? 'open' : 'hidden'); } catch (e) {}
     }
     show.addEventListener('click', function () { choose(true); });
@@ -66,7 +71,15 @@
     });
     var saved = null;
     try { saved = localStorage.getItem(KEY); } catch (e) {}
-    var roomy = window.matchMedia('(min-width: 1081px)').matches;
-    setOpen(roomy && (saved ? saved === 'open' : box.dataset.startOpen === '1'));
+    var roomy = window.matchMedia('(min-width: 1081px)'), slot = document.getElementById('guide-video-slot');
+    var home = document.createComment('guide-video'); box.before(home);
+    function place() {
+      var inline = !roomy.matches && !!slot;
+      box.classList.toggle('gv--inline', inline);
+      if (inline) slot.append(box); else home.after(box);
+    }
+    place();
+    roomy.addEventListener('change', place);
+    setOpen(roomy.matches && (saved ? saved === 'open' : box.dataset.startOpen === '1'));
   })();
 </script>
