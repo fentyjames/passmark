@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Voucher Finance" %} — PassMark Online{% endblock %}
 {% block nav_admin_voucher_finance %}nav-active{% endblock %}
 
@@ -127,8 +127,10 @@
               <td class="px-4 py-3 whitespace-nowrap font-semibold" data-label="{% trans 'Balance owed (all time)' %}"
                   :class="(g.balance || []).some(b => parseFloat(b.amount) > 0) ? 'text-amber' : 'text-green'"
                   x-text="g.id ? money(g.balance) : '—'"></td>
-              <td class="px-4 py-3">
-                <a x-show="g.id" class="al-btn al-btn-secondary al-btn-sm" :href="'/admin-tools/vendors/' + g.id + '/'">{% trans "Sales & codes" %}</a>
+              <td class="px-4 py-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <a class="al-act al-act--view" data-tip="{% trans 'Sales & codes' %}" aria-label="{% trans 'Sales & codes' %}" x-show="g.id" :href="'/admin-tools/vendors/' + g.id + '/'">{% al_icon "eye" %}</a>
+                </div>
               </td>
             </tr>
           </template>
@@ -223,12 +225,12 @@
                 </td>
                 <td class="px-4 py-3" data-label="{% trans 'Used' %}">
                   <span x-text="c.redemptions + ' / ' + (c.max_redemptions ?? '∞')"></span>
-                  <button type="button" x-show="c.redemptions > 0" class="block text-xs text-primary underline mt-1" @click="showRedemptions(c)">{% trans "Who used it" %}</button>
                 </td>
-                <td class="px-4 py-3">
-                  <div class="flex flex-wrap gap-1.5" x-show="c.sale_status === 'sold'">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
-                    <button type="button" x-show="c.can_send" class="al-btn al-btn-ghost al-btn-sm" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% trans "Send code" %}</button>
+                <td class="px-4 py-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--view" data-tip="{% trans 'Who used it' %}" aria-label="{% trans 'Who used it' %}" x-show="c.redemptions > 0" @click="showRedemptions(c)">{% al_icon "eye" %}</button>
+                    <button type="button" class="al-act al-act--view" data-tip="{% trans 'Receipt' %}" aria-label="{% trans 'Receipt' %}" x-show="c.sale_status === 'sold'" @click="AlVoucher.receipt(c)">{% al_icon "receipt" %}</button>
+                    <button type="button" class="al-act" data-tip="{% trans 'Send code' %}" aria-label="{% trans 'Send code' %}" x-show="c.sale_status === 'sold' && c.can_send" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% al_icon "send" %}</button>
                   </div>
                 </td>
               </tr>

@@ -35033,6 +35033,11 @@ msgstr ""
 msgid "Save sign-in settings"
 msgstr ""
 
+#: templates/partials/acts_more.html
+#, fuzzy
+msgid "More actions"
+msgstr "Ɔda tin dɛn fɔ du"
+
 #, fuzzy
 #~ msgid " cards due"
 #~ msgstr "kárds dëyé"

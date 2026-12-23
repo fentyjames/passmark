@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n al_i18n %}
+{% load i18n al_i18n al_icons %}
 {% block title %}{% trans "Sessions & devices" %} — PassMark Online{% endblock %}
 {% block nav_admin_sessions %}nav-active{% endblock %}
 {% block nav_admin_sessions_auditor %}nav-active{% endblock %}
@@ -309,10 +309,10 @@
                   </span>
                   <span class="sa-sub" x-show="r.status === 'revoked' && revokeReasonLabel(r.revoke_reason)" x-text="revokeReasonLabel(r.revoke_reason)"></span>
                 </td>
-                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
-                  <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="r.actions.revoke"
-                          :disabled="!online" :aria-label="aria('ariaRevoke', r.user.name, r.browser)"
-                          @click="ask('revoke', r, $event.currentTarget)">{{ t_revoke }}</button>
+                <td class="px-4 py-3 al-td-actions" data-label="{{ t_col_actions }}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--danger" data-tip="{{ t_revoke }}" x-show="r.actions.revoke" :disabled="!online" :aria-label="aria('ariaRevoke', r.user.name, r.browser)" @click="ask('revoke', r, $event.currentTarget)">{% al_icon "sign-out" %}</button>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -352,10 +352,10 @@
                     <span aria-hidden="true" x-text="r.status === 'active' ? '●' : '○'"></span><span x-text="statusLabel(r.status)"></span>
                   </span>
                 </td>
-                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
-                  <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="r.actions.deactivate"
-                          :disabled="!online" :aria-label="aria('ariaDeactivate', r.user.name, r.name)"
-                          @click="ask('deactivate', r, $event.currentTarget)">{{ t_deactivate }}</button>
+                <td class="px-4 py-3 al-td-actions" data-label="{{ t_col_actions }}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--danger" data-tip="{{ t_deactivate }}" x-show="r.actions.deactivate" :disabled="!online" :aria-label="aria('ariaDeactivate', r.user.name, r.name)" @click="ask('deactivate', r, $event.currentTarget)">{% al_icon "ban" %}</button>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -424,7 +424,7 @@
                 </td>
                 <td data-label="{{ t_col_devices }}" class="px-4 py-3 al-col-lo" x-text="(r.devices || []).join(', ') || '—'"></td>
                 <td data-label="{{ t_col_last }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="fmtTime(r.last_activity_at)"></td>
-                <td data-label="{{ t_col_actions }}" class="px-4 py-3"><template x-if="r.user"><a :href="'/admin-tools/users/' + r.user.id + '/'" class="al-btn al-btn-ghost al-btn-sm" :aria-label="aria('ariaView', r.user.name, '')">{{ t_view_user }}</a></template></td>
+                <td class="px-4 py-3 al-td-actions" data-label="{{ t_col_actions }}"><template x-if="r.user"><div class="al-acts"><a class="al-act al-act--view" data-tip="{{ t_view_user }}" :href="'/admin-tools/users/' + r.user.id + '/'" :aria-label="aria('ariaView', r.user.name, '')">{% al_icon "eye" %}</a></div></template></td>
               </tr>
             </template>
           </tbody>
@@ -488,7 +488,7 @@
                     <div class="min-w-0"><span x-text="r.user ? r.user.name : I.unknownAccount"></span><template x-if="r.user"><span class="sa-sub" x-text="r.user.email"></span></template></div>
                   </div></td>
                 <td data-label="{{ t_col_network }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="r.ip || '—'"></td>
-                <td data-label="{{ t_col_actions }}" class="px-4 py-3"><template x-if="r.user"><a :href="'/admin-tools/users/' + r.user.id + '/'" class="al-btn al-btn-ghost al-btn-sm" :aria-label="aria('ariaView', r.user.name, '')">{{ t_view_user }}</a></template></td>
+                <td class="px-4 py-3 al-td-actions" data-label="{{ t_col_actions }}"><template x-if="r.user"><div class="al-acts"><a class="al-act al-act--view" data-tip="{{ t_view_user }}" :href="'/admin-tools/users/' + r.user.id + '/'" :aria-label="aria('ariaView', r.user.name, '')">{% al_icon "eye" %}</a></div></template></td>
               </tr>
             </template>
           </tbody>

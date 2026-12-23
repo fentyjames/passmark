@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Voucher Vendors" %} — PassMark Online{% endblock %}
 {% block nav_admin_vendors %}nav-active{% endblock %}
 
@@ -82,14 +82,17 @@
                       x-text="v.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Inactive")|escapejs }}'"></span>
                 <span x-show="v.is_active && !v.show_publicly" class="block text-xs text-muted mt-1">{% trans "Hidden from public page" %}</span>
               </td>
-              <td class="px-4 py-3">
-                <div class="flex flex-wrap gap-1.5">
-                  <a class="al-btn al-btn-primary al-btn-sm" :href="'/admin-tools/vendors/' + v.id + '/'">{% trans "Sales & codes" %}</a>
-                  <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openStatement(v)">{% trans "Statement" %}</button>
+              <td class="px-4 py-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <a class="al-act al-act--view" data-tip="{% trans 'Sales & codes' %}" aria-label="{% trans 'Sales & codes' %}" :href="'/admin-tools/vendors/' + v.id + '/'">{% al_icon "eye" %}</a>
                   {% if can_edit %}
-                  <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openForm(v)">{% trans "Edit" %}</button>
-                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="remove(v)">{% trans "Delete" %}</button>
+                  <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}" @click="openForm(v)">{% al_icon "edit" %}</button>
+                  <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" @click="remove(v)">{% al_icon "trash" %}</button>
                   {% endif %}
+                  {% include "partials/acts_more.html" %}
+                  <div class="al-acts__menu menu-pop" popover="manual">
+                    <button type="button" class="al-acts__item" @click="openStatement(v)">{% al_icon "report" %}<span>{% trans 'Statement' %}</span></button>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -272,7 +275,7 @@
           <h3 class="text-sm font-semibold text-text mb-1" x-text="block.title"></h3>
           <p x-show="!block.rows.length" class="text-sm text-muted">{% trans "No sales or payments." %}</p>
           <div class="overflow-x-auto" x-show="block.rows.length">
-            <table class="w-full text-sm">
+            <table class="w-full text-sm al-table-cards">
               <thead>
                 <tr class="text-xs uppercase tracking-wider text-muted border-b border-border">
                   <th class="py-2 pe-3 text-start">{% trans "Currency" %}</th>
@@ -287,13 +290,13 @@
               <tbody>
                 <template x-for="r in block.rows" :key="r.currency">
                   <tr class="border-b border-border last:border-0">
-                    <td class="py-2 pe-3 font-semibold" x-text="r.currency"></td>
-                    <td class="py-2 pe-3" x-text="r.sold + ' (' + r.used + ' {{ _("used")|escapejs }})'"></td>
-                    <td class="py-2 pe-3" x-text="r.gross"></td>
-                    <td class="py-2 pe-3" x-text="r.commission"></td>
-                    <td class="py-2 pe-3" x-text="r.net_due"></td>
-                    <td class="py-2 pe-3" x-text="r.remitted"></td>
-                    <td class="py-2 font-bold" :class="parseFloat(r.balance) > 0 ? 'text-amber' : 'text-green'" x-text="r.balance"></td>
+                    <td data-label="{% trans 'Currency' %}" class="py-2 pe-3 font-semibold" x-text="r.currency"></td>
+                    <td data-label="{% trans 'Cards sold' %}" class="py-2 pe-3" x-text="r.sold + ' (' + r.used + ' {{ _("used")|escapejs }})'"></td>
+                    <td data-label="{% trans 'Sold value' %}" class="py-2 pe-3" x-text="r.gross"></td>
+                    <td data-label="{% trans 'Commission' %}" class="py-2 pe-3" x-text="r.commission"></td>
+                    <td data-label="{% trans 'Owed to us' %}" class="py-2 pe-3" x-text="r.net_due"></td>
+                    <td data-label="{% trans 'Paid in' %}" class="py-2 pe-3" x-text="r.remitted"></td>
+                    <td data-label="{% trans 'Balance' %}" class="py-2 font-bold" :class="parseFloat(r.balance) > 0 ? 'text-amber' : 'text-green'" x-text="r.balance"></td>
                   </tr>
                 </template>
               </tbody>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n al_i18n %}
+{% load i18n al_i18n al_icons %}
 {% block title %}{% trans "Users" %} — PassMark Online{% endblock %}
 {% block nav_admin_users %}nav-active{% endblock %}
 {% block nav_admin_users_auditor %}nav-active{% endblock %}
@@ -351,15 +351,14 @@
                 <td data-label="{{ t_col_registered }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" x-text="fmtDate(u.date_joined)"></td>
                 <td data-label="{{ t_col_login }}" class="px-4 py-3 text-xs text-muted whitespace-nowrap" x-text="u.last_login ? fmtDate(u.last_login) : I.never"></td>
                 <td data-label="{{ t_col_courses }}" class="px-4 py-3 font-mono text-xs al-col-lo" x-text="u.completed + ' / ' + u.enrollments"></td>
-                <td data-label="{{ t_col_actions }}" class="px-4 py-3">
-                  <div class="flex flex-wrap gap-1.5">
-                    <a :href="'/admin-tools/users/' + u.id + '/'" class="al-btn al-btn-secondary al-btn-sm"
-                       :aria-label="(I.viewAria || 'View {name}').replace('{name}', u.full_name || u.email)">{{ t_view }}</a>
-                    <a x-show="!u.anonymised" :href="'/chat/?to=' + u.id" class="al-btn al-btn-secondary al-btn-sm"
-                       :aria-label="(I.messageAria || 'Message {name}').replace('{name}', u.full_name || u.email)">{{ t_message }}</a>
-                    <button type="button" x-show="u.can_reset_pin" x-cloak class="al-btn al-btn-secondary al-btn-sm"
-                            :aria-label="(I.resetPinAria || 'Reset PIN for {name}').replace('{name}', u.full_name || u.email)"
-                            @click="resetPin(u, $event.currentTarget)">{{ t_reset_pin }}</button>
+                <td class="px-4 py-3 al-td-actions" data-label="{{ t_col_actions }}">
+                  <div class="al-acts">
+                    <a class="al-act al-act--view" data-tip="{{ t_view }}" :href="'/admin-tools/users/' + u.id + '/'" :aria-label="(I.viewAria || 'View {name}').replace('{name}', u.full_name || u.email)">{% al_icon "eye" %}</a>
+                    {% include "partials/acts_more.html" %}
+                    <div class="al-acts__menu menu-pop" popover="manual">
+                      <a class="al-acts__item" x-show="!u.anonymised" :href="'/chat/?to=' + u.id" :aria-label="(I.messageAria || 'Message {name}').replace('{name}', u.full_name || u.email)">{% al_icon "chat" %}<span>{{ t_message }}</span></a>
+                      <button type="button" class="al-acts__item" x-show="u.can_reset_pin" x-cloak :aria-label="(I.resetPinAria || 'Reset PIN for {name}').replace('{name}', u.full_name || u.email)" @click="resetPin(u, $event.currentTarget)">{% al_icon "key" %}<span>{{ t_reset_pin }}</span></button>
+                    </div>
                   </div>
                 </td>
               </tr>

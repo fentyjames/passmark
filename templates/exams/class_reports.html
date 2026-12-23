@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n al_print %}
+{% load i18n al_print al_icons %}
 {% block title %}{% trans "Exam practice reports" %} — PassMark Online{% endblock %}
 {% block nav_exam_reports %}nav-active{% endblock %}
 
@@ -68,8 +68,6 @@
     /* One straight row: no field margin under the inputs, buttons as tall as the inputs. */
     .xr-filters .al-field { margin-bottom: 0; }
     .xr-filters .al-btn { min-height: 44px; }
-    .xr-act { display: inline-flex; align-items: center; gap: 0.25rem; vertical-align: middle; }
-    .xr-act svg { width: 14px; height: 14px; flex: none; }
   </style>
   <form method="get" class="xr-filters bg-surface border border-border rounded-2xl p-4 mb-6 grid gap-3 sm:grid-cols-4 items-end" role="search">
     <div class="al-field">
@@ -161,27 +159,16 @@
             <td class="py-2 pe-3 font-semibold {% if s.average >= 50 %}text-green{% else %}text-error{% endif %}" data-label="{% trans 'Average' %}">{{ s.average }}%</td>
             <td class="py-2 pe-3" data-label="{% trans 'Best' %}">{{ s.best }}%</td>
             <td class="py-2 pe-3 al-col-lo" data-label="{% trans 'Last paper' %}">{{ s.last|date:"j M Y" }}</td>
-            <td class="py-2" data-label="">
-              <a href="/exams/reports/?student={{ s.id }}" class="xr-act text-sm font-semibold text-primary underline">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
-                <span>{% trans "Papers" %}</span>
-              </a>
-              <a href="/exams/reports/students/{{ s.id }}/pdf/?inline=1"
-                 data-pdf-preview
-                 data-pdf-title="{{ s.name }} — {% trans 'Student PDF report' %}"
-                 data-pdf-error="{% trans 'Unable to generate PDF preview.' %}"
-                 class="xr-act text-sm font-semibold text-primary underline ms-3">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span>{% trans "Preview PDF" %}</span>
-              </a>
-              <a href="/exams/reports/students/{{ s.id }}/pdf/" class="xr-act text-sm font-semibold text-primary underline ms-3" download>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 19h16"/></svg>
-                <span>PDF</span>
-              </a>
-              <a href="/exams/reports/students/{{ s.id }}/xlsx/" class="xr-act text-sm font-semibold text-primary underline ms-3" download>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
-                <span>Excel</span>
-              </a>
+            <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+              <div class="al-acts">
+                <a class="al-act al-act--view" data-tip="{% trans 'Papers' %}" aria-label="{% trans 'Papers' %}" href="/exams/reports/?student={{ s.id }}">{% al_icon "eye" %}</a>
+                {% include "partials/acts_more.html" %}
+                <div class="al-acts__menu menu-pop" popover="manual">
+                  <a class="al-acts__item" href="/exams/reports/students/{{ s.id }}/pdf/?inline=1" data-pdf-preview data-pdf-title="{{ s.name }} — {% trans 'Student PDF report' %}" data-pdf-error="{% trans 'Unable to generate PDF preview.' %}">{% al_icon "report" %}<span>{% trans 'Preview PDF' %}</span></a>
+                  <a class="al-acts__item" href="/exams/reports/students/{{ s.id }}/pdf/" download>{% al_icon "download" %}<span>{% trans 'PDF' %}</span></a>
+                  <a class="al-acts__item" href="/exams/reports/students/{{ s.id }}/xlsx/" download>{% al_icon "sheet" %}<span>{% trans 'Excel' %}</span></a>
+                </div>
+              </div>
             </td>
           </tr>
           {% endfor %}
@@ -247,35 +234,19 @@
             <td class="py-2 pe-3" data-label="{% trans 'Answered' %}">{{ a.answered }}/{{ a.total }} <span class="text-xs text-muted">({{ a.correct }} {% trans "correct" %})</span></td>
             <td class="py-2 pe-3 font-bold {% if a.percentage >= 50 %}text-green{% else %}text-error{% endif %}" data-label="{% trans 'Score' %}">{{ a.percentage }}% · {{ a.grade }}</td>
             <td class="py-2 pe-3 al-col-lo" data-label="{% trans 'Submitted' %}">{{ a.submitted_at|date:"j M Y, H:i" }}</td>
-            <td class="py-2" data-label="">
-              <a href="/exams/progress/attempts/{{ a.id }}/" class="xr-act text-sm font-semibold text-primary underline">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                <span>{% trans "Questions" %}</span>
-              </a>
-              <a href="/exams/progress/attempts/{{ a.id }}/pdf/?inline=1"
-                 data-pdf-preview
-                 data-pdf-title="{{ a.student.get_full_name|default:a.student.email }} · {{ a.exam_type }} {{ a.subject }}"
-                 data-pdf-error="{% trans 'Unable to generate PDF preview.' %}"
-                 class="xr-act text-sm font-semibold text-primary underline ms-3">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span>{% trans "Preview PDF" %}</span>
-              </a>
-              <a href="/exams/progress/attempts/{{ a.id }}/pdf/" class="xr-act text-sm font-semibold text-primary underline ms-3" download>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 19h16"/></svg>
-                <span>PDF</span>
-              </a>
-              <a href="/exams/progress/attempts/{{ a.id }}/xlsx/" class="xr-act text-sm font-semibold text-primary underline ms-3" download>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
-                <span>Excel</span>
-              </a>
-              {% if not a.delete_requested_at %}
-              <button type="button" class="xr-act text-sm font-semibold text-error underline ms-3" data-al-del="{{ a.id }}"
-                      data-exam="{% if a.mode == 'practice' %}0{% else %}1{% endif %}" data-super="{% if is_superadmin %}1{% else %}0{% endif %}"
-                      data-label="{{ a.student.get_full_name|default:a.student.email }} · {{ a.exam_type }} {{ a.subject }} · {{ a.percentage }}%">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-                <span>{% trans "Delete" %}</span>
-              </button>
-              {% endif %}
+            <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+              <div class="al-acts">
+                <a class="al-act al-act--view" data-tip="{% trans 'Questions' %}" aria-label="{% trans 'Questions' %}" href="/exams/progress/attempts/{{ a.id }}/">{% al_icon "eye" %}</a>
+                {% if not a.delete_requested_at %}
+                <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" data-al-del="{{ a.id }}" data-exam="{% if a.mode == 'practice' %}0{% else %}1{% endif %}" data-super="{% if is_superadmin %}1{% else %}0{% endif %}" data-label="{{ a.student.get_full_name|default:a.student.email }} · {{ a.exam_type }} {{ a.subject }} · {{ a.percentage }}%">{% al_icon "trash" %}</button>
+                {% endif %}
+                {% include "partials/acts_more.html" %}
+                <div class="al-acts__menu menu-pop" popover="manual">
+                  <a class="al-acts__item" href="/exams/progress/attempts/{{ a.id }}/pdf/?inline=1" data-pdf-preview data-pdf-title="{{ a.student.get_full_name|default:a.student.email }} · {{ a.exam_type }} {{ a.subject }}" data-pdf-error="{% trans 'Unable to generate PDF preview.' %}">{% al_icon "report" %}<span>{% trans 'Preview PDF' %}</span></a>
+                  <a class="al-acts__item" href="/exams/progress/attempts/{{ a.id }}/pdf/" download>{% al_icon "download" %}<span>{% trans 'PDF' %}</span></a>
+                  <a class="al-acts__item" href="/exams/progress/attempts/{{ a.id }}/xlsx/" download>{% al_icon "sheet" %}<span>{% trans 'Excel' %}</span></a>
+                </div>
+              </div>
             </td>
           </tr>
           {% endfor %}

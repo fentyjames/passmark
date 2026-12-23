@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 
 {% block title %}{% trans "Logo & homepage pictures" %} — PassMark Online{% endblock %}
 {% block nav_admin_hero_images %}nav-active{% endblock %}
@@ -473,7 +473,7 @@
 
     <!-- List view -->
     <div class="overflow-x-auto" x-show="view === 'list' && visible().length" x-cloak>
-      <table class="hx-table">
+      <table class="hx-table al-table-cards">
         <thead>
           <tr>
             <th scope="col" style="width:56px">#</th>
@@ -489,13 +489,13 @@
                 :class="{ 'is-dragging': dragId === img.id, 'is-drag-over': overId === img.id && dragId !== img.id }"
                 @dragstart="dragStart($event, img)" @dragover.prevent="overId = img.id" @dragleave="overId === img.id && (overId = null)"
                 @drop.prevent="dropOn(img)" @dragend="dragEnd()">
-              <td>
+              <td data-label="#">
                 <div class="flex items-center gap-1">
                   <svg x-show="filter === 'all'" class="hx-grip w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>
                   <span class="font-mono font-bold text-xs text-muted" x-text="position(img)"></span>
                 </div>
               </td>
-              <td>
+              <td data-label="{% trans 'Picture' %}">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="hx-thumb"><img :src="img.url" alt="" loading="lazy" :class="{ 'hx-hidden-img': !img.is_active }"></div>
                   <div class="min-w-0">
@@ -508,8 +508,8 @@
                   </div>
                 </div>
               </td>
-              <td class="al-col-lo text-xs text-muted2" x-text="sizeLine(img)"></td>
-              <td>
+              <td data-label="{% trans 'Size' %}" class="al-col-lo text-xs text-muted2" x-text="sizeLine(img)"></td>
+              <td data-label="{% trans 'On homepage' %}">
                 <div class="flex items-center gap-2">
                   <button type="button" class="al-switch" role="switch" :aria-checked="img.is_active ? 'true' : 'false'"
                           :aria-label="T.showOnHome + ': ' + (img.title || T.untitled)" :disabled="!!busy[img.id]" @click="toggle(img)">
@@ -518,20 +518,15 @@
                   <span class="hx-pill" :class="{ 'hx-pill--on': img.is_active }"><i></i><span x-text="img.is_active ? T.shown : T.hidden"></span></span>
                 </div>
               </td>
-              <td>
-                <div class="flex items-center justify-end gap-1">
-                  <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)" :aria-label="T.moveUp + ': ' + (img.title || T.untitled)">
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
-                  </button>
-                  <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)" :aria-label="T.moveDown + ': ' + (img.title || T.untitled)">
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                  </button>
-                  <button type="button" class="hx-icon-btn" @click="openEdit(img, $event)" :aria-label="T.edit + ': ' + (img.title || T.untitled)">
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125"/></svg>
-                  </button>
-                  <button type="button" class="hx-icon-btn hx-icon-btn--danger" @click="remove(img, $event)" :aria-label="T.remove + ': ' + (img.title || T.untitled)">
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
-                  </button>
+              <td class="al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <button type="button" class="al-act al-act--edit" :data-tip="T.edit" @click="openEdit(img, $event)" :aria-label="T.edit + ': ' + (img.title || T.untitled)">{% al_icon "edit" %}</button>
+                  <button type="button" class="al-act al-act--delete" :data-tip="T.remove" @click="remove(img, $event)" :aria-label="T.remove + ': ' + (img.title || T.untitled)">{% al_icon "trash" %}</button>
+                  {% include "partials/acts_more.html" %}
+                  <div class="al-acts__menu menu-pop" popover="manual">
+                    <button type="button" class="al-acts__item" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)">{% al_icon "up" %}<span x-text="T.moveUp"></span></button>
+                    <button type="button" class="al-acts__item" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)">{% al_icon "down" %}<span x-text="T.moveDown"></span></button>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -572,16 +567,16 @@
                 </button>
               </div>
               <div class="flex items-center gap-0.5">
-                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)" :aria-label="T.moveEarlier + ': ' + (img.title || T.untitled)">
+                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === 0 || savingOrder" @click="move(img, -1)" :data-tip="T.moveEarlier" :aria-label="T.moveEarlier + ': ' + (img.title || T.untitled)">
                   <svg class="al-mirror" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                 </button>
-                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)" :aria-label="T.moveLater + ': ' + (img.title || T.untitled)">
+                <button type="button" class="hx-icon-btn" :disabled="filter !== 'all' || index(img) === images.length - 1 || savingOrder" @click="move(img, 1)" :data-tip="T.moveLater" :aria-label="T.moveLater + ': ' + (img.title || T.untitled)">
                   <svg class="al-mirror" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
-                <button type="button" class="hx-icon-btn" @click="openEdit(img, $event)" :aria-label="T.edit + ': ' + (img.title || T.untitled)">
+                <button type="button" class="hx-icon-btn" @click="openEdit(img, $event)" :data-tip="T.edit" :aria-label="T.edit + ': ' + (img.title || T.untitled)">
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125"/></svg>
                 </button>
-                <button type="button" class="hx-icon-btn hx-icon-btn--danger" @click="remove(img, $event)" :aria-label="T.remove + ': ' + (img.title || T.untitled)">
+                <button type="button" class="hx-icon-btn hx-icon-btn--danger" @click="remove(img, $event)" :data-tip="T.remove" :aria-label="T.remove + ': ' + (img.title || T.untitled)">
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
                 </button>
               </div>

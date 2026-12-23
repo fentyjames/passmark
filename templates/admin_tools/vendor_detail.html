@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{{ vendor.name }} — {% trans "Vendor sales" %} — PassMark Online{% endblock %}
 {% block nav_admin_vendors %}nav-active{% endblock %}
 
@@ -117,10 +117,10 @@
                         x-text="'{{ _("Code sent")|escapejs }} ' + c.code_send_count + '× · ' + when(c.code_last_sent_at)"></span>
                 </td>
                 <td class="px-4 py-3" x-show="tab === 'sold'" data-label="{% trans 'Used' %}" x-text="c.redemptions + ' / ' + (c.max_redemptions ?? '∞')"></td>
-                <td class="px-4 py-3" x-show="tab === 'sold'">
-                  <div class="flex flex-wrap gap-1.5">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
-                    <button type="button" x-show="c.can_send" class="al-btn al-btn-ghost al-btn-sm" @click="sendCode(c)">{% trans "Send code" %}</button>
+                <td class="px-4 py-3 al-td-actions" data-label="{% trans 'Actions' %}" x-show="tab === 'sold'">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--view" data-tip="{% trans 'Receipt' %}" aria-label="{% trans 'Receipt' %}" @click="AlVoucher.receipt(c)">{% al_icon "receipt" %}</button>
+                    <button type="button" class="al-act" data-tip="{% trans 'Send code' %}" aria-label="{% trans 'Send code' %}" x-show="c.can_send" @click="sendCode(c)">{% al_icon "send" %}</button>
                   </div>
                 </td>
               </tr>

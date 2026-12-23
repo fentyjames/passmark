@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Practice exam results" %} — PassMark Online{% endblock %}
 {% block nav_admin_exam_results %}nav-active{% endblock %}
 
@@ -245,19 +245,15 @@
             </td>
 
             <!-- Actions -->
-            <td class="py-3 px-4 text-end" data-label="{% trans 'Actions' %}">
-              <div class="flex items-center justify-end gap-2">
-                <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs font-semibold"
-                        @click="inspectSession('{{ s.id }}')">
-                  {% trans "Inspect" %}
-                </button>
+            <td class="py-3 px-4 text-end al-td-actions" data-label="{% trans 'Actions' %}">
+              <div class="al-acts">
+                <button type="button" class="al-act al-act--view" data-tip="{% trans 'Inspect' %}" aria-label="{% trans 'Inspect' %}" @click="inspectSession('{{ s.id }}')">{% al_icon "eye" %}</button>
                 {% if s.attempt_id %}
-                  <a href="/exams/progress/attempts/{{ s.attempt_id }}/" class="al-btn al-btn-ghost al-btn-sm text-xs" title="{% trans 'Full Student Attempt Report' %}">
-                    {% trans "Report" %}
-                  </a>
-                  <a href="/exams/progress/attempts/{{ s.attempt_id }}/pdf/" class="al-btn al-btn-ghost al-btn-sm text-xs text-primary" download title="{% trans 'Download Certified PDF' %}">
-                    PDF
-                  </a>
+                {% include "partials/acts_more.html" %}
+                <div class="al-acts__menu menu-pop" popover="manual">
+                  <a class="al-acts__item" href="/exams/progress/attempts/{{ s.attempt_id }}/">{% al_icon "report" %}<span>{% trans 'Full Student Attempt Report' %}</span></a>
+                  <a class="al-acts__item" href="/exams/progress/attempts/{{ s.attempt_id }}/pdf/" download>{% al_icon "download" %}<span>{% trans 'Download Certified PDF' %}</span></a>
+                </div>
                 {% endif %}
               </div>
             </td>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Institutional Roles & Permissions" %} — PassMark Online{% endblock %}
 {% block nav_admin_roles %}nav-active{% endblock %}
 
@@ -173,10 +173,11 @@
                         :class="a.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
                         x-text="a.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Revoked")|escapejs }}'"></span>
                 </td>
-                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
-                  <button type="button" @click="toggleAssignment(a)" class="al-btn al-btn-sm py-1 px-2.5 text-xs"
-                          :class="a.is_active ? 'bg-error/10 hover:bg-error/20 text-error' : 'bg-success/10 hover:bg-success/20 text-success'"
-                          x-text="a.is_active ? '{{ _("Revoke")|escapejs }}' : '{{ _("Restore")|escapejs }}'"></button>
+                <td class="p-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Revoke' %}" aria-label="{% trans 'Revoke' %}" x-show="a.is_active" @click="toggleAssignment(a)">{% al_icon "ban" %}</button>
+                    <button type="button" class="al-act al-act--ok" data-tip="{% trans 'Restore' %}" aria-label="{% trans 'Restore' %}" x-show="!a.is_active" @click="toggleAssignment(a)">{% al_icon "undo" %}</button>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -220,10 +221,10 @@
                 <td class="p-3 font-mono text-xs text-sky font-bold" data-label="{% trans 'Permission' %}" x-text="tp.permission_codename"></td>
                 <td class="p-3 text-xs text-warning" data-label="{% trans 'Expires' %}" x-text="fmtWhen(tp.expires_at)"></td>
                 <td class="p-3 text-xs text-muted2" data-label="{% trans 'Justification' %}" x-text="tp.justification"></td>
-                <td class="p-3 text-right" data-label="{% trans 'Action' %}">
-                  <button type="button" @click="revokeTempPermission(tp.id)" class="al-btn al-btn-sm bg-error/15 text-error py-1 px-2.5 text-xs">
-                    {% trans "Revoke" %}
-                  </button>
+                <td class="p-3 al-td-actions" data-label="{% trans 'Action' %}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Revoke' %}" aria-label="{% trans 'Revoke' %}" @click="revokeTempPermission(tp.id)">{% al_icon "ban" %}</button>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -279,14 +280,10 @@
                         }"
                         x-text="esc.status"></span>
                 </td>
-                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
-                  <div class="inline-flex gap-1.5" x-show="esc.status === 'pending'">
-                    <button type="button" @click="resolveEscalation(esc.id, 'approve')" class="al-btn al-btn-sm bg-success/15 hover:bg-success/25 text-success py-1 px-2.5 text-xs">
-                      {% trans "Approve" %}
-                    </button>
-                    <button type="button" @click="resolveEscalation(esc.id, 'reject')" class="al-btn al-btn-sm bg-error/15 hover:bg-error/25 text-error py-1 px-2.5 text-xs">
-                      {% trans "Reject" %}
-                    </button>
+                <td class="p-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts" x-show="esc.status === 'pending'">
+                    <button type="button" class="al-act al-act--ok" data-tip="{% trans 'Approve' %}" aria-label="{% trans 'Approve' %}" @click="resolveEscalation(esc.id, 'approve')">{% al_icon "check" %}</button>
+                    <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Reject' %}" aria-label="{% trans 'Reject' %}" @click="resolveEscalation(esc.id, 'reject')">{% al_icon "reject" %}</button>
                   </div>
                   <span x-show="esc.status !== 'pending'" class="text-xs text-muted">{% trans "Processed" %}</span>
                 </td>
@@ -466,6 +463,9 @@ function rolesAdmin() {
     },
 
     async resolveEscalation(id, action) {
+      const label = action === 'approve' ? '{{ _("Approve")|escapejs }}' : '{{ _("Reject")|escapejs }}';
+      const c = await AlDialog.confirm({ icon: 'question', title: label + '?', confirmText: label, danger: action !== 'approve' });
+      if (!c || !c.isConfirmed) return;
       try {
         const res = await fetch(`/api/v1/permission-escalations/${id}/${action}/`, {
           method: 'POST',

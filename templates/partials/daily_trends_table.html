@@ -2,7 +2,7 @@
 {# Daily KPI table (apps/analytics/rollup.py). Context: rows = DailyAnalytics list. #}
     {% if rows %}
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm al-table-cards">
         <thead>
           <tr class="text-xs text-muted border-b border-border">
             <th scope="col" class="py-2 pe-3 text-start whitespace-nowrap">{% trans "Date" %}</th>
@@ -20,14 +20,14 @@
           {% for d in rows %}
           <tr class="border-b border-border last:border-0">
             <th scope="row" class="py-2 pe-3 text-start font-medium text-text whitespace-nowrap">{{ d.date|date:"D j M" }}</th>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.new_users }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.active_users }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.exam_attempts }}</td>
-            <td class="py-2 pe-3 text-end font-mono al-col-lo">{% if d.exam_attempts %}{{ d.avg_exam_percentage }}%{% else %}—{% endif %}</td>
-            <td class="py-2 pe-3 text-end font-mono al-col-lo">{{ d.quiz_attempts_submitted }}</td>
-            <td class="py-2 pe-3 text-end font-mono">{{ d.paid_orders }}</td>
-            <td class="py-2 pe-3 text-start font-mono text-xs">{% for cur, amt in d.revenue_by_currency.items %}<span class="block">{{ cur }} {{ amt }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
-            <td class="py-2 text-end font-mono al-col-lo">{{ d.vouchers_redeemed }}</td>
+            <td data-label="{% trans 'New users' %}" class="py-2 pe-3 text-end font-mono">{{ d.new_users }}</td>
+            <td data-label="{% trans 'Active users' %}" class="py-2 pe-3 text-end font-mono">{{ d.active_users }}</td>
+            <td data-label="{% trans 'Exam attempts' %}" class="py-2 pe-3 text-end font-mono">{{ d.exam_attempts }}</td>
+            <td data-label="{% trans 'Avg score' %}" class="py-2 pe-3 text-end font-mono al-col-lo">{% if d.exam_attempts %}{{ d.avg_exam_percentage }}%{% else %}—{% endif %}</td>
+            <td data-label="{% trans 'Quizzes' %}" class="py-2 pe-3 text-end font-mono al-col-lo">{{ d.quiz_attempts_submitted }}</td>
+            <td data-label="{% trans 'Paid orders' %}" class="py-2 pe-3 text-end font-mono">{{ d.paid_orders }}</td>
+            <td data-label="{% trans 'Revenue' %}" class="py-2 pe-3 text-start font-mono text-xs">{% for cur, amt in d.revenue_by_currency.items %}<span class="block">{{ cur }} {{ amt }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
+            <td data-label="{% trans 'Vouchers redeemed' %}" class="py-2 text-end font-mono al-col-lo">{{ d.vouchers_redeemed }}</td>
           </tr>
           {% endfor %}
         </tbody>

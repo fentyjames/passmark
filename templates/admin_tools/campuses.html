@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Campuses & Transfers" %} — PassMark Online{% endblock %}
 {% block nav_admin_campuses %}nav-active{% endblock %}
 
@@ -168,14 +168,10 @@
                         x-text="t.status"></span>
                 </td>
                 <td class="p-3 text-muted text-xs" data-label="{% trans 'Effective Date' %}" x-text="t.effective_date || '—'"></td>
-                <td class="p-3 text-right" data-label="{% trans 'Actions' %}">
-                  <div class="inline-flex gap-1.5" x-show="t.status !== 'completed' && t.status !== 'rejected'">
-                    <button type="button" @click="updateTransferStatus(t.id, 'approved')" class="al-btn al-btn-sm bg-success/15 hover:bg-success/25 text-success py-1 px-2 text-xs">
-                      {% trans "Approve" %}
-                    </button>
-                    <button type="button" @click="updateTransferStatus(t.id, 'rejected')" class="al-btn al-btn-sm bg-error/15 hover:bg-error/25 text-error py-1 px-2 text-xs">
-                      {% trans "Reject" %}
-                    </button>
+                <td class="p-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts" x-show="t.status !== 'completed' && t.status !== 'rejected'">
+                    <button type="button" class="al-act al-act--ok" data-tip="{% trans 'Approve' %}" aria-label="{% trans 'Approve' %}" @click="updateTransferStatus(t.id, 'approved')">{% al_icon "check" %}</button>
+                    <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Reject' %}" aria-label="{% trans 'Reject' %}" @click="updateTransferStatus(t.id, 'rejected')">{% al_icon "reject" %}</button>
                   </div>
                   <span x-show="t.status === 'completed' || t.status === 'rejected'" class="text-xs text-muted">{% trans "Finalized" %}</span>
                 </td>

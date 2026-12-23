@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Exam question bank" %} — PassMark Online{% endblock %}
 {% block nav_admin_exam_bank %}nav-active{% endblock %}
 {% block extra_css %}
@@ -667,11 +667,14 @@
                   <span x-text="p.source_attribution || '—'"></span>
                   <a x-show="p.source_url" :href="p.source_url" target="_blank" rel="noopener noreferrer" class="block underline truncate max-w-[14rem]" x-text="p.source_url"></a>
                 </td>
-                <td class="py-2" data-label="">
-                  <div class="flex flex-wrap gap-1">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="editPaper(p)">{% trans "Details" %}</button>
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="openReview({paper: p.id})">{% trans "Questions" %}</button>
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy" @click="startSimulation(p)">{% trans "Test" %}</button>
+                <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts">
+                    <button type="button" class="al-act al-act--view" data-tip="{% trans 'Questions' %}" aria-label="{% trans 'Questions' %}" @click="openReview({paper: p.id})">{% al_icon "eye" %}</button>
+                    <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Details' %}" aria-label="{% trans 'Details' %}" @click="editPaper(p)">{% al_icon "edit" %}</button>
+                    {% include "partials/acts_more.html" %}
+                    <div class="al-acts__menu menu-pop" popover="manual">
+                      <button type="button" class="al-acts__item" :disabled="busy" @click="startSimulation(p)">{% al_icon "play" %}<span>{% trans 'Test' %}</span></button>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -1793,7 +1796,7 @@
             </div>
 
             <div class="border border-border rounded-xl overflow-hidden">
-              <table class="w-full text-start text-xs divide-y divide-border">
+              <table class="w-full text-start text-xs divide-y divide-border al-table-cards">
                 <thead class="bg-surf2 font-semibold text-text">
                   <tr>
                     <th class="px-3 py-2 text-start">{% trans "Field Column" %}</th>
@@ -1803,19 +1806,19 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border bg-surface">
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">exam_type</td><td class="px-3 py-2 font-medium">Exam Category</td><td class="px-3 py-2 text-muted">Official exam tier</td><td class="px-3 py-2 text-muted">WASSCE, BECE, or NPSE</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">year</td><td class="px-3 py-2 font-medium">Sitting Year</td><td class="px-3 py-2 text-muted">4-digit sitting year</td><td class="px-3 py-2 text-muted">1990-2035 integer (e.g. 2024)</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">subject</td><td class="px-3 py-2 font-medium">Subject Name</td><td class="px-3 py-2 text-muted">Curriculum subject</td><td class="px-3 py-2 text-muted">Required (e.g. Mathematics)</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">paper_number</td><td class="px-3 py-2 font-medium">Paper Label</td><td class="px-3 py-2 text-muted">Paper identifier</td><td class="px-3 py-2 text-muted">Optional (e.g. Paper 1, Paper 2)</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">question_type</td><td class="px-3 py-2 font-medium">Question Type</td><td class="px-3 py-2 text-muted">Item format</td><td class="px-3 py-2 text-muted">objective, theory, practical</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">topic</td><td class="px-3 py-2 font-medium">Topic / Strand</td><td class="px-3 py-2 text-muted">Curriculum syllabus topic</td><td class="px-3 py-2 text-muted">Optional topic string</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">subtopic</td><td class="px-3 py-2 font-medium">Subtopic</td><td class="px-3 py-2 text-muted">Curriculum sub-strand</td><td class="px-3 py-2 text-muted">Optional subtopic string</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">question</td><td class="px-3 py-2 font-medium">Question Stem</td><td class="px-3 py-2 text-muted">Full question prompt</td><td class="px-3 py-2 text-muted">Required question text</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">option_a ... option_e</td><td class="px-3 py-2 font-medium">Choices A - E</td><td class="px-3 py-2 text-muted">Answer options for MCQ</td><td class="px-3 py-2 text-muted">A-D required for objective; blank for theory</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">correct_answer</td><td class="px-3 py-2 font-medium">Answer Key</td><td class="px-3 py-2 text-muted">Correct choice or model answer</td><td class="px-3 py-2 text-muted">Letter (A-E) or model answer text</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">explanation</td><td class="px-3 py-2 font-medium">Explanation</td><td class="px-3 py-2 text-muted">Worked solution / marking scheme</td><td class="px-3 py-2 text-muted">Optional pedagogical note</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">source</td><td class="px-3 py-2 font-medium">Source Attribution</td><td class="px-3 py-2 text-muted">Provenance / exam board</td><td class="px-3 py-2 text-muted">Optional source string</td></tr>
-                  <tr class="hover:bg-surf2/50"><td class="px-3 py-2 font-mono font-bold text-sky">batch_id</td><td class="px-3 py-2 font-medium">Batch Reference</td><td class="px-3 py-2 text-muted">Batch tracking tag</td><td class="px-3 py-2 text-muted">Optional identifier</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">exam_type</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Exam Category</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Official exam tier</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">WASSCE, BECE, or NPSE</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">year</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Sitting Year</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">4-digit sitting year</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">1990-2035 integer (e.g. 2024)</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">subject</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Subject Name</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Curriculum subject</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Required (e.g. Mathematics)</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">paper_number</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Paper Label</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Paper identifier</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional (e.g. Paper 1, Paper 2)</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">question_type</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Question Type</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Item format</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">objective, theory, practical</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">topic</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Topic / Strand</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Curriculum syllabus topic</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional topic string</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">subtopic</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Subtopic</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Curriculum sub-strand</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional subtopic string</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">question</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Question Stem</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Full question prompt</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Required question text</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">option_a ... option_e</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Choices A - E</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Answer options for MCQ</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">A-D required for objective; blank for theory</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">correct_answer</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Answer Key</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Correct choice or model answer</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Letter (A-E) or model answer text</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">explanation</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Explanation</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Worked solution / marking scheme</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional pedagogical note</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">source</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Source Attribution</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Provenance / exam board</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional source string</td></tr>
+                  <tr class="hover:bg-surf2/50"><td data-label="{% trans 'Field Column' %}" class="px-3 py-2 font-mono font-bold text-sky">batch_id</td><td data-label="{% trans 'Human Label' %}" class="px-3 py-2 font-medium">Batch Reference</td><td data-label="{% trans 'Description & Purpose' %}" class="px-3 py-2 text-muted">Batch tracking tag</td><td data-label="{% trans 'Validation Rule' %}" class="px-3 py-2 text-muted">Optional identifier</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1850,7 +1853,7 @@
 
         <!-- History Table / Cards -->
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
+          <table class="w-full text-left text-xs sm:text-sm al-table-cards">
             <thead>
               <tr class="border-b border-border text-muted uppercase text-[11px] font-semibold">
                 <th class="py-2.5 px-3">{% trans "Document" %}</th>
@@ -1870,7 +1873,7 @@
               </template>
               <template x-for="row in history" :key="row.id">
                 <tr class="hover:bg-surf2/50 transition-colors">
-                  <td class="py-3 px-3">
+                  <td data-label="{% trans 'Document' %}" class="py-3 px-3">
                     <div class="flex items-center gap-2">
                       <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase"
                             :class="getFileIconTheme(row.file_ext).bg + ' ' + getFileIconTheme(row.file_ext).text"
@@ -1879,11 +1882,11 @@
                       <span class="text-xs text-muted" x-text="'(' + formatBytes(row.file_size) + ')'"></span>
                     </div>
                   </td>
-                  <td class="py-3 px-3">
+                  <td data-label="{% trans 'Exam & Subject' %}" class="py-3 px-3">
                     <span class="font-medium text-text" x-text="(row.exam_type || '—') + ' · ' + (row.subject || '—')"></span>
                     <span class="text-muted text-xs block" x-text="row.year ? ('Year ' + row.year) : ''"></span>
                   </td>
-                  <td class="py-3 px-3">
+                  <td data-label="{% trans 'Questions' %}" class="py-3 px-3">
                     <div class="flex items-center gap-1.5">
                       <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber/10 text-amber"
                             x-text="(row.question_counts && row.question_counts.draft || 0) + ' draft'"></span>
@@ -1891,11 +1894,11 @@
                             x-text="(row.question_counts && row.question_counts.published || 0) + ' published'"></span>
                     </div>
                   </td>
-                  <td class="py-3 px-3 text-muted text-xs" x-text="new Date(row.created_at).toLocaleDateString()"></td>
-                  <td class="py-3 px-3 text-right">
-                    <a :href="'#papers'" @click="selectTab('papers')" class="al-btn al-btn-ghost al-btn-sm text-sky font-medium">
-                      {% trans "Review" %}
-                    </a>
+                  <td data-label="{% trans 'Uploaded' %}" class="py-3 px-3 text-muted text-xs" x-text="new Date(row.created_at).toLocaleDateString()"></td>
+                  <td class="py-3 px-3 al-td-actions" data-label="{% trans 'Action' %}">
+                    <div class="al-acts">
+                      <a class="al-act al-act--view" data-tip="{% trans 'Review' %}" aria-label="{% trans 'Review' %}" :href="'#papers'" @click="selectTab('papers')">{% al_icon "eye" %}</a>
+                    </div>
                   </td>
                 </tr>
               </template>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Billing, Plans & Manual Payment Verification" %} — PassMark Online{% endblock %}
 {% block nav_admin_billing %}nav-active{% endblock %}
 
@@ -152,27 +152,26 @@
         <tbody>
           <template x-for="o in orders" :key="o.id">
             <tr class="border-b border-border last:border-0">
-              <td class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
-              <td class="py-2.5 pe-3 text-xs"><span x-text="o.user_email"></span><span x-show="o.beneficiary_name" x-cloak class="block text-muted2" x-text="'{{ _("For")|escapejs }} ' + o.beneficiary_name"></span></td>
-              <td class="py-2.5 pe-3 font-semibold text-xs" x-text="o.plan_name"></td>
-              <td class="py-2.5 pe-3 font-bold text-xs" x-text="o.currency + ' ' + o.amount"></td>
-              <td class="py-2.5 pe-3 text-xs">
+              <td data-label="{% trans 'Reference' %}" class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
+              <td data-label="{% trans 'Candidate' %}" class="py-2.5 pe-3 text-xs"><span x-text="o.user_email"></span><span x-show="o.beneficiary_name" x-cloak class="block text-muted2" x-text="'{{ _("For")|escapejs }} ' + o.beneficiary_name"></span></td>
+              <td data-label="{% trans 'Plan' %}" class="py-2.5 pe-3 font-semibold text-xs" x-text="o.plan_name"></td>
+              <td data-label="{% trans 'Amount' %}" class="py-2.5 pe-3 font-bold text-xs" x-text="o.currency + ' ' + o.amount"></td>
+              <td data-label="{% trans 'Gateway / Proof' %}" class="py-2.5 pe-3 text-xs">
                 <span class="uppercase font-semibold" x-text="o.gateway"></span>
                 <span x-show="o.payer_reference" class="block font-mono text-[11px] text-muted2" x-text="'Ref: ' + o.payer_reference"></span>
-                <a x-show="o.has_evidence" :href="'/api/v1/billing/admin/orders/' + o.id + '/evidence/'" target="_blank" class="text-[11px] text-sky underline">{% trans "View Slip" %}</a>
               </td>
-              <td class="py-2.5 pe-3">
+              <td data-label="{% trans 'Status' %}" class="py-2.5 pe-3">
                 <span class="px-2 py-0.5 rounded-full text-xs font-bold"
                       :class="o.status === 'paid' ? 'bg-success-subtle text-green' : (o.status === 'awaiting_verification' ? 'bg-warning-subtle text-amber' : 'bg-surf2 text-muted2')"
                       x-text="o.status"></span>
               </td>
-              <td class="py-2.5 flex flex-wrap gap-1.5">
-                <button type="button" x-show="o.status === 'awaiting_verification' || (o.is_manual && o.status === 'pending')"
-                        @click="actOrder(o, 'verify')" class="al-btn al-btn-primary al-btn-sm">{% trans "Verify & Grant" %}</button>
-                <button type="button" x-show="o.status === 'awaiting_verification'"
-                        @click="actOrder(o, 'reject')" class="al-btn al-btn-secondary al-btn-sm">{% trans "Reject" %}</button>
-                <button type="button" x-show="o.status === 'paid'"
-                        @click="actOrder(o, 'refund')" class="al-btn al-btn-danger al-btn-sm">{% trans "Mark refunded & revoke" %}</button>
+              <td class="py-2.5 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <a class="al-act al-act--view" data-tip="{% trans 'View Slip' %}" aria-label="{% trans 'View Slip' %}" x-show="o.has_evidence" :href="'/api/v1/billing/admin/orders/' + o.id + '/evidence/'" target="_blank">{% al_icon "eye" %}</a>
+                  <button type="button" class="al-act al-act--ok" data-tip="{% trans 'Verify & Grant' %}" aria-label="{% trans 'Verify & Grant' %}" x-show="o.status === 'awaiting_verification' || (o.is_manual && o.status === 'pending')" @click="actOrder(o, 'verify')">{% al_icon "check" %}</button>
+                  <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Reject' %}" aria-label="{% trans 'Reject' %}" x-show="o.status === 'awaiting_verification'" @click="actOrder(o, 'reject')">{% al_icon "reject" %}</button>
+                  <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Mark refunded & revoke' %}" aria-label="{% trans 'Mark refunded & revoke' %}" x-show="o.status === 'paid'" @click="actOrder(o, 'refund')">{% al_icon "undo" %}</button>
+                </div>
               </td>
             </tr>
           </template>
@@ -186,7 +185,7 @@
   <section class="bg-surface border border-border rounded-2xl p-5">
     <h2 class="text-base font-bold text-text mb-3">{% trans "Configured Subscription Plans & Attempt Packs" %}</h2>
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm al-table-cards">
         <thead>
           <tr class="text-start text-xs text-muted border-b border-border">
             <th class="py-2 pe-3 text-start">{% trans "Code" %}</th>
@@ -200,12 +199,12 @@
         <tbody>
           <template x-for="p in plans" :key="p.id">
             <tr class="border-b border-border last:border-0 text-xs">
-              <td class="py-2 pe-3 font-mono" x-text="p.code"></td>
-              <td class="py-2 pe-3 font-bold text-text" x-text="p.name"></td>
-              <td class="py-2 pe-3" x-text="p.plan_kind"></td>
-              <td class="py-2 pe-3 font-semibold" x-text="p.currency + ' ' + p.price"></td>
-              <td class="py-2 pe-3" x-text="p.plan_kind === 'subscription' ? (p.valid_days + ' days unlimited') : (p.attempts_count + ' sittings / ' + p.valid_days + 'd')"></td>
-              <td class="py-2" x-text="p.country_focus"></td>
+              <td data-label="{% trans 'Code' %}" class="py-2 pe-3 font-mono" x-text="p.code"></td>
+              <td data-label="{% trans 'Name' %}" class="py-2 pe-3 font-bold text-text" x-text="p.name"></td>
+              <td data-label="{% trans 'Kind' %}" class="py-2 pe-3" x-text="p.plan_kind"></td>
+              <td data-label="{% trans 'Price' %}" class="py-2 pe-3 font-semibold" x-text="p.currency + ' ' + p.price"></td>
+              <td data-label="{% trans 'Validity / Credits' %}" class="py-2 pe-3" x-text="p.plan_kind === 'subscription' ? (p.valid_days + ' days unlimited') : (p.attempts_count + ' sittings / ' + p.valid_days + 'd')"></td>
+              <td data-label="{% trans 'Market' %}" class="py-2" x-text="p.country_focus"></td>
             </tr>
           </template>
         </tbody>
@@ -260,7 +259,7 @@
     </form>
 
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm al-table-cards">
         <thead>
           <tr class="text-xs text-muted border-b border-border">
             <th class="py-2 pe-3 text-start">{% trans "Code" %}</th>
@@ -274,12 +273,16 @@
         <tbody>
           <template x-for="p in promosList" :key="p.id">
             <tr class="border-b border-border last:border-0 text-xs">
-              <td class="py-2 pe-3 font-mono font-bold" x-text="p.code"></td>
-              <td class="py-2 pe-3" x-text="p.kind === 'percent' ? (p.value + '%') : (p.currency + ' ' + p.value)"></td>
-              <td class="py-2 pe-3 al-col-lo" x-text="(p.starts_at ? new Date(p.starts_at).toLocaleDateString() : '—') + ' → ' + (p.ends_at ? new Date(p.ends_at).toLocaleDateString() : '—')"></td>
-              <td class="py-2 pe-3 text-end font-mono" x-text="p.used + (p.max_redemptions ? ' / ' + p.max_redemptions : '') + ' · ' + p.paid"></td>
-              <td class="py-2 pe-3"><span class="font-semibold" :class="p.is_active ? 'text-green' : 'text-muted'" x-text="p.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Off")|escapejs }}'"></span></td>
-              <td class="py-2"><button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="togglePromo(p)" x-text="p.is_active ? '{{ _("Turn off")|escapejs }}' : '{{ _("Turn on")|escapejs }}'"></button></td>
+              <td data-label="{% trans 'Code' %}" class="py-2 pe-3 font-mono font-bold" x-text="p.code"></td>
+              <td data-label="{% trans 'Discount' %}" class="py-2 pe-3" x-text="p.kind === 'percent' ? (p.value + '%') : (p.currency + ' ' + p.value)"></td>
+              <td data-label="{% trans 'Window' %}" class="py-2 pe-3 al-col-lo" x-text="(p.starts_at ? new Date(p.starts_at).toLocaleDateString() : '—') + ' → ' + (p.ends_at ? new Date(p.ends_at).toLocaleDateString() : '—')"></td>
+              <td data-label="{% trans 'Used / Paid' %}" class="py-2 pe-3 text-end font-mono" x-text="p.used + (p.max_redemptions ? ' / ' + p.max_redemptions : '') + ' · ' + p.paid"></td>
+              <td data-label="{% trans 'Status' %}" class="py-2 pe-3"><span class="font-semibold" :class="p.is_active ? 'text-green' : 'text-muted'" x-text="p.is_active ? '{{ _("Active")|escapejs }}' : '{{ _("Off")|escapejs }}'"></span></td>
+              <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <button type="button" class="al-act" :data-tip="p.is_active ? '{{ _("Turn off")|escapejs }}' : '{{ _("Turn on")|escapejs }}'" :aria-label="p.is_active ? '{{ _("Turn off")|escapejs }}' : '{{ _("Turn on")|escapejs }}'" @click="togglePromo(p)">{% al_icon "power" %}</button>
+                </div>
+              </td>
             </tr>
           </template>
           <tr x-show="!promosList.length"><td colspan="6" class="py-3 text-xs text-muted">{% trans "No promo codes yet." %}</td></tr>
@@ -407,6 +410,10 @@ function adminBillingConsole() {
         const reason = prompt('Enter reason for ' + action + ':', action === 'reject' ? 'Unverifiable reference' : 'Customer refund');
         if (reason === null) return;
         body = { reason };
+      }
+      if (action === 'verify') {
+        const c = await AlDialog.confirm({ icon: 'question', title: '{{ _("Verify & Grant")|escapejs }}', text: o.reference + ' · ' + o.user_email + ' · ' + o.currency + ' ' + o.amount, confirmText: '{{ _("Verify & Grant")|escapejs }}' });
+        if (!c || !c.isConfirmed) return;
       }
       const res = await Auth.apiFetch('/api/v1/billing/admin/orders/' + o.id + '/' + action + '/', {
         method: 'POST',

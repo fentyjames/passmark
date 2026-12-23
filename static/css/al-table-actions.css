@@ -1,0 +1,102 @@
+/* Table row actions — DESIGN_SYSTEM.md §5 "Row actions", docs/responsive_tables.md.
+
+   <td class="al-td-actions" data-label="Actions"><div class="al-acts">
+     <button class="al-act al-act--view"  data-tip="View"   aria-label="View">{% al_icon "eye" %}</button>
+     <button class="al-act al-act--edit"  …>   <button class="al-act al-act--delete" …>
+     {% include "partials/acts_more.html" %}
+     <div class="al-acts__menu menu-pop" popover="manual"> <button class="al-acts__item">icon <span>Label</span></button> … </div>
+   </div></td>
+
+   Tooltips are the global [data-tip] bubble (base.html). The menu is a
+   popover, so it opens in the top layer and no scroll container clips it;
+   static/js/al-table-actions.js places it. */
+
+/* Shrink the column to its icons so the data columns get the width. */
+.al-td-actions { width: 1%; white-space: nowrap; }
+
+.al-acts { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+
+.al-act {
+  --act: var(--t-primary);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 34px; height: 34px; padding: 0; box-sizing: border-box;
+  border: 1px solid transparent; border-radius: var(--r-control);
+  background: transparent; color: var(--t-muted2); cursor: pointer; text-decoration: none;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.al-act .al-i { width: 18px; height: 18px; vertical-align: 0; transition: transform .18s cubic-bezier(.16, 1, .3, 1); }
+.al-act--edit { --act: var(--t-warning); }
+.al-act--ok { --act: var(--t-success); }
+.al-act--delete, .al-act--danger { --act: var(--t-error); }
+
+.al-act:focus-visible { outline: 2px solid var(--act); outline-offset: 1px; color: var(--act); }
+.al-act:disabled { opacity: .4; cursor: not-allowed; }
+.al-act:active:not(:disabled) .al-i { transform: scale(.92); }
+@media (hover: hover) {
+  .al-act:hover:not(:disabled) {
+    color: var(--act);
+    background: color-mix(in srgb, var(--act) 12%, var(--t-surface));
+    border-color: color-mix(in srgb, var(--act) 35%, transparent);
+  }
+  .al-act:hover:not(:disabled):not(:active) .al-i { transform: scale(1.15); }
+}
+
+/* Floating three-dot button */
+.al-acts__more {
+  border-radius: 999px; background: var(--t-surface); border-color: var(--t-border2);
+  box-shadow: var(--elev-1);
+}
+.al-acts__more[aria-expanded="true"] {
+  color: #fff; background: var(--t-primary); border-color: var(--t-primary);
+}
+@media (hover: hover) {
+  .al-acts__more:hover:not(:disabled) { box-shadow: var(--elev-1-h); }
+  .al-acts__more[aria-expanded="true"]:hover:not(:disabled) { color: #fff; background: var(--t-primary); }
+}
+[data-theme="contrast"] .al-acts__more[aria-expanded="true"] { color: #000; }
+/* Nothing available in this row's menu (every item hidden by x-show / x-if). */
+.al-acts:not(:has(> .al-acts__menu > .al-acts__item:not([style*="display: none"]))) > .al-acts__more { display: none; }
+
+/* Only when open: an author `display` would beat the browser's [popover] hiding. */
+.al-acts__menu:popover-open {
+  display: flex; flex-direction: column; position: fixed; inset: auto; margin: 0;
+  min-width: 11rem; max-width: min(18rem, calc(100vw - 16px)); max-height: calc(100vh - 16px);
+  overflow-y: auto; padding: 4px; border: 1px solid var(--t-border); border-radius: var(--r-card);
+  color: var(--t-text); font-family: inherit; font-size: .8125rem; font-weight: 400;
+  text-align: start; text-transform: none; letter-spacing: normal; white-space: normal;
+}
+.al-acts__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 7px 10px;
+  box-sizing: border-box; border: 0; border-radius: var(--r-control); background: transparent;
+  color: var(--t-text); font: inherit; font-weight: 500; text-align: start; text-decoration: none; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.al-acts__item .al-i { width: 17px; height: 17px; color: var(--t-muted2); vertical-align: 0; transition: color .15s ease, transform .15s ease; }
+.al-acts__item:hover:not(:disabled), .al-acts__item:focus-visible { background: var(--t-surf2); }
+.al-acts__item:hover:not(:disabled) .al-i { color: var(--t-primary); transform: scale(1.1); }
+.al-acts__item:focus-visible { outline: 2px solid var(--t-primary); outline-offset: -2px; }
+.al-acts__item:disabled { opacity: .5; cursor: not-allowed; }
+.al-acts__item--danger, .al-acts__item--danger .al-i,
+.al-acts__item--danger:hover:not(:disabled) .al-i { color: var(--t-error); }
+
+/* Browsers without the popover API: no menu to open, so list the items in the cell. */
+@supports not selector(:popover-open) {
+  .al-acts { flex-wrap: wrap; }
+  .al-acts__more { display: none; }
+}
+
+/* Touch and phone cards: 44px targets */
+@media (pointer: coarse), (max-width: 640px) {
+  .al-act { width: 44px; height: 44px; }
+  .al-act .al-i { width: 20px; height: 20px; }
+  .al-acts__item { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .al-td-actions { width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-act .al-i, .al-acts__item .al-i { transition: none; transform: none !important; }
+}
+html[data-motion="reduce"] .al-act .al-i,
+html[data-motion="reduce"] .al-acts__item .al-i { transition: none; transform: none !important; }
