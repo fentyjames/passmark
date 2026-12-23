@@ -74,3 +74,9 @@ def test_users_page_emails_people_instead_of_linking_to_the_retired_chat(superad
     for name in ('users.html', 'user_detail.html'):
         source = (TEMPLATES / 'admin_tools' / name).read_text(encoding='utf-8')
         assert '/chat/' not in source and 'mailto:' in source, name
+
+
+def test_revoking_a_role_assignment_asks_first():
+    html = (Path(__file__).resolve().parent.parent / 'templates/admin_tools/roles.html').read_text(encoding='utf-8')
+    body = html.split('async toggleAssignment(a) {', 1)[1].split('fetch(', 1)[0]
+    assert 'if (a.is_active)' in body and 'AlDialog.confirm' in body and 'isConfirmed) return' in body

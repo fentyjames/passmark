@@ -131,7 +131,7 @@
 
   <!-- TAB 2: Scoped User Assignments -->
   <div x-show="tab === 'assignments'" x-cloak>
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div class="text-sm text-muted">
         {% trans "Granular institutional role assignments with scope boundaries (Campus, Department, Class Arm)." %}
       </div>
@@ -189,7 +189,7 @@
 
   <!-- TAB 3: Temporary Delegations -->
   <div x-show="tab === 'temporary'" x-cloak>
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div class="text-sm text-muted">
         {% trans "Time-bound permission grants with automated expiration and administrative justification." %}
       </div>
@@ -236,7 +236,7 @@
 
   <!-- TAB 4: Escalation Requests -->
   <div x-show="tab === 'escalations'" x-cloak>
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div class="text-muted2 leading-relaxed text-sm max-w-2xl text-pretty mb-3">
         {% trans "Review controlled privilege escalation requests submitted by staff members." %}
       </div>
@@ -641,6 +641,12 @@ function rolesAdmin() {
     },
 
     async toggleAssignment(a) {
+      if (a.is_active) {
+        const c = await AlDialog.confirm({ icon: 'warning', title: '{{ _("Revoke this role assignment?")|escapejs }}',
+          text: '{{ _("The person loses the access this role gives them. You can restore it later.")|escapejs }}',
+          confirmText: '{{ _("Revoke")|escapejs }}', danger: true });
+        if (!c || !c.isConfirmed) return;
+      }
       try {
         const res = await fetch(`/api/v1/role-assignments/${a.id}/`, {
           method: 'PATCH',
@@ -649,6 +655,8 @@ function rolesAdmin() {
         });
         if (res.ok) {
           this.loadAssignments();
+        } else {
+          AlDialog.apiError(await res.json().catch(() => ({})), { title: '{{ _("Failed to update assignment status")|escapejs }}' });
         }
       } catch (err) {
         AlDialog.error('Failed to update assignment status');
@@ -687,6 +695,8 @@ function rolesAdmin() {
         });
         if (res.ok) {
           this.loadTempPermissions();
+        } else {
+          AlDialog.apiError(await res.json().catch(() => ({})), { title: '{{ _("Failed to revoke temporary permission")|escapejs }}' });
         }
       } catch (err) {
         AlDialog.error('Failed to revoke temporary permission');
