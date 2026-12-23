@@ -148,7 +148,7 @@ class UserViewSet(viewsets.ModelViewSet):
             return [IsAdminOrAbove()]
         elif self.action in ['update', 'partial_update', 'retrieve']:
             return [IsAuthenticated(), IsActiveUser()]
-        elif self.action in ['me', 'update_me', 'change_password', 'delete_account', 'dashboard', 'devices', 'ai_tts_prefs', 'preferences']:
+        elif self.action in ['me', 'update_me', 'change_password', 'delete_account', 'my_data', 'dashboard', 'devices', 'ai_tts_prefs', 'preferences']:
             return [IsAuthenticated(), IsActiveUser()]
         return [IsAuthenticated()]
 
@@ -231,6 +231,20 @@ class UserViewSet(viewsets.ModelViewSet):
             request=request,
         )
         return Response(res, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='my-data')
+    def my_data(self, request):
+        """The signed-in person's own data as a JSON download."""
+        from django.http import JsonResponse
+
+        from . import data_export
+        from .audit_chain import record_admin_action
+        data = data_export.build(request.user)
+        record_admin_action(request.user, 'USER_DATA_EXPORT', 'user', request.user.pk, request=request)
+        resp = JsonResponse(data, json_dumps_params={'indent': 2, 'ensure_ascii': False})
+        resp['Content-Disposition'] = 'attachment; filename="passmark-my-data.json"'
+        resp['Cache-Control'] = 'private, no-store'
+        return resp
 
     @action(detail=False, methods=['put', 'patch'])
     def update_me(self, request):

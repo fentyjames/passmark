@@ -17,6 +17,14 @@ def purge_request_audit_rows_task():
 
 
 @shared_task
+def flush_expired_tokens_task():
+    """Nightly: drop expired refresh tokens (and their blacklist rows). They
+    can no longer sign anyone in, so keeping them only grows the tables."""
+    from django.core.management import call_command
+    call_command('flushexpiredtokens')
+
+
+@shared_task
 def purge_deleted_organizations():
     """Nightly: permanently delete institutions whose recycle-bin retention
     has expired (same path as `manage.py purge_deleted_organizations`)."""

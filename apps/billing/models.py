@@ -180,6 +180,10 @@ class ExamOrder(models.Model):
     class Meta:
         db_table = 'billing_exam_orders'
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', '-created_at'], name='billing_order_status_when'),
+            models.Index(fields=['status', 'paid_at'], name='billing_order_status_paid'),
+        ]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name='billing_order_amount_positive'),
         ]
@@ -516,3 +520,46 @@ class SeatAssignment(models.Model):
 
     def __str__(self):
         return f'{self.license_id} -> {self.student_id}'
+
+
+class RefundRequest(models.Model):
+    """A payer's request to get an order's money back (rules: apps/billing/refunds.py)."""
+    STATUS_OPEN = 'open'
+    STATUS_COMPLETED = 'completed'
+    STATUS_DECLINED = 'declined'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, _('Being checked')),
+        (STATUS_COMPLETED, _('Refunded')),
+        (STATUS_DECLINED, _('Declined')),
+    ]
+    REASON_CHANGED_MIND = 'changed_mind'
+    REASON_DUPLICATE = 'duplicate'
+    REASON_FAILED_CHARGE = 'failed_charge'
+    REASON_CHOICES = [
+        (REASON_CHANGED_MIND, _('I changed my mind')),
+        (REASON_DUPLICATE, _('I was charged twice')),
+        (REASON_FAILED_CHARGE, _('I was charged but did not get access')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(ExamOrder, on_delete=models.PROTECT, related_name='refund_requests')
+    reason = models.CharField(max_length=16, choices=REASON_CHOICES)
+    note = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    # The provider's or bank's reference of the money sent back.
+    payout_reference = models.CharField(max_length=160, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'billing_refund_requests'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['status', 'created_at'], name='billing_refund_status_when')]
+        constraints = [models.UniqueConstraint(fields=['order'], condition=Q(status='open'),
+                                               name='uniq_open_refund_per_order')]
+
+    def __str__(self):
+        return f'{self.order_id} ({self.status})'

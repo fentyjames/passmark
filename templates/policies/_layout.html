@@ -1,0 +1,40 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{% endblock %} — PassMark Online</title>
+  {% include "partials/public_head.html" %}
+  <style>
+    .pm-pol { max-width: 760px; padding-top: 48px; padding-bottom: 64px; color: var(--t-text); line-height: 1.7; }
+    .pm-pol h1 { font-size: clamp(1.8rem, 3.2vw, 2.4rem); font-weight: 800; line-height: 1.15; margin-bottom: 8px; }
+    .pm-pol h2 { font-size: 1.2rem; font-weight: 700; margin: 32px 0 8px; }
+    .pm-pol p { margin-bottom: 12px; }
+    .pm-pol ul { margin: 0 0 12px; padding-inline-start: 22px; list-style: disc; }
+    .pm-pol li { margin-bottom: 6px; }
+    .pm-pol a { color: var(--t-primary); text-decoration: underline; }
+    .pm-pol-date { color: var(--t-muted2); font-size: .9rem; }
+    .pm-pol-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--t-border); }
+  </style>
+</head>
+<body>
+{% include "partials/public_header.html" %}
+<main id="al-main" tabindex="-1">
+  <article class="container pm-pol">
+    <h1>{% block heading %}{% endblock %}</h1>
+    <p class="pm-pol-date">{% trans "Last updated:" %} {{ policy_updated|date:"j F Y" }}</p>
+    {% block policy %}{% endblock %}
+    <nav class="pm-pol-nav" aria-label="{% trans 'Policies' %}">
+      <a href="/privacy/">{% trans "Privacy Policy" %}</a>
+      <a href="/terms/">{% trans "Terms of Use" %}</a>
+      <a href="/refund-policy/">{% trans "Refund Policy" %}</a>
+      <a href="/#help">{% trans "Contact us" %}</a>
+    </nav>
+  </article>
+</main>
+{% include "partials/public_footer.html" %}
+</body>
+</html>

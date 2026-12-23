@@ -279,8 +279,9 @@ def refund_order(order: ExamOrder, *, actor=None, reason='', request=None) -> Ex
             request=request,
         )
 
-    from . import promos
+    from . import promos, refunds
     promos.revoke_reward(locked, actor=actor, request=request)
+    refunds.close_for_refunded_order(locked, actor=actor, reason=reason)
     record_admin_action(
         actor if getattr(actor, 'pk', None) else None,
         'BILLING_ORDER_REFUNDED',

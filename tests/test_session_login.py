@@ -152,7 +152,8 @@ class TestRegister:
     def test_register_opens_session(self, api_client):
         r = api_client.post('/api/v1/auth/register/',
                             {'email': 'new@passmark.test', 'password': 'Sup3r-secret!',
-                             'first_name': 'N', 'last_name': 'U', 'device_token': 'dev-9'},
+                             'first_name': 'N', 'last_name': 'U', 'device_token': 'dev-9',
+                             'accept_terms': True},
                             format='json')
         assert r.status_code == 201
         u = User.objects.get(email='new@passmark.test')

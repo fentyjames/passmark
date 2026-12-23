@@ -45,7 +45,7 @@ class PaperLinksField(serializers.Field):
 
     def to_representation(self, instance):
         rows = []
-        for fp in instance.papers.select_related('paper').order_by('position'):
+        for fp in full_exams.exam_paper_rows(instance):
             rows.append({
                 'id': str(fp.pk), 'paper_id': str(fp.paper_id), 'paper_label': fp.paper.paper_label,
                 'title': fp.paper.title, 'position': fp.position, 'role': fp.role,
@@ -138,6 +138,13 @@ class FullExamViewSet(viewsets.ModelViewSet):
         if isinstance(exc, full_exams.FullExamError):
             return _error(exc)
         return super().handle_exception(exc)
+
+    def list(self, request, *args, **kwargs):
+        # Papers and their questions are loaded for the whole page at once; the
+        # serializer otherwise asks for them exam by exam and paper by paper.
+        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()).prefetch_related('papers__paper'))
+        full_exams.preload(page)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
     def _resolve_papers(self, links, org_id):
         rows = []

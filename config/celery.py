@@ -17,6 +17,8 @@ app.autodiscover_tasks()
 PLATFORM_PERIODIC_TASKS = {
     # 00:20 local: roll yesterday (and the day before) into DailyAnalytics.
     'rollup-daily-analytics': ('apps.analytics.tasks.rollup_daily_analytics_task', {'hour': 0, 'minute': 20}),
+    # 03:30 local: drop expired refresh tokens and their blacklist rows.
+    'flush-expired-tokens': ('apps.accounts.tasks.flush_expired_tokens_task', {'hour': 3, 'minute': 30}),
     # 18:30 local: streak / review nudges by web push to students who haven't practised today.
     'study-reminders': ('apps.exambank.tasks.send_study_reminders_task', {'hour': 18, 'minute': 30}),
     # Every 15 minutes: end full exam attempts whose window has passed.

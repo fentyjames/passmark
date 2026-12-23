@@ -125,6 +125,13 @@
       <p class="text-xs text-muted mt-1" x-text="pwStrengthLabel"></p>
     </div>
 
+    <label for="reg-terms" class="flex items-start gap-2 text-sm text-muted2 mb-4">
+      <input type="checkbox" x-model="acceptTerms" required class="mt-1 accent-current" id="reg-terms">
+      <span>{% trans "I agree to the" %} <a href="/terms/" target="_blank" rel="noopener" class="text-sky underline">{% trans "Terms of Use" %}</a>
+        {% trans "and have read the" %} <a href="/privacy/" target="_blank" rel="noopener" class="text-sky underline">{% trans "Privacy Policy" %}</a>.
+        {% trans "If I am under 18, a parent, guardian or my school agrees too." %}</span>
+    </label>
+
     <!-- Submit -->
     <button type="submit" :disabled="loading" x-ref="submitBtn" class="al-btn al-btn-primary al-btn-block mt-2">
       <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -161,7 +168,7 @@
     return {
       firstName: '', lastName: '', email: '', password: '',
       role: (REG_INTENT && REG_NEXT[REG_INTENT]) ? REG_INTENT : 'student',
-      phone: '', guardianPhone: '', guardianRelationship: '', preferredContact: '', smsOptIn: false,
+      phone: '', guardianPhone: '', guardianRelationship: '', preferredContact: '', smsOptIn: false, acceptTerms: false,
       showPw: false, loading: false, error: '', success: false,
 
       get pwStrength() {
@@ -200,6 +207,7 @@
               guardian_relationship: this.role === 'student' ? this.guardianRelationship : '',
               preferred_contact: this.role === 'student' ? this.preferredContact : (this.phone ? 'self' : ''),
               sms_notifications: this.smsOptIn,
+              accept_terms: this.acceptTerms,
               device_token: Auth.deviceToken(),
             }),
           });

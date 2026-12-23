@@ -106,6 +106,7 @@ Key environment variables (see `.env.example`):
 - **Online Hosted Checkout:** `monime` (`SLE`, `USD` — Orange Money SL, Afrimoney SL, cards), `paystack` (`NGN`, `GHS`, `USD`), `flutterwave` (`NGN`, `GHS`, `SLE`, `USD`), `stripe` (`USD`, `GBP`, `EUR`), `paypal` (`USD`, `GBP`, `EUR`).
 - **Manual Proof Verification:** `orange_money` (`*144#`), `afrimoney` (`*161#`), `bank_transfer` — stores evidence in `BILLING_PRIVATE_ROOT` (outside `MEDIA_ROOT`, magic-byte validated) and queues for admin verification at `/admin-tools/billing/`.
 - **Webhooks:** `POST /api/v1/billing/webhooks/<provider>/<mode>/` (`mode` in `sandbox` | `live`).
+- **Refund requests:** One rule in `apps/billing/refunds.py` (7 days, no timed exam started; duplicate/failed charges always) drives both `/refund-policy/` and the request form. Staff send the money through the provider, then complete the request with its reference.
 - **Refunds:** Marking an order `refunded` immediately revokes its linked `ExamAccessGrant` (`revoked_at=now`) and records a chained `AuditLog` entry.
 
 ---
@@ -123,6 +124,7 @@ Key environment variables (see `.env.example`):
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
 - `/family/` — Parent ↔ child consent links (request, approve/decline, remove); rules in `apps/accounts/guardians.py`
 - `/about/` — Public About PassMark page (`AboutUsConfig` text with built-in defaults, live usage stats from `apps/core/usage_stats.py`, featured `StaffMember` team)
+- `/privacy/`, `/terms/`, `/refund-policy/` — Policy pages (`apps/core/policies.py`; bump `POLICY_VERSION` when the meaning changes). Sign-up requires `accept_terms`; `docs/policies_and_refunds.md`
 - `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
 - `/exams/full/<attempt_id>/` — Full exam (multi-paper) attempt runner, written runner & combined result PDF (`docs/full_exams.md`)
 - `/exams/marking/` — Teacher / reviewer marking queue for written papers (AI marks first, a person confirms)

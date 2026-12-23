@@ -52,6 +52,18 @@ def _approved_rows(exam_type, subject):
     return [r for r in qs if r.is_approved]
 
 
+def approved_rows_for(pairs) -> dict:
+    """Approved rows of many (exam_type, subject) pairs in one query, for list views:
+    {(exam_type, lower-case subject): [rows]}, one of which goes to resolve(rows=...)."""
+    out = {(t, (s or '').lower()): [] for t, s in pairs}
+    for r in ExamDuration.objects.filter(exam_type__in={t for t, _s in out}, is_active=True,
+                                         approved_at__isnull=False):
+        key = (r.exam_type, (r.subject or '').lower())
+        if key in out and r.is_approved:
+            out[key].append(r)
+    return out
+
+
 def _pick(rows, basis, paper_label):
     label = (paper_label or '').strip().lower()
     of_basis = [r for r in rows if r.basis == basis]
@@ -115,8 +127,9 @@ def from_row(row: ExamDuration, question_count, whole_paper=False) -> Optional[D
     return Duration(min(full, MAX_SECONDS), row.basis, label, False, str(row.pk))
 
 
-def resolve(exam_type, subject, paper_label='', question_count=0, whole_paper=False) -> Duration:
-    rows = _approved_rows(exam_type, subject)
+def resolve(exam_type, subject, paper_label='', question_count=0, whole_paper=False, rows=None) -> Duration:
+    if rows is None:
+        rows = _approved_rows(exam_type, subject)
     for basis in (BASIS_OFFICIAL, BASIS_RECOMMENDED):
         found = from_row(_pick(rows, basis, paper_label), question_count, whole_paper)
         if found:

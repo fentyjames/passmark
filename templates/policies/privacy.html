@@ -1,0 +1,64 @@
+{% extends "policies/_layout.html" %}
+{% load i18n %}
+{% block title %}{% trans "Privacy Policy" %}{% endblock %}
+{% block heading %}{% trans "Privacy Policy" %}{% endblock %}
+{% block policy %}
+<p>{% trans "This policy explains what information PassMark Online keeps about you, why, and what you can do about it." %}</p>
+
+<h2>{% trans "What we collect" %}</h2>
+<ul>
+  <li>{% trans "Account details: your name, email address or sign-in name, role, school, and any phone number, date of birth, class level or photo you choose to add." %}</li>
+  <li>{% trans "Parent or guardian details: a phone number and relationship, if a student gives them, and links between parent and child accounts." %}</li>
+  <li>{% trans "Learning records: exam and quiz answers, written work and photos of drawn answers, marks, study plans, saved questions and certificates." %}</li>
+  <li>{% trans "Payment records: the plan, amount, payment method, payment reference, and any payer phone number or payment slip you send us. Online card details are entered on the payment provider's page, not on ours." %}</li>
+  <li>{% trans "Voucher sales: the buyer's name and contact details, if the seller records them." %}</li>
+  <li>{% trans "Security records: sign-in times, IP address, approximate location where available, device and browser type, and important actions on accounts." %}</li>
+</ul>
+<p>{% trans "Guests who take a free exam see a separate notice on the" %} <a href="/exams/free/">{% trans "free exam page" %}</a>.</p>
+
+<h2>{% trans "Why we use it" %}</h2>
+<ul>
+  <li>{% trans "To run your account, mark your work and show your progress." %}</li>
+  <li>{% trans "To take payments, give access to what you bought, and handle refunds." %}</li>
+  <li>{% trans "To send codes, results and notices. You can change optional messages in Settings." %}</li>
+  <li>{% trans "To protect accounts, prevent cheating and fix problems." %}</li>
+</ul>
+<p>{% trans "We do not sell your personal information." %}</p>
+
+<h2>{% trans "Who can see it" %}</h2>
+<ul>
+  <li>{% trans "Your school's teachers and administrators, if your account belongs to a school." %}</li>
+  <li>{% trans "A parent or guardian whose link to a student's account has been approved." %}</li>
+  <li>{% trans "PassMark Online staff who need it to help you, mark work or check payments." %}</li>
+  <li>{% trans "Companies that provide part of the service: the payment provider you choose, and our hosting, email, text message, push notification and error monitoring providers." %}</li>
+  <li>{% trans "AI marking providers, where AI marking is switched on. They may receive a written answer so that it can be marked." %}</li>
+  <li>{% trans "Other students, only if you join the leaderboard. Anyone who has the code on a result certificate can check that the certificate is genuine." %}</li>
+  <li>{% trans "Authorities, where the law requires it." %}</li>
+</ul>
+<p>{% trans "Some of these companies may process information outside your country." %}</p>
+
+<h2>{% trans "Children" %}</h2>
+<p>{% trans "Many of our students are under 18. If you are under 18, ask a parent, guardian or your school before creating an account. A parent or guardian can contact us to ask about a child's information, correct it or have it deleted." %}</p>
+
+<h2>{% trans "Cookies and storage on your device" %}</h2>
+<p>{% trans "We use cookies to keep you signed in and to protect forms. We also store preferences such as your theme and text size on your device. Our pages load fonts from Google, which means Google receives your IP address." %}</p>
+
+<h2>{% trans "How long we keep it" %}</h2>
+<ul>
+  <li>{% trans "Account and learning records: while your account is open." %}</li>
+  <li>{% blocktrans trimmed with days=login_retention_days %}Sign-in attempt history: {{ days }} days.{% endblocktrans %}</li>
+  {% if audit_retention_days %}<li>{% blocktrans trimmed with days=audit_retention_days %}Routine activity logs: {{ days }} days. Records of important administrative actions are kept longer so that they can be checked.{% endblocktrans %}</li>{% endif %}
+  <li>{% trans "Payment records: kept after an account is closed, for accounting and to settle disputes." %}</li>
+</ul>
+
+<h2>{% trans "Your choices" %}</h2>
+<ul>
+  <li>{% trans "See and correct your details in your profile." %}</li>
+  <li>{% trans "Download a copy of your data in Settings." %}</li>
+  <li>{% trans "Delete your account in Settings. If you have exam results or orders, we remove your personal details from the account and keep those records without your name on the account. Otherwise the account is deleted completely. Certificates already issued keep the name printed on them. Payment records and security logs may still hold details needed for accounting or safety." %}</li>
+  <li>{% trans "Contact us with a question, a request or a complaint." %} <a href="/#help">{% trans "Contact us" %}</a></li>
+</ul>
+
+<h2>{% trans "Changes" %}</h2>
+<p>{% trans "If we change this policy, we will update the date at the top of this page." %}</p>
+{% endblock %}
