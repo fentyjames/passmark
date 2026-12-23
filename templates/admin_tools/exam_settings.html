@@ -647,7 +647,7 @@ function examSettings() {
       this.form = { kind: kind, id: r.id, d: d, busy: false };
       this.focusForm();
     },
-    focusForm() { this.$nextTick(function () { var f = document.querySelector('form.xs-card:not([style*="none"]) input, form.xs-card:not([style*="none"]) select'); if (f) f.focus(); }); },
+    focusForm() { this.$nextTick(function () { var f = Array.prototype.find.call(document.querySelectorAll('form.xs-card input, form.xs-card select'), function (el) { return el.getClientRects().length; }); if (f) f.focus(); }); },
     closeForm() { var o = this._opener; this.form = null; if (o && o.focus) this.$nextTick(function () { try { o.focus(); } catch (e) { /* gone */ } }); },
     payload(kind, d) {
       var p = Object.assign({}, d);
