@@ -9,12 +9,6 @@
 {% trans "{n}h ago" as t_hour_ago %}
 {% trans "yesterday" as t_yesterday %}
 {% trans "View Details" as t_view_details %}
-{% trans "View Certificate" as t_view_cert %}
-{% trans "Open Course" as t_open_course %}
-{% trans "View Assignment" as t_view_assignment %}
-{% trans "View Grade" as t_view_grade %}
-{% trans "Check Attendance" as t_check_attendance %}
-{% trans "Open Chat" as t_open_chat %}
 {% trans "Mark as read" as t_mark_read %}
 {% trans "Mark as unread" as t_mark_unread %}
 {% trans "Delete notification" as t_delete_notif %}
@@ -24,7 +18,7 @@
 {% trans "Read" as t_tab_read %}
 {% trans "Important" as t_tab_important %}
 
-{% i18n_script "notif-i18n" justNow=t_just_now minAgo=t_min_ago hourAgo=t_hour_ago yesterday=t_yesterday viewDetails=t_view_details viewCert=t_view_cert openCourse=t_open_course viewAssignment=t_view_assignment viewGrade=t_view_grade checkAttendance=t_check_attendance openChat=t_open_chat markRead=t_mark_read markUnread=t_mark_unread deleteNotif=t_delete_notif notifDeleted=t_notif_deleted tabAll=t_tab_all tabUnread=t_tab_unread tabRead=t_tab_read tabImportant=t_tab_important %}
+{% i18n_script "notif-i18n" justNow=t_just_now minAgo=t_min_ago hourAgo=t_hour_ago yesterday=t_yesterday viewDetails=t_view_details markRead=t_mark_read markUnread=t_mark_unread deleteNotif=t_delete_notif notifDeleted=t_notif_deleted tabAll=t_tab_all tabUnread=t_tab_unread tabRead=t_tab_read tabImportant=t_tab_important %}
 
 <div x-data="Object.assign(notifications(), { i18n: JSON.parse(document.getElementById('notif-i18n').textContent) })"
      class="al-page pt-2.5 sm:pt-3 pb-8">
@@ -508,34 +502,11 @@
         if (n.action_url && n.action_url.trim()) {
           return n.action_url.trim();
         }
-        const type = (n.notification_type || '').toLowerCase();
-        const objType = (n.related_object_type || '').toLowerCase();
-        const objId = (n.related_object_id || '').trim();
-
-        if (type === 'certificate' || objType === 'certificate') {
-          return '/certificates/';
-        }
-        if (type === 'course_update' || type === 'enrollment' || objType === 'course') {
-          return objId ? ('/dashboard/' + objId + '/') : '/dashboard/';
-        }
-        if (type === 'assignment' || objType === 'assignment') {
-          return objId ? ('/dashboard/' + objId + '/') : '/dashboard/';
-        }
-        if (type === 'grade' || objType === 'grade') {
-          return '/grades/';
-        }
-        if (type === 'attendance' || objType === 'attendance') {
-          return '/attendance/';
-        }
-        if (type === 'chat' || objType === 'chat' || objType === 'message') {
-          return '/chat/';
-        }
-        if (type === 'announcement') {
+        if ((n.notification_type || '').toLowerCase() === 'announcement') {
           return '/dashboard/';
         }
-
-        const msg = n.message || n.body || '';
-        const match = msg.match(/https?:\/\/[^\s)]+|\/[a-zA-Z0-9_\-\/]+/);
+        // Full addresses only: a bare "/…" in the text is usually a score such as 15/20.
+        const match = (n.message || n.body || '').match(/https?:\/\/[^\s)]+/);
         if (match) {
           return match[0];
         }
@@ -546,14 +517,6 @@
         if (n.action_text && n.action_text.trim()) {
           return n.action_text.trim();
         }
-        const type = (n.notification_type || '').toLowerCase();
-        const objType = (n.related_object_type || '').toLowerCase();
-        if (type === 'certificate' || objType === 'certificate') return this.i18n.viewCert;
-        if (type === 'course_update' || type === 'enrollment' || objType === 'course') return this.i18n.openCourse;
-        if (type === 'assignment' || objType === 'assignment') return this.i18n.viewAssignment;
-        if (type === 'grade' || objType === 'grade') return this.i18n.viewGrade;
-        if (type === 'attendance' || objType === 'attendance') return this.i18n.checkAttendance;
-        if (type === 'chat') return this.i18n.openChat;
         return this.i18n.viewDetails;
       },
 
