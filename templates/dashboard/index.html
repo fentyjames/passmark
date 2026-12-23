@@ -197,13 +197,13 @@
       </div>
       <ul class="divide-y divide-border">
         {% for v in voucher_kpis.vendors %}
-        <li class="flex items-center gap-3 py-2">
+        <li class="flex flex-wrap items-center gap-3 py-2">
           {% if v.logo_url %}
           <img src="{{ v.logo_url }}" alt="" width="36" height="36" loading="lazy" class="rounded-lg border border-border bg-surf2 shrink-0" style="width:36px;height:36px;object-fit:cover;object-position:center;">
           {% else %}
           <span class="w-9 h-9 shrink-0 rounded-lg border border-border bg-surf2 grid place-items-center font-bold text-primary" aria-hidden="true">{{ v.name|slice:":1"|upper }}</span>
           {% endif %}
-          <a href="/admin-tools/vendors/{{ v.id }}/" class="flex-1 min-w-0 font-semibold text-sm text-primary hover:underline truncate">{{ v.name }}</a>
+          <a href="/admin-tools/vendors/{{ v.id }}/" style="min-width:7rem" class="flex-1 font-semibold text-sm text-primary hover:underline truncate">{{ v.name }}</a>
           <span class="text-xs text-muted whitespace-nowrap">{% blocktrans with sold=v.sold stock=v.in_stock %}{{ sold }} sold · {{ stock }} in stock{% endblocktrans %}</span>
           <span class="text-xs whitespace-nowrap text-end" style="min-width:7rem;">
             {% for b in v.balances %}<span class="block {% if b.balance != '0.00' %}text-amber font-bold{% else %}text-muted{% endif %}">{{ b.currency }} {{ b.balance }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}
@@ -308,15 +308,15 @@
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
     <div class="bg-surface border border-border rounded-2xl p-4">
       <p class="text-xs text-muted">{% trans "CBT Papers Completed" %}</p>
-      <p class="text-2xl font-bold text-text mt-1">{{ summary.total_attempts|default:0 }}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ summary.count|default:0 }}</p>
     </div>
     <div class="bg-surface border border-border rounded-2xl p-4">
       <p class="text-xs text-muted">{% trans "CBT Average Score" %}</p>
-      <p class="text-2xl font-bold text-sky mt-1">{{ summary.overall_average|default:0 }}%</p>
+      <p class="text-2xl font-bold text-sky mt-1">{{ summary.average|default:0 }}%</p>
     </div>
     <div class="bg-surface border border-border rounded-2xl p-4">
       <p class="text-xs text-muted">{% trans "Quizzes Completed" %}</p>
-      <p class="text-2xl font-bold text-text mt-1">{{ summary.total_quiz_attempts|default:0 }}</p>
+      <p class="text-2xl font-bold text-text mt-1">{{ summary.quiz_count|default:0 }}</p>
     </div>
     <div class="bg-surface border border-border rounded-2xl p-4">
       <p class="text-xs text-muted">{% trans "Active Exam Grants" %}</p>

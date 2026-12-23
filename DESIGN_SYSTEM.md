@@ -394,6 +394,11 @@ surface; `mobile.css` holds only shared concerns. Breakpoints:
   controls and `#al-sidebar .al-nav-link` grow to 44px without opt-in; compact icon clusters
   opt in via `.al-tap` / `.al-hit`. (This rule widens the topbar — hence the phone thinning in §3.)
 - **Fluid type tokens** `--fs-xs … --fs-xl` (`clamp()`, 320→1920px).
+- `mobile.css` is loaded by all three shells (`base.html`, `auth_base.html`, `public_head.html`); bump `?v=` in all three together.
+- **Fields are ≥16px on touch** (`pointer: coarse`) so iPhone Safari does not zoom in on focus. Text fields and selects are 44px tall; native checkboxes and radios are 24px.
+- **Top-bar dropdowns** (`#al-topnav .relative > .menu-pop`) are pinned to the screen edge below 640px.
+- **Grid items** inside `#al-main .grid` get `min-width: 0` below 1024px, so long content cannot push a card off-screen.
+- **Table cards**: a cell with several child elements stacks them on the end side. Wrap text that must stay on one line in a single element.
 
 ### 11.3 Tables → cards
 Wide tables get `class="… al-table-cards"` and each `<td data-label="…">`. At ≤640px the

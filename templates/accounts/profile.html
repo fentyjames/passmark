@@ -72,9 +72,9 @@
           </button>
           <input type="file" x-ref="avatarInput" accept="image/*" class="hidden" @change="pickAvatar($event)" />
         </div>
-        <div>
+        <div class="min-w-0">
           <h2 class="font-display font-bold text-lg" x-text="user.first_name + ' ' + user.last_name"></h2>
-          <p class="text-sm text-muted" x-text="user.pin_login && user.username ? user.username : user.email"></p>
+          <p class="text-sm text-muted break-all" x-text="user.pin_login && user.username ? user.username : user.email"></p>
           <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-mono border"
                 :class="roleClass" x-text="alEnum('role', user.role)"></span>
         </div>

@@ -126,7 +126,7 @@
     background: var(--t-surface); color: var(--t-text); box-shadow: var(--elev-3); }
   #al-user-action-dialog::backdrop { background: rgba(0, 0, 0, .5); }
   .ud-card { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: var(--r-card); padding: 1rem; }
-  .ud-dl { display: grid; grid-template-columns: minmax(8rem, 40%) 1fr; gap: .35rem .75rem; font-size: .875rem; }
+  .ud-dl { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: .35rem .75rem; font-size: .875rem; }
   .ud-dl dt { color: var(--t-muted); }
   .ud-dl dd { color: var(--t-text); overflow-wrap: anywhere; }
   .ud-kpis { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
@@ -350,9 +350,9 @@
       {% trans "Unknown device" as t_us_dt_unknown %}
       {% i18n_script "user-sessions-i18n" endTitle=t_us_q1 allTitle=t_us_q2 allText=t_us_q3 endText=t_us_q4 done=t_us_done failed=t_us_fail reasonRequired=t_us_reason_req sActive=t_us_s_active sRevoked=t_us_s_revoked sExpired=t_us_s_expired sLoggedOut=t_us_s_out revokeLabel=t_us_revoke rvAdmin=t_usrv_Admin rvAdminAll=t_usrv_AdminAll rvDevice=t_usrv_Device rvLimit=t_usrv_Limit rvLogout=t_usrv_Logout rvOther=t_usrv_Other rvPassword=t_usrv_Password rvSuspend=t_usrv_Suspend allLabel=t_us_all dtMobile=t_us_dt_mobile dtTablet=t_us_dt_tablet dtDesktop=t_us_dt_desktop dtUnknown=t_us_dt_unknown %}
       <section x-data="userSessionsPanel()" id="us-panel" tabindex="-1" x-show="ready" x-cloak class="ud-card mb-6" aria-labelledby="us-title">
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 id="us-title" class="font-semibold text-sm">{{ t_us_title }}</h2>
-          <span class="flex gap-2">
+          <span class="flex flex-wrap gap-2">
             <a :href="'/admin-tools/sessions/?tab=sessions&q=' + encodeURIComponent(userId)" class="al-btn al-btn-ghost al-btn-sm">{{ t_us_open }}</a>
             <button type="button" class="al-btn al-btn-danger al-btn-sm" x-show="actions.revoke_all && sessions.some(s => s.status === 'active')"
                     :disabled="!online" @click="ask('all', null, $event.currentTarget)">{{ t_us_all }}</button>
@@ -431,15 +431,15 @@
             <div class="ud-kpi"><dt>{{ t_k_quiz }}</dt><dd x-text="pct(rec?.summary.avg_quiz_percentage)"></dd></div>
             <div class="ud-kpi"><dt>{{ t_k_pass }}</dt><dd x-text="pct(rec?.summary.quiz_pass_rate)"></dd></div>
             <div class="ud-kpi"><dt>{{ t_k_asg }}</dt><dd x-text="pct(rec?.summary.avg_assignment_percentage)"></dd></div>
-            <div class="ud-kpi"><dt>{{ t_k_att }}</dt><dd x-text="pct(rec?.summary.attendance.rate)"></dd></div>
+            <div class="ud-kpi"><dt>{{ t_k_att }}</dt><dd x-text="pct(rec?.summary.attendance?.rate)"></dd></div>
             <div class="ud-kpi"><dt>{{ t_tab_certs }}</dt><dd x-text="rec?.summary.certificates ?? '—'"></dd></div>
           </dl>
         </section>
 
         <!-- Courses -->
         <section role="tabpanel" id="ud-panel-courses" aria-labelledby="ud-tab-courses" x-show="tab === 'courses'" x-cloak tabindex="0">
-          <p class="text-sm text-muted2" x-show="rec && !rec.enrollments.length">{{ t_none }}</p>
-          <div class="overflow-x-auto" x-show="rec && rec.enrollments.length">
+          <p class="text-sm text-muted2" x-show="rec && !rec.enrollments?.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.enrollments?.length">
             <table class="w-full text-sm al-table-cards">
               <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
                 <th scope="col" class="px-3 py-2">{{ t_c_course }}</th><th scope="col" class="px-3 py-2">{{ t_status }}</th>
@@ -465,8 +465,8 @@
         <!-- Assessments -->
         <section role="tabpanel" id="ud-panel-assess" aria-labelledby="ud-tab-assess" x-show="tab === 'assess'" x-cloak tabindex="0">
           <h3 class="font-semibold text-sm mb-2">{{ t_quizzes }}</h3>
-          <p class="text-sm text-muted2 mb-4" x-show="rec && !rec.quiz_attempts.length">{{ t_none }}</p>
-          <div class="overflow-x-auto mb-6" x-show="rec && rec.quiz_attempts.length">
+          <p class="text-sm text-muted2 mb-4" x-show="rec && !rec.quiz_attempts?.length">{{ t_none }}</p>
+          <div class="overflow-x-auto mb-6" x-show="rec && rec.quiz_attempts?.length">
             <table class="w-full text-sm al-table-cards">
               <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
                 <th scope="col" class="px-3 py-2">{{ t_c_quiz }}</th><th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_course }}</th>
@@ -486,8 +486,8 @@
             </table>
           </div>
           <h3 class="font-semibold text-sm mb-2">{{ t_assignments }}</h3>
-          <p class="text-sm text-muted2" x-show="rec && !rec.assignments.length">{{ t_none }}</p>
-          <div class="overflow-x-auto" x-show="rec && rec.assignments.length">
+          <p class="text-sm text-muted2" x-show="rec && !rec.assignments?.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.assignments?.length">
             <table class="w-full text-sm al-table-cards">
               <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
                 <th scope="col" class="px-3 py-2">{{ t_c_assignment }}</th><th scope="col" class="px-3 py-2">{{ t_status }}</th>
@@ -510,8 +510,8 @@
 
         <!-- Attendance -->
         <section role="tabpanel" id="ud-panel-attendance" aria-labelledby="ud-tab-attendance" x-show="tab === 'attendance'" x-cloak tabindex="0">
-          <p class="text-sm text-muted2" x-show="rec && !rec.attendance.length">{{ t_none }}</p>
-          <div class="overflow-x-auto" x-show="rec && rec.attendance.length">
+          <p class="text-sm text-muted2" x-show="rec && !rec.attendance?.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.attendance?.length">
             <table class="w-full text-sm al-table-cards">
               <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
                 <th scope="col" class="px-3 py-2">{{ t_c_session }}</th><th scope="col" class="px-3 py-2 al-col-lo">{{ t_c_course }}</th>
@@ -532,8 +532,8 @@
 
         <!-- Certificates -->
         <section role="tabpanel" id="ud-panel-certs" aria-labelledby="ud-tab-certs" x-show="tab === 'certs'" x-cloak tabindex="0">
-          <p class="text-sm text-muted2" x-show="rec && !rec.certificates.length">{{ t_none }}</p>
-          <div class="overflow-x-auto" x-show="rec && rec.certificates.length">
+          <p class="text-sm text-muted2" x-show="rec && !rec.certificates?.length">{{ t_none }}</p>
+          <div class="overflow-x-auto" x-show="rec && rec.certificates?.length">
             <table class="w-full text-sm al-table-cards">
               <thead><tr class="text-start text-xs uppercase tracking-wider text-muted border-b border-border">
                 <th scope="col" class="px-3 py-2">{{ t_c_number }}</th><th scope="col" class="px-3 py-2">{{ t_c_course }}</th>

@@ -527,6 +527,8 @@
 {% endblock %}
 
 {% block extra_js %}
+{# {% trans as %} names set in the content block do not exist here. #}
+{% trans "Sessions" as t_tab_sessions %}{% trans "Devices" as t_tab_devices %}{% trans "Sign-in attempts" as t_tab_attempts %}{% trans "Reports" as t_tab_reports %}{% trans "End session" as t_revoke %}{% trans "Deactivate" as t_deactivate %}
 <script>
 function sessionAdminPage() {
   const I = JSON.parse(document.getElementById('session-admin-i18n').textContent);
