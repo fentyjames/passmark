@@ -741,6 +741,7 @@
   </section>
 </main>
 
+{% if guide_video %}{% include "partials/guide_video.html" %}{% endif %}
 {% include "partials/public_footer.html" %}
 {% if hero.slides %}<script defer src="/static/js/hero-carousel.js?v=2"></script>{% endif %}
 <script defer src="/static/js/al-dialog.js?v=7"></script>
