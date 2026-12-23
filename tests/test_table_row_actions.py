@@ -63,3 +63,14 @@ def test_shell_loads_the_row_action_assets_before_alpine(superadmin_client):
     assert '/static/css/al-table-actions.css?v=' in html
     assert html.index('/static/js/al-table-actions.js') < html.index('/static/vendor/alpinejs-')
     assert 'al-acts__more' in html and '#i-more' in html
+
+
+@pytest.mark.django_db
+def test_users_page_emails_people_instead_of_linking_to_the_retired_chat(superadmin_client):
+    html = superadmin_client.get('/admin-tools/users/').content.decode()
+    table = html[html.index('x-for="u in users"'):]
+    assert "'mailto:' + encodeURIComponent(u.email)" in table and '<span>Email</span>' in table
+    assert "'mailto:?bcc='" in html
+    for name in ('users.html', 'user_detail.html'):
+        source = (TEMPLATES / 'admin_tools' / name).read_text(encoding='utf-8')
+        assert '/chat/' not in source and 'mailto:' in source, name

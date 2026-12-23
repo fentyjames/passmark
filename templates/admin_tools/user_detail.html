@@ -174,7 +174,8 @@
           </div>
         </div>
         <div class="flex flex-wrap gap-2 w-full" role="group" aria-label="{{ t_account }}">
-          <a x-show="!u.anonymised" :href="'/chat/?to=' + u.id" class="al-btn al-btn-primary al-btn-sm">{% trans "Send message" %}</a>
+          {# PIN children and anonymised accounts have a placeholder @….invalid address. #}
+          <a x-show="!u.anonymised && u.email && !/\.invalid$/i.test(u.email)" :href="'mailto:' + encodeURIComponent(u.email)" class="al-btn al-btn-primary al-btn-sm">{% trans "Email" %}</a>
           <a x-show="u && u.role === 'student'" :href="'/admin-tools/id-cards/student/' + u.id + '/pdf/'" target="_blank" class="al-btn al-btn-secondary al-btn-sm flex items-center gap-1.5" title="{% trans 'Print Student ID Card' %}">
             <span>🖨️</span>
             <span>{% trans "Print ID Card" %}</span>

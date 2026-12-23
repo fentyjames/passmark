@@ -90,9 +90,7 @@
 {% trans "View {name}" as t_ua10 %}
 {% trans "Select {name}" as t_ua11 %}
 {% trans "A reason is required to suspend." as t_ua12 %}
-{% trans "Message" as t_message %}
-{% trans "Message {name}" as t_message_aria %}
-{% trans "Message selected" as t_message_selected %}
+{% trans "Email" as t_email %}
 {% trans "Reset PIN" as t_reset_pin %}
 {% trans "Reset PIN for {name}" as t_reset_pin_aria %}
 {% trans "Make a new PIN for this child?" as t_reset_pin_q %}
@@ -104,7 +102,7 @@
 {% trans "Sign-in type" as t_signin_type %}
 {% trans "PIN children only" as t_signin_pin %}
 {% trans "Cancel" as t_cancel_btn %}
-{% i18n_script "users-admin-i18n" pageOf=t_ua0 selected=t_ua1 bulkConfirm=t_ua2 bulkDone=t_ua3 actionFailed=t_ua4 exportFailed=t_ua5 certValid=t_ua6 certInvalid=t_ua7 certNotFound=t_ua8 statusInactive=t_status_inactive statusLocked=t_status_locked statusAnonymised=t_status_anonymised statusResetReq=t_status_reset_req never=t_ua9 noOrg=t_org_none viewAria=t_ua10 selectAria=t_ua11 actActivate=t_bulk_activate actSuspend=t_bulk_suspend actRestore=t_bulk_restore reasonRequired=t_ua12 messageAria=t_message_aria resetPin=t_reset_pin resetPinAria=t_reset_pin_aria resetPinQ=t_reset_pin_q resetPinNote=t_reset_pin_note newPin=t_new_pin newPinNote=t_new_pin_note username=t_username pin=t_pin cancel=t_cancel_btn %}
+{% i18n_script "users-admin-i18n" pageOf=t_ua0 selected=t_ua1 bulkConfirm=t_ua2 bulkDone=t_ua3 actionFailed=t_ua4 exportFailed=t_ua5 certValid=t_ua6 certInvalid=t_ua7 certNotFound=t_ua8 statusInactive=t_status_inactive statusLocked=t_status_locked statusAnonymised=t_status_anonymised statusResetReq=t_status_reset_req never=t_ua9 noOrg=t_org_none viewAria=t_ua10 selectAria=t_ua11 actActivate=t_bulk_activate actSuspend=t_bulk_suspend actRestore=t_bulk_restore reasonRequired=t_ua12 resetPin=t_reset_pin resetPinAria=t_reset_pin_aria resetPinQ=t_reset_pin_q resetPinNote=t_reset_pin_note newPin=t_new_pin newPinNote=t_new_pin_note username=t_username pin=t_pin cancel=t_cancel_btn %}
 <script>window.USERS_ADMIN_I18N = window.USERS_ADMIN_I18N || JSON.parse(document.getElementById('users-admin-i18n').textContent);</script>
 
 <style>
@@ -281,7 +279,7 @@
             </select>
           </div>
           <button type="button" class="al-btn al-btn-secondary" :disabled="selected.length === 0" @click="openBulk($event.currentTarget)">{{ t_apply }}</button>
-          <a x-show="selected.length > 0" :href="'/chat/?compose=1&to=' + selected.join(',')" class="al-btn al-btn-secondary">{{ t_message_selected }}</a>
+          <a x-show="selectedEmails().length > 0" :href="'mailto:?bcc=' + selectedEmails().map(encodeURIComponent).join(',')" class="al-btn al-btn-secondary">{{ t_email }}</a>
           <a x-show="selected.length > 0" :href="'/admin-tools/id-cards/pdf/?student_ids=' + selected.join(',')" target="_blank" class="al-btn al-btn-secondary flex items-center gap-1" title="{% trans 'Print ID Cards for selected students' %}">
             <span>🖨️</span>
             <span>{% trans "Print ID Cards" %}</span>
@@ -289,7 +287,6 @@
         </div>
       </template>
       <span class="ms-auto flex flex-wrap gap-2" x-show="can('export')">
-        <a href="/chat/?compose=1" class="al-btn al-btn-secondary al-btn-sm">{{ t_message }}</a>
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'csv')">{{ t_export_csv }}</button>
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'xlsx')">{{ t_export_xlsx }}</button>
         <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="download('export/', 'pdf')">{{ t_export_pdf }}</button>
@@ -356,7 +353,7 @@
                     <a class="al-act al-act--view" data-tip="{{ t_view }}" :href="'/admin-tools/users/' + u.id + '/'" :aria-label="(I.viewAria || 'View {name}').replace('{name}', u.full_name || u.email)">{% al_icon "eye" %}</a>
                     {% include "partials/acts_more.html" %}
                     <div class="al-acts__menu menu-pop" popover="manual">
-                      <a class="al-acts__item" x-show="!u.anonymised" :href="'/chat/?to=' + u.id" :aria-label="(I.messageAria || 'Message {name}').replace('{name}', u.full_name || u.email)">{% al_icon "chat" %}<span>{{ t_message }}</span></a>
+                      <a class="al-acts__item" x-show="canEmail(u)" :href="'mailto:' + encodeURIComponent(u.email)" :aria-label="'{{ t_email|escapejs }}: ' + (u.full_name || u.email)">{% al_icon "email" %}<span>{{ t_email }}</span></a>
                       <button type="button" class="al-acts__item" x-show="u.can_reset_pin" x-cloak :aria-label="(I.resetPinAria || 'Reset PIN for {name}').replace('{name}', u.full_name || u.email)" @click="resetPin(u, $event.currentTarget)">{% al_icon "key" %}<span>{{ t_reset_pin }}</span></button>
                     </div>
                   </div>
@@ -531,6 +528,10 @@ function userAdminPage() {
       return (I.pageOf || 'Page {page} of {pages} · {count} users').replace('{page}', this.pageInfo.page)
         .replace('{pages}', this.pageInfo.pages || 1).replace('{count}', this.pageInfo.count);
     },
+
+    // PIN children and anonymised accounts have a placeholder @….invalid address.
+    canEmail(u) { return !u.anonymised && !!u.email && !/\.invalid$/i.test(u.email); },
+    selectedEmails() { return this.users.filter(u => this.selected.includes(u.id) && this.canEmail(u)).map(u => u.email); },
 
     allSelected() { return this.users.length > 0 && this.users.every(u => this.selected.includes(u.id)); },
     toggleAll(on) { this.selected = on ? this.users.map(u => u.id) : []; },
