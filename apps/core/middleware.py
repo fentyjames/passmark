@@ -130,6 +130,11 @@ PERMISSIONS_POLICY = ', '.join(f'{name}=()' for name in (
 CONTENT_SECURITY_POLICY = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
 
 
+# Pages with a Google/Apple button. Their sign-in window reports back through
+# window.opener, which Django's default "same-origin" opener policy cuts off.
+SOCIAL_POPUP_PATHS = frozenset(('/login/', '/accounts/login/', '/register/', '/profile/'))
+
+
 class SecurityHeadersMiddleware:
     """Permissions-Policy and a baseline Content-Security-Policy (audit F-14).
 
@@ -144,4 +149,7 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         response.headers.setdefault('Permissions-Policy', PERMISSIONS_POLICY)
         response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
+        if request.path in SOCIAL_POPUP_PATHS:
+            # SecurityMiddleware runs after this and keeps a value already set.
+            response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
         return response

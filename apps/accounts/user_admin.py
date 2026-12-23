@@ -40,7 +40,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .audit_chain import record_admin_action
 from .models import (
-    Device, GuardianLink, LoginSession, MFARecoveryCode, Organization, User, UserMFA, UserPreference,
+    Device, GuardianLink, LoginSession, MFARecoveryCode, Organization, SocialIdentity, User, UserMFA, UserPreference,
 )
 
 CAP_VIEW = 'view'
@@ -555,6 +555,7 @@ def anonymise_user(actor, target, reason, confirm_email, request=None):
     Device.objects.filter(user=target).delete()
     UserMFA.objects.filter(user=target).delete()
     MFARecoveryCode.objects.filter(user=target).delete()
+    SocialIdentity.objects.filter(user=target).delete()
     GuardianLink.objects.filter(Q(guardian=target) | Q(student=target)).delete()
     UserPreference.objects.filter(user=target).delete()
     _leave_leaderboard(target)
@@ -643,6 +644,7 @@ def self_delete_user(user, password='', confirm_username='', reason='', request=
         Device.objects.filter(user=user).delete()
         UserMFA.objects.filter(user=user).delete()
         MFARecoveryCode.objects.filter(user=user).delete()
+        SocialIdentity.objects.filter(user=user).delete()
         GuardianLink.objects.filter(Q(guardian=user) | Q(student=user)).delete()
         UserPreference.objects.filter(user=user).delete()
         _leave_leaderboard(user)
@@ -663,6 +665,7 @@ def self_delete_user(user, password='', confirm_username='', reason='', request=
         Device.objects.filter(user=user).delete()
         UserMFA.objects.filter(user=user).delete()
         MFARecoveryCode.objects.filter(user=user).delete()
+        SocialIdentity.objects.filter(user=user).delete()
         GuardianLink.objects.filter(Q(guardian=user) | Q(student=user)).delete()
         UserPreference.objects.filter(user=user).delete()
         user.delete()

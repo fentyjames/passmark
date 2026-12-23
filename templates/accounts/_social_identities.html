@@ -1,0 +1,25 @@
+{% load i18n %}{% comment %}
+  "Google and Apple sign-in" on the profile: what is connected, connect, disconnect.
+{% endcomment %}{% if not request.user.pin_login %}{% if SOCIAL_LOGIN.google or SOCIAL_LOGIN.apple or SOCIAL_LOGIN.connected %}
+<div class="pt-4 mt-4 border-t border-border" data-social-methods>
+  <h3 class="font-display font-semibold text-sm mb-1">{% trans "Google and Apple sign-in" %}</h3>
+  <p class="text-xs text-muted mb-4">{% trans "Connect an account to sign in without typing your PassMark password." %}</p>
+  {% for provider, email in SOCIAL_LOGIN.connected.items %}
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <p class="text-sm"><strong>{% if provider == "apple" %}Apple{% else %}Google{% endif %}</strong>
+      <span class="text-muted2">{% if email %}{{ email }}{% else %}{% trans "Connected" %}{% endif %}</span></p>
+    <button type="button" class="al-btn al-btn-secondary al-btn-sm" data-social-disconnect="{{ provider }}">{% trans "Disconnect" %}</button>
+  </div>
+  {% endfor %}
+  <p class="al-field__error" role="alert" data-social-disconnect-error hidden></p>
+  {% if SOCIAL_LOGIN.connectable %}
+  {% if request.user.has_usable_password %}
+  <div class="al-field">
+    <label for="social-connect-password" class="al-field__label">{% trans "Enter your PassMark password, then choose an account" %}</label>
+    <input id="social-connect-password" type="password" autocomplete="current-password" class="al-field__control" />
+  </div>
+  {% endif %}
+  {% include "accounts/_social_signin.html" with mode="connect" show_google=SOCIAL_LOGIN.connectable.google show_apple=SOCIAL_LOGIN.connectable.apple %}
+  {% else %}<script defer src="/static/js/al-social-signin.js?v=1"></script>{% endif %}
+</div>
+{% endif %}{% endif %}

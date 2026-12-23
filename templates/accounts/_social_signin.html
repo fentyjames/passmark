@@ -1,0 +1,48 @@
+{% load i18n %}{% comment %}
+  Google and Apple buttons. mode="signin" | "signup" | "connect" (profile).
+  SOCIAL_LOGIN comes from apps.accounts.social_auth.page_config; a provider
+  shows only when it is switched on and has an ID (/admin-tools/system-config/).
+{% endcomment %}{% if show_google or show_apple %}
+<div data-social-signin data-mode="{{ mode }}"
+     data-google-id="{% if show_google %}{{ SOCIAL_LOGIN.google }}{% endif %}"
+     data-apple-id="{% if show_apple %}{{ SOCIAL_LOGIN.apple }}{% endif %}"
+     data-apple-redirect="{{ SOCIAL_LOGIN.apple_redirect }}">
+  {% if mode != "connect" %}
+  <div class="flex items-center gap-3 my-5" aria-hidden="true">
+    <span class="h-px flex-1 bg-border"></span>
+    <span class="text-xs uppercase tracking-wider text-muted">{% trans "or" %}</span>
+    <span class="h-px flex-1 bg-border"></span>
+  </div>
+  {% endif %}
+  <div data-social-buttons class="flex flex-col items-center gap-3">
+    {% if show_google %}<div class="w-full flex justify-center min-h-[44px]" data-google-button></div>{% endif %}
+    {% if show_apple %}
+    <div id="appleid-signin" class="cursor-pointer" style="width:100%;max-width:375px;height:44px"
+         data-color="black" data-border="true" data-mode="center-align" data-border-radius="4"
+         data-type="{% if mode == "signup" %}sign-up{% else %}continue{% endif %}"></div>
+    {% endif %}
+  </div>
+  {% if mode != "connect" %}
+  <form data-social-link hidden>
+    <p class="text-sm text-text mb-3">{% trans "You already have a PassMark account with this email:" %}
+      <strong data-social-email></strong>. {% trans "Enter its password once to connect it." %}</p>
+    <div class="al-field">
+      <label for="social-link-password" class="al-field__label">{% trans "PassMark password" %}</label>
+      <input id="social-link-password" type="password" required autocomplete="current-password" class="al-field__control" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="al-btn al-btn-primary">{% trans "Connect and sign in" %}</button>
+      <button type="button" class="al-btn al-btn-ghost" data-social-cancel>{% trans "Cancel" %}</button>
+    </div>
+  </form>
+  <p class="text-xs text-muted text-center mt-2">{% trans "If this creates a new account, you agree to the" %}
+    <a href="/terms/" class="underline">{% trans "Terms of Use" %}</a> {% trans "and" %}
+    <a href="/privacy/" class="underline">{% trans "Privacy Policy" %}</a>.</p>
+  {% endif %}
+  <p class="text-xs text-muted text-center mt-2" role="status" data-social-busy hidden>{% trans "Please wait…" %}</p>
+  <p class="al-field__error text-center mt-2" role="alert" data-social-error hidden></p>
+</div>
+{% if show_google %}{% get_current_language as LANGUAGE_CODE %}<script src="https://accounts.google.com/gsi/client?hl={% if LANGUAGE_CODE == 'fr' %}fr{% else %}en{% endif %}" async defer></script>{% endif %}
+{% if show_apple %}<script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async defer></script>{% endif %}
+<script defer src="/static/js/al-social-signin.js?v=1"></script>
+{% endif %}

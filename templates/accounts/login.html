@@ -176,7 +176,7 @@
     .al-action-dock__btn--social { display: none; }
   }
 </style>
-<div x-data="loginForm()" @al-google-mfa.window="mfaToken = $event.detail; error = ''; stage = 'challenge'" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
+<div x-data="loginForm()" @al-social-mfa.window="mfaToken = $event.detail; error = ''; stage = 'challenge'" class="al-auth-card bg-surface border border-border rounded-2xl p-8 shadow-2xl shadow-black/40">
   <div x-show="stage === 'login'">
   <div class="mb-6 text-center">
     <h1 class="font-display font-bold text-2xl text-text mb-1">{% trans "Welcome back" %}</h1>
@@ -250,7 +250,7 @@
     </button>
   </form>
 
-  {% include "accounts/_google_signin.html" with mode="signin" %}
+  {% include "accounts/_social_signin.html" with mode="signin" show_google=SOCIAL_LOGIN.google show_apple=SOCIAL_LOGIN.apple %}
 
   <div class="lg-alt">
     <p class="lg-alt__lead">{% trans "Don't have an account?" %}</p>

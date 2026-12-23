@@ -427,6 +427,35 @@ def _check_ai_providers(values):
         raise ValidationError(errors)
 
 
+# ── Social sign-in (apps/accounts/social_auth.py, System configuration) ──
+# Public identifiers only. Neither provider needs a secret for sign-in; an
+# Apple private key must never be stored here.
+_GOOGLE_CLIENT_RE = re.compile(r'^\d{4,30}(-[A-Za-z0-9_]{1,80})?\.apps\.googleusercontent\.com$')
+_APPLE_SERVICES_RE = re.compile(r'^(?=.{3,255}$)[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+$')
+
+
+def _public_id(pattern, message):
+    """A public identifier, or '' to use the server's .env value."""
+    def check(value):
+        if not isinstance(value, str):
+            raise ValidationError(message)
+        value = value.strip()
+        if value and not pattern.match(value):
+            raise ValidationError(message)
+        return value
+    return check
+
+
+def _social_login_defaults():
+    # On by default: a provider starts working as soon as its ID is entered.
+    return {
+        'google_enabled': True,
+        'google_client_id': (getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '') or '').strip(),
+        'apple_enabled': True,
+        'apple_services_id': (getattr(settings, 'APPLE_SERVICES_ID', '') or '').strip(),
+    }
+
+
 SECTIONS = {
     'ai_tutor': {
         'key': 'security.ai_tutor',
@@ -578,6 +607,21 @@ SECTIONS = {
             'referral_reward_days': _number(int, 0, 90),
         },
     },
+    'social_login': {
+        'key': 'security.social_login',
+        'description': 'Google and Apple sign-in: on/off and public client IDs (System configuration).',
+        'defaults': _social_login_defaults,
+        'fields': {
+            'google_enabled': _boolean,
+            'google_client_id': _public_id(
+                _GOOGLE_CLIENT_RE, 'Paste the Client ID, which ends in .apps.googleusercontent.com '
+                                   '(not the client secret).'),
+            'apple_enabled': _boolean,
+            'apple_services_id': _public_id(
+                _APPLE_SERVICES_RE, 'Paste the Services ID, such as online.passmark.signin '
+                                    '(not the Team ID or Key ID).'),
+        },
+    },
     'social_media': {
         'key': 'platform.social_media',
         'description': 'Social media profile links shown in the public footer.',
@@ -594,7 +638,7 @@ SECTIONS = {
 
 # Sections managed from System configuration (/admin-tools/system-config/,
 # apps.core.config_views) rather than Security settings.
-SYSTEM_CONFIG_SECTIONS = ('sms', 'email', 'ai_providers', 'courses', 'exams', 'social_media')
+SYSTEM_CONFIG_SECTIONS = ('sms', 'email', 'ai_providers', 'courses', 'exams', 'social_media', 'social_login')
 
 
 def _stored(section):
@@ -745,6 +789,14 @@ def courses():
 
 def social_media():
     return get('social_media')
+
+
+def social_login():
+    """Effective values; an empty ID falls back to the server's .env value."""
+    values, defaults = get('social_login'), _social_login_defaults()
+    for name in ('google_client_id', 'apple_services_id'):
+        values[name] = values[name] or defaults[name]
+    return values
 
 
 def exams():

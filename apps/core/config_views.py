@@ -2,7 +2,7 @@
 /admin-tools/system-config/. Superadmins, and platform-level admins granted
 `analytics.systemconfig_manage` (apps.accounts.permissions.can_manage_platform_config).
 
-* sections `sms`, `email`, `ai_providers` -- runtime_config overrides, validated
+* sections `sms`, `email`, `ai_providers`, `social_login`, ... -- runtime_config overrides, validated
   and hash-chain audited by `set_overrides()`;
 * secrets -- write-only: PUT a value, DELETE it; responses carry only
   `secrets_store.status()` (set / source / last four of long keys);
@@ -15,6 +15,7 @@ import logging
 import shutil
 from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -94,6 +95,7 @@ def _integrations():
 
 
 def _payload(user):
+    from apps.accounts import social_auth
     effective_ai = runtime_config.ai_providers()
     return {
         'is_superadmin': bool(user.is_superuser or user.role == 'superadmin'),
@@ -105,6 +107,7 @@ def _payload(user):
         'storage': _storage(),
         'backups': _backups(),
         'integrations': _integrations(),
+        'social_return_url': social_auth.return_url(),
     }
 
 
@@ -154,7 +157,8 @@ class PlatformSecretView(APIView):
 
 
 class PlatformConfigTestView(APIView):
-    """POST test/sms {phone} | test/email {to} | test/<openai|anthropic|gemini> | test/ollama."""
+    """POST test/sms {phone} | test/email {to} | test/<openai|anthropic|gemini> | test/ollama
+    | test/<google|apple>-signin (setup check of the saved values)."""
     permission_classes = [IsActiveUser, CanManagePlatformConfig]
 
     def post(self, request, target):
@@ -165,6 +169,8 @@ class PlatformConfigTestView(APIView):
             return self._email(request, data)
         if target == 'ollama':
             return self._ollama()
+        if target in ('google-signin', 'apple-signin'):
+            return self._social(request, target.partition('-')[0])
         if target in runtime_config.ONLINE_PROVIDERS:
             return self._provider(request, target)
         raise NotFound()
@@ -221,6 +227,27 @@ class PlatformConfigTestView(APIView):
             return Response({'ok': False, 'error': 'unreachable'})
         names = [n for n in names if not runtime_config.is_cloud_model(n)]
         return Response({'ok': True, 'models': names})
+
+    def _social(self, request, provider):
+        """Codes only. Whether the provider accepts the ID shows at the first real
+        sign-in: neither Google nor Apple offers a check for that."""
+        from apps.accounts import social_auth
+        site = urlsplit(social_auth.return_url())
+        config = runtime_config.social_login()
+        if not config[f'{provider}_enabled']:
+            error = 'social_off'
+        elif not config[social_auth.PROVIDERS[provider]['id_field']]:
+            error = 'social_no_id'
+        elif site.scheme != 'https' or not social_auth.is_public_domain(site.hostname):
+            error = 'social_no_domain'
+        elif not social_auth.keys_reachable(provider):
+            error = 'network'
+        else:
+            error = ''
+        result = {'ok': not error, 'error': error}
+        record_admin_action(request.user, 'SOCIAL_LOGIN_CHECKED', 'system_config', 'security.social_login',
+                            after={'provider': provider, **result}, request=request)
+        return Response(result)
 
     def _provider(self, request, name):
         from apps.core.ai.providers import get_provider

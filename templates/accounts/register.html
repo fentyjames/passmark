@@ -142,7 +142,7 @@
     </button>
   </form>
 
-  {% include "accounts/_google_signin.html" with mode="signup" %}
+  {% include "accounts/_social_signin.html" with mode="signup" show_google=SOCIAL_LOGIN.google show_apple=SOCIAL_LOGIN.apple %}
 
   <p class="text-center text-sm text-muted mt-5">
     {% trans "Already have an account?" %}

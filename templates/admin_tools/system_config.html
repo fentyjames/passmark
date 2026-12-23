@@ -81,7 +81,11 @@
 {% trans "Per number, per hour" as t_lbl_per_recipient_per_hour %}
 {% trans "All numbers, per hour" as t_lbl_global_per_hour %}
 {% trans "Remove" as t_remove %}
-{% i18n_script "sysconfig-i18n" saved=t_saved invalid=t_invalid save_failed=t_save_failed default=t_default overridden=t_overridden on=t_on off=t_off empty=t_empty secret_env=t_secret_env secret_stored_hint=t_secret_stored_hint secret_stored=t_secret_stored secret_unreadable=t_secret_unreadable secret_none=t_secret_none save_key=t_save_key replace_key=t_replace_key remove_title=t_remove_title remove_text=t_remove_text remove_confirm=t_remove_confirm keep=t_keep key_saved=t_key_saved key_removed=t_key_removed secret_sms_api_key=t_secret_sms_api_key secret_sms_webhook_secret=t_secret_sms_webhook_secret secret_email_password=t_secret_email_password secret_ai_openai_api_key=t_secret_ai_openai_api_key secret_ai_anthropic_api_key=t_secret_ai_anthropic_api_key secret_ai_gemini_api_key=t_secret_ai_gemini_api_key sms_test_title=t_sms_test_title sms_test_text=t_sms_test_text send_test=t_send_test cancel=t_cancel sms_ok=t_sms_ok email_ok=t_email_ok ai_ok=t_ai_ok ai_model_missing=t_ai_model_missing ollama_ok=t_ollama_ok failed=t_failed testing=t_testing err_online_disabled=t_err_online_disabled err_no_api_key=t_err_no_api_key err_auth_failed=t_err_auth_failed err_not_found=t_err_not_found err_rate_limited=t_err_rate_limited err_provider_error=t_err_provider_error err_redirected=t_err_redirected err_bad_request=t_err_bad_request err_timeout=t_err_timeout err_network=t_err_network err_bad_response=t_err_bad_response err_blocked_address=t_err_blocked_address err_dns_failed=t_err_dns_failed err_unreachable=t_err_unreachable err_sms_disabled=t_err_sms_disabled err_email_disabled=t_err_email_disabled err_auth_failed_mail=t_err_auth_failed_mail err_connect_failed=t_err_connect_failed err_recipient_refused=t_err_recipient_refused err_sender_refused=t_err_sender_refused err_rejected=t_err_rejected err_rate_limited_sms=t_err_rate_limited_sms err_failed=t_err_failed p_ollama=t_p_ollama p_openai=t_p_openai p_anthropic=t_p_anthropic p_gemini=t_p_gemini p_none=t_p_none no_backups=t_no_backups error_title=t_error_title backup_stale=t_backup_stale backup_ok=t_backup_ok key_dedicated=t_key_dedicated key_derived=t_key_derived lbl_timeout=t_lbl_timeout lbl_max_attempts=t_lbl_max_attempts lbl_per_recipient_per_hour=t_lbl_per_recipient_per_hour lbl_global_per_hour=t_lbl_global_per_hour remove=t_remove %}
+{% trans "Ready. Now try the button on the sign-in page: only a real sign-in shows whether the ID itself is right." as t_social_ok %}
+{% trans "this button is switched off" as t_err_social_off %}
+{% trans "no ID is saved" as t_err_social_no_id %}
+{% trans "the site's public address (PASSMARK_PUBLIC_BASE_URL) is not an https:// domain name" as t_err_social_no_domain %}
+{% i18n_script "sysconfig-i18n" social_ok=t_social_ok err_social_off=t_err_social_off err_social_no_id=t_err_social_no_id err_social_no_domain=t_err_social_no_domain saved=t_saved invalid=t_invalid save_failed=t_save_failed default=t_default overridden=t_overridden on=t_on off=t_off empty=t_empty secret_env=t_secret_env secret_stored_hint=t_secret_stored_hint secret_stored=t_secret_stored secret_unreadable=t_secret_unreadable secret_none=t_secret_none save_key=t_save_key replace_key=t_replace_key remove_title=t_remove_title remove_text=t_remove_text remove_confirm=t_remove_confirm keep=t_keep key_saved=t_key_saved key_removed=t_key_removed secret_sms_api_key=t_secret_sms_api_key secret_sms_webhook_secret=t_secret_sms_webhook_secret secret_email_password=t_secret_email_password secret_ai_openai_api_key=t_secret_ai_openai_api_key secret_ai_anthropic_api_key=t_secret_ai_anthropic_api_key secret_ai_gemini_api_key=t_secret_ai_gemini_api_key sms_test_title=t_sms_test_title sms_test_text=t_sms_test_text send_test=t_send_test cancel=t_cancel sms_ok=t_sms_ok email_ok=t_email_ok ai_ok=t_ai_ok ai_model_missing=t_ai_model_missing ollama_ok=t_ollama_ok failed=t_failed testing=t_testing err_online_disabled=t_err_online_disabled err_no_api_key=t_err_no_api_key err_auth_failed=t_err_auth_failed err_not_found=t_err_not_found err_rate_limited=t_err_rate_limited err_provider_error=t_err_provider_error err_redirected=t_err_redirected err_bad_request=t_err_bad_request err_timeout=t_err_timeout err_network=t_err_network err_bad_response=t_err_bad_response err_blocked_address=t_err_blocked_address err_dns_failed=t_err_dns_failed err_unreachable=t_err_unreachable err_sms_disabled=t_err_sms_disabled err_email_disabled=t_err_email_disabled err_auth_failed_mail=t_err_auth_failed_mail err_connect_failed=t_err_connect_failed err_recipient_refused=t_err_recipient_refused err_sender_refused=t_err_sender_refused err_rejected=t_err_rejected err_rate_limited_sms=t_err_rate_limited_sms err_failed=t_err_failed p_ollama=t_p_ollama p_openai=t_p_openai p_anthropic=t_p_anthropic p_gemini=t_p_gemini p_none=t_p_none no_backups=t_no_backups error_title=t_error_title backup_stale=t_backup_stale backup_ok=t_backup_ok key_dedicated=t_key_dedicated key_derived=t_key_derived lbl_timeout=t_lbl_timeout lbl_max_attempts=t_lbl_max_attempts lbl_per_recipient_per_hour=t_lbl_per_recipient_per_hour lbl_global_per_hour=t_lbl_global_per_hour remove=t_remove %}
 
 <style>
   .al-cfg-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
@@ -618,6 +622,76 @@
 python manage.py restore_platform &lt;archive&gt; --verify-only</code>
     </section>
 
+    <!-- ───────────── Google & Apple sign-in ───────────── -->
+    <section class="al-cfg-wide bg-surface border border-border rounded-2xl p-6" aria-labelledby="cfg-social-login-title">
+      <h2 id="cfg-social-login-title" class="font-display font-semibold text-base">{% trans "Google and Apple sign-in" %}</h2>
+      <p class="text-sm text-muted mt-1">{% trans "Enter an ID and save. The button then appears on the sign-in and registration pages. These IDs are public, not secret." %}</p>
+      <form @submit.prevent="save('social_login')" novalidate>
+        <div class="al-cfg-providers">
+          <div class="al-cfg-provider">
+            <h3 class="font-semibold text-sm">Google</h3>
+            <label class="al-cfg-check"><input type="checkbox" x-model="forms.social_login.google_enabled">
+              {% trans "Show this button" %}</label>
+            <div class="al-field mt-3">
+              <label class="al-field__label" for="social-google_client_id">{% trans "Client ID" %}</label>
+              <input id="social-google_client_id" class="al-field__control" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+                     placeholder="1234567890-abc.apps.googleusercontent.com" x-model.trim="forms.social_login.google_client_id"
+                     :aria-invalid="!!errors.social_login.google_client_id" aria-describedby="social-google_client_id-hint">
+              <p class="al-field__hint" id="social-google_client_id-hint" x-text="hint('social_login','google_client_id')"></p>
+              <p class="al-field__error" role="alert" x-show="errors.social_login.google_client_id" x-text="errors.social_login.google_client_id"></p>
+            </div>
+            <details class="mt-2">
+              <summary class="text-sm cursor-pointer text-primary">{% trans "How to get this" %}</summary>
+              <ol class="text-sm text-muted list-decimal ps-5 space-y-1 mt-2">
+                <li><a class="text-primary underline" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>: {% trans "create an OAuth client ID of type “Web application”." %}</li>
+                <li>{% trans "Under Authorized JavaScript origins, add:" %} <code style="overflow-wrap:anywhere;word-break:normal" x-text="siteOrigin()"></code></li>
+                <li>{% trans "Publish the consent screen, so people outside your test list can sign in." %}</li>
+                <li>{% trans "Copy the Client ID into the box above. The client secret is not needed." %}</li>
+              </ol>
+            </details>
+            <div class="al-cfg-row mt-3">
+              <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="tests.google_signin.busy || dirty('social_login')"
+                      @click="testSocial('google')">{% trans "Check setup" %}</button>
+            </div>
+            <p class="al-cfg-status" :class="tests.google_signin.cls" aria-live="polite" x-text="tests.google_signin.msg"></p>
+          </div>
+          <div class="al-cfg-provider">
+            <h3 class="font-semibold text-sm">Apple</h3>
+            <label class="al-cfg-check"><input type="checkbox" x-model="forms.social_login.apple_enabled">
+              {% trans "Show this button" %}</label>
+            <div class="al-field mt-3">
+              <label class="al-field__label" for="social-apple_services_id">{% trans "Services ID" %}</label>
+              <input id="social-apple_services_id" class="al-field__control" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+                     placeholder="online.passmark.signin" x-model.trim="forms.social_login.apple_services_id"
+                     :aria-invalid="!!errors.social_login.apple_services_id" aria-describedby="social-apple_services_id-hint">
+              <p class="al-field__hint" id="social-apple_services_id-hint" x-text="hint('social_login','apple_services_id')"></p>
+              <p class="al-field__error" role="alert" x-show="errors.social_login.apple_services_id" x-text="errors.social_login.apple_services_id"></p>
+            </div>
+            <details class="mt-2">
+              <summary class="text-sm cursor-pointer text-primary">{% trans "How to get this" %}</summary>
+              <ol class="text-sm text-muted list-decimal ps-5 space-y-1 mt-2">
+                <li>{% trans "Join the Apple Developer Program (paid yearly)." %} <a class="text-primary underline" href="https://developer.apple.com/programs/" target="_blank" rel="noopener">developer.apple.com</a></li>
+                <li><a class="text-primary underline" href="https://developer.apple.com/account/resources/identifiers/list" target="_blank" rel="noopener">Certificates, Identifiers &amp; Profiles</a>: {% trans "create an App ID with Sign in with Apple turned on, then a Services ID." %}</li>
+                <li>{% trans "Configure the Services ID. Domain:" %} <code style="overflow-wrap:anywhere;word-break:normal" x-text="siteHost()"></code> · {% trans "Return URL:" %} <code style="overflow-wrap:anywhere;word-break:normal" x-text="data.social_return_url"></code></li>
+                <li>{% trans "Copy the Services ID into the box above. No private key is needed; never paste one here." %}</li>
+                <li>{% trans "Some people hide their email address. Register your sending domain under Sign in with Apple for Email Communication, or your emails will not reach them." %}</li>
+              </ol>
+            </details>
+            <div class="al-cfg-row mt-3">
+              <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="tests.apple_signin.busy || dirty('social_login')"
+                      @click="testSocial('apple')">{% trans "Check setup" %}</button>
+            </div>
+            <p class="al-cfg-status" :class="tests.apple_signin.cls" aria-live="polite" x-text="tests.apple_signin.msg"></p>
+          </div>
+        </div>
+        <p class="al-cfg-note">{% trans "Apple does not work on localhost or an IP address, so its button is hidden there." %}</p>
+        <div class="al-cfg-row mt-3">
+          <button type="submit" class="al-btn al-btn-primary al-btn-sm" :disabled="busy.social_login || !dirty('social_login')">{% trans "Save sign-in settings" %}</button>
+          <span class="al-cfg-status" :class="statusBad.social_login && 'al-cfg-status--bad'" aria-live="polite" x-text="status.social_login"></span>
+        </div>
+      </form>
+    </section>
+
     <!-- ───────────── Social media links ───────────── -->
     <section class="bg-surface border border-border rounded-2xl p-6 al-cfg-wide" aria-labelledby="cfg-social-title">
       <div class="flex items-start justify-between gap-4 flex-wrap">
@@ -723,7 +797,7 @@ python manage.py restore_platform &lt;archive&gt; --verify-only</code>
 
 <script>
   function systemConfig() {
-    const SECTIONS = ['sms', 'email', 'ai_providers', 'courses', 'exams', 'social_media'];
+    const SECTIONS = ['sms', 'email', 'ai_providers', 'courses', 'exams', 'social_media', 'social_login'];
     const ONLINE = ['openai', 'anthropic', 'gemini'];
     const blank = () => Object.fromEntries(SECTIONS.map(s => [s, {}]));
     const testState = () => ({ busy: false, msg: '', cls: '', input: '' });
@@ -732,16 +806,17 @@ python manage.py restore_platform &lt;archive&gt; --verify-only</code>
       loading: true, denied: false, loadError: false, ready: false,
       data: { storage: {}, backups: {}, integrations: {}, secrets: {}, effective_ai: {} },
       saved: blank(), forms: blank(), errors: blank(),
-      status: { sms: '', email: '', ai_providers: '', courses: '', exams: '', social_media: '' },
-      statusBad: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false },
-      busy: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false },
+      status: { sms: '', email: '', ai_providers: '', courses: '', exams: '', social_media: '', social_login: '' },
+      statusBad: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false, social_login: false },
+      busy: { sms: false, email: false, ai_providers: false, courses: false, exams: false, social_media: false, social_login: false },
       providers: ['ollama'].concat(ONLINE),
       onlineProviders: ONLINE,
       groups: { sms: ['sms.api_key', 'sms.webhook_secret'], email: ['email.password'],
                 ai: ONLINE.map(p => 'ai.' + p + '.api_key') },
       secrets: {}, secretInput: {}, secretBusy: {}, secretErr: {}, secretMsg: {},
       tests: { sms: testState(), email: testState(), ollama: testState(),
-               openai: testState(), anthropic: testState(), gemini: testState() },
+               openai: testState(), anthropic: testState(), gemini: testState(),
+               google_signin: testState(), apple_signin: testState() },
       links: {
         openai: { signup: 'https://platform.openai.com/signup', keys: 'https://platform.openai.com/api-keys',
                   pricing: 'https://openai.com/api/pricing/' },
@@ -947,6 +1022,12 @@ python manage.py restore_platform &lt;archive&gt; --verify-only</code>
       testOllama() {
         return this.runTest('ollama', '/api/v1/platform-config/test/ollama/', {},
                             d => interpolate(this.i18n.ollama_ok, { count: d.models.length }, true));
+      },
+      siteOrigin() { try { return new URL(this.data.social_return_url).origin; } catch (e) { return ''; } },
+      siteHost() { try { return new URL(this.data.social_return_url).hostname; } catch (e) { return ''; } },
+      testSocial(p) {
+        return this.runTest(p + '_signin', '/api/v1/platform-config/test/' + p + '-signin/', {},
+                            () => this.i18n.social_ok);
       },
       testProvider(p) {
         const model = this.forms.ai_providers[p + '_model'];
