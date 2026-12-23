@@ -1281,3 +1281,34 @@ msgid "Guests can practise %s paper a day."
 msgid_plural "Guests can practise %s papers a day."
 msgstr[0] "Les invités peuvent faire %s épreuve par jour."
 msgstr[1] "Les invités peuvent faire %s épreuves par jour."
+
+#: static/js/al-social-signin.js
+#, fuzzy
+msgid "Sign-in did not work. Please try again."
+msgstr "La connexion n'a pas fonctionné. Veuillez réessayer."
+
+#: static/js/al-social-signin.js
+#, fuzzy
+msgid ""
+"This account uses two-step sign-in. Please continue on the sign-in page."
+msgstr ""
+"Ce compte utilise la connexion en deux étapes. Veuillez continuer sur la "
+"page de connexion."
+
+#: static/js/al-social-signin.js
+#, fuzzy
+msgid ""
+"A sign-in button could not load. Check your connection, or use your email "
+"and password."
+msgstr ""
+"Un bouton de connexion n'a pas pu se charger. Vérifiez votre connexion, ou "
+"utilisez votre e-mail et votre mot de passe."
+
+#: static/js/al-social-signin.js
+#, fuzzy
+msgid ""
+"Google and Apple sign-in could not load. Reload the page, or use your email "
+"and password."
+msgstr ""
+"La connexion avec Google et Apple n'a pas pu se charger. Rechargez la page, "
+"ou utilisez votre e-mail et votre mot de passe."

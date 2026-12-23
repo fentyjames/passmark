@@ -19,10 +19,12 @@ def platform_branding(request):
         return {'platform_logo_url': ''}
 
 
-def google_signin(request):
-    """The public Google OAuth client ID ('' turns "Continue with Google" off)."""
-    from django.conf import settings
-    return {'GOOGLE_OAUTH_CLIENT_ID': getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '')}
+def social_login(request):
+    """``SOCIAL_LOGIN``: which Google/Apple buttons this page may show, with
+    their public IDs. Lazy, so other pages never pay for it."""
+    from django.utils.functional import SimpleLazyObject
+    from apps.accounts import social_auth
+    return {'SOCIAL_LOGIN': SimpleLazyObject(lambda: social_auth.page_config(request))}
 
 
 def workspace(request):

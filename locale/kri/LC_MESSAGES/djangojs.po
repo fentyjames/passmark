@@ -1227,3 +1227,24 @@ msgid "Guests can practise %s paper a day."
 msgid_plural "Guests can practise %s papers a day."
 msgstr[0] "Gɛst dɛn kin praktis %s pepa ɛvride."
 msgstr[1] "Gɛst dɛn kin praktis %s pepa ɛvride."
+
+#: static/js/al-social-signin.js
+msgid "Sign-in did not work. Please try again."
+msgstr ""
+
+#: static/js/al-social-signin.js
+msgid ""
+"This account uses two-step sign-in. Please continue on the sign-in page."
+msgstr ""
+
+#: static/js/al-social-signin.js
+msgid ""
+"A sign-in button could not load. Check your connection, or use your email "
+"and password."
+msgstr ""
+
+#: static/js/al-social-signin.js
+msgid ""
+"Google and Apple sign-in could not load. Reload the page, or use your email "
+"and password."
+msgstr ""

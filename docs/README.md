@@ -25,6 +25,7 @@ Technical and operational guides for **PassMark Online** (`passmark.online`). St
 | Document | Scope |
 |----------|-------|
 | **[registration.md](registration.md)** | Candidate/staff onboarding, contact verification, organization admissions, guardian links, and transactional SMS (`apps.accounts`, `apps.notifications`) |
+| **[social_sign_in.md](social_sign_in.md)** | Google and Apple sign-in: getting the IDs, admin settings, account-matching rules (`apps.accounts`) |
 | **[mfa.md](mfa.md)** | TOTP Multi-Factor Authentication setup, backup codes, and Django admin / JWT MFA challenge enforcement |
 | **[pin_signin.md](pin_signin.md)** | Email-free username + 6-digit PIN accounts for younger candidates (`NPSE` / `BECE`) and cohort join codes |
 | **[institutional_administration.md](institutional_administration.md)** | School/organization scoping, multi-campus governance, cohort groups, and institution dashboards |

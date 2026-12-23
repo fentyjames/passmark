@@ -885,6 +885,33 @@ class UserMFA(models.Model):
         return bool(self.locked_until and self.locked_until > timezone.now())
 
 
+class SocialIdentity(models.Model):
+    """A Google or Apple account that may sign in to this account.
+    `subject` is the provider's permanent ID for the person; `email` is only
+    what the provider reported when the link was made."""
+    PROVIDER_CHOICES = [('google', 'Google'), ('apple', 'Apple')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='social_identities'
+    )
+    provider = models.CharField(max_length=10, choices=PROVIDER_CHOICES)
+    subject = models.CharField(max_length=255)
+    email = models.EmailField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'social_identities'
+        ordering = ['provider']
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'subject'], name='social_identity_subject_uniq'),
+            models.UniqueConstraint(fields=['user', 'provider'], name='social_identity_user_uniq'),
+        ]
+
+    def __str__(self):
+        return f"SocialIdentity<{self.provider} {self.user_id}>"
+
+
 class MFARecoveryCode(models.Model):
     """Single-use recovery code. Stored as sha256 hash only; shown once at generation."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

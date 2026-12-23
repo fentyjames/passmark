@@ -34794,6 +34794,245 @@ msgstr ""
 msgid "Manage the team shown on the About Us page"
 msgstr "Manej di tim we de na di pej we tɔk bɔt wi"
 
+#: apps/accounts/social_views.py
+msgid "This account cannot sign in right now. Contact your administrator."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "%(p)s sign-in could not be verified. Please try again."
+msgstr ""
+
+#: apps/accounts/social_views.py
+msgid "This step has expired. Please sign in again."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "This account is linked to a different %(p)s account."
+msgstr ""
+
+#: apps/accounts/social_views.py
+msgid ""
+"Teacher and institution accounts need approval. Please use the registration "
+"form."
+msgstr ""
+
+#: apps/accounts/social_views.py
+msgid "This is not available for this account."
+msgstr ""
+
+#: apps/accounts/social_views.py
+msgid ""
+"This is your only way to sign in. Set a password first, using “Request a "
+"password reset”."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "Sign in with %(p)s is not available."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "%(p)s could not be reached. Please try again in a moment."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "This %(p)s sign-in has expired. Please try again."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "Your %(p)s account has no verified email address."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid "This %(p)s account is already connected to another PassMark account."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid ""
+"You already have a PassMark account with this email. Sign in the way you "
+"usually do, then connect %(p)s from your profile."
+msgstr ""
+
+#: apps/accounts/social_views.py
+msgid "Please try again."
+msgstr ""
+
+#: apps/accounts/social_views.py
+#, python-format
+msgid ""
+"This account uses two-step sign-in. Sign in with your password, then connect"
+" %(p)s from your profile."
+msgstr ""
+
+#: templates/accounts/_social_identities.html
+#: templates/admin_tools/system_config.html
+msgid "Google and Apple sign-in"
+msgstr ""
+
+#: templates/accounts/_social_identities.html
+msgid "Connect an account to sign in without typing your PassMark password."
+msgstr ""
+
+#: templates/accounts/_social_identities.html
+msgid "Connected"
+msgstr ""
+
+#: templates/accounts/_social_identities.html
+msgid "Disconnect"
+msgstr ""
+
+#: templates/accounts/_social_identities.html
+msgid "Enter your PassMark password, then choose an account"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "or"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "You already have a PassMark account with this email:"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "Enter its password once to connect it."
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "PassMark password"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "Connect and sign in"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "If this creates a new account, you agree to the"
+msgstr ""
+
+#: templates/accounts/_social_signin.html templates/accounts/register.html
+msgid "Terms of Use"
+msgstr ""
+
+#: templates/accounts/_social_signin.html
+msgid "and"
+msgstr ""
+
+#: templates/accounts/_social_signin.html templates/accounts/register.html
+#: templates/policies/privacy.html
+msgid "Privacy Policy"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Ready. Now try the button on the sign-in page: only a real sign-in shows "
+"whether the ID itself is right."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "this button is switched off"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "no ID is saved"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"the site's public address (PASSMARK_PUBLIC_BASE_URL) is not an https:// "
+"domain name"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Enter an ID and save. The button then appears on the sign-in and "
+"registration pages. These IDs are public, not secret."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Show this button"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Client ID"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "How to get this"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "create an OAuth client ID of type “Web application”."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Under Authorized JavaScript origins, add:"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Publish the consent screen, so people outside your test list can sign in."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Copy the Client ID into the box above. The client secret is not needed."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Check setup"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Services ID"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Join the Apple Developer Program (paid yearly)."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"create an App ID with Sign in with Apple turned on, then a Services ID."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Configure the Services ID. Domain:"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Return URL:"
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Copy the Services ID into the box above. No private key is needed; never "
+"paste one here."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Some people hide their email address. Register your sending domain under "
+"Sign in with Apple for Email Communication, or your emails will not reach "
+"them."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid ""
+"Apple does not work on localhost or an IP address, so its button is hidden "
+"there."
+msgstr ""
+
+#: templates/admin_tools/system_config.html
+msgid "Save sign-in settings"
+msgstr ""
+
 #, fuzzy
 #~ msgid " cards due"
 #~ msgstr "kárds dëyé"

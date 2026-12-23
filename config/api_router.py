@@ -106,7 +106,9 @@ pref_singleton = NotificationPreferenceViewSet.as_view({
     'put': 'update_me',
 })
 
-from apps.accounts.google_views import GoogleSignInView  # noqa: E402
+from apps.accounts.social_views import (  # noqa: E402
+    SocialIdentityView, SocialLinkView, SocialNonceView, SocialSignInView,
+)
 
 urlpatterns = [
     path('notification-preferences/', pref_singleton, name='notification-preference-me'),
@@ -116,7 +118,11 @@ urlpatterns = [
     path('auth/password-reset/mfa/', PasswordResetMFAView.as_view(), name='password-reset-mfa'),
     path('auth/password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password-reset-confirm'),
     path('auth/mfa/verify/', MFALoginVerifyView.as_view(), name='mfa-login-verify'),
-    path('auth/google/', GoogleSignInView.as_view(), name='google-sign-in'),
+    path('auth/social/nonce/', SocialNonceView.as_view(), name='social-nonce'),
+    path('auth/social/link/', SocialLinkView.as_view(), name='social-link'),
+    path('auth/google/', SocialSignInView.as_view(provider='google'), name='google-sign-in'),
+    path('auth/apple/', SocialSignInView.as_view(provider='apple'), name='apple-sign-in'),
+    path('users/me/sign-in-methods/<str:provider>/', SocialIdentityView.as_view(), name='social-identity'),
     path('users/<uuid:pk>/id-document/', IdDocumentView.as_view(), name='user-id-document'),
     path('users/me/mfa/', MFAStatusView.as_view(), name='mfa-status'),
     path('users/me/mfa/setup/', MFASetupView.as_view(), name='mfa-setup'),

@@ -196,6 +196,7 @@
       </div>
       <p class="text-xs text-muted mt-2" x-show="!resetMsg && !user.pin_login">{% trans "Your school administrator is told, and a reset link is emailed to you when email is set up." %}</p>
       {% include "accounts/_mfa_panel.html" %}
+      {% include "accounts/_social_identities.html" %}
 
       <div class="pt-4 mt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

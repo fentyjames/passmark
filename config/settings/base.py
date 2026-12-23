@@ -124,7 +124,7 @@ TEMPLATES = [
                 'apps.core.context_processors.social_media',
                 'apps.core.context_processors.contact_details',
                 'apps.core.context_processors.countries',
-                'apps.core.context_processors.google_signin',
+                'apps.core.context_processors.social_login',
                 'apps.core.context_processors.platform_branding',
             ],
         },
@@ -409,6 +409,8 @@ REST_FRAMEWORK = {
         'register': '5/min',
         'checkout': '20/min',
         'mfa_verify': '10/min',
+        # One nonce per login/register page view (apps/accounts/social_views.py).
+        'social_nonce': '120/min',
         'mfa_setup': '10/min',
         # Exam access (apps/exambank/access_views.py): visitor code requests and
         # access-code redemption, on top of the per-contact / per-IP limits.
@@ -434,6 +436,9 @@ from datetime import timedelta
 # Sign in with Google (Google Identity Services ID-token flow). Only the client
 # ID is needed; empty turns the Google button and /api/v1/auth/google/ off.
 GOOGLE_OAUTH_CLIENT_ID = env('GOOGLE_OAUTH_CLIENT_ID', default='').strip()
+# Sign in with Apple: the Services ID. Both IDs can also be set on
+# /admin-tools/system-config/, which wins over these (docs/social_sign_in.md).
+APPLE_SERVICES_ID = env('APPLE_SERVICES_ID', default='').strip()
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(seconds=env('JWT_ACCESS_TOKEN_LIFETIME', default=3600)),

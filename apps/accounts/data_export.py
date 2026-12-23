@@ -49,6 +49,7 @@ def build(user) -> dict:
         'generated_at': timezone.now(),
         'account': account,
         'family_links': links,
+        'social_sign_ins': _rows(user.social_identities.all(), 'provider', 'email', 'created_at'),
         'exam_attempts': attempts,
         'full_exams': _rows(FullExamAttempt.objects.filter(user=user), 'id', 'full_exam__title', 'status',
                             'started_at', 'finished_at', 'total_marks', 'max_marks', 'percentage', 'grade'),

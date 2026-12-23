@@ -21,7 +21,7 @@ plain HTTP there.
 ## Who sets and clears them
 
 - **Set** (`set_auth_cookies`) by every view that issues tokens: password sign-in
-  and MFA verify (`mfa_views.py`), Google sign-in (`google_views.py`),
+  and MFA verify (`mfa_views.py`), Google/Apple sign-in (`social_views.py`),
   registration (`views.RegisterView`) and refresh (`SessionTokenRefreshView`).
 - **Refresh** (`POST /api/v1/auth/refresh/`) takes the token from the body, or
   from `al_refresh` when the body has none, and answers with new cookies. A

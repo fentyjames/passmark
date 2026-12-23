@@ -35058,6 +35058,319 @@ msgstr ""
 msgid "Manage the team shown on the About Us page"
 msgstr "Gérer l'équipe affichée sur la page À propos"
 
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid "This account cannot sign in right now. Contact your administrator."
+msgstr ""
+"Ce compte ne peut pas se connecter pour le moment. Contactez votre "
+"administrateur."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "%(p)s sign-in could not be verified. Please try again."
+msgstr "La connexion avec %(p)s n'a pas pu être vérifiée. Veuillez réessayer."
+
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid "This step has expired. Please sign in again."
+msgstr "Cette étape a expiré. Veuillez vous reconnecter."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "This account is linked to a different %(p)s account."
+msgstr "Ce compte est lié à un autre compte %(p)s."
+
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid ""
+"Teacher and institution accounts need approval. Please use the registration "
+"form."
+msgstr ""
+"Les comptes enseignant et établissement doivent être approuvés. Veuillez "
+"utiliser le formulaire d'inscription."
+
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid "This is not available for this account."
+msgstr "Cette option n'est pas disponible pour ce compte."
+
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid ""
+"This is your only way to sign in. Set a password first, using “Request a "
+"password reset”."
+msgstr ""
+"C'est votre seul moyen de connexion. Définissez d'abord un mot de passe en "
+"demandant sa réinitialisation."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "Sign in with %(p)s is not available."
+msgstr "La connexion avec %(p)s n'est pas disponible."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "%(p)s could not be reached. Please try again in a moment."
+msgstr "Impossible de joindre %(p)s. Veuillez réessayer dans un instant."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "This %(p)s sign-in has expired. Please try again."
+msgstr "Cette connexion %(p)s a expiré. Veuillez réessayer."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "Your %(p)s account has no verified email address."
+msgstr "Votre compte %(p)s n'a pas d'adresse e-mail vérifiée."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid "This %(p)s account is already connected to another PassMark account."
+msgstr "Ce compte %(p)s est déjà associé à un autre compte PassMark."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid ""
+"You already have a PassMark account with this email. Sign in the way you "
+"usually do, then connect %(p)s from your profile."
+msgstr ""
+"Vous avez déjà un compte PassMark avec cette adresse e-mail. Connectez-vous "
+"comme d'habitude, puis associez %(p)s depuis votre profil."
+
+#: apps/accounts/social_views.py
+#, fuzzy
+msgid "Please try again."
+msgstr "Veuillez réessayer."
+
+#: apps/accounts/social_views.py
+#, fuzzy, python-format
+msgid ""
+"This account uses two-step sign-in. Sign in with your password, then connect"
+" %(p)s from your profile."
+msgstr ""
+"Ce compte utilise la connexion en deux étapes. Connectez-vous avec votre mot"
+" de passe, puis associez %(p)s depuis votre profil."
+
+#: templates/accounts/_social_identities.html
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Google and Apple sign-in"
+msgstr "Connexion avec Google et Apple"
+
+#: templates/accounts/_social_identities.html
+#, fuzzy
+msgid "Connect an account to sign in without typing your PassMark password."
+msgstr ""
+"Associez un compte pour vous connecter sans saisir votre mot de passe "
+"PassMark."
+
+#: templates/accounts/_social_identities.html
+#, fuzzy
+msgid "Connected"
+msgstr "Associé"
+
+#: templates/accounts/_social_identities.html
+#, fuzzy
+msgid "Disconnect"
+msgstr "Dissocier"
+
+#: templates/accounts/_social_identities.html
+#, fuzzy
+msgid "Enter your PassMark password, then choose an account"
+msgstr "Saisissez votre mot de passe PassMark, puis choisissez un compte"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "or"
+msgstr "ou"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "You already have a PassMark account with this email:"
+msgstr "Vous avez déjà un compte PassMark avec cette adresse e-mail :"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "Enter its password once to connect it."
+msgstr "Saisissez son mot de passe une seule fois pour l'associer."
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "PassMark password"
+msgstr "Mot de passe PassMark"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "Connect and sign in"
+msgstr "Associer et se connecter"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "If this creates a new account, you agree to the"
+msgstr "Si un nouveau compte est créé, vous acceptez les"
+
+#: templates/accounts/_social_signin.html templates/accounts/register.html
+#, fuzzy
+msgid "Terms of Use"
+msgstr "Conditions d'utilisation"
+
+#: templates/accounts/_social_signin.html
+#, fuzzy
+msgid "and"
+msgstr "et"
+
+#: templates/accounts/_social_signin.html templates/accounts/register.html
+#: templates/policies/privacy.html
+#, fuzzy
+msgid "Privacy Policy"
+msgstr "Politique de confidentialité"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Ready. Now try the button on the sign-in page: only a real sign-in shows "
+"whether the ID itself is right."
+msgstr ""
+"Prêt. Essayez maintenant le bouton sur la page de connexion : seule une "
+"vraie connexion montre si l'identifiant est correct."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "this button is switched off"
+msgstr "ce bouton est désactivé"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "no ID is saved"
+msgstr "aucun identifiant n'est enregistré"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"the site's public address (PASSMARK_PUBLIC_BASE_URL) is not an https:// "
+"domain name"
+msgstr ""
+"l'adresse publique du site (PASSMARK_PUBLIC_BASE_URL) n'est pas un nom de "
+"domaine en https://"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Enter an ID and save. The button then appears on the sign-in and "
+"registration pages. These IDs are public, not secret."
+msgstr ""
+"Saisissez un identifiant et enregistrez. Le bouton apparaît alors sur les "
+"pages de connexion et d'inscription. Ces identifiants sont publics, pas "
+"secrets."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Show this button"
+msgstr "Afficher ce bouton"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Client ID"
+msgstr "ID client"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "How to get this"
+msgstr "Comment l'obtenir"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "create an OAuth client ID of type “Web application”."
+msgstr "créez un ID client OAuth de type « Application Web »."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Under Authorized JavaScript origins, add:"
+msgstr "Dans Origines JavaScript autorisées, ajoutez :"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Publish the consent screen, so people outside your test list can sign in."
+msgstr ""
+"Publiez l'écran de consentement pour que les personnes hors de votre liste "
+"de test puissent se connecter."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Copy the Client ID into the box above. The client secret is not needed."
+msgstr ""
+"Copiez l'ID client dans le champ ci-dessus. Le code secret du client n'est "
+"pas nécessaire."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Check setup"
+msgstr "Vérifier la configuration"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Services ID"
+msgstr "Services ID"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Join the Apple Developer Program (paid yearly)."
+msgstr ""
+"Inscrivez-vous à l'Apple Developer Program (abonnement annuel payant)."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"create an App ID with Sign in with Apple turned on, then a Services ID."
+msgstr ""
+"créez un App ID avec « Sign in with Apple » activé, puis un Services ID."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Configure the Services ID. Domain:"
+msgstr "Configurez le Services ID. Domaine :"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Return URL:"
+msgstr "URL de retour :"
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Copy the Services ID into the box above. No private key is needed; never "
+"paste one here."
+msgstr ""
+"Copiez le Services ID dans le champ ci-dessus. Aucune clé privée n'est "
+"nécessaire ; n'en collez jamais ici."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Some people hide their email address. Register your sending domain under "
+"Sign in with Apple for Email Communication, or your emails will not reach "
+"them."
+msgstr ""
+"Certaines personnes masquent leur adresse e-mail. Enregistrez votre domaine "
+"d'envoi dans « Sign in with Apple for Email Communication », sinon vos "
+"e-mails ne leur parviendront pas."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid ""
+"Apple does not work on localhost or an IP address, so its button is hidden "
+"there."
+msgstr ""
+"Apple ne fonctionne pas sur localhost ni sur une adresse IP ; son bouton y "
+"est donc masqué."
+
+#: templates/admin_tools/system_config.html
+#, fuzzy
+msgid "Save sign-in settings"
+msgstr "Enregistrer les réglages de connexion"
+
 #, fuzzy
 #~ msgid " cards due"
 #~ msgstr "cartes à rendre"
