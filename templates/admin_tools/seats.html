@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "School seats" %} — PassMark Online{% endblock %}
 {% block nav_admin_seats %}nav-active{% endblock %}
 
@@ -42,7 +42,7 @@
     <h2 id="st-list-h" class="text-base font-bold text-text mb-3">{% trans "Licences" %}</h2>
     <p x-show="!rows.length && !loading" class="text-sm text-muted">{% trans "No seat licences yet." %}</p>
     <div class="overflow-x-auto" x-show="rows.length">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm al-table-cards">
         <thead>
           <tr class="text-xs text-muted border-b border-border">
             <th class="py-2 pe-3 text-start">{% trans "Invoice" %}</th>
@@ -57,22 +57,25 @@
         <tbody>
           <template x-for="r in rows" :key="r.id">
             <tr class="border-b border-border last:border-0 text-xs align-top">
-              <td class="py-2 pe-3 font-mono font-bold" x-text="r.invoice_number"></td>
-              <td class="py-2 pe-3" x-show="isFinance" x-text="r.organization"></td>
-              <td class="py-2 pe-3" x-text="r.plan"></td>
-              <td class="py-2 pe-3 text-end font-mono" x-text="r.used + ' / ' + r.seats"></td>
-              <td class="py-2 pe-3 text-end font-mono" x-text="r.currency + ' ' + r.amount"></td>
-              <td class="py-2 pe-3">
+              <td data-label="{% trans 'Invoice' %}" class="py-2 pe-3 font-mono font-bold" x-text="r.invoice_number"></td>
+              <td data-label="{% trans 'Institution' %}" class="py-2 pe-3" x-show="isFinance" x-text="r.organization"></td>
+              <td data-label="{% trans 'Plan' %}" class="py-2 pe-3" x-text="r.plan"></td>
+              <td data-label="{% trans 'Seats used' %}" class="py-2 pe-3 text-end font-mono" x-text="r.used + ' / ' + r.seats"></td>
+              <td data-label="{% trans 'Amount' %}" class="py-2 pe-3 text-end font-mono" x-text="r.currency + ' ' + r.amount"></td>
+              <td data-label="{% trans 'Status' %}" class="py-2 pe-3">
                 <span class="font-semibold" :class="r.status === 'paid' ? 'text-green' : (r.status === 'cancelled' ? 'text-muted' : 'text-amber')" x-text="r.status_label"></span>
                 <span x-show="r.expires_at" class="block text-muted" x-text="T.until + ' ' + fmt(r.expires_at)"></span>
                 <span x-show="r.status === 'invoiced' && r.due_date" class="block text-muted" x-text="T.due + ' ' + r.due_date"></span>
               </td>
-              <td class="py-2">
-                <div class="flex flex-wrap gap-1">
-                  <a :href="'/api/v1/billing/seats/' + r.id + '/invoice.pdf?inline=1'" data-pdf-preview class="al-btn al-btn-secondary al-btn-sm">{% trans "Invoice" %}</a>
-                  <button type="button" x-show="r.status === 'paid'" class="al-btn al-btn-primary al-btn-sm" @click="open(r)">{% trans "Assign seats" %}</button>
-                  <button type="button" x-show="isFinance && r.status === 'invoiced'" class="al-btn al-btn-primary al-btn-sm" @click="markPaid(r, $el)">{% trans "Mark paid" %}</button>
-                  <button type="button" x-show="r.status === 'invoiced' || (isFinance && r.status === 'paid')" class="al-btn al-btn-ghost al-btn-sm" @click="cancelLicense(r, $el)">{% trans "Cancel" %}</button>
+              <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <a class="al-act al-act--view" data-tip="{% trans 'Invoice' %}" aria-label="{% trans 'Invoice' %}" :href="'/api/v1/billing/seats/' + r.id + '/invoice.pdf?inline=1'" data-pdf-preview>{% al_icon "eye" %}</a>
+                  {% include "partials/acts_more.html" %}
+                  <div class="al-acts__menu menu-pop" popover="manual">
+                    <button type="button" class="al-acts__item" x-show="r.status === 'paid'" @click="open(r)">{% al_icon "users" %}<span>{% trans 'Assign seats' %}</span></button>
+                    <button type="button" class="al-acts__item" x-show="isFinance && r.status === 'invoiced'" @click="markPaid(r, $el)">{% al_icon "wallet" %}<span>{% trans 'Mark paid' %}</span></button>
+                    <button type="button" class="al-acts__item al-acts__item--danger" x-show="r.status === 'invoiced' || (isFinance && r.status === 'paid')" @click="cancelLicense(r, $el)">{% al_icon "reject" %}<span>{% trans 'Cancel' %}</span></button>
+                  </div>
                 </div>
               </td>
             </tr>

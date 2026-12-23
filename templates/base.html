@@ -1931,8 +1931,8 @@
        rules here apply to shared-chrome buttons; verify no CLS regression on
        touch-viewport a11y_cwv_sweep.py runs (Task 4) before treating this as final —
        if it regresses, the fallback is keeping just that one block synchronous. -->
-  <link rel="stylesheet" href="/static/css/mobile.css?v=15" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/static/css/mobile.css?v=15" /></noscript>
+  <link rel="stylesheet" href="/static/css/mobile.css?v=16" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/mobile.css?v=16" /></noscript>
   <!-- Shared chat composer + voice-record bar — only rendered on AI surfaces, load async. -->
   <link rel="stylesheet" href="/static/css/al-voicebar.css?v=3" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/static/css/al-voicebar.css?v=3" /></noscript>
@@ -1940,6 +1940,8 @@
   <noscript><link rel="stylesheet" href="/static/css/al-dialog.css?v=2" /></noscript>
   <link rel="stylesheet" href="/static/css/al-upload.css?v=1" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/static/css/al-upload.css?v=1" /></noscript>
+  <link rel="stylesheet" href="/static/css/al-table-actions.css?v=1" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/static/css/al-table-actions.css?v=1" /></noscript>
   {% block extra_css %}{% endblock %}
 </head>
 
@@ -2779,6 +2781,7 @@ generic capitalized fallback. {% endcomment %}
 {% include "partials/media_viewer.html" %}
 <script defer src="/static/js/al_media_viewer.js?v=5"></script>
 <script defer src="/static/js/al-voucher-actions.js?v=1"></script>
+<script defer src="/static/js/al-table-actions.js?v=1"></script>
 <script defer src="/static/js/al-pwa-install.js?v=2"></script>
 <script defer src="/static/js/exams/full-exam-admin.js?v=2"></script>
 <script defer src="/static/js/exams/full-exam.js?v=2"></script>

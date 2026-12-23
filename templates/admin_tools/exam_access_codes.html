@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Access Code Management & Voucher Sales" %} — PassMark Online{% endblock %}
 {% block nav_admin_exam_access_codes %}nav-active{% endblock %}
 
@@ -252,52 +252,25 @@
                 <span class="xc-badge" :class="getStatusBadgeClass(c.status)" x-text="formatStatus(c.status)"></span>
                 <div class="text-[11px] text-muted mt-0.5" x-show="c.expires_at" x-text="'Exp: ' + formatDate(c.expires_at)"></div>
               </td>
-              <td class="text-end" data-label="{% trans 'Actions' %}">
-                <div class="inline-flex flex-wrap items-center justify-end gap-1">
-                  <template x-if="c.sale_status === 'unsold' && c.status === 'unsold'">
-                    <button type="button" class="al-btn al-btn-primary al-btn-sm text-xs" @click="openRecordSaleModal(c)">
-                      {% trans "Record Sale" %}
-                    </button>
-                  </template>
-                  <template x-if="c.sale_status === 'sold'">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="AlVoucher.receipt(c)">{% trans "Receipt" %}</button>
-                  </template>
-                  <template x-if="c.can_send">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% trans "Send code" %}</button>
-                  </template>
-                  <template x-if="revealedCodes[c.id]">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="downloadNew('pdf', 'single', [revealedCodes[c.id].code])" title="{% trans 'Print single complimentary card PDF (85×55 mm)' %}">
-                      {% trans "Card PDF" %}
-                    </button>
-                  </template>
-                  <template x-if="revealedCodes[c.id]">
-                    <button type="button" class="al-btn al-btn-secondary al-btn-sm text-xs" @click="shareCode(revealedCodes[c.id])" title="{% trans 'Share code or card' %}">
-                      {% trans "Share" %}
-                    </button>
-                  </template>
-                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openHistory(c)" title="{% trans 'View usage history' %}">
-                    <svg class="w-4 h-4 text-primary" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                  </button>
+              <td class="text-end al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <button type="button" class="al-act al-act--view" data-tip="{% trans 'View usage history' %}" aria-label="{% trans 'View usage history' %}" @click="openHistory(c)">{% al_icon "eye" %}</button>
                   {% if not is_sales_only %}
-                  <template x-if="c.status === 'active'">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="toggleActive(c, false)" title="{% trans 'Pause code' %}">
-                      <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </button>
-                  </template>
-                  <template x-if="c.status === 'deactivated'">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="toggleActive(c, true)" title="{% trans 'Reactivate' %}">
-                      <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </button>
-                  </template>
-                  <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openExtend(c)" title="{% trans 'Extend validity' %}">
-                    <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                  </button>
-                  <template x-if="c.status !== 'revoked'">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="openRevoke(c)" title="{% trans 'Revoke code' %}">
-                      <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </button>
-                  </template>
+                  <template x-if="c.status !== 'revoked'"><button type="button" class="al-act al-act--delete" data-tip="{% trans 'Revoke code' %}" aria-label="{% trans 'Revoke code' %}" @click="openRevoke(c)">{% al_icon "ban" %}</button></template>
                   {% endif %}
+                  {% include "partials/acts_more.html" %}
+                  <div class="al-acts__menu menu-pop" popover="manual">
+                    <template x-if="c.sale_status === 'unsold' && c.status === 'unsold'"><button type="button" class="al-acts__item" @click="openRecordSaleModal(c)">{% al_icon "wallet" %}<span>{% trans 'Record Sale' %}</span></button></template>
+                    <template x-if="c.sale_status === 'sold'"><button type="button" class="al-acts__item" @click="AlVoucher.receipt(c)">{% al_icon "receipt" %}<span>{% trans 'Receipt' %}</span></button></template>
+                    <template x-if="c.can_send"><button type="button" class="al-acts__item" @click="AlVoucher.send(c).then(u => u && Object.assign(c, u))">{% al_icon "send" %}<span>{% trans 'Send code' %}</span></button></template>
+                    <template x-if="revealedCodes[c.id]"><button type="button" class="al-acts__item" @click="downloadNew('pdf', 'single', [revealedCodes[c.id].code])">{% al_icon "id-card" %}<span>{% trans 'Card PDF' %}</span></button></template>
+                    <template x-if="revealedCodes[c.id]"><button type="button" class="al-acts__item" @click="shareCode(revealedCodes[c.id])">{% al_icon "share" %}<span>{% trans 'Share' %}</span></button></template>
+                    {% if not is_sales_only %}
+                    <template x-if="c.status === 'active'"><button type="button" class="al-acts__item" @click="toggleActive(c, false)">{% al_icon "pause" %}<span>{% trans 'Pause code' %}</span></button></template>
+                    <template x-if="c.status === 'deactivated'"><button type="button" class="al-acts__item" @click="toggleActive(c, true)">{% al_icon "play" %}<span>{% trans 'Reactivate' %}</span></button></template>
+                    <button type="button" class="al-acts__item" @click="openExtend(c)">{% al_icon "calendar" %}<span>{% trans 'Extend validity' %}</span></button>
+                    {% endif %}
+                  </div>
                 </div>
               </td>
             </tr>

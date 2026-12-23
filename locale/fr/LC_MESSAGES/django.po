@@ -35371,6 +35371,11 @@ msgstr ""
 msgid "Save sign-in settings"
 msgstr "Enregistrer les réglages de connexion"
 
+#: templates/partials/acts_more.html
+#, fuzzy
+msgid "More actions"
+msgstr "Plus d'actions"
+
 #, fuzzy
 #~ msgid " cards due"
 #~ msgstr "cartes à rendre"

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n al_print %}
+{% load i18n al_print al_icons %}
 {% block title %}{% trans "Performance & Exam Progress" %} — PassMark Online{% endblock %}
 {% block nav_exam_progress %}nav-active{% endblock %}
 
@@ -151,8 +151,12 @@
               {% if s.change is not None %}<span class="text-xs font-semibold {% if s.change >= 0 %}text-green{% else %}text-error{% endif %}">{% if s.change >= 0 %}+{% endif %}{{ s.change }}</span>{% endif %}
               {% else %}<span class="text-xs text-muted">{% trans "One paper so far" %}</span>{% endif %}
             </td>
-            <td class="py-2" data-label="">
-              {% if not viewing_child %}<a href="/exams/practice/?tier={{ s.exam_type|urlencode }}&amp;subject={{ s.subject|urlencode }}" class="text-sm font-semibold text-primary underline">{% trans "New paper" %}</a>{% endif %}
+            <td class="py-2 al-td-actions" data-label="{% trans 'Actions' %}">
+              {% if not viewing_child %}
+              <div class="al-acts">
+                <a class="al-act al-act--view" data-tip="{% trans 'New paper' %}" aria-label="{% trans 'New paper' %}" href="/exams/practice/?tier={{ s.exam_type|urlencode }}&amp;subject={{ s.subject|urlencode }}">{% al_icon "play" %}</a>
+              </div>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}

@@ -48,7 +48,7 @@
     </h2>
     {% if board.rows %}
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm al-table-cards">
         <thead>
           <tr class="text-xs text-muted border-b border-border">
             <th scope="col" class="py-2 pe-3 text-start w-16">{% trans "Rank" %}</th>
@@ -59,9 +59,9 @@
         <tbody>
           {% for r in board.rows %}
           <tr class="border-b border-border last:border-0{% if r.is_me %} bg-surf2 font-semibold{% endif %}"{% if r.is_me %} aria-current="true"{% endif %}>
-            <td class="py-2 pe-3 font-mono">{{ r.rank }}</td>
-            <td class="py-2 pe-3">{{ r.name }}{% if r.is_me %} <span class="text-xs text-muted">({% trans "you" %})</span>{% endif %}</td>
-            <td class="py-2 text-end font-mono">{{ r.points }}</td>
+            <td data-label="{% trans 'Rank' %}" class="py-2 pe-3 font-mono">{{ r.rank }}</td>
+            <td data-label="{% trans 'Name' %}" class="py-2 pe-3">{{ r.name }}{% if r.is_me %} <span class="text-xs text-muted">({% trans "you" %})</span>{% endif %}</td>
+            <td data-label="{% trans 'Points' %}" class="py-2 text-end font-mono">{{ r.points }}</td>
           </tr>
           {% endfor %}
         </tbody>

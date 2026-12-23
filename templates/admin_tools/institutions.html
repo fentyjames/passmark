@@ -408,46 +408,17 @@
                     </span>
                   </template>
                 </td>
-                <td class="px-4 py-3 text-end" data-label="{% trans 'Actions' %}">
-                  <div class="inline-flex items-center gap-1 justify-end flex-wrap">
-                    <template x-if="org.is_deleted">
-                      <div class="inline-flex items-center gap-1">
-                        <button type="button" @click="executeRestore(org)"
-                                class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5 text-xs font-semibold inline-flex items-center gap-1"
-                                title="{% trans 'Restore institution' %}">
-                          <span>♻️</span>
-                          <span>{% trans "Restore" %}</span>
-                        </button>
-                        <button type="button" @click="openPermanentDeleteModal(org)"
-                                class="al-btn al-btn-danger al-btn-sm py-1 px-2.5 text-xs font-semibold inline-flex items-center gap-1"
-                                title="{% trans 'Hard delete institution' %}">
-                          <span>⚠️</span>
-                          <span>{% trans "Hard Delete" %}</span>
-                        </button>
-                      </div>
-                    </template>
-                    <template x-if="!org.is_deleted">
-                      <div class="inline-flex items-center gap-1">
-                        <a :href="'/admin-tools/institution/?org=' + org.id" class="al-btn al-btn-secondary al-btn-sm py-1 px-2.5 inline-flex items-center gap-1" title="{% trans 'Dashboard' %}">
-                          <span>🏛️</span>
-                          <span class="hidden sm:inline">{% trans "Dashboard" %}</span>
-                        </a>
-                        <button type="button" @click="openEditModal(org)" class="al-btn al-btn-ghost al-btn-sm py-1 px-2" title="{% trans 'Edit details' %}">
-                          {% trans "Edit" %}
-                        </button>
-                        <button type="button" @click="confirmStatusToggle(org)"
-                                class="al-btn al-btn-sm py-1 px-2.5 text-xs font-semibold"
-                                :class="org.is_active ? 'al-btn-danger' : 'al-btn-primary'"
-                                :title="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'"
-                                x-text="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'">
-                        </button>
-                        <button type="button" @click="openDeleteModal(org)"
-                                class="al-btn al-btn-ghost al-btn-sm text-red-600 hover:bg-red-500/10 py-1 px-2 text-xs"
-                                title="{% trans 'Delete institution' %}">
-                          <span>🗑️</span>
-                        </button>
-                      </div>
-                    </template>
+                <td class="px-4 py-3 text-end al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts">
+                    <template x-if="org.is_deleted"><button type="button" class="al-act al-act--ok" data-tip="{% trans 'Restore institution' %}" aria-label="{% trans 'Restore institution' %}" @click="executeRestore(org)">{% al_icon "undo" %}</button></template>
+                    <template x-if="org.is_deleted"><button type="button" class="al-act al-act--delete" data-tip="{% trans 'Hard delete institution' %}" aria-label="{% trans 'Hard delete institution' %}" @click="openPermanentDeleteModal(org)">{% al_icon "trash" %}</button></template>
+                    <template x-if="!org.is_deleted"><a class="al-act al-act--view" data-tip="{% trans 'Dashboard' %}" aria-label="{% trans 'Dashboard' %}" :href="'/admin-tools/institution/?org=' + org.id">{% al_icon "eye" %}</a></template>
+                    <template x-if="!org.is_deleted"><button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit details' %}" aria-label="{% trans 'Edit details' %}" @click="openEditModal(org)">{% al_icon "edit" %}</button></template>
+                    <template x-if="!org.is_deleted"><button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete institution' %}" aria-label="{% trans 'Delete institution' %}" @click="openDeleteModal(org)">{% al_icon "trash" %}</button></template>
+                    {% include "partials/acts_more.html" %}
+                    <div class="al-acts__menu menu-pop" popover="manual">
+                      <template x-if="!org.is_deleted"><button type="button" class="al-acts__item" @click="confirmStatusToggle(org)">{% al_icon "power" %}<span x-text="org.is_active ? '{{ _("Suspend")|escapejs }}' : '{{ _("Activate")|escapejs }}'"></span></button></template>
+                    </div>
                   </div>
                 </td>
               </tr>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "SMS log" %} — PassMark Online{% endblock %}
 {% block nav_admin_sms %}nav-active{% endblock %}
 
@@ -208,10 +208,10 @@
               </td>
               <td class="px-4 py-3 font-mono text-xs al-col-lo" data-label="{% trans 'Attempts' %}" x-text="m.attempts"></td>
               <td class="px-4 py-3 text-xs text-muted whitespace-nowrap al-col-lo" data-label="{% trans 'Sent at' %}" x-text="when(m.created_at)"></td>
-              <td class="px-4 py-3">
-                <div class="flex flex-wrap gap-1.5">
-                  <button type="button" x-show="m.can_retry" class="al-btn al-btn-secondary al-btn-sm" :disabled="!!busy[m.id]" @click="act(m, 'retry')">{% trans "Retry" %}</button>
-                  <button type="button" x-show="m.can_cancel" class="al-btn al-btn-ghost al-btn-sm" :disabled="!!busy[m.id]" @click="act(m, 'cancel')">{% trans "Cancel" %}</button>
+              <td class="px-4 py-3 al-td-actions" data-label="{% trans 'Actions' %}">
+                <div class="al-acts">
+                  <button type="button" class="al-act" data-tip="{% trans 'Retry' %}" aria-label="{% trans 'Retry' %}" x-show="m.can_retry" :disabled="!!busy[m.id]" @click="act(m, 'retry')">{% al_icon "retry" %}</button>
+                  <button type="button" class="al-act al-act--danger" data-tip="{% trans 'Cancel' %}" aria-label="{% trans 'Cancel' %}" x-show="m.can_cancel" :disabled="!!busy[m.id]" @click="act(m, 'cancel')">{% al_icon "reject" %}</button>
                 </div>
               </td>
             </tr>

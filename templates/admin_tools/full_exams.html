@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Full exams" %} — PassMark Online{% endblock %}
 {% block nav_admin_full_exams %}nav-active{% endblock %}
 {% block extra_css %}
@@ -154,7 +154,7 @@
   </section>
 
   <div class="fx-card" style="overflow-x:auto">
-    <table class="fx-table">
+    <table class="fx-table al-table-cards">
       <caption class="sr-only">{% trans "Full exams" %}</caption>
       <thead><tr>
         <th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "Papers" %}</th>
@@ -163,20 +163,23 @@
       <tbody>
         <template x-for="r in list.rows" :key="r.id">
           <tr>
-            <td><b x-text="r.title"></b><div class="fx-muted" x-text="r.exam_type + ' ' + r.subject + (r.year ? ' ' + r.year : '')"></div></td>
-            <td><template x-for="p in r.papers" :key="p.id"><div class="fx-muted" x-text="p.position + '. ' + roleName(p.role) + ' (' + p.effective_weight + ')'"></div></template></td>
-            <td>
+            <td data-label="{% trans 'Title' %}"><b x-text="r.title"></b><div class="fx-muted" x-text="r.exam_type + ' ' + r.subject + (r.year ? ' ' + r.year : '')"></div></td>
+            <td data-label="{% trans 'Papers' %}"><template x-for="p in r.papers" :key="p.id"><div class="fx-muted" x-text="p.position + '. ' + roleName(p.role) + ' (' + p.effective_weight + ')'"></div></template></td>
+            <td data-label="{% trans 'Status' %}">
               <span class="fx-badge" :class="r.is_published ? 'fx-badge--ok' : 'fx-badge--warn'" x-text="r.is_published ? T.published : T.draft"></span>
               <div class="fx-muted" x-show="!r.is_published && r.problem_count" x-text="r.problem_count + ' ' + T.toFix"></div>
             </td>
-            <td>
-              <div class="fx-actions" style="margin:0">
-                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="editExam(r, $event.currentTarget)">{% trans "Edit" %}</button>
-                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="showChecklist(r)">{% trans "Checklist" %}</button>
-                <button type="button" class="al-btn al-btn-secondary al-btn-sm" @click="showPreview(r, $event.currentTarget)">{% trans "Preview" %}</button>
-                <button type="button" class="al-btn al-btn-primary al-btn-sm" x-show="!r.is_published" @click="publish(r)">{% trans "Publish" %}</button>
-                <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="r.is_published" @click="unpublish(r)">{% trans "Unpublish" %}</button>
-                <button type="button" class="al-btn al-btn-danger al-btn-sm" @click="remove(r)">{% trans "Delete" %}</button>
+            <td class="al-td-actions" data-label="{% trans 'Actions' %}">
+              <div class="al-acts">
+                <button type="button" class="al-act al-act--view" data-tip="{% trans 'Preview' %}" aria-label="{% trans 'Preview' %}" @click="showPreview(r, $event.currentTarget)">{% al_icon "eye" %}</button>
+                <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}" @click="editExam(r, $event.currentTarget)">{% al_icon "edit" %}</button>
+                <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" @click="remove(r)">{% al_icon "trash" %}</button>
+                {% include "partials/acts_more.html" %}
+                <div class="al-acts__menu menu-pop" popover="manual">
+                  <button type="button" class="al-acts__item" @click="showChecklist(r)">{% al_icon "checklist" %}<span>{% trans 'Checklist' %}</span></button>
+                  <button type="button" class="al-acts__item" x-show="!r.is_published" @click="publish(r)">{% al_icon "publish" %}<span>{% trans 'Publish' %}</span></button>
+                  <button type="button" class="al-acts__item" x-show="r.is_published" @click="unpublish(r)">{% al_icon "download" %}<span>{% trans 'Unpublish' %}</span></button>
+                </div>
               </div>
             </td>
           </tr>

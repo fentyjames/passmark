@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "My Subscriptions, Codes & Receipts" %} — PassMark Online{% endblock %}
 {% block nav_billing %}nav-active{% endblock %}
 
@@ -75,20 +75,25 @@
           <tbody>
             <template x-for="o in orders" :key="o.id">
               <tr class="border-b border-border last:border-0">
-                <td class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
-                <td class="py-2.5 pe-3 font-semibold text-text"><span x-text="o.plan_name"></span><span x-show="o.beneficiary_name" x-cloak class="block text-xs font-normal text-muted2" x-text="'{{ _("For")|escapejs }} ' + o.beneficiary_name"></span></td>
-                <td class="py-2.5 pe-3" x-text="o.currency + ' ' + o.amount"></td>
-                <td class="py-2.5 pe-3 uppercase text-xs text-muted2" x-text="o.gateway"></td>
-                <td class="py-2.5 pe-3">
+                <td data-label="{% trans 'Reference' %}" class="py-2.5 pe-3 font-mono text-xs" x-text="o.reference"></td>
+                <td data-label="{% trans 'Plan' %}" class="py-2.5 pe-3 font-semibold text-text"><span x-text="o.plan_name"></span><span x-show="o.beneficiary_name" x-cloak class="block text-xs font-normal text-muted2" x-text="'{{ _("For")|escapejs }} ' + o.beneficiary_name"></span></td>
+                <td data-label="{% trans 'Amount' %}" class="py-2.5 pe-3" x-text="o.currency + ' ' + o.amount"></td>
+                <td data-label="{% trans 'Gateway' %}" class="py-2.5 pe-3 uppercase text-xs text-muted2" x-text="o.gateway"></td>
+                <td data-label="{% trans 'Status' %}" class="py-2.5 pe-3">
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold"
                         :class="o.status === 'paid' ? 'bg-success-subtle text-green' : (o.status === 'awaiting_verification' ? 'bg-warning-subtle text-amber' : 'bg-surf2 text-muted2')"
                         x-text="o.status"></span>
                 </td>
-                <td class="py-2.5 flex flex-wrap gap-2">
-                  <a :href="'/billing/return/' + o.reference + '/'" class="text-xs font-semibold text-sky underline">{% trans "Status" %}</a>
-                  <button type="button" x-show="o.status === 'paid'" @click="downloadReceipt(o)" class="text-xs font-semibold text-green underline">{% trans "PDF Receipt" %}</button>
-                  <button type="button" x-show="o.refund.reasons.length" @click="openRefund(o)" class="text-xs font-semibold text-muted2 underline">{% trans "Request refund" %}</button>
-                  <span x-show="o.refund.status" class="block w-full text-xs text-muted2">{% trans "Refund:" %} <span x-text="o.refund.status_label"></span><span x-show="o.refund.decision_note" x-text="' — ' + o.refund.decision_note"></span></span>
+                <td class="py-2.5 al-td-actions" data-label="{% trans 'Actions' %}">
+                  <div class="al-acts">
+                    <a class="al-act al-act--view" data-tip="{% trans 'Status' %}" aria-label="{% trans 'Status' %}" :href="'/billing/return/' + o.reference + '/'">{% al_icon "eye" %}</a>
+                    {% include "partials/acts_more.html" %}
+                    <div class="al-acts__menu menu-pop" popover="manual">
+                      <button type="button" class="al-acts__item" x-show="o.status === 'paid'" @click="downloadReceipt(o)">{% al_icon "receipt" %}<span>{% trans 'PDF Receipt' %}</span></button>
+                      <button type="button" class="al-acts__item" x-show="o.refund.reasons.length" @click="openRefund(o)">{% al_icon "undo" %}<span>{% trans 'Request refund' %}</span></button>
+                    </div>
+                  </div>
+                  <span x-show="o.refund.status" class="block whitespace-normal text-xs text-muted2">{% trans "Refund:" %} <span x-text="o.refund.status_label"></span><span x-show="o.refund.decision_note" x-text="' — ' + o.refund.decision_note"></span></span>
                 </td>
               </tr>
             </template>

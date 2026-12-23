@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n al_icons %}
 {% block title %}{% trans "Exam settings" %} — PassMark Online{% endblock %}
 {% block nav_admin_exam_settings %}nav-active{% endblock %}
 {% block extra_css %}
@@ -135,11 +135,14 @@
                   <td data-label="{% trans 'Status' %}">
                     <span class="xs-badge" :class="!r.is_active ? '' : (r.is_approved ? 'xs-badge--ok' : 'xs-badge--warn')" x-text="!r.is_active ? T.inactive : (r.is_approved ? T.approved : T.needsApproval)"></span>
                   </td>
-                  <td data-label="{% trans 'Actions' %}">
-                    <div class="xs-actions" style="margin:0" x-show="platform">
-                      <button type="button" class="al-btn al-btn-secondary al-btn-sm" x-show="!r.is_approved && r.is_active" @click="approveDuration(r, $event.currentTarget)">{% trans "Approve" %}</button>
-                      <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="editRow('durations', r, $event.currentTarget)">{% trans "Edit" %}</button>
-                      <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="removeRow('durations', r, $event.currentTarget)">{% trans "Delete" %}</button>
+                  <td class="al-td-actions" data-label="{% trans 'Actions' %}">
+                    <div class="al-acts" x-show="platform">
+                      <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}" @click="editRow('durations', r, $event.currentTarget)">{% al_icon "edit" %}</button>
+                      <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" @click="removeRow('durations', r, $event.currentTarget)">{% al_icon "trash" %}</button>
+                      {% include "partials/acts_more.html" %}
+                      <div class="al-acts__menu menu-pop" popover="manual">
+                        <button type="button" class="al-acts__item" x-show="!r.is_approved && r.is_active" @click="approveDuration(r, $event.currentTarget)">{% al_icon "check" %}<span>{% trans 'Approve' %}</span></button>
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -218,9 +221,12 @@
                   <td data-label="{% trans 'Valid' %}" class="al-col-lo xs-muted" x-text="(r.valid_from || '…') + ' → ' + (r.valid_until || '…')"></td>
                   <td data-label="{% trans 'Status' %}"><span class="xs-badge" :class="r.is_active ? 'xs-badge--ok' : ''" x-text="r.is_active ? T.inUse : T.inactive"></span>
                     <span class="xs-badge xs-badge--warn" x-show="r.sponsored" x-text="T.sponsored"></span></td>
-                  <td data-label="{% trans 'Actions' %}"><div class="xs-actions" style="margin:0">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="editRow('policies', r, $event.currentTarget)">{% trans "Edit" %}</button>
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="removeRow('policies', r, $event.currentTarget)">{% trans "Delete" %}</button></div></td>
+                  <td class="al-td-actions" data-label="{% trans 'Actions' %}">
+                    <div class="al-acts">
+                      <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}" @click="editRow('policies', r, $event.currentTarget)">{% al_icon "edit" %}</button>
+                      <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" @click="removeRow('policies', r, $event.currentTarget)">{% al_icon "trash" %}</button>
+                    </div>
+                  </td>
                 </tr>
               </template>
             </tbody>
@@ -291,9 +297,10 @@
                   <td data-label="{% trans 'Expires' %}" class="al-col-lo xs-muted" x-text="r.expires_at ? when(r.expires_at) : '—'"></td>
                   <td data-label="{% trans 'Status' %}"><span class="xs-badge" :class="r.status === 'active' ? 'xs-badge--ok' : (r.status === 'revoked' ? 'xs-badge--bad' : 'xs-badge--warn')" x-text="codeStatusLabel(r.status)"></span>
                     <span class="block xs-muted" x-show="r.revoke_reason" x-text="r.revoke_reason"></span></td>
-                  <td data-label="{% trans 'Actions' %}"><div class="xs-actions" style="margin:0">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="toggleRedemptions(r)" :aria-expanded="openCode === r.id ? 'true' : 'false'">{% trans "Who used it" %}</button>
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" x-show="r.status === 'active'" @click="openRevoke(r, $event.currentTarget)">{% trans "Revoke" %}</button></div>
+                  <td data-label="{% trans 'Actions' %}"><div class="al-acts">
+                      <button type="button" class="al-act al-act--view" data-tip="{% trans 'Who used it' %}" aria-label="{% trans 'Who used it' %}" @click="toggleRedemptions(r)" :aria-expanded="openCode === r.id ? 'true' : 'false'">{% al_icon "eye" %}</button>
+                      <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Revoke' %}" aria-label="{% trans 'Revoke' %}" x-show="r.status === 'active'" @click="openRevoke(r, $event.currentTarget)">{% al_icon "ban" %}</button>
+                    </div>
                     <div class="mt-2" x-show="openCode === r.id" x-cloak>
                       <p class="xs-muted" x-show="!redemptions.length">{% trans "Nobody has used this code yet." %}</p>
                       <ul style="list-style:none;padding:0;margin:0">
@@ -375,9 +382,12 @@
                   <td data-label="{% trans 'Open' %}" class="al-col-lo xs-muted" x-text="(r.opens_at ? when(r.opens_at) : '…') + ' → ' + (r.closes_at ? when(r.closes_at) : '…')"></td>
                   <td data-label="{% trans 'Status' %}"><span class="xs-badge" :class="r.is_active ? 'xs-badge--ok' : ''" x-text="r.is_active ? T.inUse : T.inactive"></span>
                     <span class="xs-badge xs-badge--warn" x-show="r.public" x-text="T.visitors"></span></td>
-                  <td data-label="{% trans 'Actions' %}"><div class="xs-actions" style="margin:0">
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="editRow('mocks', r, $event.currentTarget)">{% trans "Edit" %}</button>
-                    <button type="button" class="al-btn al-btn-ghost al-btn-sm" @click="removeRow('mocks', r, $event.currentTarget)">{% trans "Delete" %}</button></div></td>
+                  <td class="al-td-actions" data-label="{% trans 'Actions' %}">
+                    <div class="al-acts">
+                      <button type="button" class="al-act al-act--edit" data-tip="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}" @click="editRow('mocks', r, $event.currentTarget)">{% al_icon "edit" %}</button>
+                      <button type="button" class="al-act al-act--delete" data-tip="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}" @click="removeRow('mocks', r, $event.currentTarget)">{% al_icon "trash" %}</button>
+                    </div>
+                  </td>
                 </tr>
               </template>
             </tbody>

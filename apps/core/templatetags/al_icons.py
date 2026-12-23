@@ -17,7 +17,7 @@ from apps.core.quick_links import links_for
 
 register = template.Library()
 
-ICON_SPRITE_VERSION = 1
+ICON_SPRITE_VERSION = 2
 
 
 @register.simple_tag
