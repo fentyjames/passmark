@@ -506,7 +506,7 @@
           <template x-if="net.ca_certificate">
             <a :href="net.ca_certificate" class="al-btn al-btn-secondary al-btn-sm">{% trans "Download the HTTPS certificate" %}</a>
           </template>
-          <a href="/install-cert/" class="al-btn al-btn-ghost al-btn-sm">{% trans "How to install it on a phone" %}</a>
+          <a href="/install-cert/" x-show="net.ca_certificate" class="al-btn al-btn-ghost al-btn-sm">{% trans "How to install it on a phone" %}</a>
           <a href="/admin-tools/network/" class="al-btn al-btn-ghost al-btn-sm">{% trans "Network name, welcome pop-up & diagnostics" %}</a>
         </div>
       </div>

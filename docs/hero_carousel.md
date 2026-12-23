@@ -95,7 +95,7 @@ All endpoints require `is_platform_staff(user)`. Unauthenticated `GET` redirects
 
 ## How-to video (floating homepage box)
 
-The **How-to video** section of `/admin-tools/hero-images/` uploads one MP4/WEBM (up to 100 MB) that the homepage shows in a floating box at the bottom corner.
+The **How-to video** section of `/admin-tools/hero-images/` uploads one MP4/WEBM (up to 100 MB) that the homepage shows in a floating box at the bottom corner. On phones and tablets (up to 1080px wide) the button and player sit in the hero under the main buttons instead (`#guide-video-slot`), so they never cover the page.
 
 - Code: `apps/core/guide_video.py` (validation, views), `GuideVideoConfig` (singleton), `templates/partials/guide_video.html` (box), tests in `apps/core/tests/test_guide_video.py`. Uploads, settings and removal are audited (`GUIDE_VIDEO_*`).
 - No video, the switch off, or a missing file: no box.

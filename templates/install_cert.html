@@ -1,0 +1,91 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>{% trans "Install the security certificate" %} — PassMark Online</title>
+  {% include "partials/public_head.html" %}
+  {% include "partials/install_css.html" %}
+</head>
+<body>
+{% include "partials/public_header.html" %}
+
+<main id="al-main" tabindex="-1">
+  <section class="pm-inst-hero">
+    <div class="container">
+      <h1>{% trans "Install the security certificate" %}</h1>
+      <p>{% trans "This stops the “not private” warning when you open PassMark on this Wi-Fi network. You do it once on each device." %}</p>
+      <div class="pm-inst-row">
+        <a class="al-btn al-btn-onhero" href="/ca.crt">{% trans "Download the certificate" %}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="pm-inst-body">
+    <div class="container">
+      <div class="pm-inst-grid">
+        <article class="pm-inst-card" data-install-device="android">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "Android phone or tablet" %}</h2>
+          <p class="pm-inst-for">{% trans "Menu names differ a little between phones" %}</p>
+          <ol>
+            <li>{% trans "Tap Download the certificate above. Keep the file if your browser asks." %}</li>
+            <li>{% trans "Open Settings and search for “CA certificate”. It is usually under Security → Encryption & credentials → Install a certificate." %}</li>
+            <li>{% trans "Tap CA certificate, then Install anyway. Enter your screen lock if asked." %}</li>
+            <li>{% trans "Choose passmark-lan-root-ca.crt from Downloads." %}</li>
+            <li>{% trans "Close the browser fully, then open PassMark again." %}</li>
+          </ol>
+        </article>
+        <article class="pm-inst-card" data-install-device="ios">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "iPhone or iPad" %}</h2>
+          <p class="pm-inst-for">{% trans "Use Safari. Both parts are needed: install, then trust" %}</p>
+          <ol>
+            <li>{% trans "Tap Download the certificate above, then Allow." %}</li>
+            <li>{% trans "Open Settings and tap Profile Downloaded, or go to General → VPN & Device Management." %}</li>
+            <li>{% trans "Tap Install, enter your passcode, then tap Install again." %}</li>
+            <li>{% trans "Go to Settings → General → About → Certificate Trust Settings." %}</li>
+            <li>{% trans "Turn on the switch for the certificate you just installed, then tap Continue." %}</li>
+          </ol>
+        </article>
+        <article class="pm-inst-card" data-install-device="desktop">
+          <span class="pm-inst-badge">{% trans "Your device" %}</span>
+          <h2>{% trans "Windows computer" %}</h2>
+          <p class="pm-inst-for">{% trans "Chrome or Edge" %}</p>
+          <ol>
+            <li>{% trans "Click Download the certificate above, then open the file." %}</li>
+            <li>{% trans "Click Install Certificate, choose Current User, then Next." %}</li>
+            <li>{% trans "Choose “Place all certificates in the following store”, then Browse → Trusted Root Certification Authorities." %}</li>
+            <li>{% trans "Click Next, Finish, then Yes. Restart your browser." %}</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="pm-inst-perks">
+        <div class="pm-inst-perk"><strong>{% trans "Only install it if you trust this server" %}</strong>{% trans "A certificate lets whoever runs this server vouch for websites on your device. If you are not sure, ask your school or administrator first." %}</div>
+        <div class="pm-inst-perk"><strong>{% trans "You can remove it any time" %}</strong>{% trans "Android: Settings → Security → User credentials. iPhone: Settings → General → VPN & Device Management." %}</div>
+        <div class="pm-inst-perk"><strong>{% trans "Next: install the app" %}</strong><a href="/install/" style="color:var(--t-primary);text-decoration:underline">{% trans "Add PassMark to your home screen" %}</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+{% include "partials/public_footer.html" %}
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var device = ios ? 'ios' : (/Android/i.test(ua) ? 'android' : (/Windows/i.test(ua) ? 'desktop' : ''));
+  var card = device && document.querySelector('[data-install-device="' + device + '"]');
+  if (card) {
+    card.classList.add('is-recommended');
+    card.parentNode.insertBefore(card, card.parentNode.firstChild);   // your device first
+  }
+})();
+</script>
+</body>
+</html>

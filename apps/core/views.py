@@ -107,6 +107,30 @@ def home_view(request):
     })
 
 
+def download_root_ca(request):
+    """Public /ca.crt: the LAN root certificate a phone installs to trust this
+    server's HTTPS. Only the public certificate; 404 where there is none (cloud)."""
+    from django.http import FileResponse, Http404
+
+    try:
+        cert = open(settings.BASE_DIR / 'deploy' / 'certs' / 'lan-root-ca.crt', 'rb')
+    except FileNotFoundError:
+        raise Http404('No LAN root certificate on this server.')
+    return FileResponse(cert, as_attachment=True, filename='passmark-lan-root-ca.crt',
+                        content_type='application/x-x509-ca-cert')
+
+
+def install_cert_page(request):
+    """Public /install-cert/: how to install /ca.crt. 404 where there is no LAN
+    certificate, so the cloud site never asks anyone to trust one."""
+    from django.http import Http404
+    from django.shortcuts import render
+
+    if not (settings.BASE_DIR / 'deploy' / 'certs' / 'lan-root-ca.crt').exists():
+        raise Http404('No LAN root certificate on this server.')
+    return render(request, 'install_cert.html')
+
+
 def install_page(request):
     """Public /install/: one-tap install where the browser supports it, and
     step-by-step guides for Android, iPhone/iPad and computers. Shareable,

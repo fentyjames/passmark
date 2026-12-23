@@ -96,3 +96,10 @@ def test_only_platform_staff(client, django_user_model):
 
 def test_admin_page_has_the_section(admin):
     assert 'id="how-to-video"' in admin.get('/admin-tools/hero-images/').content.decode()
+
+
+def test_hero_has_the_mobile_slot_only_with_a_video(admin):
+    assert 'id="guide-video-slot"' not in admin.get('/').content.decode()
+    admin.post(URL, {'video': _file()})
+    html = admin.get('/').content.decode()
+    assert html.index('class="hero-ctas"') < html.index('id="guide-video-slot"') < html.index('class="hero-facts"')

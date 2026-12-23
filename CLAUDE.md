@@ -126,6 +126,7 @@ Key environment variables (see `.env.example`):
 - `/about/` — Public About PassMark page (`AboutUsConfig` text with built-in defaults, live usage stats from `apps/core/usage_stats.py`, featured `StaffMember` team)
 - `/privacy/`, `/terms/`, `/refund-policy/` — Policy pages (`apps/core/policies.py`; bump `POLICY_VERSION` when the meaning changes). Sign-up requires `accept_terms`; `docs/policies_and_refunds.md`
 - `/install/` — Public, shareable install-the-app page (one-tap install + Android/iPhone/desktop steps; `docs/install_app.md`)
+- `/install-cert/`, `/ca.crt` — LAN only: phone guide and download for the HTTPS root certificate (404 when `deploy/certs/lan-root-ca.crt` is absent)
 - `/exams/full/<attempt_id>/` — Full exam (multi-paper) attempt runner, written runner & combined result PDF (`docs/full_exams.md`)
 - `/exams/marking/` — Teacher / reviewer marking queue for written papers (AI marks first, a person confirms)
 - `/exams/review/` — Missed & bookmarked question review list (Leitner spaced review, `apps/exambank/services/review.py`); review sittings are practice-only
