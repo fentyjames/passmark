@@ -107,6 +107,8 @@
   dialog.hx-modal::backdrop { background: rgba(10, 15, 30, .55); }
   @media (prefers-reduced-motion: reduce) { .hx-card, .hx-drop { transition: none; } }
 
+  .hx-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-card); background: var(--t-surf2); border: 1px solid var(--t-border); }
+
   /* Platform logo */
   .hx-logo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
   @media (min-width: 900px) { .hx-logo { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); } }
@@ -202,6 +204,75 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── How-to video ── -->
+  <section class="al-card p-4 mb-4" id="how-to-video" aria-labelledby="hx-video-title">
+    <div class="hx-toolbar mb-3">
+      <div>
+        <h2 id="hx-video-title" class="font-semibold text-base">{% trans "How-to video" %}</h2>
+        <p class="text-sm text-muted2 mt-0.5">{% trans "Shown in a floating box on the homepage that visitors can hide and show. Use it to demonstrate how to use PassMark Online." %}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" class="al-btn al-btn-secondary" x-show="video.has_video" x-cloak
+                @click="removeVideo($event)" :disabled="videoBusy">{% trans "Remove video" %}</button>
+        <button type="button" class="al-btn al-btn-primary" @click="$refs.videoFile.click()" :disabled="videoBusy"
+                x-text="video.has_video ? T.replaceVideo : T.uploadVideo"></button>
+      </div>
+    </div>
+    <div class="hx-grid2">
+      <div>
+        <template x-if="video.has_video">
+          <video class="hx-video" :src="video.url" controls playsinline preload="metadata" aria-labelledby="hx-video-title"></video>
+        </template>
+        <label class="hx-drop" x-show="!video.has_video" :class="{ 'is-over': dragOverVideo }"
+               @dragover.prevent="dragOverVideo = true" @dragleave.prevent="dragOverVideo = false"
+               @drop.prevent="dragOverVideo = false; uploadVideo($event.dataTransfer.files)">
+          <input type="file" x-ref="videoFile" class="sr-only" accept=".mp4,.webm,video/mp4,video/webm"
+                 aria-describedby="hx-video-hint" @change="uploadVideo($event.target.files); $event.target.value = ''" :disabled="videoBusy">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-2.36a.75.75 0 011.08.67v6.38a.75.75 0 01-1.08.67l-4.72-2.36M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg>
+          <span class="font-semibold text-sm" x-text="videoBusy ? T.uploading : T.dropVideo"></span>
+        </label>
+        <p class="text-xs text-muted2 mt-2" x-show="video.has_video" x-text="[video.name, fmtSize(video.file_size)].filter(Boolean).join(' · ')"></p>
+        <p id="hx-video-hint" class="text-xs text-muted mt-1">
+          {% blocktrans with mb=hero_state.video_max_mb %}MP4 (H.264) or WEBM, up to {{ mb }} MB. A short video of 1 to 2 minutes is best: visitors on mobile data load it only when they open the box.{% endblocktrans %}
+        </p>
+      </div>
+      <div>
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-sm font-medium" id="hx-video-on-label">{% trans "Show the video box on the homepage" %}</p>
+            <p class="text-xs text-muted mt-0.5" id="hx-video-on-hint">{% trans "Turn off to hide the box. Your video is kept." %}</p>
+          </div>
+          <button type="button" class="al-switch" role="switch" aria-labelledby="hx-video-on-label" aria-describedby="hx-video-on-hint"
+                  :aria-checked="video.enabled ? 'true' : 'false'" :disabled="videoBusy" @click="saveVideo({ enabled: !video.enabled })">
+            <span class="al-switch__track" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="flex items-start justify-between gap-4 mt-4">
+          <div>
+            <p class="text-sm font-medium" id="hx-video-open-label">{% trans "Start open on computers" %}</p>
+            <p class="text-xs text-muted mt-0.5" id="hx-video-open-hint">{% trans "When off, visitors first see a small button. When on, the open box covers part of the main heading on small laptops. Phones always start with the button, and each visitor’s last choice is remembered." %}</p>
+          </div>
+          <button type="button" class="al-switch" role="switch" aria-labelledby="hx-video-open-label" aria-describedby="hx-video-open-hint"
+                  :aria-checked="video.start_open ? 'true' : 'false'" :disabled="videoBusy" @click="saveVideo({ start_open: !video.start_open })">
+            <span class="al-switch__track" aria-hidden="true"></span>
+          </button>
+        </div>
+        <form class="mt-4 space-y-3" @submit.prevent="saveVideo({ title: videoForm.title, description: videoForm.description })">
+          <div>
+            <label class="text-sm font-medium" for="hx-video-name">{% trans "Title" %}</label>
+            <input id="hx-video-name" type="text" class="al-field__control mt-1" maxlength="80" x-model="videoForm.title"
+                   placeholder="{% trans 'How to use PassMark Online' %}">
+          </div>
+          <div>
+            <label class="text-sm font-medium" for="hx-video-desc">{% trans "Short message (optional)" %}</label>
+            <input id="hx-video-desc" type="text" class="al-field__control mt-1" maxlength="200" x-model="videoForm.description">
+          </div>
+          <button type="submit" class="al-btn al-btn-secondary" :disabled="videoBusy">{% trans "Save text" %}</button>
+        </form>
       </div>
     </div>
   </section>
@@ -613,6 +684,16 @@ function heroImagesAdmin() {
     logoRemoveTitle: '{{ _("Remove the platform logo?")|escapejs }}',
     logoRemoveText: '{{ _("The app and PDFs will go back to the built-in “P” mark.")|escapejs }}',
     logoRemoved: '{{ _("Logo removed")|escapejs }}',
+    uploadVideo: '{{ _("Upload video")|escapejs }}',
+    replaceVideo: '{{ _("Replace video")|escapejs }}',
+    dropVideo: '{{ _("Drop the video here, or click to choose")|escapejs }}',
+    videoSaved: '{{ _("Video uploaded")|escapejs }}',
+    videoFailed: '{{ _("Could not upload the video")|escapejs }}',
+    videoTooBig: '{{ _("This video is larger than {mb} MB.")|escapejs }}',
+    videoUnplayable: '{{ _("Browsers cannot play this video. Save it as MP4 (H.264) and try again.")|escapejs }}',
+    videoRemoveTitle: '{{ _("Remove the how-to video?")|escapejs }}',
+    videoRemoveText: '{{ _("The file is deleted and the homepage box disappears.")|escapejs }}',
+    videoRemoved: '{{ _("Video removed")|escapejs }}',
   };
   const state = JSON.parse(document.getElementById('hero-state').textContent);
   const VIEW_KEY = 'al-hero-images-view';
@@ -625,6 +706,10 @@ function heroImagesAdmin() {
     logo: state.logo,
     logoBusy: false,
     dragOverLogo: false,
+    video: state.video,
+    videoForm: { title: state.video.title, description: state.video.description },
+    videoBusy: false,
+    dragOverVideo: false,
     intervals: state.intervals,
     angles: state.angles,
     draft: {
@@ -805,6 +890,65 @@ function heroImagesAdmin() {
         this.toast(T.logoRemoved);
       } catch (e) { this.fail(null); }
       finally { this.logoBusy = false; }
+    },
+
+    // ── how-to video ──
+    playable(file) {
+      // An .mp4 can hold a codec browsers don't play (HEVC from some phones): check before uploading.
+      return new Promise(resolve => {
+        const el = document.createElement('video'), url = URL.createObjectURL(file);
+        const done = ok => { clearTimeout(timer); el.removeAttribute('src'); URL.revokeObjectURL(url); resolve(ok); };
+        const timer = setTimeout(() => done(true), 8000);
+        el.preload = 'metadata';
+        el.onloadedmetadata = () => done(el.videoWidth > 0);
+        el.onerror = () => done(false);
+        el.src = url;
+      });
+    },
+    async uploadVideo(fileList) {
+      const file = (fileList || [])[0];
+      if (!file || this.videoBusy) return;
+      this.videoBusy = true;
+      try {
+        if (file.size > state.video_max_mb * 1048576) {
+          return AlDialog.apiError({ detail: fill(T.videoTooBig, { mb: state.video_max_mb }) }, { title: T.videoFailed });
+        }
+        if (!await this.playable(file)) return AlDialog.apiError({ detail: T.videoUnplayable }, { title: T.videoFailed });
+        const fd = new FormData();
+        fd.append('video', file);
+        const res = await this.post('/admin-tools/hero-images/video/', fd);
+        if (res.status === 499) return;
+        if (!res.ok) return this.fail(res, T.videoFailed);
+        this.video = (await res.json()).video;
+        this.toast(T.videoSaved);
+      } catch (e) { this.fail(null, T.videoFailed); }
+      finally { this.videoBusy = false; }
+    },
+    async saveVideo(change) {
+      this.videoBusy = true;
+      const fd = new FormData();
+      Object.keys(change).forEach(k => fd.append(k, String(change[k])));
+      try {
+        const res = await this.post('/admin-tools/hero-images/video/settings/', fd);
+        if (!res.ok) return this.fail(res);
+        this.video = (await res.json()).video;
+        this.toast(T.saved);
+      } catch (e) { this.fail(null); }
+      finally { this.videoBusy = false; }
+    },
+    async removeVideo(ev) {
+      const btn = ev && ev.currentTarget;
+      const r = await AlDialog.confirm({ icon: 'warning', title: T.videoRemoveTitle, text: T.videoRemoveText,
+                                         confirmText: T.removeConfirm, cancelText: T.cancel, danger: true, returnFocus: btn });
+      if (!r.isConfirmed) return;
+      this.videoBusy = true;
+      try {
+        const res = await this.post('/admin-tools/hero-images/video/remove/', new FormData());
+        if (!res.ok) return this.fail(res);
+        this.video = (await res.json()).video;
+        this.toast(T.videoRemoved);
+      } catch (e) { this.fail(null); }
+      finally { this.videoBusy = false; }
     },
 
     // ── settings ──

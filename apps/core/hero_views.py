@@ -23,7 +23,7 @@ from apps.accounts.audit_chain import record_admin_action
 from apps.accounts.permissions import is_platform_staff, resolve_request_user
 from apps.core import branding
 from apps.core import hero_services as hs
-from apps.core.models import CAPTION_MAX, HeroBackgroundImage, HeroCarouselConfig, PlatformBrandingConfig
+from apps.core.models import CAPTION_MAX, GuideVideoConfig, HeroBackgroundImage, HeroCarouselConfig, PlatformBrandingConfig
 
 
 def _error(detail, status=400, error_type='validation_error', **extra):
@@ -81,6 +81,7 @@ def _config_payload(cfg):
 
 @superadmin_page
 def hero_images_page(request):
+    from apps.core import guide_video  # it imports this module's gate and error helpers
     cfg = HeroCarouselConfig.get_solo()
     return render(request, 'admin_tools/hero_images.html', {
         'hero_state': {
@@ -96,6 +97,8 @@ def hero_images_page(request):
             'logo': branding.payload(PlatformBrandingConfig.get_solo()),
             'logo_max_mb': branding.MAX_BYTES // (1024 * 1024),
             'logo_min_side': branding.MIN_SIDE,
+            'video': guide_video.payload(GuideVideoConfig.get_solo()),
+            'video_max_mb': guide_video.MAX_BYTES // (1024 * 1024),
         },
     })
 

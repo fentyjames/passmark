@@ -402,6 +402,45 @@ class PlatformBrandingConfig(models.Model):
         return obj
 
 
+def guide_video_upload_path(instance, filename):
+    ext = '.webm' if filename.lower().endswith('.webm') else '.mp4'
+    return f"guide_videos/{uuid.uuid4().hex}{ext}"
+
+
+class GuideVideoConfig(models.Model):
+    """Singleton: the "how to use" video in the floating homepage box.
+
+    Managed on /admin-tools/hero-images/ ("How-to video") through
+    ``apps.core.guide_video``. With no video, or ``enabled`` off, the homepage
+    shows no box. A blank title falls back to a translated default.
+    """
+    enabled = models.BooleanField(default=True, verbose_name=_("Show the video box on the homepage"))
+    start_open = models.BooleanField(default=False, verbose_name=_("Start open on computers"))
+    title = models.CharField(max_length=80, blank=True, default='', verbose_name=_("Title"))
+    description = models.CharField(max_length=200, blank=True, default='', verbose_name=_("Short message"))
+    video = models.FileField(upload_to=guide_video_upload_path, blank=True, verbose_name=_("Video"))
+    original_name = models.CharField(max_length=150, blank=True, default='', verbose_name=_("File name"))
+    file_size = models.PositiveBigIntegerField(default=0, verbose_name=_("File size (bytes)"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated at"))
+
+    class Meta:
+        db_table = 'guide_video_config'
+        verbose_name = _("Homepage how-to video")
+        verbose_name_plural = _("Homepage how-to video")
+
+    def __str__(self):
+        return 'Homepage how-to video'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+
 class ContactBoxConfig(models.Model):
     """Singleton: the dismissible contact box on the homepage (/admin-tools/contact-box/).
 

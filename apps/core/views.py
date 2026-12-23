@@ -44,6 +44,15 @@ def _home_hero():
         return {'slides': [], 'interval': 6, 'bg': {'mode': 'default', 'css': '', 'animate': False}}
 
 
+def _home_guide_video():
+    """The floating "how to use" video box; never lets an error break the landing page."""
+    try:
+        from apps.core.guide_video import get_guide_video
+        return get_guide_video()
+    except Exception:
+        return None
+
+
 def _home_usage():
     """Students practising / exams taken for the home page; never breaks the landing page."""
     try:
@@ -94,6 +103,7 @@ def home_view(request):
         'homepage_faqs': get_homepage_faqs(limit=6),
         'contact_box': _home_contact_box(),
         'hero': _home_hero(),
+        'guide_video': _home_guide_video(),
     })
 
 

@@ -90,3 +90,15 @@ All endpoints require `is_platform_staff(user)`. Unauthenticated `GET` redirects
 ```powershell
 .\venv\Scripts\python.exe -m pytest apps/core/tests/test_hero_images.py -q
 ```
+
+---
+
+## How-to video (floating homepage box)
+
+The **How-to video** section of `/admin-tools/hero-images/` uploads one MP4/WEBM (up to 100 MB) that the homepage shows in a floating box at the bottom corner.
+
+- Code: `apps/core/guide_video.py` (validation, views), `GuideVideoConfig` (singleton), `templates/partials/guide_video.html` (box), tests in `apps/core/tests/test_guide_video.py`. Uploads, settings and removal are audited (`GUIDE_VIDEO_*`).
+- No video, the switch off, or a missing file: no box.
+- The box starts as a small "Watch how it works" button (always on phones; on computers unless **Start open** is on). The visitor's choice is kept in `localStorage` (`al-guide-video`). The video is not downloaded until the box is open.
+- Uploads go through the virus scanner, so they fail with 503 while ClamAV is switched on but unreachable (`docs/clamav.md`).
+- Sample video: `docs/videos/passmark-how-to-use.mp4`.

@@ -30,7 +30,7 @@ from apps.billing import promo_views as billing_promo_views
 from apps.billing import seat_views as billing_seat_views
 from apps.analytics import page_views as analytics_page_views
 from apps.notifications import push_views as notification_push_views
-from apps.core import contact_box, faq as faq_views, hero_views, policies
+from apps.core import contact_box, faq as faq_views, guide_video, hero_views, policies
 from apps.core import staff_views
 from apps.core import views as core_views
 from apps.core.config_views import (
@@ -164,6 +164,9 @@ urlpatterns = [
     path('admin-tools/hero-images/settings/', hero_views.hero_carousel_settings, name='admin-hero-carousel-settings'),
     path('admin-tools/hero-images/logo/', hero_views.platform_logo_upload, name='admin-platform-logo-upload'),
     path('admin-tools/hero-images/logo/remove/', hero_views.platform_logo_remove, name='admin-platform-logo-remove'),
+    path('admin-tools/hero-images/video/', guide_video.guide_video_upload, name='admin-guide-video-upload'),
+    path('admin-tools/hero-images/video/settings/', guide_video.guide_video_settings, name='admin-guide-video-settings'),
+    path('admin-tools/hero-images/video/remove/', guide_video.guide_video_remove, name='admin-guide-video-remove'),
     path('admin-tools/hero-images/<uuid:pk>/update/', hero_views.hero_image_update, name='admin-hero-image-update'),
     path('admin-tools/hero-images/<uuid:pk>/toggle/', hero_views.hero_image_toggle, name='admin-hero-image-toggle'),
     path('admin-tools/hero-images/<uuid:pk>/delete/', hero_views.hero_image_delete, name='admin-hero-image-delete'),
