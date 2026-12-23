@@ -51,5 +51,7 @@ provider's keys. Only a real sign-in shows whether the provider accepts the ID.
 
 The sign-in window needs `Cross-Origin-Opener-Policy: same-origin-allow-popups`; only the three pages
 above send it (`SOCIAL_POPUP_PATHS` in `apps/core/middleware.py`).
+They also send `Referrer-Policy: strict-origin-when-cross-origin`. With `same-origin`, Google cannot see
+the site's address and answers "The given origin is not allowed for the given client ID".
 
 Links made before 2026-12-23 were stored in `User.metadata['google_sub']`; migration `0031` copies them.

@@ -361,6 +361,8 @@ def test_buttons_show_when_configured(client, settings, path):
     assert GOOGLE_JS in html and IDS['google'] in html and APPLE_JS in html and IDS['apple'] in html
     assert 'data-apple-redirect="https://passmark.online/login/"' in html
     assert res['Cross-Origin-Opener-Policy'] == 'same-origin-allow-popups'
+    # Google answers 400 "origin is not allowed" when the page hides its address.
+    assert res['Referrer-Policy'] == 'strict-origin-when-cross-origin'
     settings.GOOGLE_OAUTH_CLIENT_ID = settings.APPLE_SERVICES_ID = ''
     html = client.get(path, HTTP_HOST='passmark.online').content.decode()
     assert GOOGLE_JS not in html and APPLE_JS not in html and 'al-social-signin.js' not in html
@@ -373,7 +375,8 @@ def test_apple_button_is_hidden_where_apple_cannot_work(client, host):
 
 
 def test_other_pages_keep_the_strict_opener_policy(client):
-    assert client.get('/about/')['Cross-Origin-Opener-Policy'] == 'same-origin'
+    res = client.get('/about/')
+    assert res['Cross-Origin-Opener-Policy'] == res['Referrer-Policy'] == 'same-origin'
 
 
 def test_profile_lists_connected_accounts(client):

@@ -152,4 +152,7 @@ class SecurityHeadersMiddleware:
         if request.path in SOCIAL_POPUP_PATHS:
             # SecurityMiddleware runs after this and keeps a value already set.
             response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
+            # Google checks the page's address; the default "same-origin" hides it.
+            # Other sites see only https://host, never the path or query.
+            response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
         return response
