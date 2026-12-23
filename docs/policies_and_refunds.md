@@ -7,7 +7,7 @@
 the legal entity behind PassMark Online or a governing law.
 
 - Change `POLICY_VERSION` when the meaning of a policy changes. It is also the "Last updated" date.
-- Sign-up (`/register/`, Google) stores `terms_version` and `terms_accepted_at` in `User.metadata`.
+- Sign-up (`/register/`, Google, Apple) stores `terms_version` and `terms_accepted_at` in `User.metadata`.
   `accept_terms: true` is required by `POST /api/v1/auth/register/`. Accounts created earlier, or by
   a school or administrator, have no recorded acceptance.
 - Retention periods on the privacy page come from `LOGIN_ATTEMPT_RETENTION_DAYS` and

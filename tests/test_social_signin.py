@@ -404,3 +404,12 @@ def test_data_export_and_erasure_cover_links():
     root = make_user('root@x.test', role='superadmin', is_superuser=True)
     anonymise_user(root, user, 'asked to be removed', user.email)
     assert not SocialIdentity.objects.exists()
+
+
+def test_french_pages_and_privacy_policy(client):
+    client.cookies['django_language'] = 'fr'
+    html = client.get('/login/', HTTP_HOST='passmark.online').content.decode()
+    assert 'Associer et se connecter' in html and 'gsi/client?hl=fr' in html
+    client.cookies['django_language'] = 'en'
+    html = client.get('/privacy/').content.decode()
+    assert 'Google or Apple sign-in, if you use it' in html and 'Disconnect Google or Apple sign-in' in html
