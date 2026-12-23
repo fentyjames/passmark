@@ -21,12 +21,14 @@ from urllib.parse import quote, urlparse
 from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
+from apps.core import pdf_theme as theme
 from apps.core.pdf_branding import (
     draw_logo,
     institution_logo_path,
-    logo_header,
     passmark_logo_path,
 )
 from apps.exambank.models import ExamAccessCode
@@ -107,7 +109,7 @@ def _price_badge_text(c) -> str:
         ExamAccessCode.SALE_UNSOLD,
     ):
         curr = (getattr(c, 'sale_currency', '') or 'SLE').upper()
-        return f'{curr} {c.sale_price:.2f}'
+        return f'{curr} {c.sale_price:,.2f}'
     return 'SCHOLARSHIP'
 
 
@@ -187,13 +189,6 @@ def codes_to_xlsx(queryset, plains=None) -> bytes:
     return build_xlsx([('Access Codes', HEADERS, rows)])
 
 
-def _truncate(text: str, max_chars: int) -> str:
-    clean = ' '.join(str(text or '').split())
-    if len(clean) <= max_chars:
-        return clean
-    return clean[: max(1, max_chars - 1)].rstrip() + '…'
-
-
 def _draw_cut_marks(c, x: float, y: float, w: float, h: float):
     from reportlab.lib import colors
 
@@ -250,7 +245,7 @@ def _draw_complimentary_card(
     logo_w = draw_logo(c, passmark_logo_path(), x + 3 * mm, header_y + 2 * mm, 7 * mm, 7 * mm, 'left')
     brand_x = x + (11 * mm if logo_w else 3.5 * mm)
     c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 8.2)
+    c.setFont(theme.FONT_BOLD, 8.2)
     c.drawString(brand_x, header_y + 6.1 * mm, 'PASSMARK ONLINE')
     cat_sub = (
         'SUBSCRIPTION PASS'
@@ -258,14 +253,14 @@ def _draw_complimentary_card(
         else 'EXAM ACCESS CARD'
     )
     c.setFillColor(colors.HexColor('#94a3b8'))
-    c.setFont('Helvetica-Bold', 5.3)
+    c.setFont(theme.FONT_BOLD, 5.3)
     c.drawString(brand_x, header_y + 2.4 * mm, cat_sub)
 
     # Optional institution logo + Price/Tier pill on header right
     badge_text = _price_badge_text(code_obj)
     is_paid = badge_text != 'SCHOLARSHIP'
     pill_bg = colors.HexColor('#059669') if is_paid else colors.HexColor('#2563eb')
-    pill_w = max(17 * mm, (len(badge_text) * 1.45 + 3.5) * mm)
+    pill_w = max(17 * mm, stringWidth(badge_text, theme.FONT_BOLD, 6.5) + 5 * mm)
     pill_h = 5.6 * mm
     org_logo_path = institution_logo_path(org)
     right_cursor = x + CARD_W - 3 * mm
@@ -277,7 +272,7 @@ def _draw_complimentary_card(
     c.setFillColor(pill_bg)
     c.roundRect(pill_x, pill_y, pill_w, pill_h, 1.8 * mm, stroke=0, fill=1)
     c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 6.5)
+    c.setFont(theme.FONT_BOLD, 6.5)
     c.drawCentredString(pill_x + pill_w / 2, pill_y + 1.65 * mm, badge_text)
 
     # Bottom footer strip (5 mm)
@@ -287,10 +282,10 @@ def _draw_complimentary_card(
     parsed = urlparse(public_base_url(base_url))
     host_display = parsed.netloc or 'passmark.online'
     c.setFillColor(colors.HexColor('#475569'))
-    c.setFont('Helvetica', 5.3)
+    c.setFont(theme.FONT, 5.8)
     c.drawString(x + 3.5 * mm, y + 1.9 * mm, f'Redeem at {host_display}/pricing')
     c.setFillColor(colors.HexColor('#64748b'))
-    c.setFont('Helvetica-Bold', 5.3)
+    c.setFont(theme.FONT_BOLD, 5.8)
     c.drawRightString(x + CARD_W - 3.5 * mm, y + 1.9 * mm, f'Ref #{code_obj.code_hint}')
 
     # Left column: Plan/Label title, Redeem Code Box, Entitlement & Validity
@@ -302,8 +297,7 @@ def _draw_complimentary_card(
         or ('Unlimited Exam Subscription' if code_obj.code_category == ExamAccessCode.CATEGORY_SUBSCRIPTION else 'National Exam Access Pass')
     )
     c.setFillColor(colors.HexColor('#0f172a'))
-    c.setFont('Helvetica-Bold', 7.3)
-    c.drawString(left_x, header_y - 5.2 * mm, _truncate(plan_title, 34))
+    theme.draw_fit(c, left_x, header_y - 5.2 * mm, plan_title, theme.FONT_BOLD, 7.6, CARD_W - 7 * mm, min_size=6.2)
 
     # Visible Redeem Code Highlight Box
     box_y = header_y - 21.5 * mm
@@ -316,7 +310,7 @@ def _draw_complimentary_card(
     c.setDash()
 
     c.setFillColor(colors.HexColor('#475569'))
-    c.setFont('Helvetica-Bold', 5.2)
+    c.setFont(theme.FONT_BOLD, 5.2)
     c.drawCentredString(left_x + left_w / 2, box_y + box_h - 3.5 * mm, 'REDEEM CODE')
 
     c.setFillColor(colors.HexColor('#1e3a8a'))
@@ -338,11 +332,9 @@ def _draw_complimentary_card(
         val_txt = 'Valid: Single redemption'
 
     c.setFillColor(colors.HexColor('#334155'))
-    c.setFont('Helvetica-Bold', 5.8)
-    c.drawString(left_x, box_y - 4.2 * mm, _truncate(f'{exams_txt} · {att_txt}', 38))
+    theme.draw_fit(c, left_x, box_y - 4.2 * mm, f'{exams_txt} · {att_txt}', theme.FONT_BOLD, 6.2, left_w, min_size=5)
     c.setFillColor(colors.HexColor('#64748b'))
-    c.setFont('Helvetica', 5.5)
-    c.drawString(left_x, box_y - 8.0 * mm, _truncate(val_txt, 40))
+    theme.draw_fit(c, left_x, box_y - 8.0 * mm, val_txt, theme.FONT, 6, left_w, min_size=5)
 
     # Right column: Scannable QR Code + "SCAN TO REDEEM"
     qr_size = 23 * mm
@@ -353,7 +345,7 @@ def _draw_complimentary_card(
     c.drawImage(qr_reader, qr_x, qr_y, width=qr_size, height=qr_size, preserveAspectRatio=True, mask='auto')
 
     c.setFillColor(colors.HexColor('#0f172a'))
-    c.setFont('Helvetica-Bold', 5.5)
+    c.setFont(theme.FONT_BOLD, 5.5)
     c.drawCentredString(qr_x + qr_size / 2, qr_y - 3.3 * mm, 'SCAN TO REDEEM')
 
     # Re-stroke clean outer border over header/footer seams
@@ -363,24 +355,7 @@ def _draw_complimentary_card(
     c.restoreState()
 
 
-def _styles():
-    from reportlab.lib import colors
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-    base = getSampleStyleSheet()
-    return {
-        'title': ParagraphStyle('DocTitle', parent=base['Heading1'], fontSize=16, leading=20,
-                                textColor=colors.HexColor('#0f172a'), fontName='Helvetica-Bold'),
-        'subtitle': ParagraphStyle('DocSub', parent=base['Normal'], fontSize=9, leading=12,
-                                   textColor=colors.HexColor('#475569'), fontName='Helvetica'),
-        'cell': ParagraphStyle('Cell', parent=base['Normal'], fontSize=7.5, leading=9.5,
-                               textColor=colors.HexColor('#334155'), fontName='Helvetica'),
-        'cell_bold': ParagraphStyle('CellB', parent=base['Normal'], fontSize=7.5, leading=9.5,
-                                    textColor=colors.HexColor('#0f172a'), fontName='Helvetica-Bold'),
-        'cell_code': ParagraphStyle('CellC', parent=base['Normal'], fontSize=8.5, leading=10.5,
-                                    textColor=colors.HexColor('#0369a1'), fontName='Helvetica-Bold'),
-        'badge': ParagraphStyle('Badge', parent=base['Normal'], fontSize=7, leading=9,
-                                textColor=colors.HexColor('#059669'), fontName='Helvetica-Bold'),
-    }
+REPORT_MAX_ROWS = 300
 
 
 def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='sheet', base_url='') -> bytes:
@@ -395,9 +370,6 @@ def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
-    from reportlab.platypus import (
-        Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-    )
 
     buf = io.BytesIO()
     org = _export_org(queryset, actor)
@@ -446,10 +418,10 @@ def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='
                 total_pages = max(1, (total_cards + per_page - 1) // per_page)
                 draw_logo(c, passmark_logo_path(), margin_x, page_h - 17 * mm, 9 * mm, 9 * mm, 'left')
                 c.setFillColor(colors.HexColor('#0f172a'))
-                c.setFont('Helvetica-Bold', 11)
+                c.setFont(theme.FONT_BOLD, 11)
                 c.drawString(margin_x + 11 * mm, page_h - 12 * mm, f'PASSMARK ONLINE — {kind} (85 × 55 mm)')
                 c.setFillColor(colors.HexColor('#475569'))
-                c.setFont('Helvetica', 7.5)
+                c.setFont(theme.FONT, 7.5)
                 c.drawString(
                     margin_x + 11 * mm,
                     page_h - 16.5 * mm,
@@ -472,72 +444,29 @@ def codes_to_pdf(queryset, actor=None, mode='report', plains=None, card_layout='
         return buf.getvalue()
 
     # mode == 'report'
-    st = _styles()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
-                            topMargin=12 * mm, bottomMargin=12 * mm,
-                            title='PassMark Online Access Code & Sales Report')
-    elements = []
-
-    elements.append(logo_header(org, [
-        Paragraph('<b>PASSMARK ONLINE</b>', st['title']),
-        Paragraph(_('Examination Access Code & Voucher Sales Report'), st['subtitle']),
-    ], width=186 * mm, height=14 * mm, logo_w=34 * mm))
-    elements.append(Spacer(1, 4 * mm))
-
-    who = html.escape(str(actor.get_full_name() or getattr(actor, 'display_identifier', 'Staff') if actor else 'Staff'))
-    when = html.escape(timezone.localtime().strftime('%d %B %Y at %H:%M'))
+    title = _('Examination Access Code & Voucher Sales Report')
+    who = (actor.get_full_name() or getattr(actor, 'display_identifier', 'Staff')) if actor else 'Staff'
     count = queryset.count()
-    meta_p = Paragraph(
-        f"Generated by: <b>{who}</b> &nbsp;|&nbsp; Timestamp: <b>{when}</b> &nbsp;|&nbsp; Total Records: <b>{count}</b>",
-        st['subtitle'],
-    )
-    elements.append(meta_p)
-    elements.append(Spacer(1, 5 * mm))
+    shown = f'{count:,} record(s)' if count <= REPORT_MAX_ROWS else f'First {REPORT_MAX_ROWS:,} of {count:,} records'
+    elements = theme.report_header(org, title, [
+        f"Generated {timezone.localtime().strftime('%d %b %Y %H:%M')} by {who}  ·  {shown}"])
 
-    table_data = [[
-        Paragraph('<b>Code</b>', st['cell_bold']),
-        Paragraph('<b>Category</b>', st['cell_bold']),
-        Paragraph('<b>Sale / Price</b>', st['cell_bold']),
-        Paragraph('<b>Label</b>', st['cell_bold']),
-        Paragraph('<b>Used</b>', st['cell_bold']),
-        Paragraph('<b>Expires</b>', st['cell_bold']),
-        Paragraph('<b>Status</b>', st['cell_bold']),
-    ]]
-
-    for c in queryset.select_related('plan').order_by('-created_at')[:300]:
-        st_label = html.escape(status_of(c).upper())
-        plain = html.escape(str(_plain(c, plains)))
-        cat_short = 'Subscription' if c.code_category == ExamAccessCode.CATEGORY_SUBSCRIPTION else 'Exam Pack'
+    code_style = ParagraphStyle('CellC', parent=theme.BOLD, textColor=theme.BRAND)
+    rows = [[theme.para(h, theme.HEAD) for h in ('Code', 'Category', 'Sale / Price', 'Label', 'Used', 'Expires',
+                                                 'Status')]]
+    for c in queryset.select_related('plan').order_by('-created_at')[:REPORT_MAX_ROWS]:
+        status = status_of(c).upper()
         sale_st = getattr(c, 'sale_status', ExamAccessCode.SALE_COMPLIMENTARY)
-        if sale_st in (ExamAccessCode.SALE_SOLD, ExamAccessCode.SALE_UNSOLD) and c.sale_price is not None:
-            sale_txt = html.escape(f"{sale_st.upper()} ({c.sale_currency} {c.sale_price:.2f})")
-        else:
-            sale_txt = 'FREE'
-        used_text = html.escape(f"{c.redemptions}/{c.max_redemptions or '∞'}")
-        exp_text = html.escape(timezone.localtime(c.expires_at).strftime('%d/%m/%Y') if c.expires_at else 'Never')
-        safe_label = html.escape(str(c.label or '—'))
-
-        table_data.append([
-            Paragraph(plain, st['cell_code']),
-            Paragraph(cat_short, st['cell']),
-            Paragraph(sale_txt, st['cell']),
-            Paragraph(safe_label, st['cell']),
-            Paragraph(used_text, st['cell']),
-            Paragraph(exp_text, st['cell']),
-            Paragraph(st_label, st['badge'] if st_label == 'ACTIVE' else st['cell_bold']),
+        priced = sale_st in (ExamAccessCode.SALE_SOLD, ExamAccessCode.SALE_UNSOLD) and c.sale_price is not None
+        rows.append([
+            theme.para(_plain(c, plains), code_style),
+            theme.para('Subscription' if c.code_category == ExamAccessCode.CATEGORY_SUBSCRIPTION else 'Exam Pack'),
+            theme.para(f'{sale_st.upper()}\n{c.sale_currency} {c.sale_price:,.2f}' if priced else 'FREE'),
+            theme.para(c.label or '—'),
+            theme.para(f"{c.redemptions}/{c.max_redemptions or '∞'}"),
+            theme.para(timezone.localtime(c.expires_at).strftime('%d %b %Y') if c.expires_at else 'Never'),
+            theme.para(status, theme.GOOD if status == 'ACTIVE' else theme.POOR if status in ('REVOKED', 'EXPIRED')
+                       else theme.BOLD),
         ])
-
-    table = Table(table_data, colWidths=[32 * mm, 22 * mm, 34 * mm, 40 * mm, 18 * mm, 20 * mm, 20 * mm])
-    table.setStyle(TableStyle([
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e1')),
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 3),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
-        ('TOPPADDING', (0, 0), (-1, -1), 3.5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
-    ]))
-    elements.append(table)
-
-    doc.build(elements)
-    return buf.getvalue()
+    elements.append(theme.data_table(rows, [w * mm for w in (30, 23, 30, 41, 15, 21, 20)]))
+    return theme.build_report(elements, title='PassMark Online — Access Code & Sales Report')

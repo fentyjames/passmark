@@ -579,172 +579,139 @@ def class_sheets(attempt_qs, limit=20000, quiz_qs=None, full_qs=None):
     return sheets
 
 
-# ── PDF (reportlab, like apps/chat/pdf_export.py) ─────────────────────
+# ── PDF (layout from apps/core/pdf_theme.py) ─────────────────────
 
 def _styles():
-    from reportlab.lib import colors
-    from reportlab.lib.styles import ParagraphStyle
-    base = ParagraphStyle('b', fontName='Helvetica', fontSize=9, leading=12)
-    return {
-        'base': base,
-        'small': ParagraphStyle('s', parent=base, fontSize=7.5, textColor=colors.HexColor('#64748b')),
-        'bold': ParagraphStyle('bo', parent=base, fontName='Helvetica-Bold'),
-        'h1': ParagraphStyle('h1', parent=base, fontName='Helvetica-Bold', fontSize=15, leading=19,
-                             textColor=colors.HexColor('#1d4ed8')),
-        'h2': ParagraphStyle('h2', parent=base, fontName='Helvetica-Bold', fontSize=11, leading=15,
-                             spaceBefore=6),
-    }
+    from apps.core import pdf_theme as theme
+    return {'base': theme.BASE, 'small': theme.SMALL, 'bold': theme.BOLD, 'head': theme.HEAD,
+            'good': theme.GOOD, 'poor': theme.POOR, 'quiet': theme.QUIET}
 
 
 def _p(text, style):
-    from reportlab.platypus import Paragraph
-    text = (str(text) if text is not None else '').strip()
-    if not text:
-        return Paragraph('<font color="#94a3b8">-</font>', style)
-    return Paragraph(html.escape(text).replace('\n', '<br/>'), style)
+    from apps.core import pdf_theme as theme
+    return theme.para(text, style)
 
 
-def _table(rows, widths, header=True):
-    from reportlab.lib import colors
-    from reportlab.platypus import Table, TableStyle
-    t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
-    style = [('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e1')),
-             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-             ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4)]
-    if header:
-        style.append(('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#eef2f7')))
-    t.setStyle(TableStyle(style))
-    return t
-
-
-def _doc(title):
-    from reportlab.lib.pagesizes import A4
+def _table(rows, widths_mm):
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
-                            topMargin=15 * mm, bottomMargin=15 * mm, title=title, author='PassMark Online')
-    return buf, doc
+    from apps.core import pdf_theme as theme
+    return theme.data_table(rows, [w * mm for w in widths_mm])
+
+
+def _section(title):
+    from apps.core import pdf_theme as theme
+    return theme.section(title)
+
+
+def _stats(items, per_row=4):
+    from apps.core import pdf_theme as theme
+    return theme.stat_grid(items, per_row=per_row)
+
+
+def _build(story, title) -> bytes:
+    from apps.core import pdf_theme as theme
+    return theme.build_report(story, title=title)
 
 
 def _header(st, title, student, generated_by):
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Spacer
-    from apps.core.pdf_branding import logo_header
+    from apps.core import pdf_theme as theme
     org = getattr(student, 'organization', None) if student is not None else None
     if org is None:
         org = getattr(generated_by, 'organization', None)
-    out = [logo_header(org, _p(title, st['h1']), width=180 * mm, height=14 * mm, logo_w=30 * mm),
-           Spacer(1, 3 * mm)]
+    lines = []
     if student is not None:
-        out.append(_p(_('Student: %(name)s (%(email)s)') % {'name': student_name(student), 'email': student.email},
-                      st['base']))
-        ident = identity_text(student_identity(student))
-        if ident:
-            out.append(_p(ident, st['base']))
-    out.append(_p(_('Generated %(when)s by %(who)s') % {
-        'when': timezone.localtime().strftime('%d %b %Y %H:%M'), 'who': student_name(generated_by)}, st['small']))
-    out.append(Spacer(1, 4 * mm))
-    return out
+        lines = [(_('Student: %(name)s (%(email)s)') % {'name': student_name(student), 'email': student.email},
+                  st['bold']),
+                 (identity_text(student_identity(student)) or '', st['base'])]
+    lines.append(_('Generated %(when)s by %(who)s') % {
+        'when': timezone.localtime().strftime('%d %b %Y %H:%M'), 'who': student_name(generated_by)})
+    return theme.report_header(org, title, [x for x in lines if not isinstance(x, tuple) or x[0]])
 
 
 def _full_pdf_table(st, rows, with_student=True):
     """Full exams section for a PDF from full_rows() rows (same cells as the exports)."""
-    from reportlab.lib.units import mm
     head = full_header()
     keep = [0, 2, 5, 7, 8, 9] if with_student else [2, 5, 7, 8, 9]
     widths = ([36, 28, 54, 24, 18, 20] if with_student else [30, 80, 30, 20, 20])
-    table = [[_p(head[i], st['bold']) for i in keep]]
+    table = [[_p(head[i], st['head']) for i in keep]]
     for r in rows:
         cells = full_cells(r)
         cells[8] = f'{cells[8]}%'
         table.append([_p(cells[i], st['base']) for i in keep])
-    return _table(table, [w * mm for w in widths])
+    return _table(table, widths)
 
 
 def _status_label(row):
     return {'correct': _('Correct'), 'wrong': _('Wrong'), 'skipped': _('Not answered')}[row['status']]
 
 
+_STATUS_STYLE = {'correct': 'good', 'wrong': 'poor', 'skipped': 'quiet'}
+
+
 def attempt_pdf(attempt, generated_by) -> bytes:
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Spacer
     st = _styles()
     title = _('PassMark Online — Exam Practice Report: %(exam)s %(subject)s') % {
         'exam': attempt.exam_type, 'subject': attempt.subject
     }
-    buf, doc = _doc(title)
     el = _header(st, title, attempt.student, generated_by)
     when = timezone.localtime(attempt.submitted_at).strftime('%d %b %Y %H:%M')
-    summary = [
-        [_p(_('Submitted'), st['bold']), _p(when, st['base']), _p(_('Score'), st['bold']),
-         _p(f'{attempt.percentage}%  ({attempt.grade})', st['bold'])],
-        [_p(_('Questions'), st['bold']), _p(attempt.total, st['base']), _p(_('Answered'), st['bold']),
-         _p(attempt.answered, st['base'])],
-        [_p(_('Correct'), st['bold']), _p(attempt.correct, st['base']), _p(_('Wrong'), st['bold']),
-         _p(attempt.answered - attempt.correct, st['base'])],
-        [_p(_('Mode'), st['bold']), _p(_('Study') if attempt.mode == 'practice' else _('Timed'), st['base']),
-         _p(_('Time used'), st['bold']), _p(_('%s min') % round(attempt.time_used_seconds / 60, 1), st['base'])],
-    ]
-    el.append(_table(summary, [28 * mm, 62 * mm, 28 * mm, 62 * mm], header=False))
+    el.append(_stats([
+        (_('Score'), f'{attempt.percentage}%  ({attempt.grade})' if attempt.grade else f'{attempt.percentage}%'),
+        (_('Correct'), attempt.correct), (_('Wrong'), attempt.answered - attempt.correct),
+        (_('Answered'), f'{attempt.answered}/{attempt.total}'),
+        (_('Submitted'), when), (_('Mode'), _('Study') if attempt.mode == 'practice' else _('Timed')),
+        (_('Time used'), _('%s min') % round(attempt.time_used_seconds / 60, 1)),
+        (_('Questions'), attempt.total)]))
     topics = attempt_topics(attempt)
     if topics:
-        el += [Spacer(1, 4 * mm), _p(_('By topic'), st['h2'])]
-        rows = [[_p(_('Topic'), st['bold']), _p(_('Correct'), st['bold']), _p(_('Score %'), st['bold'])]]
+        el += _section(_('By topic'))
+        rows = [[_p(_('Topic'), st['head']), _p(_('Correct'), st['head']), _p(_('Score %'), st['head'])]]
         rows += [[_p(t['topic'], st['base']), _p(f"{t['correct']}/{t['total']}", st['base']),
                   _p(f"{t['pct']}%", st['base'])] for t in topics]
-        el.append(_table(rows, [110 * mm, 35 * mm, 35 * mm]))
-    el += [Spacer(1, 4 * mm), _p(_('Questions'), st['h2'])]
-    rows = [[_p('#', st['bold']), _p(_('Question'), st['bold']), _p(_('Student answer'), st['bold']),
-             _p(_('Correct answer'), st['bold']), _p(_('Result'), st['bold'])]]
+        el.append(_table(rows, [110, 35, 35]))
+    el += _section(_('Questions'))
+    rows = [[_p('#', st['head']), _p(_('Question'), st['head']), _p(_('Student answer'), st['head']),
+             _p(_('Correct answer'), st['head']), _p(_('Result'), st['head'])]]
     for r in attempt_items(attempt):
         rows.append([_p(r['number'], st['base']), _p(r['question'] or _('(question text not recorded)'), st['base']),
                      _p(r['chosen'], st['base']), _p(r['correct_answer'], st['base']),
-                     _p(_status_label(r), st['bold'])])
-    el.append(_table(rows, [8 * mm, 78 * mm, 34 * mm, 34 * mm, 26 * mm]))
-    doc.build(el)
-    return buf.getvalue()
+                     _p(_status_label(r), st[_STATUS_STYLE[r['status']]])])
+    el.append(_table(rows, [11, 77, 34, 34, 24]))
+    return _build(el, title)
 
 
 def student_pdf(student, generated_by) -> bytes:
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Spacer
     st = _styles()
     s = student_summary(student)
     title = _('PassMark Online — Exam & Quiz Performance Report')
-    buf, doc = _doc(title)
     el = _header(st, title, student, generated_by)
     avg = f"{s['average']}%" if s['average'] is not None else '-'
     best = f"{s['best']}%" if s['best'] is not None else '-'
-    el.append(_table([
-        [_p(_('Papers finished'), st['bold']), _p(s['count'], st['base']),
-         _p(_('Average score'), st['bold']), _p(avg, st['base'])],
-        [_p(_('Best score'), st['bold']), _p(best, st['base']),
-         _p(_('Questions answered'), st['bold']), _p(f"{s['questions_answered']}/{s['questions_seen']}", st['base'])],
-        [_p(_('Questions right'), st['bold']), _p(s['questions_correct'], st['base']), _p('', st['base']),
-         _p('', st['base'])],
-    ], [35 * mm, 55 * mm, 35 * mm, 55 * mm], header=False))
+    el.append(_stats([
+        (_('Papers finished'), s['count']), (_('Average score'), avg), (_('Best score'), best),
+        (_('Questions answered'), f"{s['questions_answered']}/{s['questions_seen']}"),
+        (_('Questions right'), s['questions_correct'])], per_row=5))
     if s['subjects']:
-        el += [Spacer(1, 4 * mm), _p(_('By subject'), st['h2'])]
-        rows = [[_p(_('Exam'), st['bold']), _p(_('Subject'), st['bold']), _p(_('Papers'), st['bold']),
-                 _p(_('Average'), st['bold']), _p(_('Best'), st['bold'])]]
+        el += _section(_('By subject'))
+        rows = [[_p(_('Exam'), st['head']), _p(_('Subject'), st['head']), _p(_('Papers'), st['head']),
+                 _p(_('Average'), st['head']), _p(_('Best'), st['head'])]]
         rows += [[_p(x['exam_type'], st['base']), _p(x['subject'], st['base']), _p(x['attempts'], st['base']),
                   _p(f"{x['average']}%", st['base']), _p(f"{x['best']}%", st['base'])] for x in s['subjects']]
-        el.append(_table(rows, [25 * mm, 70 * mm, 25 * mm, 30 * mm, 30 * mm]))
-    el += [Spacer(1, 4 * mm), _p(_('Papers completed'), st['h2'])]
-    rows = [[_p(_('Submitted'), st['bold']), _p(_('Exam'), st['bold']), _p(_('Subject'), st['bold']),
-             _p(_('Answered'), st['bold']), _p(_('Correct'), st['bold']), _p(_('Score %'), st['bold']),
-             _p(_('Grade'), st['bold'])]]
+        el.append(_table(rows, [25, 70, 25, 30, 30]))
+    el += _section(_('Papers completed'))
+    rows = [[_p(_('Submitted'), st['head']), _p(_('Exam'), st['head']), _p(_('Subject'), st['head']),
+             _p(_('Answered'), st['head']), _p(_('Correct'), st['head']), _p(_('Score %'), st['head']),
+             _p(_('Grade'), st['head'])]]
     for a in s['attempts'][:500]:
         rows.append([_p(timezone.localtime(a.submitted_at).strftime('%d %b %Y %H:%M'), st['base']),
                      _p(a.exam_type, st['base']), _p(a.subject, st['base']),
                      _p(f'{a.answered}/{a.total}', st['base']), _p(a.correct, st['base']),
                      _p(f'{a.percentage}%', st['bold']), _p(a.grade, st['base'])])
-    el.append(_table(rows, [32 * mm, 20 * mm, 48 * mm, 22 * mm, 18 * mm, 22 * mm, 18 * mm]))
+    el.append(_table(rows, [32, 20, 48, 22, 18, 22, 18]))
     if s.get('quiz_attempts'):
-        el += [Spacer(1, 4 * mm), _p(_('Exam quizzes completed'), st['h2'])]
-        qrows = [[_p(_('Submitted'), st['bold']), _p(_('Exam'), st['bold']), _p(_('Quiz'), st['bold']),
-                  _p(_('Score'), st['bold']), _p(_('Score %'), st['bold']), _p(_('Status'), st['bold'])]]
+        el += _section(_('Exam quizzes completed'))
+        qrows = [[_p(_('Submitted'), st['head']), _p(_('Exam'), st['head']), _p(_('Quiz'), st['head']),
+                  _p(_('Score'), st['head']), _p(_('Score %'), st['head']), _p(_('Status'), st['head'])]]
         for qa in s['quiz_attempts'][:200]:
             dt = qa.submitted_at or qa.started_at
             qrows.append([
@@ -755,46 +722,42 @@ def student_pdf(student, generated_by) -> bytes:
                 _p(f'{qa.percentage or 0}%', st['bold']),
                 _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
             ])
-        el.append(_table(qrows, [32 * mm, 22 * mm, 64 * mm, 22 * mm, 20 * mm, 20 * mm]))
+        el.append(_table(qrows, [32, 22, 64, 22, 20, 20]))
     fulls = full_rows(student_full_attempts(student))
     if fulls:
-        el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls, with_student=False)]
-    doc.build(el)
-    return buf.getvalue()
+        el += _section(_('Full exams')) + [_full_pdf_table(st, fulls, with_student=False)]
+    return _build(el, title)
 
 
 def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None, full_qs=None) -> bytes:
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Spacer
     st = _styles()
     title = _('PassMark Online — Class Exam & Quiz Report')
-    buf, doc = _doc(title)
     el = _header(st, title, None, generated_by)
     students = per_student(attempt_qs)
-    el.append(_p(_('By student'), st['h2']))
-    rows = [[_p(_('Student'), st['bold']), _p(_('Papers'), st['bold']), _p(_('Average'), st['bold']),
-             _p(_('Best'), st['bold'])]]
+    el += _section(_('By student'))
+    rows = [[_p(_('Student'), st['head']), _p(_('Papers'), st['head']), _p(_('Average'), st['head']),
+             _p(_('Best'), st['head'])]]
     rows += [[_p('\n'.join(filter(None, [f"{x['name']} ({x['email']})", identity_text(x)])), st['base']),
               _p(x['attempts'], st['base']),
               _p(f"{x['average']}%", st['base']), _p(f"{x['best']}%", st['base'])] for x in students]
-    el.append(_table(rows, [100 * mm, 25 * mm, 27 * mm, 28 * mm]))
-    el += [Spacer(1, 4 * mm), _p(_('Papers completed'), st['h2'])]
-    rows = [[_p(_('Student'), st['bold']), _p(_('Submitted'), st['bold']), _p(_('Exam'), st['bold']),
-             _p(_('Subject'), st['bold']), _p(_('Answered'), st['bold']), _p(_('Score %'), st['bold']),
-             _p(_('Grade'), st['bold'])]]
+    el.append(_table(rows, [100, 25, 27, 28]))
+    el += _section(_('Papers completed'))
+    rows = [[_p(_('Student'), st['head']), _p(_('Submitted'), st['head']), _p(_('Exam'), st['head']),
+             _p(_('Subject'), st['head']), _p(_('Answered'), st['head']), _p(_('Score %'), st['head']),
+             _p(_('Grade'), st['head'])]]
     for a in attempt_qs[:limit]:
         rows.append([_p(student_name(a.student), st['base']),
                      _p(timezone.localtime(a.submitted_at).strftime('%d %b %Y %H:%M'), st['base']),
                      _p(a.exam_type, st['base']), _p(a.subject, st['base']),
                      _p(f'{a.answered}/{a.total}', st['base']), _p(f'{a.percentage}%', st['bold']),
                      _p(a.grade, st['base'])])
-    el.append(_table(rows, [42 * mm, 30 * mm, 18 * mm, 36 * mm, 20 * mm, 18 * mm, 16 * mm]))
+    el.append(_table(rows, [42, 30, 18, 36, 20, 18, 16]))
     if quiz_qs is not None:
         quiz_list = list(quiz_qs[:limit])
         if quiz_list:
-            el += [Spacer(1, 4 * mm), _p(_('Exam quizzes completed'), st['h2'])]
-            qrows = [[_p(_('Student'), st['bold']), _p(_('Submitted'), st['bold']), _p(_('Exam'), st['bold']),
-                      _p(_('Quiz'), st['bold']), _p(_('Score %'), st['bold']), _p(_('Status'), st['bold'])]]
+            el += _section(_('Exam quizzes completed'))
+            qrows = [[_p(_('Student'), st['head']), _p(_('Submitted'), st['head']), _p(_('Exam'), st['head']),
+                      _p(_('Quiz'), st['head']), _p(_('Score %'), st['head']), _p(_('Status'), st['head'])]]
             for qa in quiz_list:
                 dt = qa.submitted_at or qa.started_at
                 qrows.append([
@@ -805,13 +768,12 @@ def class_pdf(attempt_qs, generated_by, limit=2000, quiz_qs=None, full_qs=None) 
                     _p(f'{qa.percentage or 0}%', st['bold']),
                     _p(_('Passed') if qa.is_passed else _('Review'), st['base']),
                 ])
-            el.append(_table(qrows, [42 * mm, 30 * mm, 18 * mm, 52 * mm, 20 * mm, 18 * mm]))
+            el.append(_table(qrows, [42, 30, 18, 52, 20, 18]))
     if full_qs is not None:
         fulls = full_rows(full_qs, limit=limit)
         if fulls:
-            el += [Spacer(1, 4 * mm), _p(_('Full exams'), st['h2']), _full_pdf_table(st, fulls)]
-    doc.build(el)
-    return buf.getvalue()
+            el += _section(_('Full exams')) + [_full_pdf_table(st, fulls)]
+    return _build(el, title)
 
 
 def _num(d) -> str:
@@ -824,12 +786,9 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
     """A full exam result (spec §9): the combined score and each paper's
     marks, with the written parts. `papers` is full_exam_views.result_papers
     (services/full_exams.result_detail with labels)."""
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Spacer
     st = _styles()
     fe = attempt.full_exam
     title = _('PassMark Online — Full Exam Result: %(title)s') % {'title': fe.title}
-    buf, doc = _doc(title)
     el = _header(st, title, attempt.user, generated_by)
     when = timezone.localtime(attempt.finished_at or attempt.started_at).strftime('%d %b %Y %H:%M')
     complete = all(p['taken'] for p in papers) and not attempt.skipped_positions
@@ -839,30 +798,24 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
         grade = _('No overall grade — not all papers taken')
     else:
         grade = _('Provisional — awaiting marker confirmation')
-    summary = [
-        [_p(_('Finished'), st['bold']), _p(when, st['base']), _p(_('Status'), st['bold']),
-         _p(full_status_label(attempt.status), st['base'])],
-        [_p(_('Score'), st['bold']), _p(f'{attempt.percentage}%', st['bold']), _p(_('Marks'), st['bold']),
-         _p(f'{attempt.total_marks} / {attempt.max_marks}', st['base'])],
-        [_p(_('Grade'), st['bold']), _p(grade, st['base']), _p(_('Papers taken'), st['bold']),
-         _p(f'{attempt.papers_taken} / {len(papers)}', st['base'])],
-    ]
-    el.append(_table(summary, [28 * mm, 62 * mm, 28 * mm, 62 * mm], header=False))
-    el += [Spacer(1, 4 * mm), _p(_('Papers'), st['h2'])]
-    rows = [[_p(_('Paper'), st['bold']), _p(_('Marks'), st['bold']), _p(_('Weight'), st['bold']),
-             _p(_('Status'), st['bold'])]]
+    el.append(_stats([
+        (_('Score'), f'{attempt.percentage}%'), (_('Marks'), f'{_num(attempt.total_marks)} / {_num(attempt.max_marks)}'),
+        (_('Papers taken'), f'{attempt.papers_taken} / {len(papers)}'),
+        (_('Grade'), grade), (_('Status'), full_status_label(attempt.status)), (_('Finished'), when)], per_row=3))
+    el += _section(_('Papers'))
+    rows = [[_p(_('Paper'), st['head']), _p(_('Marks'), st['head']), _p(_('Weight'), st['head']),
+             _p(_('Status'), st['head'])]]
     for p in papers:
         label = _('Paper %(n)s: %(role)s') % {'n': p['position'], 'role': p['role_label']}
         marks = f"{_num(p['marks'])} / {_num(p['max'])}" if p['taken'] else '—'
         rows.append([_p(label, st['base']), _p(marks, st['base']), _p(_num(p['weight']), st['base']),
                      _p(p['status_label'], st['base'])])
-    el.append(_table(rows, [80 * mm, 35 * mm, 25 * mm, 40 * mm]))
+    el.append(_table(rows, [80, 35, 25, 40]))
     for p in papers:
         if not p['parts']:
             continue
-        el += [Spacer(1, 4 * mm), _p(_('Paper %(n)s: %(role)s') % {'n': p['position'], 'role': p['role_label']},
-                                     st['h2'])]
-        rows = [[_p(_('Question'), st['bold']), _p(_('Marks'), st['bold']), _p(_('Feedback'), st['bold'])]]
+        el += _section(_('Paper %(n)s: %(role)s') % {'n': p['position'], 'role': p['role_label']})
+        rows = [[_p(_('Question'), st['head']), _p(_('Marks'), st['head']), _p(_('Feedback'), st['head'])]]
         for part in p['parts']:
             if part['state'] == 'awaiting':
                 marks = _('Awaiting marker')
@@ -872,7 +825,6 @@ def full_exam_pdf(attempt, papers, generated_by) -> bytes:
                     marks = f"{marks} ({_('AI mark, awaiting marker')})"
             notes = '\n'.join(x for x in (part['marker_comment'], part['ai_feedback']) if x)
             rows.append([_p(f"{part['number'] or ''}{part['part_label']}", st['base']), _p(marks, st['base']),
-                         _p(notes, st['small'])])
-        el.append(_table(rows, [25 * mm, 45 * mm, 110 * mm]))
-    doc.build(el)
-    return buf.getvalue()
+                         _p(notes, st['base'])])
+        el.append(_table(rows, [25, 45, 110]))
+    return _build(el, title)

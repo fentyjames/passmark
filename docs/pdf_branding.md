@@ -36,3 +36,14 @@ A missing or unreadable image file never breaks a PDF or print view; its slot st
   - `{% load al_print %}{% print_brand %}` — Print-only header by default; pass `screen=True` to render on screen as well, `institution=False` for platform-only documents, or `org=<Organization>` to override the institution.
 
 All new PDF generators and printable views must use these helpers rather than custom logo-loading code.
+
+---
+
+## 4. Shared Look (`apps/core/pdf_theme.py`)
+
+Every PDF takes its font, colours and layout from `apps.core.pdf_theme` (tests: `tests/test_pdf_design.py`):
+
+- **Font:** `FONT`, `FONT_BOLD`, `FONT_ITALIC` (DejaVu Sans Condensed, bundled in `apps/core/fonts/`). Never use the built-in `Helvetica`: it has no ₦, no Krio letters (ɔ ɛ ŋ) and no subscripts, and prints black boxes instead.
+- **Reports:** `report_header`, `section`, `stat_grid`, `data_table`, then `build_report(story, title=...)`, which adds the "Page X of Y" footer.
+- **Receipts and invoices:** `letterhead`, `title_row`, `meta_boxes`, `detail_rows`, `total_box`, `page_foot`.
+- **Text:** use `para(text)` (or `esc(text)` inside markup) for anything from people or the database. Raw text such as `find <PQR` is read as markup and breaks the PDF. On a canvas, `draw_fit` / `fit_text` shrink and then shorten text to its space.

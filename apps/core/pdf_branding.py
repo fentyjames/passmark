@@ -111,9 +111,13 @@ def logo_header(org=None, center=None, *, width, height=None, logo_w=None):
     logo_w = logo_w or 34 * mm
     left = logo_image(passmark_logo_path(), logo_w, height) or Spacer(1, 1)
     right = logo_image(institution_logo_path(org), logo_w, height) or Spacer(1, 1)
+    # Each logo column is as wide as its logo, so the title sits next to it.
+    gap = 4 * mm
+    left_w = left.drawWidth + gap if hasattr(left, 'drawWidth') else 0
+    right_w = right.drawWidth + gap if hasattr(right, 'drawWidth') else 0
     table = Table(
         [[left, center if center is not None else Spacer(1, 1), right]],
-        colWidths=[logo_w, width - 2 * logo_w, logo_w],
+        colWidths=[left_w, width - left_w - right_w, right_w],
     )
     table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
