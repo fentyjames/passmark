@@ -32873,7 +32873,7 @@ msgstr ""
 
 #: templates/teach/ai_companion.html
 msgid "Explore"
-msgstr ""
+msgstr "Explorer"
 
 #: templates/teach/ai_companion.html
 msgid "False"

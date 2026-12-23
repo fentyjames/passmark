@@ -5,7 +5,8 @@
 {% if contact_box %}
 {% comment %}Contact bar above the navbar (homepage only: only courses.views_web.home passes
 contact_box; /admin-tools/contact-box/). Full width, one line (never wraps); the navbar below stays sticky. The address
-is never shown here, only in the footer. Closing hides it in this browser until the details change.{% endcomment %}
+is never shown here, only in the footer. Each item is icon + value; its label is the
+tooltip and is read by screen readers. Closing hides it in this browser until the details change.{% endcomment %}
 <div class="cbar" id="contactBoxWrap">
   <aside class="cbar-inner" id="contactBox" data-version="{{ contact_box.version }}" aria-labelledby="contactBox-title">
     <div class="cbar-content">
@@ -13,7 +14,7 @@ is never shown here, only in the footer. Closing hides it in this browser until 
     {% if contact_box.intro %}<p class="cbar-intro" title="{{ contact_box.intro }}">{{ contact_box.intro }}</p>{% endif %}
     <ul class="cbar-list">
       {% for p in contact_box.phones %}
-      <li class="cbar-item" title="{% if p.label %}{{ p.label }}{% else %}{% trans "Phone" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>
+      <li class="cbar-item" title="{% if p.label %}{{ p.label }}{% else %}{% trans "Phone" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{% if "whatsapp" in p.label|lower %}<path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 01-.923 1.785A5.969 5.969 0 006 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/>{% else %}<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/>{% endif %}</svg>
         <span class="cbar-label">{% if p.label %}{{ p.label }}{% else %}{% trans "Phone" %}{% endif %}:</span>
         <a href="{{ p.href }}" dir="ltr">{{ p.value }}</a></li>
       {% endfor %}
@@ -23,7 +24,7 @@ is never shown here, only in the footer. Closing hides it in this browser until 
         <a href="{{ e.href }}" dir="ltr">{{ e.value }}</a></li>
       {% endfor %}
       {% for o in contact_box.others %}
-      <li class="cbar-item" title="{% if o.label %}{{ o.label }}{% else %}{% trans "More" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+      <li class="cbar-item" title="{% if o.label %}{{ o.label }}{% else %}{% trans "More" %}{% endif %}"><svg class="cbar-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{% if "hour" in o.label|lower %}<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>{% elif "social" in o.label|lower %}<path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zm0 0c0 1.657 1.007 3 2.25 3S21 13.657 21 12a9 9 0 10-2.636 6.364M16.5 12V8.25"/>{% else %}<path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>{% endif %}</svg>
         <span class="cbar-label">{% if o.label %}{{ o.label }}{% else %}{% trans "More" %}{% endif %}:</span>
         <span>{{ o.value }}</span></li>
       {% endfor %}
@@ -58,14 +59,19 @@ is never shown here, only in the footer. Closing hides it in this browser until 
     </a>
 
     <ul class="nav-links">
-      <li><a href="/exams/practice/"{% if '/exams/practice/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "CBT Exam Hall" %}</a></li>
-      <li><a href="/quizzes/"{% if '/quizzes/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Exam Quizzes" %}</a></li>
+      <li class="nav-item-dropdown" data-nav-group>
+        <button type="button" class="nav-dropdown-btn{% if '/exams/practice/' in request.path or '/quizzes/' in request.path or request.path == '/about/' %} is-active{% endif %}" aria-expanded="false" aria-controls="nav-explore-menu">{% trans "Explore" %}<svg class="dropdown-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-dropdown-menu" id="nav-explore-menu" hidden>
+          <a class="dropdown-item" href="/exams/practice/"{% if '/exams/practice/' in request.path %} aria-current="page"{% endif %}><span class="dropdown-item-title">{% trans "CBT Exam Hall" %}</span></a>
+          <a class="dropdown-item" href="/quizzes/"{% if '/quizzes/' in request.path %} aria-current="page"{% endif %}><span class="dropdown-item-title">{% trans "Exam Quizzes" %}</span></a>
+          <a class="dropdown-item" href="/#redeem"><span class="dropdown-item-title">{% trans "Redeem Code" %}</span></a>
+          <a class="dropdown-item" href="/about/"{% if request.path == '/about/' %} aria-current="page"{% endif %}><span class="dropdown-item-title">{% trans "About" %}</span></a>
+        </div>
+      </li>
       <li><a href="/exams/free/"{% if '/exams/free/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a></li>
       <li><a href="/pricing/"{% if '/pricing/' in request.path %} class="is-active" aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a></li>
-      <li><a href="/about/"{% if request.path == '/about/' %} class="is-active" aria-current="page"{% endif %}>{% trans "About" %}</a></li>
       <li><a href="/faq/"{% if request.path == '/faq/' %} class="is-active" aria-current="page"{% endif %}>{% trans "FAQ" %}</a></li>
       <li data-hide-when-installed><a href="/install/"{% if request.path == '/install/' %} class="is-active" aria-current="page"{% endif %}>{% trans "Install app" %}</a></li>
-      <li><a href="/#redeem">{% trans "Redeem Code" %}</a></li>
     </ul>
 
     <div class="nav-cta">
@@ -111,14 +117,19 @@ is never shown here, only in the footer. Closing hides it in this browser until 
 </header>
 
 <div class="mobile-nav" id="mobile-nav">
-  <a class="m-link" href="/exams/practice/"{% if '/exams/practice/' in request.path %} aria-current="page"{% endif %}>{% trans "CBT Exam Hall" %}</a>
-  <a class="m-link" href="/quizzes/"{% if '/quizzes/' in request.path %} aria-current="page"{% endif %}>{% trans "Exam Quizzes" %}</a>
+  <div class="mobile-dropdown-group" data-nav-group>
+    <button type="button" class="mobile-dropdown-trigger" aria-expanded="false" aria-controls="m-explore-menu">{% trans "Explore" %}<svg class="dropdown-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+    <div class="mobile-dropdown-list" id="m-explore-menu" hidden>
+      <a class="mobile-dropdown-link" href="/exams/practice/"{% if '/exams/practice/' in request.path %} aria-current="page"{% endif %}><span class="mobile-dropdown-link-title">{% trans "CBT Exam Hall" %}</span></a>
+      <a class="mobile-dropdown-link" href="/quizzes/"{% if '/quizzes/' in request.path %} aria-current="page"{% endif %}><span class="mobile-dropdown-link-title">{% trans "Exam Quizzes" %}</span></a>
+      <a class="mobile-dropdown-link" href="/#redeem"><span class="mobile-dropdown-link-title">{% trans "Redeem Code" %}</span></a>
+      <a class="mobile-dropdown-link" href="/about/"{% if request.path == '/about/' %} aria-current="page"{% endif %}><span class="mobile-dropdown-link-title">{% trans "About" %}</span></a>
+    </div>
+  </div>
   <a class="m-link" href="/exams/free/"{% if '/exams/free/' in request.path %} aria-current="page"{% endif %}>{% trans "Free Mock Exam" %}</a>
   <a class="m-link" href="/pricing/"{% if '/pricing/' in request.path %} aria-current="page"{% endif %}>{% trans "Plans & Pricing" %}</a>
   <a class="m-link" href="/faq/"{% if request.path == '/faq/' %} aria-current="page"{% endif %}>{% trans "FAQ" %}</a>
-  <a class="m-link" href="/about/"{% if request.path == '/about/' %} aria-current="page"{% endif %}>{% trans "About PassMark" %}</a>
   <a class="m-link" href="/install/" data-hide-when-installed{% if request.path == '/install/' %} aria-current="page"{% endif %}>{% trans "Install app" %}</a>
-  <a class="m-link" href="/#redeem">{% trans "Redeem Code" %}</a>
   <div class="m-theme-row">
     <span>{% trans "Theme" %}</span>
     <div class="m-theme-btns">

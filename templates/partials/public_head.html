@@ -149,6 +149,9 @@
     .nav-dropdown-btn[aria-expanded="true"] {
       color: var(--t-text); background: var(--t-surf2);
     }
+    .nav-dropdown-btn.is-active { color: var(--t-primary); background: var(--t-info-bg); }
+    .nav-dropdown-menu [aria-current="page"] .dropdown-item-title,
+    .mobile-dropdown-list [aria-current="page"] .mobile-dropdown-link-title { color: var(--t-primary); }
     [data-theme="contrast"] .nav-dropdown-btn[aria-expanded="true"] {
       border-color: var(--t-border);
     }
@@ -970,11 +973,11 @@
     .cbar[hidden] { display: none; }
     /* Edge to edge, one line, centred. The content group centres with auto margins (which fall
        to 0 when it overflows, so it starts at the left and scrolls instead of being cut on both
-       sides). Each item shows icon + label + value on every screen size (owner decision,
-       2026-11-28); on phones the details scroll sideways. The close button
+       sides). Each item shows icon + value only (owner decision, 2026-12-23); the label
+       is the tooltip and stays readable to screen readers. On phones the details scroll sideways. The close button
        sits at the end and never scrolls away. */
-    .cbar-inner { position: relative; display: flex; align-items: center; min-height: 44px;
-      padding-inline: 52px; white-space: nowrap; }
+    .cbar-inner { position: relative; display: flex; align-items: center; min-height: 32px;
+      padding-inline: 40px; white-space: nowrap; }
     .cbar-content { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; min-width: 0; margin-inline: auto; }
     .cbar-title { flex: 0 0 auto; font-size: 0.84rem; font-weight: 700; margin: 0; }
     .cbar-intro { flex: 0 0 auto; margin: 0; opacity: .85; }
@@ -982,22 +985,22 @@
       list-style: none; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none;
       position: relative; }
     .cbar-list::-webkit-scrollbar { display: none; }
-    .cbar-item { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+    .cbar-item { position: relative; flex: 0 0 auto; line-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
     .cbar-icon { width: 15px; height: 15px; flex-shrink: 0; opacity: .85; }
-    .cbar-label { opacity: .8; }
+    .cbar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .cbar a { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
     .cbar a:hover, .cbar a:focus-visible { text-decoration-color: currentColor; }
     .cbar a:focus-visible, .cbar-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-    .cbar-close { position: absolute; inset-block-start: 0; inset-inline-end: 4px; width: 44px; height: 44px;
+    .cbar-close { position: absolute; inset-block-start: 0; inset-inline-end: 4px; width: 32px; height: 32px;
       display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px;
       background: transparent; color: inherit; cursor: pointer; opacity: .85; }
     .cbar-close[hidden] { display: none; }
     .cbar-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
-    .cbar-close svg { width: 18px; height: 18px; }
+    .cbar-close svg { width: 16px; height: 16px; }
     /* The short message only where it fits in full beside the details. */
     @media (max-width: 1499px) { .cbar-intro { display: none; } }
     @media (max-width: 640px) {
-      .cbar-inner { padding-inline: 12px 52px; }
+      .cbar-inner { padding-inline: 12px 40px; }
       .cbar-content { gap: 10px; }
       .cbar-list { gap: 14px; }
     }
