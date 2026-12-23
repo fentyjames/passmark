@@ -14,6 +14,7 @@ from .models import (
     AcademicConsultation
 )
 from .phone import normalize_phone
+from apps.core.policies import acceptance_metadata
 
 
 def _phone_field(value):
@@ -145,9 +146,15 @@ class RegisterSerializer(ContactFieldsMixin, serializers.Serializer):
         required=False, allow_blank=True)
     preferred_contact = serializers.ChoiceField(choices=User.CONTACT_CHOICES, required=False, allow_blank=True)
     sms_notifications = serializers.BooleanField(required=False, default=False)
+    accept_terms = serializers.BooleanField(required=True)
 
     def validate(self, attrs):
         return self.validate_contact(attrs)
+
+    def validate_accept_terms(self, value):
+        if not value:
+            raise serializers.ValidationError(_('Please agree to the Terms of Use and Privacy Policy to continue.'))
+        return value
 
     def validate_email(self, value):
         value = (value or '').strip().lower()
@@ -189,7 +196,7 @@ class RegisterSerializer(ContactFieldsMixin, serializers.Serializer):
             guardian_relationship=validated_data.get('guardian_relationship', ''),
             preferred_contact=validated_data.get('preferred_contact', ''),
             sms_notifications=validated_data.get('sms_notifications', False),
-            metadata={'registration_intent': intent} if intent else {},
+            metadata={**({'registration_intent': intent} if intent else {}), **acceptance_metadata()},
         )
         user.set_password(password)
         user.save()

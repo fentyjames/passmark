@@ -91,6 +91,33 @@
     </form>
   </section>
 
+  <!-- Refund requests (apps/billing/refunds.py) -->
+  <section id="refund-requests" class="bg-surface border border-border rounded-2xl p-5 space-y-3 scroll-mt-20" aria-labelledby="ab-refund-h">
+    <h2 id="ab-refund-h" class="text-base font-bold text-text">{% trans "Refund requests" %} <span class="text-muted2" x-text="'(' + refundCount + ')'"></span></h2>
+    <p class="text-xs text-muted2">{% trans "Send the money back through the payment provider first. Then enter that payment's reference here: the order is marked refunded, its access ends and the customer is told." %}</p>
+    <template x-for="r in refundRows" :key="r.id">
+      <div class="p-4 rounded-xl bg-surf2 border border-border space-y-2">
+        <p class="text-sm text-text"><b class="font-mono" x-text="r.reference"></b> · <b x-text="r.currency + ' ' + r.amount"></b> · <span x-text="r.reason_label"></span></p>
+        <p class="text-xs text-muted2"><span x-text="r.user_email"></span> · <span class="uppercase" x-text="r.gateway"></span>
+          <span x-show="r.provider_transaction_id" x-text="' · ' + r.provider_transaction_id"></span>
+          <span x-show="r.payer_phone" x-text="' · ' + r.payer_phone"></span></p>
+        <p x-show="r.note" class="text-xs text-text" x-text="r.note"></p>
+        <p x-show="r.rule_met === true" class="text-xs text-green">{% trans "Within the refund policy: asked in time, no timed exam started." %}</p>
+        <p x-show="r.rule_met === false" class="text-xs text-error">{% trans "A timed exam has been started since this request." %}</p>
+        <p x-show="r.rule_met === null" class="text-xs text-muted2">{% trans "Check the charge with the payment provider before deciding." %}</p>
+        <div class="flex flex-wrap items-end gap-2">
+          <div><label class="al-field__label text-xs" :for="'rp-' + r.id">{% trans "Reference of the money sent back" %}</label>
+            <input :id="'rp-' + r.id" x-model="r.payout" maxlength="160" class="al-field__control text-xs"></div>
+          <button type="button" class="al-btn al-btn-primary al-btn-sm" :disabled="refundBusy || !(r.payout || '').trim()" @click="decideRefund(r, 'complete')">{% trans "Mark refunded" %}</button>
+          <div><label class="al-field__label text-xs" :for="'rd-' + r.id">{% trans "Reason for declining" %}</label>
+            <input :id="'rd-' + r.id" x-model="r.declineNote" maxlength="300" class="al-field__control text-xs"></div>
+          <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="refundBusy || !(r.declineNote || '').trim()" @click="decideRefund(r, 'decline')">{% trans "Decline" %}</button>
+        </div>
+      </div>
+    </template>
+    <p x-show="!refundRows.length" class="text-xs text-muted">{% trans "No refund requests are waiting." %}</p>
+  </section>
+
   <!-- Orders & Manual Verification Queue -->
   <section class="bg-surface border border-border rounded-2xl p-5 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -270,6 +297,9 @@ function adminBillingConsole() {
     plans: [],
     revenue: [],
     pendingCount: 0,
+    refundRows: [],
+    refundCount: 0,
+    refundBusy: false,
     filterStatus: initSt,
     searchQ: '',
     showPlanForm: false,
@@ -281,7 +311,26 @@ function adminBillingConsole() {
     promoErrors: {},
     newPromo: { code: '', kind: 'percent', value: '10', currency: 'SLE', max_redemptions: '', max_per_user: '1', starts_at: '', ends_at: '', description: '', plans: [], first_purchase_only: false },
     async init() {
-      await Promise.all([this.loadOrders(), this.loadPlans(), this.loadPromos()]);
+      await Promise.all([this.loadRefunds(), this.loadOrders(), this.loadPlans(), this.loadPromos()]);
+    },
+    async loadRefunds() {
+      const res = await Auth.apiFetch('/api/v1/billing/admin/refund-requests/');
+      if (res && res.ok) {
+        const d = await res.json();
+        this.refundRows = d.results.map(r => Object.assign(r, { payout: '', declineNote: '' }));
+        this.refundCount = d.open_count;
+      } else {
+        AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      }
+    },
+    async decideRefund(r, decision) {
+      this.refundBusy = true;
+      try {
+        const body = decision === 'complete' ? { payout_reference: r.payout } : { note: r.declineNote };
+        const res = await Auth.apiFetch('/api/v1/billing/admin/refund-requests/' + r.id + '/' + decision + '/', { method: 'POST', body: JSON.stringify(body) });
+        if (res && res.ok) await Promise.all([this.loadRefunds(), this.loadOrders()]);
+        else AlDialog.apiError(res ? await res.json().catch(() => ({})) : null);
+      } finally { this.refundBusy = false; }
     },
     async loadPromos() {
       const res = await Auth.apiFetch('/api/v1/billing/admin/promos/');

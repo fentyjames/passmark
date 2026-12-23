@@ -51,6 +51,9 @@ def teacher_client(db):
         '/exams/free/',
         '/quizzes/',
         '/pricing/',
+        '/privacy/',
+        '/terms/',
+        '/refund-policy/',
     ],
 )
 def test_public_pages_render_200_with_passmark_online_branding_and_zero_afrilumen_leaks(path):
@@ -113,6 +116,9 @@ def test_authenticated_candidate_pages_render_cleanly(candidate_client):
         '/quizzes/',
         f'/quizzes/{quiz.id}/',
         '/pricing/',
+        '/privacy/',
+        '/terms/',
+        '/refund-policy/',
         '/billing/',
         f'/billing/return/{order.reference}/',
         '/reports/',

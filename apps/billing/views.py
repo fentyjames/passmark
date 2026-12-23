@@ -10,10 +10,10 @@ from rest_framework.decorators import action, api_view, permission_classes, thro
 from rest_framework.response import Response
 
 from apps.accounts.permissions import role_required
-from . import gateway_config, services
+from . import gateway_config, refunds, services
 from .gateways.base import GatewayError
-from .models import ExamOrder, ExamPlan
-from .serializers import ExamOrderSerializer, ExamPlanSerializer
+from .models import ExamOrder, ExamPlan, RefundRequest
+from .serializers import ExamOrderSerializer, ExamPlanSerializer, RefundRequestSerializer
 from utils.ids import parse_uuid
 from utils.throttling import CheckoutThrottle
 
@@ -110,7 +110,8 @@ def my_orders(request):
     from django.utils import timezone
 
     now = timezone.now()
-    orders = ExamOrder.objects.filter(user=request.user).select_related('plan', 'receipt', 'grant', 'beneficiary')[:50]
+    orders = ExamOrder.objects.filter(user=request.user).select_related(
+        'user', 'plan', 'receipt', 'grant', 'beneficiary').prefetch_related('refund_requests')[:50]
     grants = ExamAccessGrant.objects.filter(user=request.user, revoked_at__isnull=True).order_by('-created_at')[:20]
     active_grants = [
         {
@@ -182,7 +183,8 @@ def gateway_webhook(request, provider, mode):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated, IsBillingAdmin])
 def admin_orders_list(request):
-    qs = ExamOrder.objects.select_related('user', 'beneficiary', 'plan', 'receipt', 'grant').all()
+    qs = ExamOrder.objects.select_related('user', 'beneficiary', 'plan', 'receipt', 'grant').prefetch_related(
+        'refund_requests')
     st = request.query_params.get('status')
     gw = request.query_params.get('gateway')
     q = (request.query_params.get('q') or '').strip()
@@ -247,6 +249,51 @@ def admin_refund_order(request, order_id):
         return Response({'detail': ' '.join(exc.messages), 'error_type': 'refund_refused', 'status_code': 400}, status=400)
     order.refresh_from_db()
     return Response(ExamOrderSerializer(order).data)
+
+
+def _refund_error(exc):
+    return Response({'detail': ' '.join(exc.messages), 'error_type': 'refund_refused', 'status_code': 400}, status=400)
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CheckoutThrottle])
+def refund_request_create(request, order_id):
+    """The payer asks for a refund; staff decide (rules: refunds.allowed_reasons)."""
+    order = get_object_or_404(ExamOrder, pk=order_id, user=request.user)
+    try:
+        refunds.request_refund(order, user=request.user, reason=str(request.data.get('reason') or ''),
+                               note=request.data.get('note') or '', request=request)
+    except ValidationError as exc:
+        return _refund_error(exc)
+    return Response(ExamOrderSerializer(ExamOrder.objects.get(pk=order.pk)).data, status=201)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated, IsBillingAdmin])
+def admin_refund_requests(request):
+    """Open requests, oldest first (?status=completed|declined for decided ones)."""
+    wanted = request.query_params.get('status') or RefundRequest.STATUS_OPEN
+    qs = RefundRequest.objects.select_related('order__user', 'order__grant').filter(status=wanted)
+    qs = qs.order_by('created_at' if wanted == RefundRequest.STATUS_OPEN else '-decided_at', 'pk')
+    return Response({'results': RefundRequestSerializer(qs[:100], many=True).data,
+                     'open_count': RefundRequest.objects.filter(status=RefundRequest.STATUS_OPEN).count()})
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated, IsBillingAdmin])
+def admin_refund_decide(request, request_id, decision):
+    get_object_or_404(RefundRequest, pk=request_id)
+    note = request.data.get('note') or ''
+    try:
+        if decision == 'complete':
+            row = refunds.complete(request_id, actor=request.user, note=note, request=request,
+                                   payout_reference=request.data.get('payout_reference'))
+        else:
+            row = refunds.decline(request_id, actor=request.user, note=note, request=request)
+    except ValidationError as exc:
+        return _refund_error(exc)
+    return Response(RefundRequestSerializer(row).data)
 
 
 @api_view(['GET'])

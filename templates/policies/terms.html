@@ -1,0 +1,47 @@
+{% extends "policies/_layout.html" %}
+{% load i18n %}
+{% block title %}{% trans "Terms of Use" %}{% endblock %}
+{% block heading %}{% trans "Terms of Use" %}{% endblock %}
+{% block policy %}
+<p>{% trans "These terms apply when you use PassMark Online. By creating an account you agree to them." %}</p>
+
+<h2>{% trans "Your account" %}</h2>
+<ul>
+  <li>{% trans "Give correct details and keep them up to date." %}</li>
+  <li>{% trans "Keep your password or PIN private. Tell us if you think someone else has used your account." %}</li>
+  <li>{% trans "Use your own account. Do not share it or sit exams for another person." %}</li>
+  <li>{% trans "If you are under 18, use PassMark Online with the agreement of a parent, guardian or your school." %}</li>
+</ul>
+
+<h2>{% trans "Fair use" %}</h2>
+<p>{% trans "You must not:" %}</p>
+<ul>
+  <li>{% trans "cheat, or help someone else to cheat, in a timed or marked exam;" %}</li>
+  <li>{% trans "copy, download in bulk, sell or republish questions, papers or answers;" %}</li>
+  <li>{% trans "try to break into, overload or get around the limits of the service;" %}</li>
+  <li>{% trans "upload anything unlawful, harmful, or that you have no right to share." %}</li>
+</ul>
+
+<h2>{% trans "Practice results" %}</h2>
+<p>{% trans "PassMark Online is a practice service. It is not an examination body, and its scores, grades and certificates are not official results. We work to keep questions and answers correct, but mistakes can happen. Please report any you find. We cannot promise a particular result in your real exam." %}</p>
+
+<h2>{% trans "Plans, attempts and vouchers" %}</h2>
+<ul>
+  <li>{% trans "The price, length and number of attempts are shown before you pay." %}</li>
+  <li>{% trans "Plans end on their expiry date. Unused attempts end with the plan." %}</li>
+  <li>{% trans "A voucher works only as described on it and cannot be used again once its uses are finished." %}</li>
+  <li>{% trans "Refunds follow our" %} <a href="/refund-policy/">{% trans "Refund Policy" %}</a>.</li>
+</ul>
+
+<h2>{% trans "Content" %}</h2>
+<p>{% trans "Questions, papers and other material belong to PassMark Online or to their owners, and you may use them for your own study. Your answers remain yours. You allow us to store, mark and show them as needed to run the service." %}</p>
+
+<h2>{% trans "Availability and closing accounts" %}</h2>
+<p>{% trans "We may change parts of the service or pause it for maintenance. We may suspend an account that breaks these terms. You can delete your account in Settings at any time." %}</p>
+
+<h2>{% trans "Your legal rights" %}</h2>
+<p>{% trans "Nothing in these terms takes away rights you have under the law where you live." %}</p>
+
+<h2>{% trans "Privacy and changes" %}</h2>
+<p>{% trans "Our" %} <a href="/privacy/">{% trans "Privacy Policy" %}</a> {% trans "explains how we use your information. If we change these terms, we will update the date at the top of this page." %}</p>
+{% endblock %}

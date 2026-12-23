@@ -405,6 +405,18 @@
       </div>
     </section>
 
+    <!-- A copy of the person's own data -->
+    <section class="bg-surface border border-border rounded-2xl p-6 mt-6 scroll-mt-20" id="my-data" x-data="myDataDownload()" aria-labelledby="my-data-title">
+      <h2 id="my-data-title" class="font-display font-semibold text-sm text-text mb-1">{% trans "Download my data" %}</h2>
+      <p class="text-xs text-muted mb-4 leading-relaxed">
+        {% trans "Get a file with your account details, exam and quiz records, orders and sign-in history. Keep it private." %}
+        <a href="/privacy/" class="text-sky underline">{% trans "Privacy Policy" %}</a>
+      </p>
+      <button type="button" class="al-btn al-btn-secondary al-btn-sm" :disabled="busy" @click="download($el)">
+        <span x-text="busy ? '{{ _("Preparing…")|escapejs }}' : '{{ _("Download my data")|escapejs }}'"></span>
+      </button>
+    </section>
+
     <!-- Danger Zone: Account Deletion -->
     <section class="bg-surface border border-red-500/30 rounded-2xl p-6 mt-6 scroll-mt-20" id="danger-zone" x-data="deleteAccount()" aria-labelledby="danger-title">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
@@ -634,6 +646,32 @@ function alertPreferences() {
         toast(gettext('Could not update alert preferences'));
       } finally {
         this.saving = false;
+      }
+    },
+  };
+}
+
+function myDataDownload() {
+  return {
+    busy: false,
+    async download(btn) {
+      this.busy = true;
+      try {
+        const res = await Auth.apiFetch('/api/v1/users/my-data/');
+        if (!res || !res.ok) {
+          AlDialog.apiError(res ? await res.json().catch(() => ({})) : null, { returnFocus: btn });
+          return;
+        }
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'passmark-my-data.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch {
+        AlDialog.apiError(null, { returnFocus: btn });
+      } finally {
+        this.busy = false;
       }
     },
   };

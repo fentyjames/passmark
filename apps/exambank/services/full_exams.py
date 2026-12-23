@@ -47,6 +47,31 @@ def _published(paper):
     return ExamQuestion.objects.filter(paper=paper, status=ExamQuestion.STATUS_PUBLISHED)
 
 
+def _published_rows(paper) -> list:
+    """The paper's published questions, from preload() when a list view ran it."""
+    rows = getattr(paper, '_published_rows', None)
+    return rows if rows is not None else list(_published(paper).order_by('question_number', 'part_label'))
+
+
+def preload(exams) -> None:
+    """Load the questions and durations of many exams in two queries. For
+    read-only lists of exams with `papers__paper` prefetched: the rows stay on
+    these instances, and questions hold only the fields the marks maths and the
+    publish checklist read."""
+    exams = list(exams)
+    durations_by_key = durations.approved_rows_for((fe.exam_type, fe.subject) for fe in exams)
+    for fe in exams:
+        fe._duration_rows = durations_by_key[(fe.exam_type, (fe.subject or '').lower())]
+    papers = [fp.paper for fe in exams for fp in fe.papers.all()]
+    by_paper = defaultdict(list)
+    for q in (ExamQuestion.objects.filter(paper__in={p.pk for p in papers}, status=ExamQuestion.STATUS_PUBLISHED)
+              .only('paper_id', 'question_type', 'question_number', 'part_label', 'marks', 'marking_scheme')
+              .order_by('question_number', 'part_label')):
+        by_paper[q.paper_id].append(q)
+    for p in papers:
+        p._published_rows = by_paper[p.pk]
+
+
 def _is_auto(question):
     return question.question_type in ExamQuestion.AUTO_MARKED
 
@@ -59,7 +84,7 @@ def paper_max_marks(fe_paper: FullExamPaper) -> Decimal:
     largest question totals count, and questions outside any section count in
     full."""
     paper = fe_paper.paper
-    questions = list(_published(paper))
+    questions = _published_rows(paper)
     if fe_paper.role == ExamPaper.ROLE_OBJECTIVE:
         return Decimal(sum(1 for q in questions if _is_auto(q)))
     totals = defaultdict(lambda: ZERO)
@@ -84,7 +109,7 @@ def effective_weight(fe_paper: FullExamPaper) -> Decimal:
 
 
 def _section_rule_reason(paper):
-    numbers = {q.question_number for q in _published(paper) if q.question_number is not None}
+    numbers = {q.question_number for q in _published_rows(paper) if q.question_number is not None}
     try:
         section_rules.validate(paper.section_rules, numbers)
     except ValueError as exc:
@@ -98,19 +123,26 @@ def _same_exam(fe: FullExam, paper: ExamPaper) -> bool:
             == (fe.subject or '').strip().casefold() and paper.year == fe.year)
 
 
+def exam_paper_rows(fe: FullExam) -> list:
+    """The exam's papers in order, using prefetched rows when there are any."""
+    if 'papers' in getattr(fe, '_prefetched_objects_cache', {}):
+        return sorted(fe.papers.all(), key=lambda r: r.position)
+    return list(fe.papers.select_related('paper').order_by('position'))
+
+
 def publish_problems(fe: FullExam) -> list:
     """Everything that stops this exam being published (empty = ready)."""
-    rows = list(fe.papers.select_related('paper').order_by('position'))
+    rows = exam_paper_rows(fe)
     problems = []
     if not rows or rows[0].role != ExamPaper.ROLE_OBJECTIVE:
         problems.append('first_not_objective')
     for row in rows:
         pos, paper = row.position, row.paper
-        questions = list(_published(paper).order_by('question_number', 'part_label'))
+        questions = _published_rows(paper)
         if not questions:
             problems.append(f'paper_has_no_questions:{pos}')
         if durations.resolve(fe.exam_type, fe.subject, paper.paper_label, len(questions),
-                             whole_paper=True).basis == durations.BASIS_ESTIMATED:
+                             whole_paper=True, rows=getattr(fe, '_duration_rows', None)).basis == durations.BASIS_ESTIMATED:
             problems.append(f'paper_no_duration:{pos}')
         if not paper.rights_confirmed:
             problems.append(f'paper_rights_not_confirmed:{pos}')
@@ -249,9 +281,10 @@ def allowed_types(user):
 
 
 def paper_minutes(fe: FullExam, fe_paper: FullExamPaper) -> int:
-    count = _published(fe_paper.paper).count()
+    rows = getattr(fe_paper.paper, '_published_rows', None)
+    count = len(rows) if rows is not None else _published(fe_paper.paper).count()
     return durations.resolve(fe.exam_type, fe.subject, fe_paper.paper.paper_label, count,
-                             whole_paper=True).minutes
+                             whole_paper=True, rows=getattr(fe, '_duration_rows', None)).minutes
 
 
 def _running_attempt(user, fe):
@@ -344,6 +377,8 @@ def catalog(user) -> list:
     if _signed_in(user):
         running = {a.full_exam_id: a for a in FullExamAttempt.objects.filter(
             user=user, status=FullExamAttempt.STATUS_IN_PROGRESS)}
+    rows = list(rows)
+    preload(rows)
     out = []
     for fe in rows:
         papers, total, minutes = [], ZERO, 0

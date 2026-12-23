@@ -103,7 +103,8 @@ def test_stale_cookie_does_not_break_public_endpoints():
 
 def test_register_sets_httponly_cookies():
     r = Client().post('/api/v1/auth/register/', data=json.dumps({
-        'email': 'new@p.test', 'password': 'A-very-long-Passw0rd!', 'first_name': 'N', 'last_name': 'U'}),
+        'email': 'new@p.test', 'password': 'A-very-long-Passw0rd!', 'first_name': 'N', 'last_name': 'U',
+        'accept_terms': True}),
         content_type='application/json')
     assert r.status_code == 201, r.content
     assert r.cookies['al_access']['httponly'] and r.cookies['al_refresh']['httponly']

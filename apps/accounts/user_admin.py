@@ -499,8 +499,15 @@ def academic_record_counts(user):
     return {
         'exam_attempts': ExamPracticeAttempt.objects.filter(student=user).count(),
         'quiz_attempts': QuizAttempt.objects.filter(student=user).count(),
-        'paid_orders': ExamOrder.objects.filter(user=user, status=ExamOrder.STATUS_PAID).count(),
+        # Any order, whatever its status, paid by or bought for this person:
+        # ExamOrder.user / .beneficiary are PROTECT, so the row must be anonymised, not deleted.
+        'orders': ExamOrder.objects.filter(Q(user=user) | Q(beneficiary=user)).count(),
     }
+
+
+def _leave_leaderboard(user):
+    from apps.exambank.models import StudyPlan
+    StudyPlan.objects.filter(user=user).update(leaderboard_opt_in=False, leaderboard_name='')
 
 
 def _confirm_identity(target, confirm_email):
@@ -530,6 +537,7 @@ def anonymise_user(actor, target, reason, confirm_email, request=None):
     now = timezone.now()
     target.first_name = 'Anonymised'
     target.last_name = 'User'
+    target.certificate_name = target.guardian_phone = target.guardian_relationship = ''
     target.email = f'anonymised-{target.pk.hex[:16]}@anonymised.invalid'
     target.username = None  # a PIN child's sign-in name is personal data too
     target.pin_login = False
@@ -549,6 +557,7 @@ def anonymise_user(actor, target, reason, confirm_email, request=None):
     MFARecoveryCode.objects.filter(user=target).delete()
     GuardianLink.objects.filter(Q(guardian=target) | Q(student=target)).delete()
     UserPreference.objects.filter(user=target).delete()
+    _leave_leaderboard(target)
     record_admin_action(actor, 'USER_ANONYMISE', 'user', target.pk, reason=reason, request=request,
                         before={'email': original_email, 'personal_data': MASK},
                         after={'email': target.email, 'personal_data': '(erased)'},
@@ -614,6 +623,7 @@ def self_delete_user(user, password='', confirm_username='', reason='', request=
         now = timezone.now()
         user.first_name = 'Deleted'
         user.last_name = 'User'
+        user.certificate_name = user.guardian_phone = user.guardian_relationship = ''
         user.email = f'deleted-{user.pk.hex[:16]}@deleted.invalid'
         user.username = None
         user.pin_login = False
@@ -622,9 +632,8 @@ def self_delete_user(user, password='', confirm_username='', reason='', request=
         user.date_of_birth = None
         user.class_level = ''
         user.sync_token = ''
-        metadata = dict(user.metadata or {})
-        metadata.update({'deleted_at': now.isoformat(), 'self_deleted': True})
-        user.metadata = metadata
+        # Replaced, not merged: it can hold the Google account id.
+        user.metadata = {'deleted_at': now.isoformat(), 'self_deleted': True}
         user.status = User.STATUS_INACTIVE
         user.is_active = False
         user.set_unusable_password()
@@ -636,6 +645,7 @@ def self_delete_user(user, password='', confirm_username='', reason='', request=
         MFARecoveryCode.objects.filter(user=user).delete()
         GuardianLink.objects.filter(Q(guardian=user) | Q(student=user)).delete()
         UserPreference.objects.filter(user=user).delete()
+        _leave_leaderboard(user)
 
         record_admin_action(user, 'USER_SELF_DELETE', 'user', user.pk, reason=reason, request=request,
                             before={'email': original_email},

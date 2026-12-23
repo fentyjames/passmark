@@ -1,0 +1,29 @@
+{% extends "policies/_layout.html" %}
+{% load i18n %}
+{% block title %}{% trans "Refund Policy" %}{% endblock %}
+{% block heading %}{% trans "Refund Policy" %}{% endblock %}
+{% block policy %}
+<h2>{% trans "When you can get a full refund" %}</h2>
+<ul>
+  <li>{% blocktrans trimmed %}You changed your mind: ask within {{ refund_days }} days of payment, before starting any timed exam with the plan.{% endblocktrans %}</li>
+  <li>{% trans "You were charged twice for the same purchase: we always refund the extra payment." %}</li>
+  <li>{% trans "You were charged but the payment failed and you did not get access: we always refund it if we cannot give you the access you paid for." %}</li>
+</ul>
+
+<h2>{% trans "When we cannot refund" %}</h2>
+<ul>
+  <li>{% blocktrans trimmed %}More than {{ refund_days }} days have passed, or a timed exam has been started with the plan.{% endblocktrans %}</li>
+  <li>{% trans "A voucher has been redeemed. For a voucher that has not been used, speak to the vendor who sold it to you." %}</li>
+</ul>
+<p>{% trans "These limits do not apply to duplicate or failed charges, or where the law gives you a right to a refund." %}</p>
+
+<h2>{% trans "How to ask" %}</h2>
+<ul>
+  <li>{% trans "Sign in, open" %} <a href="/billing/">{% trans "Subscriptions, Access Codes & Billing" %}</a> {% trans "and choose Request refund next to the order." %}</li>
+  <li>{% trans "Only the person who paid can ask. If you paid for a child, use your own account." %}</li>
+  <li>{% trans "A member of staff checks the request. You will be notified when it has been decided." %}</li>
+</ul>
+
+<h2>{% trans "What happens next" %}</h2>
+<p>{% trans "We send the money back through the method you paid with where possible. Your bank or mobile money provider decides how long it takes to arrive. Access from the refunded order ends when the refund is recorded, and any referral reward for that order is cancelled." %}</p>
+{% endblock %}

@@ -275,6 +275,9 @@ class QuizAttempt(models.Model):
         db_table = 'quiz_attempts'
         ordering = ['-started_at']
         unique_together = ['quiz', 'student', 'attempt_number']
+        indexes = [
+            models.Index(fields=['-submitted_at'], name='quiz_attempt_when'),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=['quiz', 'student', 'client_id'],

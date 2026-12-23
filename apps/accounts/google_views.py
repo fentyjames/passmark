@@ -15,6 +15,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
+from apps.core.policies import acceptance_metadata
+
 from . import google_auth, sessions
 from .auth_cookies import set_auth_cookies
 from .mfa_views import _SIGNER, LoginThrottle, _err, _tokens
@@ -63,7 +65,8 @@ class GoogleSignInView(APIView):
                 first_name=(claims.get('given_name') or email.split('@')[0])[:150],
                 last_name=(claims.get('family_name') or '')[:150],
                 role=role, status='active', is_active=True,
-                metadata={'registration_intent': role, 'google_sub': sub, 'signup_method': 'google'},
+                metadata={'registration_intent': role, 'google_sub': sub, 'signup_method': 'google',
+                          **acceptance_metadata()},
             )
             user.set_unusable_password()
             user.save()

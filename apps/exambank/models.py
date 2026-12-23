@@ -469,7 +469,10 @@ class ExamPracticeAttempt(models.Model):
         ordering = ['-submitted_at']
         constraints = [models.UniqueConstraint(fields=['student', 'client_id'],
                                                name='uniq_exam_attempt_client_id')]
-        indexes = [models.Index(fields=['student', 'exam_type', 'subject'])]
+        indexes = [
+            models.Index(fields=['student', 'exam_type', 'subject']),
+            models.Index(fields=['-submitted_at'], name='exam_attempt_when'),
+        ]
 
 
 class ExamDuration(models.Model):
@@ -869,6 +872,11 @@ class ExamAccessCode(models.Model):
     class Meta:
         db_table = 'exam_access_codes'
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['vendor', 'sale_status'], name='exam_code_vendor_sale'),
+            models.Index(fields=['sold_by', '-sold_at'], name='exam_code_seller_when'),
+            models.Index(fields=['organization', '-created_at'], name='exam_code_org_when'),
+        ]
 
     def __str__(self):
         return f'{self.label or "Exam code"} ...{self.code_hint}'
