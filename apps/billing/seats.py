@@ -228,113 +228,95 @@ def _bank_details():
 
 
 def invoice_pdf(lic: SeatLicense) -> bytes:
-    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
+    from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas
 
-    from apps.core.pdf_branding import draw_logo, institution_logo_path, passmark_logo_path
+    from apps.core import pdf_theme as t
 
-    ink, muted, line, brand = (colors.HexColor(c) for c in ('#0f172a', '#64748b', '#e2e8f0', '#1d4ed8'))
-    org = lic.organization
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     paid = lic.status == SeatLicense.STATUS_PAID
+    cancelled = lic.status == SeatLicense.STATUS_CANCELLED
     title = 'INVOICE' if paid else 'PRO-FORMA INVOICE'
     c.setTitle(f'PassMark Online {title.lower()} {lic.invoice_number}')
     c.setAuthor('PassMark Online')
-    w, h = A4
-    left, right = 18 * mm, w - 18 * mm
-    top = h - 16 * mm
-    logo_h = 18 * mm
-    lw = draw_logo(c, passmark_logo_path(), left, top - logo_h, 46 * mm, logo_h, 'left')
-    inst = institution_logo_path(org)
-    if inst:
-        draw_logo(c, inst, right - 34 * mm, top - logo_h, 34 * mm, logo_h, 'right')
-    tx = left + (lw + 5 * mm if lw else 0)
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 17)
-    c.drawString(tx, top - 7 * mm, 'PassMark Online')
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 9.5)
-    c.drawString(tx, top - 12.5 * mm, 'School seat licence')
-    y = top - logo_h - 5 * mm
-    c.setFillColor(brand)
-    c.rect(left, y, right - left, 1.2 * mm, stroke=0, fill=1)
-
-    y -= 13 * mm
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 18)
-    c.drawString(left, y, title)
-    c.setFont('Helvetica', 10)
-    c.drawRightString(right, y, lic.invoice_number)
-
-    def row(label, value, yy):
-        c.setFillColor(muted)
-        c.setFont('Helvetica', 9)
-        c.drawString(left, yy, label)
-        c.setFillColor(ink)
-        c.setFont('Helvetica-Bold', 10)
-        c.drawString(left + 45 * mm, yy, str(value)[:90])
-        return yy - 6.5 * mm
-
-    y -= 12 * mm
-    y = row('Bill to', org.name, y)
-    if lic.billing_contact:
-        y = row('Contact', lic.billing_contact, y)
-    if lic.purchase_order:
-        y = row('Purchase order', lic.purchase_order, y)
-    y = row('Issued', lic.created_at.strftime('%d %b %Y'), y)
+    badge, tone = (('PAID', (t.OK, t.OK_BG)) if paid else ('CANCELLED', (t.BAD, t.BAD_BG)) if cancelled
+                   else ('AWAITING PAYMENT', (t.WARN, t.WARN_BG)))
+    y = t.letterhead(c, lic.organization, 'School seat licence', 'Examination practice, timed CBT & quizzes')
+    y = t.title_row(c, y, title, badge, tone)
+    boxes = [('INVOICE NO.', lic.invoice_number), ('ISSUED', lic.created_at.strftime('%d %b %Y'))]
     if paid:
-        y = row('Paid', f"{lic.paid_at:%d %b %Y} · ref {lic.payment_reference}", y)
-        y = row('Seats valid until', f'{lic.expires_at:%d %b %Y}', y)
-    elif lic.due_date:
-        y = row('Payment due', lic.due_date.strftime('%d %b %Y'), y)
+        boxes.append(('SEATS VALID UNTIL', f'{lic.expires_at:%d %b %Y}'))
+    elif lic.due_date and not cancelled:
+        boxes.append(('PAYMENT DUE', lic.due_date.strftime('%d %b %Y')))
+    y = t.meta_boxes(c, y, boxes)
 
-    # Line item table
-    y -= 6 * mm
-    c.setStrokeColor(line)
-    c.line(left, y, right, y)
-    y -= 6 * mm
-    c.setFillColor(muted)
-    c.setFont('Helvetica-Bold', 8.5)
-    c.drawString(left, y, 'DESCRIPTION')
-    c.drawRightString(right - 60 * mm, y, 'SEATS')
-    c.drawRightString(right - 30 * mm, y, 'UNIT PRICE')
-    c.drawRightString(right, y, 'AMOUNT')
-    y -= 7 * mm
+    rows = [('Bill to', lic.organization.name)]
+    if lic.billing_contact:
+        rows.append(('Contact', lic.billing_contact))
+    if lic.purchase_order:
+        rows.append(('Purchase order', lic.purchase_order))
+    if paid:
+        rows.append(('Paid', f'{lic.paid_at:%d %b %Y} · ref {lic.payment_reference}'))
+    y = t.detail_rows(c, y, 'Billing details', rows)
+
+    # Line item: the plan name wraps inside its own column.
+    y -= 9 * mm
+    pad = 3 * mm
+    ends = (t.RIGHT - 72 * mm, t.RIGHT - 38 * mm, t.RIGHT - pad)       # right edges: seats, unit price, amount
+    c.setFillColor(t.HEADER_BG)
+    c.rect(t.LEFT, y - 8 * mm, t.WIDTH, 8 * mm, stroke=0, fill=1)
+    c.setFillColor(t.TEXT)
+    c.setFont(t.FONT_BOLD, 8)
+    c.drawString(t.LEFT + pad, y - 5.2 * mm, 'DESCRIPTION')
+    for x, label in zip(ends, ('SEATS', 'UNIT PRICE', 'AMOUNT')):
+        c.drawRightString(x, y - 5.2 * mm, label)
+    y -= 8 * mm
     plan = lic.plan
     term = (f'{plan.valid_days} days unlimited' if plan.plan_kind == ExamPlan.KIND_SUBSCRIPTION
             else f'{plan.attempts_count} timed sittings, {plan.valid_days} days')
-    c.setFillColor(ink)
-    c.setFont('Helvetica', 10)
-    c.drawString(left, y, f'{plan.name} ({term})'[:70])
-    c.drawRightString(right - 60 * mm, y, str(lic.seats))
-    c.drawRightString(right - 30 * mm, y, f'{lic.currency} {lic.unit_price:,.2f}')
-    c.drawRightString(right, y, f'{lic.currency} {lic.amount:,.2f}')
-    y -= 5 * mm
-    c.line(left, y, right, y)
-    y -= 9 * mm
-    c.setFont('Helvetica-Bold', 13)
-    c.drawRightString(right - 30 * mm, y, 'TOTAL')
-    c.drawRightString(right, y, f'{lic.currency} {lic.amount:,.2f}')
+    desc_w = ends[0] - 16 * mm - (t.LEFT + pad)
+    lines = simpleSplit(plan.name, t.FONT_BOLD, 9.5, desc_w)
+    c.setFillColor(t.INK)
+    c.setFont(t.FONT_BOLD, 9.5)
+    base = y - 5.8 * mm
+    for i, line in enumerate(lines):
+        c.drawString(t.LEFT + pad, base - i * 4.6 * mm, line)
+    t.draw_fit(c, ends[0], base, f'{lic.seats:,}', t.FONT, 9.5, 14 * mm, min_size=7, align='right')
+    t.draw_fit(c, ends[1], base, f'{lic.currency} {lic.unit_price:,.2f}', t.FONT, 9.5, 31 * mm, min_size=7,
+               align='right')
+    t.draw_fit(c, ends[2], base, f'{lic.currency} {lic.amount:,.2f}', t.FONT_BOLD, 9.5, 33 * mm, min_size=7,
+               align='right')
+    c.setFillColor(t.MUTED)
+    c.setFont(t.FONT, 8.5)
+    c.drawString(t.LEFT + pad, base - len(lines) * 4.6 * mm, term)
+    y = base - len(lines) * 4.6 * mm - 4 * mm
+    c.setStrokeColor(t.LINE)
+    c.line(t.LEFT, y, t.RIGHT, y)
+    y = t.total_box(c, y, 'TOTAL PAID' if paid else 'TOTAL DUE', f'{lic.currency} {lic.amount:,.2f}',
+                    'Seats are assigned to students by the school administrator once payment is confirmed.')
 
-    if not paid:
-        bank = _bank_details()
-        y -= 16 * mm
-        c.setFont('Helvetica-Bold', 11)
-        c.drawString(left, y, 'How to pay')
-        y -= 7 * mm
-        c.setFont('Helvetica', 9.5)
-        lines = [f'{str(k).replace("_", " ").title()}: {v}' for k, v in bank.items() if v and isinstance(v, (str, int))]
+    if not paid and not cancelled:
+        lines = [f'{str(k).replace("_", " ").title()}: {v}'
+                 for k, v in _bank_details().items() if v and isinstance(v, (str, int))]
         lines = lines or ['Bank transfer details are sent by PassMark Online finance on request.']
-        lines.append(f'Use {lic.invoice_number} as the payment reference.')
-        for ln in lines[:10]:
-            c.drawString(left, y, ln[:110])
-            y -= 5.5 * mm
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 8)
-    c.drawString(left, 14 * mm, 'Seats are assigned to students by the school administrator once payment is confirmed.')
+        lines = lines[:9] + [f'Use {lic.invoice_number} as the payment reference.']
+        lines = [part for line in lines for part in simpleSplit(line, t.FONT, 9, t.WIDTH - 10 * mm)]
+        y -= 9 * mm
+        box_h = (len(lines) * 5 + 13) * mm
+        c.setFillColor(t.ZEBRA)
+        c.setStrokeColor(t.BORDER)
+        c.roundRect(t.LEFT, y - box_h, t.WIDTH, box_h, 2 * mm, stroke=1, fill=1)
+        c.setFillColor(t.INK)
+        c.setFont(t.FONT_BOLD, 11)
+        c.drawString(t.LEFT + 5 * mm, y - 7 * mm, 'How to pay')
+        c.setFillColor(t.TEXT)
+        c.setFont(t.FONT, 9)
+        for i, line in enumerate(lines):
+            c.drawString(t.LEFT + 5 * mm, y - 13.5 * mm - i * 5 * mm, line)
+    t.page_foot(c)
     c.showPage()
     c.save()
     return buf.getvalue()

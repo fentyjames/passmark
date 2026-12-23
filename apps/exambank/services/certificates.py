@@ -179,11 +179,11 @@ def certificate_pdf(cert: ResultCertificate, base: Optional[str] = None) -> byte
     from reportlab.graphics import renderPDF
     from reportlab.graphics.barcode.qr import QrCodeWidget
     from reportlab.graphics.shapes import Drawing
-    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.units import mm
     from reportlab.pdfgen import canvas
 
+    from apps.core import pdf_theme as t
     from apps.core.pdf_branding import draw_logo, passmark_logo_path
 
     url = verify_url(cert, base)
@@ -192,46 +192,60 @@ def certificate_pdf(cert: ResultCertificate, base: Optional[str] = None) -> byte
     c = canvas.Canvas(buf, pagesize=(w, h))
     c.setTitle(f'PassMark certificate {cert.code}')
     c.setAuthor('PassMark Online')
-    ink, accent, muted = colors.HexColor('#16202c'), colors.HexColor('#0f766e'), colors.HexColor('#5b6573')
 
-    c.setStrokeColor(accent)
+    mid, text_w = w / 2, w - 60 * mm
+    c.setStrokeColor(t.BRAND)
     c.setLineWidth(3)
-    c.rect(12 * mm, 12 * mm, w - 24 * mm, h - 24 * mm)
-    c.setLineWidth(0.6)
-    c.rect(15 * mm, 15 * mm, w - 30 * mm, h - 30 * mm)
+    c.rect(10 * mm, 10 * mm, w - 20 * mm, h - 20 * mm)
+    c.setStrokeColor(t.BORDER)
+    c.setLineWidth(0.7)
+    c.rect(13 * mm, 13 * mm, w - 26 * mm, h - 26 * mm)
 
-    draw_logo(c, passmark_logo_path(), w / 2 - 25 * mm, h - 45 * mm, 50 * mm, 20 * mm, 'center')
-    c.setFillColor(accent)
-    c.setFont('Helvetica-Bold', 26)
-    c.drawCentredString(w / 2, h - 60 * mm, 'Certificate of Result')
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 11)
-    c.drawCentredString(w / 2, h - 69 * mm, 'This certifies that')
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 24)
-    c.drawCentredString(w / 2, h - 83 * mm, cert.candidate_name)
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 11)
-    c.drawCentredString(w / 2, h - 94 * mm, 'completed a timed PassMark Online practice examination in')
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 15)
-    c.drawCentredString(w / 2, h - 104 * mm, f'{exam_label(cert.exam_type)} · {cert.subject}')
+    draw_logo(c, passmark_logo_path(), mid - 25 * mm, h - 39 * mm, 50 * mm, 20 * mm, 'center')
+    c.setFillColor(t.BRAND)
+    c.setFont(t.FONT_BOLD, 28)
+    c.drawCentredString(mid, h - 54 * mm, 'Certificate of Result')
+    c.setFillColor(t.MUTED)
+    c.setFont(t.FONT, 11)
+    c.drawCentredString(mid, h - 66 * mm, 'This certifies that')
+    c.setFillColor(t.INK)
+    t.draw_fit(c, mid, h - 80 * mm, cert.candidate_name, t.FONT_BOLD, 25, text_w, min_size=12, align='center')
+    c.setStrokeColor(t.BRAND)
+    c.setLineWidth(1)
+    c.line(mid - 45 * mm, h - 85 * mm, mid + 45 * mm, h - 85 * mm)
+    c.setFillColor(t.MUTED)
+    c.setFont(t.FONT, 11)
+    c.drawCentredString(mid, h - 94 * mm, 'completed a timed PassMark Online practice examination in')
+    c.setFillColor(t.INK)
+    t.draw_fit(c, mid, h - 104 * mm, f'{exam_label(cert.exam_type)} · {cert.subject}', t.FONT_BOLD, 15, text_w,
+               min_size=9, align='center')
 
-    c.setFont('Helvetica-Bold', 30)
-    c.setFillColor(accent)
-    score = f'{cert.percentage}%' + (f'   Grade {cert.grade}' if cert.grade else '')
-    c.drawCentredString(w / 2, h - 122 * mm, score)
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 10)
     sat = timezone.localtime(cert.sat_at)
+    marks_label = 'MARKS' if cert.full_attempt_id else 'CORRECT ANSWERS'
+    boxes = [('SCORE', f'{cert.percentage}%')] + ([('GRADE', cert.grade)] if cert.grade else [])
+    boxes.append((marks_label, f'{cert.correct} of {cert.total}'))
+    box_w, box_h, gap = 52 * mm, 21 * mm, 6 * mm
+    x = mid - (len(boxes) * box_w + (len(boxes) - 1) * gap) / 2
+    y = h - 133 * mm
+    for label, value in boxes:
+        c.setFillColor(t.ZEBRA)
+        c.setStrokeColor(t.BORDER)
+        c.setLineWidth(0.7)
+        c.roundRect(x, y, box_w, box_h, 2 * mm, stroke=1, fill=1)
+        c.setFillColor(t.MUTED)
+        c.setFont(t.FONT_BOLD, 7.5)
+        c.drawCentredString(x + box_w / 2, y + 15 * mm, label)
+        c.setFillColor(t.BRAND)
+        t.draw_fit(c, x + box_w / 2, y + 5.5 * mm, value, t.FONT_BOLD, 20, box_w - 8 * mm, min_size=10,
+                   align='center')
+        x += box_w + gap
+    detail = f'Sat on {sat:%d %B %Y}'
     if cert.full_attempt_id:
         n = paper_count(cert)
-        detail = ngettext('Full exam (%(n)s paper) · %(got)s of %(top)s marks',
-                          'Full exam (%(n)s papers) · %(got)s of %(top)s marks', n) % {
-            'n': n, 'got': cert.correct, 'top': cert.total}
-    else:
-        detail = f'{cert.correct} of {cert.total} correct'
-    c.drawCentredString(w / 2, h - 131 * mm, f'{detail} · sat on {sat:%d %B %Y}')
+        detail = ngettext('Full exam (%(n)s paper)', 'Full exam (%(n)s papers)', n) % {'n': n} + f' · {detail}'
+    c.setFillColor(t.MUTED)
+    c.setFont(t.FONT, 10)
+    c.drawCentredString(mid, h - 142 * mm, detail)
 
     qr = QrCodeWidget(url)
     x0, y0, x1, y1 = qr.getBounds()
@@ -239,13 +253,14 @@ def certificate_pdf(cert: ResultCertificate, base: Optional[str] = None) -> byte
     d = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
     d.add(qr)
     renderPDF.draw(d, c, w - 22 * mm - size, 22 * mm)
-    c.setFont('Helvetica-Bold', 10)
-    c.setFillColor(ink)
-    c.drawString(22 * mm, 34 * mm, f'Certificate no. {cert.code}')
-    c.setFont('Helvetica', 8.5)
-    c.setFillColor(muted)
-    c.drawString(22 * mm, 28 * mm, f'Verify at {url}')
-    c.drawString(22 * mm, 23 * mm, 'A practice examination result issued by PassMark Online. It is not an official examination certificate.')
+    left, foot_w = 22 * mm, w - 50 * mm - size
+    c.setFillColor(t.INK)
+    c.setFont(t.FONT_BOLD, 10)
+    c.drawString(left, 34 * mm, f'Certificate no. {cert.code}')
+    c.setFillColor(t.MUTED)
+    t.draw_fit(c, left, 28 * mm, f'Verify at {url}', t.FONT, 8.5, foot_w, min_size=6)
+    t.draw_fit(c, left, 23 * mm, 'A practice examination result issued by PassMark Online. It is not an official '
+               'examination certificate.', t.FONT, 8.5, foot_w, min_size=6)
     c.showPage()
     c.save()
     return buf.getvalue()

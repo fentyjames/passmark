@@ -7,34 +7,23 @@ to landscape A4 for wide tables (> 6 columns), wraps cell text safely, styles
 `?download=1` attachment headers per docs/pdf_preview.md.
 """
 from decimal import Decimal
-import html
-import io
 
 from django.http import HttpResponse
 from django.utils import timezone
-from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.platypus import Spacer
 
-PRIMARY = colors.HexColor('#1d4ed8')
-NAVY = colors.HexColor('#0f172a')
-BORDER = colors.HexColor('#cbd5e1')
-HEADER_BG = colors.HexColor('#eef2f7')
-ZEBRA_BG = colors.HexColor('#f8fafc')
-TOTAL_BG = colors.HexColor('#e2e8f0')
-MUTED = colors.HexColor('#64748b')
+from apps.core import pdf_theme as theme
 
-_BASE = ParagraphStyle('al_base', fontName='Helvetica', fontSize=8.5, leading=11, textColor=NAVY)
-_BASE_COMPACT = ParagraphStyle('al_compact', parent=_BASE, fontSize=7, leading=9.2)
-_BASE_TINY = ParagraphStyle('al_tiny', parent=_BASE, fontSize=6.2, leading=8)
-_BOLD = ParagraphStyle('al_bold', parent=_BASE, fontName='Helvetica-Bold')
-_BOLD_COMPACT = ParagraphStyle('al_bold_compact', parent=_BASE_COMPACT, fontName='Helvetica-Bold')
-_BOLD_TINY = ParagraphStyle('al_bold_tiny', parent=_BASE_TINY, fontName='Helvetica-Bold')
-_SMALL = ParagraphStyle('al_small', parent=_BASE, fontSize=7.5, leading=10, textColor=MUTED)
-_H1 = ParagraphStyle('al_h1', parent=_BASE, fontName='Helvetica-Bold', fontSize=15, leading=19, textColor=PRIMARY)
-_H2 = ParagraphStyle('al_h2', parent=_BASE, fontName='Helvetica-Bold', fontSize=11, leading=14, textColor=NAVY)
+_BASE, _BOLD = theme.BASE, theme.BOLD
+_BASE_COMPACT = ParagraphStyle('al_compact', parent=_BASE, fontSize=7, leading=9.4)
+_BASE_TINY = ParagraphStyle('al_tiny', parent=_BASE, fontSize=6.2, leading=8.2)
+_BOLD_COMPACT = ParagraphStyle('al_bold_compact', parent=_BASE_COMPACT, fontName=theme.FONT_BOLD)
+_BOLD_TINY = ParagraphStyle('al_bold_tiny', parent=_BASE_TINY, fontName=theme.FONT_BOLD)
+_SMALL = theme.SMALL
 
 
 def _fmt_val(value):
@@ -48,11 +37,7 @@ def _fmt_val(value):
 
 
 def _cell_p(value, style=_BASE):
-    text = _fmt_val(value).strip()
-    if not text:
-        return Paragraph('<font color="#94a3b8">-</font>', style)
-    safe = html.escape(text).replace('\n', '<br/>')
-    return Paragraph(safe, style)
+    return theme.para(_fmt_val(value), style)
 
 
 def _styles_for_cols(num_cols):
@@ -63,16 +48,31 @@ def _styles_for_cols(num_cols):
     return _BASE, _BOLD, 4
 
 
-def _col_widths(header, sample_rows, avail_width):
-    n = len(header)
-    if n == 0:
-        return []
-    weights = []
+def _col_widths(header, sample_rows, avail_width, style, bold, pad):
+    """Widths from the real text widths: every column gets room for its longest
+    word first, then the rest goes to the columns that would otherwise wrap."""
+    cap, word_cap = avail_width * 0.45, avail_width * 0.22
+    natural, least = [], []
     for i, h in enumerate(header):
-        max_len = max([len(str(h or ''))] + [min(42, len(_fmt_val(r[i]))) for r in sample_rows if i < len(r)])
-        weights.append(max(6, min(42, max_len)))
-    total_w = sum(weights) or 1
-    return [avail_width * (w / total_w) for w in weights]
+        cells = [(str(h or ''), bold)] + [(_fmt_val(r[i]), style) for r in sample_rows if i < len(r)]
+        full = word = 0
+        for text, st in cells:
+            for line in text[:400].split('\n'):
+                full = max(full, stringWidth(line, st.fontName, st.fontSize))
+            for w in text[:400].split():
+                word = max(word, stringWidth(w, st.fontName, st.fontSize))
+        extra = 2 * pad + 1
+        natural.append(max(14, min(cap, full)) + extra)
+        least.append(max(14, min(word_cap, word)) + extra)
+    if not natural:
+        return []
+    total, floor = sum(natural), sum(least)
+    if total <= avail_width:
+        return [w * avail_width / total for w in natural]
+    if floor >= avail_width:
+        return [w * avail_width / floor for w in least]
+    share = (avail_width - floor) / (total - floor)
+    return [lo + (hi - lo) * share for lo, hi in zip(least, natural)]
 
 
 def _build_table(header, rows, avail_width):
@@ -95,56 +95,8 @@ def _build_table(header, rows, avail_width):
     if len(table_rows) == 1:
         table_rows.append([_cell_p('No records found.', _SMALL)] + [_cell_p('', body_style) for _ in range(num_cols - 1)])
 
-    widths = _col_widths(header, row_list[:60], avail_width)
-    t = Table(table_rows, colWidths=widths, repeatRows=1)
-    cmds = [
-        ('BACKGROUND', (0, 0), (-1, 0), HEADER_BG),
-        ('LINEBELOW', (0, 0), (-1, 0), 0.8, PRIMARY),
-        ('GRID', (0, 0), (-1, -1), 0.35, BORDER),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LEFTPADDING', (0, 0), (-1, -1), pad),
-        ('RIGHTPADDING', (0, 0), (-1, -1), pad),
-        ('TOPPADDING', (0, 0), (-1, -1), pad),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), pad),
-    ]
-    for idx in range(1, len(table_rows)):
-        if idx in total_row_indices:
-            cmds.append(('BACKGROUND', (0, idx), (-1, idx), TOTAL_BG))
-            cmds.append(('LINEABOVE', (0, idx), (-1, idx), 0.7, NAVY))
-        elif idx % 2 == 0:
-            cmds.append(('BACKGROUND', (0, idx), (-1, idx), ZEBRA_BG))
-    t.setStyle(TableStyle(cmds))
-    return t
-
-
-def _build_summary_table(summary_rows, avail_width):
-    """Render key-value summary pairs in a 2-pair (4-column) grid."""
-    items = [(str(k), _fmt_val(v)) for k, v in summary_rows]
-    if len(items) % 2 == 1:
-        items.append(('', ''))
-    grid = []
-    for i in range(0, len(items), 2):
-        k1, v1 = items[i]
-        k2, v2 = items[i + 1]
-        grid.append([
-            _cell_p(k1, _BOLD) if k1 else Paragraph('', _BASE),
-            _cell_p(v1, _BASE) if k1 else Paragraph('', _BASE),
-            _cell_p(k2, _BOLD) if k2 else Paragraph('', _BASE),
-            _cell_p(v2, _BASE) if k2 else Paragraph('', _BASE),
-        ])
-    w = avail_width
-    t = Table(grid, colWidths=[w * 0.20, w * 0.30, w * 0.20, w * 0.30])
-    t.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), HEADER_BG),
-        ('BACKGROUND', (2, 0), (2, -1), HEADER_BG),
-        ('GRID', (0, 0), (-1, -1), 0.35, BORDER),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 5),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
-        ('TOPPADDING', (0, 0), (-1, -1), 3.5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
-    ]))
-    return t
+    widths = _col_widths(header, row_list[:60], avail_width, body_style, bold_style, pad)
+    return theme.data_table(table_rows, widths, pad=pad, total_rows=total_row_indices)
 
 
 def _exporter_name(request, exported_by):
@@ -173,8 +125,6 @@ def build_pdf(
     The first page opens with the PassMark logo and, when `organization` has
     one, the institution's logo (apps/core/pdf_branding.py).
     """
-    from apps.core.pdf_branding import logo_header
-
     all_sections = list(sections or [])
     if header is not None:
         all_sections.insert(0, (None, list(header), list(rows or [])))
@@ -189,55 +139,21 @@ def build_pdf(
     if exported_by:
         meta_parts.append(f'by {exported_by}')
     if filters:
-        clean_filters = [f'{k}={v}' for k, v in filters.items() if v not in (None, '', [], ['']) and k not in ('file', 'fmt', 'download')]
+        clean_filters = [f'{k}: {v}' for k, v in filters.items() if v not in (None, '', [], ['']) and k not in ('file', 'fmt', 'download')]
         if clean_filters:
             meta_parts.append('Filters: ' + ', '.join(clean_filters[:8]))
 
-    elements = [
-        logo_header(organization, Paragraph(f'PassMark Online — {html.escape(str(title))}', _H1),
-                    width=avail_width, height=14 * mm, logo_w=30 * mm),
-        Spacer(1, 2.5 * mm),
-    ]
-    if subtitle:
-        elements.append(_cell_p(subtitle, _BASE))
-        elements.append(Spacer(1, 1 * mm))
-    elements.append(_cell_p('  ·  '.join(meta_parts), _SMALL))
-    elements.append(Spacer(1, 4 * mm))
-
+    elements = theme.report_header(organization, title, [(subtitle, _BASE) if subtitle else '',
+                                                          '  ·  '.join(meta_parts)], width=avail_width)
     if summary_rows:
-        elements.append(_build_summary_table(summary_rows, avail_width))
-        elements.append(Spacer(1, 5 * mm))
-
-    for sec_title, sec_header, sec_rows in all_sections:
+        elements.append(theme.stat_grid([(k, _fmt_val(v)) for k, v in summary_rows], width=avail_width))
+    for i, (sec_title, sec_header, sec_rows) in enumerate(all_sections):
         if sec_title:
-            elements.append(Paragraph(html.escape(str(sec_title)), _H2))
-            elements.append(Spacer(1, 2 * mm))
+            elements += theme.section(sec_title)
+        elif i or summary_rows:
+            elements.append(Spacer(1, 5 * mm))
         elements.append(_build_table(sec_header, sec_rows, avail_width))
-        elements.append(Spacer(1, 5 * mm))
-
-    def _draw_footer(canvas, doc):
-        canvas.saveState()
-        canvas.setFont('Helvetica', 7.5)
-        canvas.setFillColor(MUTED)
-        canvas.drawString(margin, 9 * mm, f'PassMark Online — {title} · Generated {now_str}')
-        canvas.drawRightString(pagesize[0] - margin, 9 * mm, f'Page {doc.page}')
-        canvas.restoreState()
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=pagesize,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=14 * mm,
-        bottomMargin=15 * mm,
-        title=str(title),
-        pageCompression=0,
-    )
-    doc.build(elements, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
-    pdf_bytes = buf.getvalue()
-    buf.close()
-    return pdf_bytes
+    return theme.build_report(elements, title=str(title), pagesize=pagesize, margin=margin)
 
 
 def _request_org(request, organization=None):

@@ -135,12 +135,10 @@ def _email_context(code, plain, item, redeem_url):
 
 def receipt_pdf(code, base_url='') -> bytes:
     """One A4 receipt for a sold voucher code. The code is masked."""
-    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.units import mm
     from reportlab.pdfgen import canvas
 
-    from apps.core.pdf_branding import draw_logos
+    from apps.core import pdf_theme as t
 
     from .code_exports import public_base_url
 
@@ -149,25 +147,7 @@ def receipt_pdf(code, base_url='') -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.setTitle(f'PassMark Online receipt {code.sale_receipt_number or ""}')
-    w, h = A4
-    ink, muted, rule = colors.HexColor('#0f172a'), colors.HexColor('#475569'), colors.HexColor('#e2e8f0')
-
-    draw_logos(c, code.organization, left_x=20 * mm, right_x=w - 20 * mm, y=h - 30 * mm,
-               max_w=18 * mm, max_h=18 * mm)
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 16)
-    c.drawString(42 * mm, h - 20 * mm, 'PassMark Online')
-    c.setFont('Helvetica', 10)
-    c.setFillColor(muted)
-    c.drawString(42 * mm, h - 26 * mm, 'Voucher Sale Receipt')
-    c.setFillColor(ink)
-    c.setFont('Helvetica-Bold', 11)
-    c.drawRightString(w - 42 * mm, h - 20 * mm, f'Receipt: {code.sale_receipt_number or "—"}')
-    c.setFont('Helvetica', 9)
-    sold_at = timezone.localtime(code.sold_at).strftime('%Y-%m-%d %H:%M') if code.sold_at else '—'
-    c.drawRightString(w - 42 * mm, h - 26 * mm, f'Date: {sold_at}')
-    c.setStrokeColor(ink)
-    c.line(20 * mm, h - 36 * mm, w - 20 * mm, h - 36 * mm)
+    c.setAuthor('PassMark Online')
 
     what, exams = _entitlement(code)
     vendor = code.vendor if code.vendor_id else None
@@ -177,7 +157,6 @@ def receipt_pdf(code, base_url='') -> bytes:
         ('Entitlement', what),
         ('Examinations', exams),
         ('Voucher code', f'•••••-••{code.code_hint}'),
-        ('Amount paid', f'{code.sale_currency} {code.sale_price:.2f}' if code.sale_price is not None else '—'),
         ('Payment method', METHOD_LABELS.get(code.payment_method, '') or '—'),
         ('Payment reference', code.sale_reference or '—'),
         ('Buyer', code.buyer_name or '—'),
@@ -188,28 +167,17 @@ def receipt_pdf(code, base_url='') -> bytes:
         rows.append(('Vendor', vendor.name))
         rows.append(('Vendor address', ', '.join(x for x in (vendor.address, vendor.city) if x)))
         rows.append(('Vendor phone', vendor.phone))
-    if code.revoked_at:
-        rows.append(('Status', 'REVOKED'))
-
-    y = h - 48 * mm
-    for label, val in rows:
-        c.setFillColor(muted)
-        c.setFont('Helvetica-Bold', 10)
-        c.drawString(20 * mm, y, label)
-        c.setFillColor(ink)
-        c.setFont('Helvetica', 10)
-        c.drawString(68 * mm, y, str(val)[:85])
-        c.setStrokeColor(rule)
-        c.line(20 * mm, y - 3 * mm, w - 20 * mm, y - 3 * mm)
-        y -= 9 * mm
-
-    c.setFillColor(muted)
-    c.setFont('Helvetica', 9)
-    base = public_base_url(base_url)
-    c.drawString(20 * mm, y - 6 * mm, f'Redeem the code on your card or message at {base}/pricing/')
-    c.drawString(20 * mm, y - 11 * mm, 'Keep this receipt as proof of purchase. Quote the receipt number for any query.')
-    c.setFont('Helvetica-Oblique', 8)
-    c.drawString(20 * mm, 15 * mm, 'PassMark Online — Sierra Leone & West Africa Examination Practice Platform')
+    sold_at = timezone.localtime(code.sold_at).strftime('%d %b %Y, %H:%M') if code.sold_at else '—'
+    amount = f'{code.sale_currency} {code.sale_price:,.2f}' if code.sale_price is not None else '—'
+    y = t.letterhead(c, code.organization, 'Voucher sale receipt', 'Examination practice, timed CBT & quizzes')
+    y = (t.title_row(c, y, 'RECEIPT', 'REVOKED', (t.BAD, t.BAD_BG)) if code.revoked_at
+         else t.title_row(c, y, 'RECEIPT', 'PAID'))
+    y = t.meta_boxes(c, y, [('RECEIPT NO.', code.sale_receipt_number), ('DATE', sold_at)])
+    y = t.detail_rows(c, y, 'Sale details', rows)
+    t.total_box(c, y, 'AMOUNT PAID', amount,
+                f'Redeem the code on your card or message at {public_base_url(base_url)}/pricing/. Keep this '
+                'receipt as proof of purchase and quote the receipt number for any query.')
+    t.page_foot(c)
     c.showPage()
     c.save()
     return buf.getvalue()
