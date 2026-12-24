@@ -520,7 +520,8 @@ first. Reason codes: `visitor_not_verified`, `practice_needs_sign_in`, `free_use
 - **Visitors** (`services/visitors.py`): name + one phone or email + consent; a 6-digit
   code (HMAC, 10 min, 5 tries, 60 s resend, 3/h per contact, 10/h per IP); identity is the
   HMAC of the normalised contact (`ExamVisitor.contact_hash`); browser token in the HttpOnly
-  `al_xv` cookie (hash stored, rotated on each verification, 30 days). No national ID.
+  `al_xv` cookie (hash stored, rotated on each verification; ends with the browser or after
+  12 hours, or lasts 30 days when the guest ticks "Remember me"). No national ID.
   Visitors get standard exams only, and reach only their own sessions (else 404).
 - **Codes** (`services/access_codes.py`): 10 characters (class-join alphabet), shown once,
   stored as HMAC + last 3 characters; one generic `code_invalid`; failed lookups throttled per

@@ -99,7 +99,7 @@
       else showError(t('This account uses two-step sign-in. Please continue on the sign-in page.'));
       return false;
     }
-    Auth.setTokens(data.access, data.refresh);
+    Auth.setTokens();
     // Signed in by the HttpOnly cookies the response just set.
     var me = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });
     if (me.ok) Auth.setUser(await me.json());
@@ -124,7 +124,7 @@
         showError(data.detail || t('Sign-in did not work. Please try again.'));
       } else {
         var role = document.getElementById('reg-role');
-        var remember = document.getElementById('login-remember');
+        var remember = document.getElementById('login-remember') || document.getElementById('reg-remember');
         leaving = await handle(await post('/api/v1/auth/' + provider + '/', {
           credential: credential,
           intent: role ? role.value : 'student',

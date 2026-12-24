@@ -20,8 +20,8 @@ plain HTTP there.
 
 ## "Remember me" unticked: cookies that end with the browser
 
-The lifetimes above are for a ticked "remember me" (the default, and what
-registration uses). When it is unticked, all three cookies **and** Django's
+The lifetimes above are for a ticked "remember me" (the default). Sign-in and
+registration both have the box. When it is unticked, all three cookies **and** Django's
 `sessionid` are session cookies (no `Max-Age`/`Expires`): closing the browser
 signs the person out. This is for shared school and cafe computers.
 
@@ -33,6 +33,15 @@ signs the person out. This is for shared school and cafe computers.
   off", which can restore session cookies.
 - Any new caller of `bind_django_session` must pass
   `browser_session=sessions.is_browser_session(token)`.
+
+## What stays in localStorage
+
+`Auth.setUser()` stores a short profile under `user` for the shell's first paint:
+id, name, role, photo, school. `templates/partials/user_cache.html` holds the list
+and must never gain contact details, birth date, address or ID numbers; pages that
+need more call `Auth.me()`. No code can run while a browser closes, so every page
+shell includes that partial: with no `al_signed_in` cookie, the next page opened
+removes the profile. New standalone pages (own `<html>`) must include it too.
 
 ## Who sets and clears them
 
@@ -85,9 +94,12 @@ signs the person out. This is for shared school and cafe computers.
 
 ## API clients
 
-JSON responses still carry `access` and `refresh`, and the
-`Authorization: Bearer <access>` header still works, for mobile apps, Swagger and
-scripts. Those clients don't get CSRF checks (the header isn't sent automatically).
+For mobile apps and scripts, JSON responses still carry `access` and `refresh`, and
+the `Authorization: Bearer <access>` header still works. Our own pages get
+`{"signed_in": true}` instead (`auth_cookies.token_body`): the server recognises them
+by `Sec-Fetch-Site: same-origin`, or by the refresh token coming from the cookie.
+Swagger at `/api/docs/` counts as our own page: sign in on the site first, and it
+uses the cookies. Those clients don't get CSRF checks (the header isn't sent automatically).
 
 ## Tests
 

@@ -719,7 +719,7 @@
             return;
           }
           this.persistRememberedCredentials();
-          Auth.setTokens(data.access, data.refresh);
+          Auth.setTokens();
           // Signed in by the HttpOnly cookies the response just set.
           const userRes = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });
           if (userRes.ok) Auth.setUser(await userRes.json());
@@ -760,7 +760,7 @@
             return;
           }
           this.persistRememberedCredentials();
-          Auth.setTokens(data.access, data.refresh);
+          Auth.setTokens();
           // Fetch user profile
           // Signed in by the HttpOnly cookies the response just set.
           const userRes = await fetch('/api/v1/users/me/', { credentials: 'same-origin' });

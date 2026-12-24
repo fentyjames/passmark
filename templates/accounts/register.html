@@ -132,6 +132,15 @@
         {% trans "If I am under 18, a parent, guardian or my school agrees too." %}</span>
     </label>
 
+    <div class="flex items-start gap-2 mb-4">
+      <input id="reg-remember" type="checkbox" x-model="rememberMe" aria-describedby="reg-remember-hint"
+             class="mt-1 accent-current" />
+      <div class="text-sm">
+        <label for="reg-remember" class="text-text cursor-pointer select-none">{% trans "Stay signed in on this device" %}</label>
+        <p id="reg-remember-hint" class="text-xs text-muted2 mt-0.5">{% trans "Uncheck on shared school or lab computers." %}</p>
+      </div>
+    </div>
+
     <!-- Submit -->
     <button type="submit" :disabled="loading" x-ref="submitBtn" class="al-btn al-btn-primary al-btn-block mt-2">
       <svg x-show="loading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -165,7 +174,10 @@
   }
 
   function registerForm() {
+    let savedRemember = true;
+    try { savedRemember = localStorage.getItem('al-remember-me') !== '0'; } catch (e) {}
     return {
+      rememberMe: savedRemember,
       firstName: '', lastName: '', email: '', password: '',
       role: (REG_INTENT && REG_NEXT[REG_INTENT]) ? REG_INTENT : 'student',
       phone: '', guardianPhone: '', guardianRelationship: '', preferredContact: '', smsOptIn: false, acceptTerms: false,
@@ -208,6 +220,7 @@
               preferred_contact: this.role === 'student' ? this.preferredContact : (this.phone ? 'self' : ''),
               sms_notifications: this.smsOptIn,
               accept_terms: this.acceptTerms,
+              remember_me: this.rememberMe,
               device_token: Auth.deviceToken(),
             }),
           });
@@ -216,7 +229,8 @@
             AlDialog.apiError(data, { title: gettext('Registration failed.'), returnFocus: this.$refs.submitBtn });
             return;
           }
-          Auth.setTokens(data.access, data.refresh);
+          Auth.setTokens();
+          try { localStorage.setItem('al-remember-me', this.rememberMe ? '1' : '0'); } catch (e) {}
           if (data.user) Auth.setUser(data.user);
           this.success = true;
           setTimeout(() => window.location.href = REG_NEXT[this.role] || '/dashboard/', 1200);

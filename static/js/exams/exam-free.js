@@ -41,7 +41,7 @@
     var ext = {
       step: 'choose',            // choose | intro | details | code | ready  (the exam itself is view 'run')
       visitor: null, checking: false, mocks: [], devCode: '',
-      form: { name: '', kind: 'phone', contact: '', consent: false, err: '', suggest: '', busy: false },
+      form: { name: '', kind: 'phone', contact: '', consent: false, remember: false, err: '', suggest: '', busy: false },
       codeStep: { code: '', err: '', busy: false, resendIn: 0, sent: '' },
 
       init: function () {
@@ -170,7 +170,7 @@
         c.busy = true;
         try {
           var r = await call('visitors/verify/', { method: 'POST', body: JSON.stringify({
-            contact: this.form.contact.trim(), code: digits }) });
+            contact: this.form.contact.trim(), code: digits, remember_me: this.form.remember }) });
           if (!r.res) return;
           if (r.res.ok && r.body && r.body.visitor) {
             this.visitor = r.body.visitor;
@@ -186,7 +186,7 @@
       async signOutVisitor() {
         try { await call('visitors/sign-out/', { method: 'POST', body: '{}' }); } catch (e) { /* ignore */ }
         this.visitor = null; this.access = null; this.active = [];
-        this.form.name = ''; this.form.contact = ''; this.form.consent = false;
+        this.form.name = ''; this.form.contact = ''; this.form.consent = false; this.form.remember = false;
         this.goStep('details');
       },
     };

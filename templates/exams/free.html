@@ -6,6 +6,7 @@
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% trans "Free exam" %} — PassMark Online</title>
   <meta name="description" content="{% trans 'Sit one free standard exam without an account. Confirm your phone number or email with a one-time code.' %}" />
@@ -203,11 +204,16 @@
           </ul>
           <p><b>{% trans "What we do not keep:" %}</b> {% trans "no national ID, and your exam record does not hold your full phone number or email address in readable form." %}</p>
           <p class="mt-2">{% trans "If we send your code by text message, your phone number stays in our outgoing text-message log as a delivery record (the message itself is encrypted and wiped once it is delivered or fails). It is not part of your exam record." %}</p>
-          <p class="mt-2"><b>{% trans "How long." %}</b> {% trans "The code works for 10 minutes. Signing in on this browser lasts 30 days, after which you confirm a new code. We keep your record so that the one-free-exam rule keeps working. Ask the exam team if you want it deleted." %}</p>
+          <p class="mt-2"><b>{% trans "How long." %}</b> {% trans "The code works for 10 minutes. This browser forgets you when you close it, or after 12 hours. If you ask it to remember you, that lasts 30 days. After that you confirm a new code. We keep your record so that the one-free-exam rule keeps working. Ask the exam team if you want it deleted." %}</p>
         </div>
         <label class="xf-check">
           <input type="checkbox" x-model="form.consent" required aria-required="true">
           <span>{% trans "I have read the privacy notice and agree that PassMark Online may use my details as described to send me a code and to give me one free exam." %}</span>
+        </label>
+
+        <label class="xf-check">
+          <input type="checkbox" id="xf-remember" x-model="form.remember">
+          <span>{% trans "Remember me on this device for 30 days. Leave this empty on a shared computer." %}</span>
         </label>
 
         <p class="xh-note xh-note--err mt-3" role="alert" x-show="form.err" x-cloak>
@@ -296,7 +302,7 @@ Object.assign(window.EXAM_T, {
   mockTag: "{% filter escapejs %}{{ _("Mock exam")|escapejs }}{% endfilter %}",
 });
 </script>
-<script src="/static/js/exams/exam-free.js?v=4"></script>
+<script src="/static/js/exams/exam-free.js?v=5"></script>
 </main>
 {% include "partials/public_footer.html" %}
 <script defer src="/static/js/al-dialog.js?v=7"></script>

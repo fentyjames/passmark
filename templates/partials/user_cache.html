@@ -1,0 +1,30 @@
+<script>
+  /* What this browser may remember about the signed-in person (localStorage 'user').
+     Shared computers are the norm, so only what the shell needs for its first
+     paint is kept: never contact details, birth date, address or ID numbers.
+     Pages needing more ask Auth.me(). Nothing can run while a browser closes, so
+     every page shell includes this near the top of <head>: once the sign-in has
+     ended, the next page opened removes the rest. docs/sign_in_cookies.md */
+  (function () {
+    var KEEP = ['id', 'role', 'pin_login', 'is_staff', 'first_name', 'last_name', 'avatar',
+                'organization_name', 'id_card_eligible', 'id_card_type'];
+    function save(u) {
+      try {
+        if (!u) { localStorage.removeItem('user'); return; }
+        var slim = {};
+        KEEP.forEach(function (k) { if (u[k] !== undefined) slim[k] = u[k]; });
+        localStorage.setItem('user', JSON.stringify(slim));
+      } catch (e) {}
+    }
+    window.AlUserCache = { save: save };
+    try {
+      var signedIn = /(?:^|;\s*)al_signed_in=1(?:;|$)/.test(document.cookie) || localStorage.getItem('refresh_token');
+      if (!signedIn) {
+        localStorage.removeItem('user');
+        localStorage.removeItem('al-org-name');
+      } else if (localStorage.getItem('user')) {
+        save(JSON.parse(localStorage.getItem('user')));   // trims a full profile an older version stored
+      }
+    } catch (e) { try { localStorage.removeItem('user'); } catch (e2) {} }
+  })();
+</script>

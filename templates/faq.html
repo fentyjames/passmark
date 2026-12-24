@@ -5,6 +5,7 @@
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% trans "Frequently Asked Questions" %} — PassMark Online</title>
   <meta name="description" content="Answers to common questions about PassMark Online WASSCE, BECE, NPSE, JAMB, and NECO CBT practice, 10-character voucher codes, approved vendors, payment methods, and school accounts." />
