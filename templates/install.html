@@ -5,6 +5,7 @@
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% trans "Install the PassMark app" %} — PassMark Online</title>
   <meta name="description" content="{% trans 'Install PassMark Online on your Android phone, iPhone, iPad or computer in a few seconds. Free, no app store needed, same account.' %}" />

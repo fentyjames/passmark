@@ -2,6 +2,7 @@
 <html lang="{{ LANGUAGE_CODE }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}PassMark Online{% endblock %}</title>
 
@@ -650,7 +651,7 @@
           return d;
         } catch { return ''; }
       },
-      setUser(u)    { localStorage.setItem('user', JSON.stringify(u)); },
+      setUser(u)    { AlUserCache.save(u); },
       clear() {
         ['access_token', 'refresh_token', 'user', 'al-org-name'].forEach(k => {
           try { localStorage.removeItem(k); } catch {}

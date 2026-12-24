@@ -69,20 +69,22 @@ class RegisterView(APIView):
         user = serializer.save()
         from . import sessions
         refresh, login_session = sessions.open_session(
-            user, request, device_hash=sessions.hash_device_token(request.data.get('device_token')))
+            user, request, device_hash=sessions.hash_device_token(request.data.get('device_token')),
+            remember_me=sessions.wants_remember(request.data))
         access  = refresh.access_token
         try:
-            sessions.bind_django_session(request, user, login_session.id)
+            sessions.bind_django_session(
+                request, user, login_session.id,
+                browser_session=sessions.is_browser_session(refresh))
         except Exception:
             pass
 
+        from .auth_cookies import set_auth_cookies, token_body
         resp = Response({
-            'access':     str(access),
-            'refresh':    str(refresh),
+            **token_body(request, {'access': str(access), 'refresh': str(refresh)}),
             'expires_in': int(access.lifetime.total_seconds()),
             'user':       UserSerializer(user, context={'request': request}).data,
         }, status=status.HTTP_201_CREATED)
-        from .auth_cookies import set_auth_cookies
         return set_auth_cookies(resp, request, access, refresh)
 
 

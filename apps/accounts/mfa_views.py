@@ -23,7 +23,7 @@ from .mfa_serializers import (
     MFAActivateSerializer, MFADisableSerializer, MFALoginVerifySerializer,
     MFARegenerateSerializer, MFASetupSerializer,
 )
-from .auth_cookies import set_auth_cookies
+from .auth_cookies import set_auth_cookies, token_body
 from .permissions import IsActiveUser
 
 _SIGNER = TimestampSigner(salt='accounts.mfa.login')
@@ -119,8 +119,7 @@ class MFATokenObtainPairView(TokenObtainPairView):
         except TokenError as e:
             raise InvalidToken(e.args[0])
         user = serializer.user
-        raw_rm = request.data.get('remember_me', True)
-        remember_me = raw_rm if isinstance(raw_rm, bool) else str(raw_rm).lower() not in ('false', '0', 'no')
+        remember_me = sessions.wants_remember(request.data)
         mfa = getattr(user, 'mfa', None)
         if mfa and mfa.is_enabled:
             token = _SIGNER.sign_object({'uid': str(user.id), 'purpose': 'mfa_login',
@@ -137,7 +136,7 @@ class MFATokenObtainPairView(TokenObtainPairView):
                 browser_session=sessions.is_browser_session(refresh))
         except Exception:
             pass
-        resp = Response(_tokens(refresh), status=status.HTTP_200_OK)
+        resp = Response(token_body(request, _tokens(refresh)), status=status.HTTP_200_OK)
         set_auth_cookies(resp, request, refresh.access_token, refresh)
         return resp
 
@@ -188,7 +187,7 @@ class MFALoginVerifyView(APIView):
                 browser_session=sessions.is_browser_session(refresh))
         except Exception:
             pass
-        resp = Response(_tokens(refresh))
+        resp = Response(token_body(request, _tokens(refresh)))
         set_auth_cookies(resp, request, refresh.access_token, refresh)
         return resp
 

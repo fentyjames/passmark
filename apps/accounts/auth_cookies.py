@@ -17,8 +17,9 @@ server-side limits (token ``exp``, LoginSession ``expires_at``) still apply.
 Every cookie is ``Secure`` on HTTPS requests (and whenever the settings make
 session cookies Secure), so it is never sent over plain HTTP there.
 
-The JSON responses still carry ``access`` / ``refresh`` for API clients
-(mobile, Swagger, scripts) that use the ``Authorization: Bearer`` header.
+API clients (mobile, scripts) that use the ``Authorization: Bearer`` header still
+get ``access`` / ``refresh`` in the JSON. A browser on our own pages never does
+(``token_body``): a page script could read them there, HttpOnly or not.
 """
 import time
 
@@ -82,6 +83,18 @@ def set_auth_cookies(response, request, access, refresh=None):
         response.set_cookie(SIGNED_IN_COOKIE, '1', max_age=age, path='/',
                             secure=secure, httponly=False, samesite='Lax')
     return response
+
+
+def token_body(request, tokens, *, from_cookie=False):
+    """The JSON for a view that issued ``tokens`` ({'access', 'refresh'}).
+
+    Our own pages get ``{'signed_in': True}`` instead of the tokens. They are
+    recognised by ``Sec-Fetch-Site``, which browsers set and scripts can neither
+    change nor remove. ``from_cookie``: the refresh token came from the HttpOnly
+    cookie, so the caller is a browser whatever its headers say."""
+    if from_cookie or request.headers.get('Sec-Fetch-Site') == 'same-origin':
+        return {'signed_in': True}
+    return dict(tokens)
 
 
 def clear_auth_cookies(response):

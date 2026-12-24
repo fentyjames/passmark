@@ -5,6 +5,7 @@
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ about.title|default:_("About PassMark Online") }} — PassMark Online</title>
   <meta name="description" content="{% trans 'PassMark Online helps West African candidates prepare for WASSCE, BECE, NPSE, JAMB and NECO with real past questions, timed computer-based mock exams and clear progress reports.' %}" />

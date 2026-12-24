@@ -15,6 +15,7 @@
       :data-kid-pattern="kidPatterns ? null : 'off'">
 <head>
   <meta charset="UTF-8" />
+  {% include "partials/user_cache.html" %}
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3046,7 +3047,8 @@ generic capitalized fallback. {% endcomment %}
       }
       return this._me.then(u => u && JSON.parse(JSON.stringify(u)));
     },
-    setUser(u)      { localStorage.setItem('user', JSON.stringify(u)); },
+    // Only a few fields are stored (partials/user_cache.html); use me() for the rest.
+    setUser(u)      { AlUserCache.save(u); },
     isTokenExpired(token) {
       if (!token) return true;
       try {
@@ -3658,7 +3660,7 @@ generic capitalized fallback. {% endcomment %}
         // A PIN child has a placeholder email: show the username instead.
         const ident = u.pin_login && u.username ? u.username : u.email;
         this.userName = (u.first_name+' '+u.last_name).trim() || ident;
-        this.userEmail = ident;
+        this.userEmail = ident || '';   // not in the cached copy: filled in by Auth.me()
         this.userRole = u.role;
         this.userIdCardEligible = Boolean(u.id_card_eligible || (u.role === 'student' && u.id_card_eligible !== false));
         this.userIdCardType = u.id_card_type || (u.role === 'student' ? 'student' : 'staff');

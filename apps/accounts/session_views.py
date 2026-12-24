@@ -103,14 +103,16 @@ class SessionTokenRefreshView(TokenRefreshView):
         from rest_framework import status as http_status
         from rest_framework.response import Response
         from rest_framework_simplejwt.exceptions import InvalidToken
-        from .auth_cookies import set_auth_cookies
-        serializer = self.get_serializer(data=_with_cookie_refresh(request))
+        from .auth_cookies import set_auth_cookies, token_body
+        payload = _with_cookie_refresh(request)
+        serializer = self.get_serializer(data=payload)
         try:
             serializer.is_valid(raise_exception=True)
         except TokenError as e:
             raise InvalidToken(e.args[0])
         data = serializer.validated_data
-        resp = Response(data, status=http_status.HTTP_200_OK)
+        resp = Response(token_body(request, data, from_cookie=payload is not request.data),
+                        status=http_status.HTTP_200_OK)
         # A failed refresh leaves the cookies alone: another tab may have just
         # rotated them, and clearing here would sign that tab out too.
         return set_auth_cookies(resp, request, data['access'], data.get('refresh'))

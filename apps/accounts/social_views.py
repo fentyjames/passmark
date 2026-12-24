@@ -27,7 +27,7 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from apps.core.policies import acceptance_metadata
 
 from . import sessions, social_auth
-from .auth_cookies import _secure, set_auth_cookies
+from .auth_cookies import _secure, set_auth_cookies, token_body
 from .mfa_views import _SIGNER, LoginThrottle, MFASetupThrottle, _err, _tokens, _TolerantScopeThrottle
 from .models import LoginAttempt, SocialIdentity
 from .permissions import IsActiveUser
@@ -49,10 +49,6 @@ def _token_error(exc):
         'email_unverified': (400, _('Your %(p)s account has no verified email address.')),
     }.get(exc.reason, (400, _('%(p)s sign-in could not be verified. Please try again.')))
     return _err(detail % label, code, exc.code)
-
-
-def _flag(raw):
-    return raw if isinstance(raw, bool) else str(raw).lower() not in ('false', '0', 'no')
 
 
 def _name(value):
@@ -90,7 +86,7 @@ def _finish(request, user, device_hash, remember_me, created=False):
             browser_session=sessions.is_browser_session(refresh))
     except Exception:
         pass
-    resp = Response(dict(_tokens(refresh), created=created),
+    resp = Response(dict(token_body(request, _tokens(refresh)), created=created),
                     status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
     set_auth_cookies(resp, request, refresh.access_token, refresh)
     return resp
@@ -145,7 +141,7 @@ class SocialSignInView(APIView):
             return _token_error(exc)
         subject, email = person['subject'], person['email']
         device_hash = sessions.hash_device_token(request.data.get('device_token'))
-        remember_me = _flag(request.data.get('remember_me', True))
+        remember_me = sessions.wants_remember(request.data)
 
         identity = (SocialIdentity.objects.select_related('user')
                     .filter(provider=provider, subject=subject).first())

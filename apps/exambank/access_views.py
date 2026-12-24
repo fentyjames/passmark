@@ -98,9 +98,12 @@ def visitor_start(request):
 @permission_classes([AllowAny])
 @throttle_classes([ExamVisitorThrottle])
 def visitor_verify(request):
-    """Body {contact, code}. Sets the HttpOnly `al_xv` cookie."""
+    """Body {contact, code, remember_me: false}. Sets the HttpOnly `al_xv` cookie:
+    for this browser session, or for 30 days with remember_me."""
+    from apps.accounts.sessions import wants_remember
     try:
-        visitor, token = visitors.confirm(request.data.get('contact'), request.data.get('code'), request=request)
+        visitor, token = visitors.confirm(request.data.get('contact'), request.data.get('code'), request=request,
+                                          remember=wants_remember(request.data, default=False))
     except visitors.VisitorError as exc:
         return _err(exc.code, exc.http)
     resp = Response({'visitor': visitors.describe(visitor)})

@@ -242,6 +242,12 @@ def is_active(sid):
 DJANGO_SESSION_SID_KEY = 'al_sid'
 
 
+def wants_remember(data, default=True):
+    """The "remember me" choice in a request body; ``default`` when it is absent."""
+    raw = data.get('remember_me', default)
+    return raw if isinstance(raw, bool) else str(raw).lower() not in ('false', '0', 'no')
+
+
 def is_browser_session(token):
     """True when this sign-in must end with the browser ("remember me" unticked)."""
     return bool(token.get(BROWSER_SESSION_CLAIM))

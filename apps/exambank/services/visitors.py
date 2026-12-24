@@ -12,6 +12,8 @@ email to sit a free exam (docs/exam_bank.md "Exam access").
   its free allowance). A new random browser token is issued on every
   confirmation (cookie `al_xv`, HttpOnly, SameSite=Lax, Secure on HTTPS);
   only its HMAC is stored, so the previous browser's token stops working.
+  Unless the guest asks to be remembered (30 days), the cookie ends with the
+  browser and the token after 12 hours: guests often use shared computers.
 * National ID is never collected. The exam records keep only the HMAC and a
   masked form of the contact. A phone number also stays in the platform's
   outgoing SMS log (notifications.SmsMessage.phone, for delivery records);
@@ -43,7 +45,7 @@ from ..models import ExamVisitor, ExamVisitorCode
 logger = logging.getLogger(__name__)
 
 COOKIE_NAME = 'al_xv'
-CONSENT_VERSION = '2026-11-13'
+CONSENT_VERSION = '2026-12-24'
 CODE_TTL_SECONDS = 600
 RESEND_SECONDS = 60
 MAX_CODES_PER_HOUR = 3
@@ -54,6 +56,8 @@ IP_MAX_CODES_PER_HOUR = 10
 MAX_WRONG_PER_CONTACT_PER_HOUR = 10
 IP_MAX_CONFIRMS_PER_HOUR = 30
 TOKEN_DAYS = 30
+BROWSER_TOKEN_HOURS = 12          # not remembered; the prefix marks such a token (part of what is hashed)
+BROWSER_TOKEN_PREFIX = 'b.'
 _EMAIL_RE = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,253}\.[A-Za-z]{2,}$')
 
 
@@ -264,14 +268,14 @@ def begin(full_name, contact, consent, request=None) -> dict:
     return res
 
 
-def confirm(contact, code, request=None):
+def confirm(contact, code, request=None, remember=False):
     """-> (visitor, plain_token). Raises VisitorError('code_invalid' | 'code_locked')."""
     from apps.accounts.audit_chain import record_admin_action
     from apps.core import runtime_config
     kind, value, masked = parse_contact(contact, runtime_config.exams()['visitor_verification'])
     _check_confirm_rate(request)
     row = _check_code_counted(contact_hash(kind, value), code, request)
-    token = secrets.token_urlsafe(32)
+    token = ('' if remember else BROWSER_TOKEN_PREFIX) + secrets.token_urlsafe(32)
     visitor, created = _upsert_visitor(row, kind, value, masked, token=token)
     from . import entitlements
     entitlements.link_visitor_to_user(visitor, kind, value, raw_email=_clean_email(contact))
@@ -370,13 +374,16 @@ def visitor_from_request(request):
     token = getattr(request, 'COOKIES', {}).get(COOKIE_NAME) if request is not None else None
     if not token or len(token) > 200:
         return None
-    cutoff = _now() - timedelta(days=TOKEN_DAYS)
+    lifetime = (timedelta(hours=BROWSER_TOKEN_HOURS) if token.startswith(BROWSER_TOKEN_PREFIX)
+                else timedelta(days=TOKEN_DAYS))
+    cutoff = _now() - lifetime
     return (ExamVisitor.objects.filter(token_hash=token_hash(token), verified_at__isnull=False,
                                        token_issued_at__gte=cutoff).first())
 
 
 def set_cookie(response, token, request):
-    response.set_cookie(COOKIE_NAME, token, max_age=TOKEN_DAYS * 86400, httponly=True, samesite='Lax',
+    age = None if token.startswith(BROWSER_TOKEN_PREFIX) else TOKEN_DAYS * 86400
+    response.set_cookie(COOKIE_NAME, token, max_age=age, httponly=True, samesite='Lax',
                         secure=bool(request is not None and request.is_secure()), path='/')
     return response
 
