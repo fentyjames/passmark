@@ -132,7 +132,9 @@ class MFATokenObtainPairView(TokenObtainPairView):
         if jwt_settings.UPDATE_LAST_LOGIN:
             update_last_login(None, user)
         try:
-            sessions.bind_django_session(request, user, login_session.id)
+            sessions.bind_django_session(
+                request, user, login_session.id,
+                browser_session=sessions.is_browser_session(refresh))
         except Exception:
             pass
         resp = Response(_tokens(refresh), status=status.HTTP_200_OK)
@@ -181,7 +183,9 @@ class MFALoginVerifyView(APIView):
         if jwt_settings.UPDATE_LAST_LOGIN:
             update_last_login(None, user)
         try:
-            sessions.bind_django_session(request, user, login_session.id)
+            sessions.bind_django_session(
+                request, user, login_session.id,
+                browser_session=sessions.is_browser_session(refresh))
         except Exception:
             pass
         resp = Response(_tokens(refresh))

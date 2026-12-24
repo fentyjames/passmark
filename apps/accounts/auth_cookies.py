@@ -10,6 +10,10 @@ Page scripts never see a token, so an XSS bug cannot lift a session:
 - ``al_signed_in`` -- a non-secret ``1`` that page scripts *can* read, so the UI
   knows someone is signed in without holding a credential.
 
+When "remember me" was unticked the token carries ``BROWSER_SESSION_CLAIM`` and all
+three are sent without an expiry, so the browser drops them when it closes. The
+server-side limits (token ``exp``, LoginSession ``expires_at``) still apply.
+
 Every cookie is ``Secure`` on HTTPS requests (and whenever the settings make
 session cookies Secure), so it is never sent over plain HTTP there.
 
@@ -61,15 +65,18 @@ def _session_seconds_left(refresh):
 def set_auth_cookies(response, request, access, refresh=None):
     """Put the JWT pair (token objects or strings) into HttpOnly cookies."""
     from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+    from .sessions import is_browser_session
     if isinstance(access, str):
         access = AccessToken(access, verify=False)
     secure = _secure(request)
-    response.set_cookie(ACCESS_COOKIE, str(access), max_age=_seconds_left(access), path='/',
+    age = None if is_browser_session(access) else _seconds_left(access)
+    response.set_cookie(ACCESS_COOKIE, str(access), max_age=age, path='/',
                         secure=secure, httponly=True, samesite='Lax')
     if refresh is not None:
         if isinstance(refresh, str):
             refresh = RefreshToken(refresh, verify=False)
-        age = _seconds_left(refresh, cap=_session_seconds_left(refresh))
+        age = (None if is_browser_session(refresh)
+               else _seconds_left(refresh, cap=_session_seconds_left(refresh)))
         response.set_cookie(REFRESH_COOKIE, str(refresh), max_age=age, path=REFRESH_PATH,
                             secure=secure, httponly=True, samesite='Strict')
         response.set_cookie(SIGNED_IN_COOKIE, '1', max_age=age, path='/',

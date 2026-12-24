@@ -18,6 +18,22 @@ All three are `Secure` on HTTPS requests, and whenever `SESSION_COOKIE_SECURE`
 is on (`config.settings.lan_https`, production), so they are never sent over
 plain HTTP there.
 
+## "Remember me" unticked: cookies that end with the browser
+
+The lifetimes above are for a ticked "remember me" (the default, and what
+registration uses). When it is unticked, all three cookies **and** Django's
+`sessionid` are session cookies (no `Max-Age`/`Expires`): closing the browser
+signs the person out. This is for shared school and cafe computers.
+
+- `sessions.open_session(remember_me=False)` puts `bs: true`
+  (`BROWSER_SESSION_CLAIM`) in the refresh token. Rotation and access tokens copy
+  it, so a renewal never turns these back into lasting cookies.
+- The LoginSession still ends after 12 hours at most (sooner if the idle timeout
+  is shorter). This is the backstop for browsers set to "continue where you left
+  off", which can restore session cookies.
+- Any new caller of `bind_django_session` must pass
+  `browser_session=sessions.is_browser_session(token)`.
+
 ## Who sets and clears them
 
 - **Set** (`set_auth_cookies`) by every view that issues tokens: password sign-in
@@ -76,5 +92,6 @@ scripts. Those clients don't get CSRF checks (the header isn't sent automaticall
 ## Tests
 
 `tests/test_auth_cookies.py` (flags, Secure over HTTPS, cookie-only API access,
-CSRF, refresh, logout, stale cookies on public endpoints) and
+CSRF, refresh, logout, stale cookies on public endpoints, session cookies when
+"remember me" is unticked) and
 `tests/test_session_client.py` (no page stores or writes tokens).

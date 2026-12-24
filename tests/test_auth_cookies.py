@@ -108,3 +108,84 @@ def test_register_sets_httponly_cookies():
         content_type='application/json')
     assert r.status_code == 201, r.content
     assert r.cookies['al_access']['httponly'] and r.cookies['al_refresh']['httponly']
+
+
+# ── "Remember me" unticked: every sign-in cookie ends with the browser ──────
+
+SIGN_IN_COOKIES = ('al_access', 'al_refresh', 'al_signed_in', 'sessionid')
+
+
+def _assert_browser_only(response, names=SIGN_IN_COOKIES):
+    for name in names:
+        cookie = response.cookies[name]
+        assert cookie.value, name
+        assert cookie['max-age'] == '' and cookie['expires'] == '', name
+
+
+def _assert_lasting(response, names=SIGN_IN_COOKIES):
+    for name in names:
+        assert int(response.cookies[name]['max-age']) > 0, name
+
+
+def _sign_in(client, user, remember_me):
+    r = client.post('/api/v1/auth/login/', data=json.dumps({
+        'email': user.email, 'password': PASSWORD, 'remember_me': remember_me}),
+        content_type='application/json')
+    assert r.status_code == 200, r.content
+    return r
+
+
+def _refresh(client):
+    r = client.post('/api/v1/auth/refresh/', data='{}', content_type='application/json')
+    assert r.status_code == 200, r.content
+    return r
+
+
+def test_unticked_remember_me_sets_only_session_cookies(user):
+    r = _sign_in(Client(), user, False)
+    _assert_browser_only(r)
+    assert r.cookies['al_access']['httponly'] and r.cookies['al_refresh']['httponly']
+
+
+def test_ticked_remember_me_keeps_lasting_cookies(user):
+    _assert_lasting(_sign_in(Client(), user, True))
+
+
+def test_refresh_keeps_the_choice(user):
+    jwt_cookies = SIGN_IN_COOKIES[:3]
+    c = Client()
+    _sign_in(c, user, False)
+    for _ in range(2):                         # the rotated token must carry it on as well
+        _assert_browser_only(_refresh(c), jwt_cookies)
+    c = Client()
+    _sign_in(c, user, True)
+    _assert_lasting(_refresh(c), jwt_cookies)
+
+
+def test_page_visit_rebuilds_the_django_session_as_browser_only(user):
+    c = Client()
+    _sign_in(c, user, False)
+    del c.cookies['sessionid']
+    _assert_browser_only(c.get('/dashboard/'), ['sessionid'])
+
+
+def test_signing_in_again_ticked_makes_the_cookies_last(user):
+    c = Client()
+    _sign_in(c, user, False)
+    _assert_lasting(_sign_in(c, user, True))
+    _assert_browser_only(_sign_in(c, user, False))
+
+
+@pytest.mark.parametrize('remember_me', [False, True])
+def test_mfa_sign_in_honours_the_choice(user, remember_me, monkeypatch):
+    from apps.accounts import mfa as mfa_service
+    from apps.accounts.models import UserMFA
+    UserMFA.objects.create(user=user, is_enabled=True)
+    monkeypatch.setattr(mfa_service, 'verify_totp', lambda mfa, otp: True)
+    c = Client()
+    challenge = _sign_in(c, user, remember_me).json()
+    assert challenge['mfa_required']
+    r = c.post('/api/v1/auth/mfa/verify/', data=json.dumps({
+        'mfa_token': challenge['mfa_token'], 'otp': '123456'}), content_type='application/json')
+    assert r.status_code == 200, r.content
+    (_assert_lasting if remember_me else _assert_browser_only)(r)

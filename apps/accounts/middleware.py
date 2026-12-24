@@ -280,7 +280,9 @@ class JWTCookieAuthenticationMiddleware(MiddlewareMixin):
                     if matched_user:
                         request.user = matched_user
                         if hasattr(request, 'session') and not request.session.get('_auth_user_id'):
-                            sessions.bind_django_session(request, matched_user, sid)
+                            sessions.bind_django_session(
+                                request, matched_user, sid,
+                                browser_session=sessions.is_browser_session(validated))
             except Exception:
                 pass
         return None
