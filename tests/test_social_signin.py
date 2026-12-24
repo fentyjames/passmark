@@ -271,6 +271,16 @@ def _with_mfa(monkeypatch):
 
 
 @both
+@pytest.mark.parametrize('remember_me', [False, True])
+def test_remember_me_decides_whether_cookies_outlive_the_browser(provider, remember_me):
+    for status in (201, 200):                  # a new account, then the same person again
+        res = sign_in(provider, remember_me=remember_me)
+        assert res.status_code == status, res.content
+        for name in ('al_access', 'al_refresh', 'al_signed_in', 'sessionid'):
+            assert bool(res.cookies[name]['max-age']) is remember_me, name
+
+
+@both
 def test_two_step_sign_in_still_applies(provider, monkeypatch):
     SocialIdentity.objects.create(user=make_user(role='admin'), provider=provider, subject='1099')
     _with_mfa(monkeypatch)

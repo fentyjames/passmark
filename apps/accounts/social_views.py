@@ -85,7 +85,9 @@ def _finish(request, user, device_hash, remember_me, created=False):
     if jwt_settings.UPDATE_LAST_LOGIN:
         update_last_login(None, user)
     try:
-        sessions.bind_django_session(request, user, login_session.id)
+        sessions.bind_django_session(
+            request, user, login_session.id,
+            browser_session=sessions.is_browser_session(refresh))
     except Exception:
         pass
     resp = Response(dict(_tokens(refresh), created=created),

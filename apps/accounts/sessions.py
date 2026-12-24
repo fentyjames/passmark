@@ -31,6 +31,9 @@ from .net import client_ip
 logger = logging.getLogger(__name__)
 
 SID_CLAIM = 'sid'
+# Present (True) when "remember me" was unticked: every cookie of this sign-in is
+# a browser-session cookie. Token rotation copies claims, so renewals keep it.
+BROWSER_SESSION_CLAIM = 'bs'
 CACHE_PREFIX = 'al:sess:'
 TOUCH_PREFIX = 'al:sess-touch:'
 TOUCH_INTERVAL = 60
@@ -177,7 +180,9 @@ def open_session(user, request, *, mfa_used=False, device_hash='', remember_me=T
             is_new_device=is_new, mfa_used=mfa_used, **labels)
         refresh = RefreshToken.for_user(user)
         refresh[SID_CLAIM] = str(session.id)
-        # for_user() stored the token before the sid claim existed; store the real one.
+        if not remember_me:
+            refresh[BROWSER_SESSION_CLAIM] = True
+        # for_user() stored the token before these claims existed; store the real one.
         from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
         OutstandingToken.objects.filter(jti=refresh['jti']).update(token=str(refresh))
         session.refresh_jtis = [refresh['jti']]
@@ -237,12 +242,22 @@ def is_active(sid):
 DJANGO_SESSION_SID_KEY = 'al_sid'
 
 
-def bind_django_session(request, user, sid):
-    """django.contrib.auth.login() + remember the LoginSession it belongs to."""
+def is_browser_session(token):
+    """True when this sign-in must end with the browser ("remember me" unticked)."""
+    return bool(token.get(BROWSER_SESSION_CLAIM))
+
+
+def bind_django_session(request, user, sid, *, browser_session=False):
+    """django.contrib.auth.login() + remember the LoginSession it belongs to.
+
+    ``browser_session`` makes its cookie end with the browser too; otherwise a
+    leftover sessionid would keep the person signed in to pages."""
     from django.contrib.auth import login as django_login
     django_login(request, user)
     if sid is not None:
         request.session[DJANGO_SESSION_SID_KEY] = str(sid)
+    # Always set: login() keeps the data of an earlier session of the same user.
+    request.session.set_expiry(0 if browser_session else None)
 
 
 def django_session_ended(session):
