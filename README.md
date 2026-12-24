@@ -11,7 +11,7 @@
 - **Timed CBT Examination Simulator & Question Bank (`apps.exambank`)**
   - Authentic Paper 1 (Objective MCQ) and Paper 2 (Theory / Essay with marking rubrics) simulation across `WASSCE`, `BECE`, `NPSE`, `JAMB`, `NECO`, and `CUSTOM`.
   - Dual modes: **Practice Mode** (instant marking & worked explanations) and **Exam Mode** (strict countdown timer, question navigator, flag-for-review, and deferred results).
-  - Multi-stage editorial governance workflow (`draft` -> `in_review` -> `approved` -> `published`), PDF/DOCX/CSV/JSON past-paper ingestion, diagram rendering, and optional AI question drafting (`apps/core/ai/`).
+  - Multi-stage editorial governance workflow (`draft` -> `approved` -> `published`), PDF/DOCX/CSV/JSON past-paper ingestion, diagram rendering, and optional AI question drafting (`apps/core/ai/`).
   - Free-trial guest access (`/exams/free/`) plus authenticated candidate practice (`/exams/practice/`).
 
 - **Standalone Exam Quizzes & 1-Click Bank Import (`apps.quizzes`)**

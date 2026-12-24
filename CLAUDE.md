@@ -39,8 +39,14 @@
    - Every view that issues tokens calls `auth_cookies.set_auth_cookies(...)` (`al_access` HttpOnly at `/`, `al_refresh` HttpOnly at `/api/v1/auth/`, readable `al_signed_in` hint; all `Secure` over HTTPS). Logout clears them with `clear_auth_cookies`.
    - Page JS never stores a JWT (`localStorage`/`sessionStorage`), never writes `al_access`, never sends `Authorization: Bearer`. Use `Auth.apiFetch` (cookies + `X-CSRFToken`, refresh-and-retry on 401); `Auth.getToken()` returns `null`.
    - Google/Apple sign-in (`apps/accounts/social_auth.py`, `docs/social_sign_in.md`): people match by provider ID (`SocialIdentity`); a matching email never links without the account password. IDs are set on `/admin-tools/system-config/` (`.env` fallback); never store an Apple private key.
+   - Tokens never appear in JSON sent to our own pages: a view that issues them answers with `auth_cookies.token_body(request, tokens)`. API clients still get the pair.
+   - "Remember me" is read with `sessions.wants_remember(request.data)`. Unticked, every sign-in cookie, `sessionid` included, ends with the browser (12 h at most); pass `browser_session=sessions.is_browser_session(token)` to `bind_django_session`.
    - `CookieJWTAuthentication` enforces CSRF on unsafe methods. Await `Auth.logout()` before navigating to `/login/`.
-11. **Validate request input before the ORM; rate-limit public endpoints**:
+11. **Leave nothing private on shared computers** (enforced by `tests/test_shared_computer_privacy.py`):
+   - Save the signed-in profile only through `Auth.setUser` (`templates/partials/user_cache.html`: id, name, role, photo, school). Never store phone, address, birth date or ID numbers in the browser; call `Auth.me()` instead.
+   - Every page with its own `<html>` includes `partials/user_cache.html` near the top of `<head>`, so leftovers are cleared once the sign-in has ended.
+   - Free-exam guests (`al_xv`) are forgotten when the browser closes (12 h at most) unless they tick "Remember me" (30 days). Bump `CONSENT_VERSION` in `services/visitors.py` when that privacy notice changes meaning.
+12. **Validate request input before the ORM; rate-limit public endpoints**:
    - Parse ids from bodies/query strings with `utils.ids.parse_uuid` (malformed → 404, never a 500). The DRF handler maps stray Django `ValidationError`s to 400.
    - Public or costly endpoints get a scoped throttle (`utils/throttling.py`: `register`, `checkout`; plus `login`, `mfa_verify`, `exam_*`), with rates in `DEFAULT_THROTTLE_RATES`.
    - Non-file request bodies are capped at `REQUEST_BODY_MAX_BYTES` (5 MB) by `RequestBodyLimitMiddleware`; only `REQUEST_BODY_LARGE_PATHS` (exam-bank / quiz question authoring) get the full `DATA_UPLOAD_MAX_MEMORY_SIZE` (50 MB). Exam-bank question files: `EXAMBANK_UPLOAD_MAX_MB` (50).
@@ -69,9 +75,9 @@
 
 | App | Responsibility | Core Models / Modules |
 |-----|----------------|-----------------------|
-| `apps.core` | Health checks, homepage/dashboard routing, runtime config (`runtime_config.py`), Fernet `secrets_store.py`, SSRF `outbound.py`, ClamAV upload scanning, PDF/print branding (`pdf_branding.py`, `templatetags/al_print.py`), backup/restore (`backup.py`), optional LAN helpers | `AboutUsConfig`, `ContactBoxConfig`, `HeroCarouselConfig`, `HeroBackgroundImage`, `PartnerOrganization`, `StaffMember` |
+| `apps.core` | Health checks, homepage/dashboard routing, runtime config (`runtime_config.py`), Fernet `secrets_store.py`, SSRF `outbound.py`, ClamAV upload scanning, PDF/print branding and shared PDF design (`pdf_branding.py`, `pdf_theme.py`, `templatetags/al_print.py`), backup/restore (`backup.py`), optional LAN helpers | `AboutUsConfig`, `ContactBoxConfig`, `HeroCarouselConfig`, `HeroBackgroundImage`, `PartnerOrganization`, `StaffMember` |
 | `apps.accounts` | Custom `User` (`student`, `parent`, `teacher`, `exam_reviewer`, `auditor`, `admin`, `superadmin`), `Organization`, `Campus`, `Group` cohorts, HttpOnly JWT cookies + Bearer session tracking (`LoginSession`, `auth_cookies.py`), TOTP MFA (`mfa.py`), PIN child sign-in, hash-chained `AuditLog` | `User`, `Organization`, `Campus`, `Group`, `GuardianLink`, `LoginSession`, `SocialIdentity`, `UserPreference`, `AuditLog` |
-| `apps.exambank` | Past-paper upload & extraction (PDF/DOCX/CSV/XLSX/JSON/ZIP/images), editorial workflow (`draft` → `verified` → `published`), AI question drafting & answer auditing, CBT practice & timed `ExamSession`, `ExamMock`, guest free trial (`ExamVisitor`), 10-char `ExamAccessCode` & `ExamAccessGrant`, unified exam + quiz reports | `ExamPaper`, `ExamQuestion`, `ExamBankJob`, `ExamDuration`, `ExamMock`, `ExamSession`, `ExamPracticeAttempt`, `ExamVisitor`, `ExamAccessCode`, `ExamAccessGrant`, `InstitutionExamPolicy` |
+| `apps.exambank` | Past-paper upload & extraction (PDF/DOCX/CSV/XLSX/JSON/ZIP/images), editorial workflow (`draft` → `approved` → `published`), AI question drafting & answer auditing, CBT practice & timed `ExamSession`, `ExamMock`, guest free trial (`ExamVisitor`), 10-char `ExamAccessCode` & `ExamAccessGrant`, unified exam + quiz reports | `ExamPaper`, `ExamQuestion`, `ExamBankJob`, `ExamDuration`, `ExamMock`, `ExamSession`, `ExamPracticeAttempt`, `ExamVisitor`, `ExamAccessCode`, `ExamAccessGrant`, `InstitutionExamPolicy` |
 | `apps.quizzes` | Course-independent standalone quizzes supporting 7 question types (`multiple_choice`, `true_false`, `short_answer`, `fill_blank`, `matching`, `essay`, `code`), `access_tier` (`free` / `premium`), 1-click import from published `ExamQuestion` rows | `Quiz`, `Question`, `QuestionOption`, `QuestionBank`, `QuestionTag`, `QuizAttempt`, `QuizResponse` |
 | `apps.billing` | Time subscriptions & attempt packs (`ExamPlan`), checkout orders (`ExamOrder`), 8 online & manual payment adapters (`gateways/`), encrypted sandbox/live credentials, idempotent HMAC webhooks (`PaymentWebhookEvent`), QR-verifiable ReportLab PDF receipts (`BillingReceipt`) | `ExamPlan`, `ExamOrder`, `PaymentGatewayConfig`, `PaymentGatewaySecret`, `PaymentWebhookEvent`, `BillingReceipt` |
 | `apps.notifications` | In-app notifications, transactional SMTP email, and queued HTTP SMS delivery | `Notification`, `NotificationPreference`, `SmsMessage` |
@@ -119,7 +125,7 @@ Key environment variables (see `.env.example`):
 - `/login/`, `/register/`, `/reset-password/<uidb64>/<token>/` — Auth surfaces (`templates/accounts/auth_base.html`)
 - `/dashboard/` — Role-aware home (Candidate, Parent, Teacher, Exam Reviewer, Institution Admin, Auditor, Superadmin)
 - `/exams/practice/` — CBT Exam & Practice Hall (Study Practice + Timed Exam Mode); after submit each question links to a view-only, watermarked original paper (`docs/paper_viewer.md`)
-- `/exams/free/` — OTP-verified guest trial mock exam
+- `/exams/free/` — OTP-verified guest trial mock exam (guest forgotten when the browser closes unless they ask to be remembered)
 - `/quizzes/`, `/quizzes/<uuid:quiz_id>/` — Standalone quizzes directory & runner
 - `/pricing/`, `/billing/`, `/billing/return/<reference>/` — Plans, checkout, voucher redemption, active grants & PDF receipts
 - `/reports/` (aliased at `/exams/progress/`) — Unified candidate CBT Exam + Standalone Quiz analytics & PDF/XLSX exports; parents/guardians pick an approved child via `?student=<uuid>` (`docs/guardian_portal.md`)
@@ -162,7 +168,7 @@ Key environment variables (see `.env.example`):
 - **Tailwind CSS (`static/css/tailwind.css`):** Built from `static/css/tailwind.src.css` + `tailwind.config.js` via `npm run build:css` and committed to git (production runs `collectstatic` without Node). Bump `?v=` on `tailwind.css` in `templates/base.html` after rebuilding.
 - **Themes & Accessibility (`THEME.md`, `DESIGN_SYSTEM.md`):** 5 themes (`light`, `dark`, `contrast`, `children`, `elderly`) + 8-step `--al-font-size` scaling (`12px`–`28px`) and `data-width`, `data-readability`, `data-reading-assist`, `data-senior` attributes on `<html>`.
 - **Translations (`locale/`):** No GNU `gettext` binary is required on Windows. Extract strings with `python manage.py al_makemessages` and translate/compile `.mo` catalogs (including `fr`, `kri`, and debug `xx`) with `python manage.py bootstrap_translations`. The JS catalog URL `/jsi18n/?l=<lang>` carries the active language code for cache isolation.
-- **PDF Branding & Inline Preview (`docs/pdf_branding.md`, `static/js/pdf_viewer.js`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs and `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views. In-page PDF previews use the global `window.AlPdf` overlay/pop-out viewer (`templates/partials/pdf_viewer.html`, `AlPdf.openAuth` / `[data-pdf-preview]` links backed by `?inline=1` endpoints).
+- **PDF Branding & Inline Preview (`docs/pdf_branding.md`, `static/js/pdf_viewer.js`):** Use `apps.core.pdf_branding.logo_header` / `draw_logos` for all ReportLab PDFs, build the page with `apps.core.pdf_theme` (bundled DejaVu font, never `Helvetica`; escape people's text with `para` / `esc`; enforced by `tests/test_pdf_design.py`), and use `{% load al_print %}{% print_brand %}` (`templates/partials/print_brand.html`) for printable HTML views. In-page PDF previews use the global `window.AlPdf` overlay/pop-out viewer (`templates/partials/pdf_viewer.html`, `AlPdf.openAuth` / `[data-pdf-preview]` links backed by `?inline=1` endpoints).
 
 ---
 
@@ -221,6 +227,6 @@ python manage.py collectstatic --noinput
 .\deploy\install-autostart.ps1 -Hardened
 .\deploy\install-autostart.ps1 -Uninstall
 
-# Run test suite (1,836 tests)
+# Run test suite (2,119 tests)
 pytest -q
 ```

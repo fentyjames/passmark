@@ -3,11 +3,31 @@
 > **Stack:** Django 5.2 · DRF · PostgreSQL / SQLite (dev) · Alpine.js 3 · Tailwind CSS v3 · Celery · ReportLab  
 > **Server:** `.\venv\Scripts\python.exe manage.py runserver`  
 > **Demo Accounts:** `admin.demo@passmark.test` (`Admin@12345`), `superadmin.demo@passmark.test` (`Super@12345`)  
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-24
 
 ---
 
 ## Sessions
+
+### Session 4 — 2026-12-24
+**Goal:** Safer row actions, one design for every PDF, and nothing private left behind on shared computers.
+
+| Feature / Fix | Main files | Status |
+|---|---|---|
+| Role revokes ask for confirmation; admin row actions tidied (PR #30) | `templates/admin_tools/` | ✅ Live |
+| One design for every PDF, with a bundled font that prints ₦, Krio letters and subscripts; question text is escaped so `<` no longer breaks an export (PR #31) | `apps/core/pdf_theme.py`, `apps/core/fonts/`, `docs/pdf_branding.md` | ✅ Live |
+| Closing the browser signs people out when "remember me" is unticked (PR #32) | `apps/accounts/sessions.py`, `apps/accounts/auth_cookies.py`, `docs/sign_in_cookies.md` | ✅ Live |
+| Browser keeps only a short profile; no tokens in JSON to our own pages; "stay signed in" choice at registration; free-exam guests forgotten with the browser (PR #33) | `templates/partials/user_cache.html`, `apps/accounts/`, `apps/exambank/services/visitors.py` | ✅ Live |
+
+Full test suite: **2,119 passed, 0 failed**.
+
+**Still open**
+- Two-step sign-in is optional for administrators. Suggested: a reminder first, then required after a set date.
+- French and Krio text for the wording added in PRs #30, #31 and #33.
+- Google/Apple sign-up has not been tried with real accounts since PR #33.
+
+### 2026-12-15 to 2026-12-24 — PRs #1 to #29
+Not logged session by session here. Each pull request describes its own work: `gh pr list --state merged --limit 40`.
 
 ### Session 3 — 2026-12-14
 **Goal:** In-Page PDF Preview (`AlPdf`) and Accessible Action Icons on Class & Cohort Exam Practice Reports (`/exams/reports/`).
